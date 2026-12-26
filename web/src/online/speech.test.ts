@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { levelSpeech, RATE, wavOf } from './speech'
+import { levelSpeech, pauseFinder, RATE, wavOf } from './speech'
 
 /** 一句一句的“人声”：响 0.6 秒停 0.4 秒，loud 是音量；底下一直有底噪 */
 function talk(seconds: number, loud: number, noise = 0.0005): Float32Array {
@@ -41,5 +41,35 @@ describe('录音交出去之前', () => {
     expect(b.type).toBe('audio/wav')
     const v = new DataView(await b.arrayBuffer())
     expect([v.getUint32(24, true), v.getUint16(22, true), v.getUint32(40, true)]).toEqual([16_000, 1, 2 * RATE * 2])
+  })
+})
+
+describe('在停顿的地方断开', () => {
+  /** 一小块一小块喂，返回第几秒断 */
+  const cutAt = (x: Float32Array, from = 24, to = 38) => {
+    const f = pauseFinder(from, to), n = 1365
+    for (let i = 0; i + n <= x.length; i += n) if (f(x.subarray(i, i + n), RATE)) return (i + n) / RATE
+    return -1
+  }
+  /** 说 on 秒停 off 秒 */
+  const speech = (on: number, off: number, loud: number, noise: number) => {
+    const out = new Float32Array(60 * RATE)
+    for (let i = 0; i < out.length; i++) out[i] = Math.sin(i * 0.12) * ((i / RATE) % (on + off) < on ? loud * (0.7 + 0.3 * Math.sin(i / 4000)) : 0) + Math.sin(i * 1.7) * noise
+    return out
+  }
+
+  it('录够了、碰到停顿才断：说话的人离得远、屋里吵也一样', () => {
+    for (const [loud, noise] of [[0.3, 0.001], [0.01, 0.002], [0.1, 0.03]]) {
+      const at = cutAt(speech(5.2, 0.8, loud, noise))
+      expect(at).toBeGreaterThanOrEqual(24)
+      expect(at % 6).toBeGreaterThanOrEqual(5.2 + 0.3)
+    }
+  })
+
+  it('一直没有停顿也不超过最长的；完全没有声音的到最短就断', () => {
+    const loud = speech(100, 0, 0.3, 0)
+    for (let i = 0; i < loud.length; i++) loud[i] *= 1 + i / loud.length
+    expect(cutAt(loud)).toBeLessThanOrEqual(38.1)
+    expect(cutAt(new Float32Array(60 * RATE))).toBeCloseTo(24, 0)
   })
 })

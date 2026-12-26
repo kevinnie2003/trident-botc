@@ -23,6 +23,34 @@ function levels(pcm: Float32Array): Float32Array {
 
 const at = (sorted: Float32Array, p: number) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * p))]
 
+/** 静下来多久算停顿（秒） */
+const PAUSE = 0.3
+
+/**
+ * 什么时候断开、另开一段：录够 from 秒以后，碰到停顿就断，一直没有停顿录到 to 秒也断。一小块一小块喂声音，返回 true 就断。
+ * 停不停顿和这一段自己比，不看绝对的响度，吵的屋子、离得远的人一样用；越接近 to 要求越松
+ */
+export function pauseFinder(from: number, to: number): (pcm: Float32Array, rate: number) => boolean {
+  const past: number[] = []
+  const recent: { level: number; sec: number }[] = []
+  let t = 0
+  return (pcm, rate) => {
+    let sum = 0
+    for (const v of pcm) sum += v * v
+    const sec = pcm.length / rate
+    t += sec
+    recent.push({ level: Math.sqrt(sum / Math.max(1, pcm.length)), sec })
+    while (recent.slice(1).reduce((a, r) => a + r.sec, 0) >= PAUSE) recent.shift()
+    const loud = Math.max(...recent.map((r) => r.level))
+    past.push(loud)
+    if (t < from) return false
+    if (t >= to) return true
+    // 和这一段里最静的时候比：和平常说话的响度比的话，离得远的人说话也会被当成停顿
+    const quiet = Math.max(SILENT, at(Float32Array.from(past).sort(), 0.02))
+    return loud <= quiet * (1.3 + 1.2 * (t - from) / (to - from))
+  }
+}
+
 /** 小声的地方放大、响的地方不动：跟着这一秒左右的音量慢慢变，不把停顿时的底噪也放得一样响 */
 export function levelSpeech(pcm: Float32Array): Float32Array {
   const lv = levels(pcm)

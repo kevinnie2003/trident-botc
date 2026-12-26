@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addLine, cleanTranscript, similarity, transcriptChunks, type TranscriptLine } from './transcript'
+import { addLine, applyFixes, cleanTranscript, dropEcho, rawText, similarity, talkContext, transcriptChunks, type TranscriptLine } from './transcript'
 
 const transcriptForAI = (lines?: TranscriptLine[]) => transcriptChunks(lines, Infinity)[0] ?? ''
 
@@ -57,5 +57,48 @@ describe('公聊转写整理', () => {
     expect(lines).toEqual([{ ...b, private: { ...b.private, with: [0, 3] } }])
     expect(transcriptForAI(lines)).toContain('（私聊，6号小红的手机录的，和1号、4号聊）')
     expect(transcriptForAI([{ ...b }])).toContain('（私聊，6号小红的手机录的）')
+  })
+})
+
+describe('转写时带上一段的结尾', () => {
+  const line = (at: number, text: string, seat?: number): TranscriptLine => ({ at, phase: '第1天', text, ...(seat === undefined ? {} : { private: { seat, name: '' } }) })
+  const lines = [line(1000, '我觉得三号'), line(2000, '悄悄话', 4), line(31_000, '昨晚我得到的信息是')]
+
+  it('只接同一个人刚录的上一段，公聊、私聊不混', () => {
+    expect(talkContext('说明', lines, 61_000)).toContain('昨晚我得到的信息是')
+    expect(talkContext('说明', lines, 32_000, 4)).toContain('悄悄话')
+    expect(talkContext('说明', lines, 32_000, -1)).toBe('说明')
+    // 停了很久再录的不算紧接着
+    expect(talkContext('说明', lines, 200_000)).toBe('说明')
+  })
+
+  it('把说明、上一段的结尾抄了一遍的扔掉，真说的留着', () => {
+    const prompt = talkContext('这是桌游的现场录音。只写真的说了的话。', lines, 61_000)
+    expect(dropEcho('这是桌游的现场录音。只写真的说了的话。', prompt)).toBe('')
+    expect(dropEcho('昨晚我得到的信息是，五号是爪牙。', prompt)).toBe('昨晚我得到的信息是，五号是爪牙。')
+    expect(dropEcho('昨晚我得到的信息是。五号是爪牙。', prompt)).toBe('五号是爪牙。')
+    expect(dropEcho('真的。我是厨师。', prompt)).toBe('真的。我是厨师。')
+  })
+})
+
+describe('AI 校对改过的地方', () => {
+  const line: TranscriptLine = { at: 1, phase: '第1天', text: '我是宋藏，他也说宋藏者死了' }
+
+  it('换掉听错的词，原文算得回来；重新校对从原文算起', () => {
+    const a = applyFixes(line, [['宋藏', '送葬'], ['宋藏者', '送葬者']])
+    expect(a.text).toBe('我是送葬，他也说送葬者死了')
+    expect(a.fixes).toEqual([{ i: 2, from: '宋藏', to: '送葬' }, { i: 8, from: '宋藏者', to: '送葬者' }])
+    expect(rawText(a)).toBe(line.text)
+    const b = applyFixes(a, [['死了', '被处决了']])
+    expect(b.text).toBe('我是宋藏，他也说宋藏者被处决了')
+    expect(rawText(b)).toBe(line.text)
+  })
+
+  it('长短不一样的改几处也算得回来；没有要改的记成校对过', () => {
+    const l = { ...line, text: '一袋份子上台主角一袋份子' }
+    const a = applyFixes(l, [['一袋份子', '异端分子'], ['上台主角', '上处决台了']])
+    expect(a.text).toBe('异端分子上处决台了异端分子')
+    expect(rawText(a)).toBe(l.text)
+    expect(applyFixes(line, [])).toEqual({ ...line, fixes: [] })
   })
 })

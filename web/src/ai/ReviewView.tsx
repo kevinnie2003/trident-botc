@@ -14,11 +14,13 @@ import { STChoiceRow, STPageHeader, rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { SFIcon } from '../ui/SFIcon'
 import { CachedImage } from '../ui/CachedImage'
-import { runAIJob, useAIJob } from './jobs'
+import { cancelAIJob, runAIJob, useAIJob, type AIJobIO } from './jobs'
 import { contextFromSave } from './context'
 import { recapSystem, withHouseRules } from './prompts'
 import { recapJSON } from './recapTalk'
-import { AIActions, AIButton, AIErrorText, downloadBlob } from './common'
+import { checkTalk, saveChecked } from './talkFix'
+import { fixCount, unchecked } from '../game/transcript'
+import { AIActions, AIButton, AIErrorText, downloadBlob, useAIReady } from './common'
 import { shareFiles } from '../ui/shareFiles'
 import { AISettingsView } from './AISettingsView'
 import { AISettings } from './providers'
@@ -165,11 +167,29 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [gameID])
 
+  const ready = useAIReady()
+  const talkJob = useAIJob<number>('talkfix', gameID)
+  /** 校对录音里听错的词，存下来 */
+  const fixTalk = async (g: GameSaveData, io: AIJobIO): Promise<GameSaveData> => {
+    const next = { ...g, transcript: await saveChecked(g, await checkTalk(g, seatNames(g) ?? [], io)) }
+    if (alive.current) setGame(next)
+    return next
+  }
+  const checkOnly = () => runAIJob('talkfix', gameID, { title: t('录音校对') }, async (io) => (game ? fixCount((await fixTalk(game, io)).transcript) : 0))
+
   const generate = async (g: GameSaveData | null = game) => {
     if (!g) return
-    const ctx = contextFromSave(g)
+    let save = g
+    let checked = !!source || !unchecked(g.transcript).length
     setSavedMessage('')
     await runAIJob('recap', gameID, { title: t('AI 复盘') }, async (io) => {
+      // 先校对录音，复盘里引用的话、认的角色才准。没校对成照样写复盘
+      if (!checked) {
+        checked = true
+        cancelAIJob('talkfix')
+        try { save = await fixTalk(save, io) } catch (e) { if (io.signal.aborted) throw e }
+      }
+      const ctx = contextFromSave(save)
       const object = await recapJSON(withHouseRules(recapSystem), ctx, io)
       // 生成时说书人关掉了复盘页也照样存下来、发给玩家
       const result = recapFrom(object, ctx.transcript, groupLines(ctx.groupChats ?? [], ctx.logs))
@@ -259,8 +279,16 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
     ...(game?.transcript?.length ? [['talk', game.transcript.some((l) => l.private) ? t('录音') : t('公聊')] as ['talk', string]] : []),
     ...(game?.groupChats?.length ? [['group', t('群聊')] as ['group', string]] : []),
   ]
+  const talkTools = source || !ready || (!talkJob?.busy && !unchecked(game?.transcript).length) ? null : (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <AIErrorText text={talkJob?.error} />
+      <AIActions name="talkfix" job={talkJob}>
+        <AIButton text={t('AI 校对')} disabled={busy} onClick={() => { void checkOnly() }} />
+      </AIActions>
+    </div>
+  )
   const talkView = (which: 'talk' | 'group') => {
-    if (which === 'talk') return game?.transcript?.length ? <TranscriptView lines={game.transcript} /> : null
+    if (which === 'talk') return game?.transcript?.length ? <TranscriptView lines={game.transcript} tools={talkTools} /> : null
     return game?.groupChats?.length ? <GroupChatView groups={game.groupChats} logs={game.allLogs} players={(shown ?? game).playersAssignedCharacters} names={seatNames(game)} /> : null
   }
 

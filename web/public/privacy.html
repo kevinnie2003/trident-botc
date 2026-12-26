@@ -52,9 +52,9 @@
 
   <h2>录音转文字</h2>
   <ul>
-    <li><strong>音频不留存：</strong>说书人录音（公聊，或玩家来找说书人时的私聊）或玩家点“录私聊”后，每 30 秒上传一段音频用于实时转写，转写完成后立即删除，不在本地或服务器留存。暂时无法转写的片段会自动重试，仍未成功的随后删除，最迟在房间删除时清除。</li>
-    <li><strong>转写服务与 Key 说明：</strong>未填写 OpenAI Key 时，由服务器调用 Cloudflare 语音识别转写；填写 OpenAI Key 时由 OpenAI 转写，OpenAI 无法转写的片段改由 Cloudflare 转写。联机房间开启期间，录音经房间中转处理，说书人的 OpenAI Key 会暂存在当前房间（不向任何人展示），房间删除时一并清除。</li>
-    <li><strong>文字可见范围：</strong>转写文字会存入本局存档（私聊若选择了对象，一并记录座位号）。对局中，说书人允许看魔典的旁观者可实时查看，包括玩家录的私聊；对局结束后，房间内所有玩家均可查看，并存入登录玩家的战绩。转写文字也会提供给说书人使用的 AI，用于 AI 复盘与 AI 说书。</li>
+    <li><strong>音频不留存：</strong>说书人录音（公聊，或玩家来找说书人时的私聊）或玩家点“录私聊”后，约每 30 秒上传一段音频用于实时转写，转写完成后立即删除，不在本地或服务器留存。暂时无法转写的片段会自动重试，仍未成功的随后删除，最迟在房间删除时清除。</li>
+    <li><strong>转写服务与 Key 说明：</strong>未填写 OpenAI Key 时，由服务器调用 Cloudflare 语音识别转写；填写 OpenAI Key 时由 OpenAI 转写，OpenAI 无法转写的片段改由 Cloudflare 转写。为提高识别准确度，转写时会附带本局角色名与玩家昵称。联机房间开启期间，录音经房间中转处理，说书人的 OpenAI Key 会暂存在当前房间（不向任何人展示），房间删除时一并清除。</li>
+    <li><strong>文字可见范围：</strong>转写文字会存入本局存档（私聊若选择了对象，一并记录座位号）。对局中，说书人允许看魔典的旁观者可实时查看，包括玩家录的私聊；对局结束后，房间内所有玩家均可查看，并存入登录玩家的战绩。转写文字也会提供给说书人使用的 AI，用于录音校对、AI 复盘与 AI 说书。</li>
     <li><strong>录音告知：</strong>开始录音前系统会弹出提示，请务必提前告知在场所有玩家。</li>
   </ul>
 
@@ -99,9 +99,9 @@
 
     <h2>Recording to text</h2>
     <ul>
-      <li><strong>Audio is not kept.</strong> When the Storyteller records (table talk, or a private chat when a player comes to them) or a player taps "Record private chat", a clip is uploaded every 30 seconds for live transcription and deleted immediately once it has been turned into text. It is not kept on the device or on our server. Clips that can't be transcribed right away are retried, then deleted if they still fail, and at the latest when the room is deleted.</li>
-      <li><strong>Transcription service and keys.</strong> Without an OpenAI key, our server transcribes clips with Cloudflare's speech recognition. With an OpenAI key, OpenAI transcribes them, and clips OpenAI can't handle go to Cloudflare instead. While an online room is open, recordings are processed through the room, so the Storyteller's OpenAI key is held in that room (never shown to anyone) and deleted when the room is deleted.</li>
-      <li><strong>Who can read the text.</strong> The text is kept in that game's save, along with the seat numbers if you choose who a private chat is with. During the game, spectators the Storyteller lets see the Grimoire can read it in real time, including private chats recorded by players. After the game, everyone in the room can read it, and it is saved in the stats of signed-in players. The text is also given to the AI the Storyteller uses, for AI recaps and AI advice.</li>
+      <li><strong>Audio is not kept.</strong> When the Storyteller records (table talk, or a private chat when a player comes to them) or a player taps "Record private chat", a clip is uploaded about every 30 seconds for live transcription and deleted immediately once it has been turned into text. It is not kept on the device or on our server. Clips that can't be transcribed right away are retried, then deleted if they still fail, and at the latest when the room is deleted.</li>
+      <li><strong>Transcription service and keys.</strong> Without an OpenAI key, our server transcribes clips with Cloudflare's speech recognition. With an OpenAI key, OpenAI transcribes them, and clips OpenAI can't handle go to Cloudflare instead. To improve accuracy, the role names and player nicknames in the game are sent along with each clip. While an online room is open, recordings are processed through the room, so the Storyteller's OpenAI key is held in that room (never shown to anyone) and deleted when the room is deleted.</li>
+      <li><strong>Who can read the text.</strong> The text is kept in that game's save, along with the seat numbers if you choose who a private chat is with. During the game, spectators the Storyteller lets see the Grimoire can read it in real time, including private chats recorded by players. After the game, everyone in the room can read it, and it is saved in the stats of signed-in players. The text is also given to the AI the Storyteller uses, for transcript correction, AI recaps, and AI advice.</li>
       <li><strong>Tell everyone first.</strong> The app shows a reminder before recording starts. Please tell all players present in advance.</li>
     </ul>
 

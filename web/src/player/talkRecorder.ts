@@ -58,7 +58,7 @@ export function setTalkWith(seats: number[]) {
 export const talkAllowed = (room: RoomInfo | null | undefined) => !!room?.privateTalk && !room.night && !room.ended && canRecord()
 
 const mic = micChunks<{ phase: string; session: { with: number[] } }>({
-  chunkMs: 30_000, bitrate: 24_000,
+  bitrate: 24_000,
   meta: () => ({ phase: usePlayer.getState().room?.phase ?? '', session }),
   onChunk: (blob, at, seconds, m) => { void send(blob, seconds, m.phase, at, m.session.with) },
   onLost: () => {

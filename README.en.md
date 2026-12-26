@@ -56,7 +56,7 @@ The message list consolidates private threads and group chats per seat, with qui
 
 ### Recording to Text
 
-During the day, enable recording to transcribe table talk every 30 seconds and save it with the game for later review and AI recaps. Audio is never retained on the device; please inform all players present before recording.
+During the day, enable recording to transcribe table talk about every 30 seconds and save it with the game for later review and AI recaps. Audio is never retained on the device; please inform all players present before recording.
 
 ![Recording to text](docs/images/en/record.jpg)
 
@@ -94,7 +94,7 @@ Manage your avatar, stats, friends, and notification preferences under Me. Signe
 
 ### Script Library
 
-Browse over a thousand official, tournament, and community scripts. Search by name, author, or character; filter by tags and character sets; preview all roles, save favorites, share links, and upload your own scripts once signed in. Use "AI pick" when unsure what to play.
+Browse over a thousand official, tournament, and community scripts. Search by name, author, or character; filter by tags and character sets; sort by rating, popularity, or upload date; preview all roles, save favorites, share links, and upload your own scripts once signed in. Use "AI pick" when unsure what to play.
 
 ![Script library](docs/images/en/library.jpg)
 
@@ -134,6 +134,7 @@ AI features use your own API key: select a provider in AI settings and configure
 - **AI advisor**: ask questions at any time mid-game using the current Grimoire, full game log, recording transcripts, and group chats; suggested player messages can be sent with one tap.
 - **Night info**: in active online rooms, drafts each player's nightly message automatically—marking whether it is true or false with reasoning (e.g., "Vortox in play, but the Monk in seat 5 protects them")—for Storyteller review before sending.
 - **AI recap**: generates a shareable recap image highlighting turning points and MVPs for both teams. If the Storyteller has no AI configured, players may generate it using their own key.
+- **Transcript correction**: after the game, fixes misheard character names, player nicknames, and game terms, keeping the original text for comparison.
 - **AI script pick**: describe preferences to receive three recommended scripts from the library with explanations.
 - **Script from image**: extracts characters, abilities, and night order from a script sheet photo.
 - **Script Maker AI**: drafts night reminders and tokens from ability text, and generates icons or logos using an OpenAI key.

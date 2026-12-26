@@ -1,9 +1,9 @@
 // 用麦克风分段录音（说书人录公聊 online/recorder.ts、玩家录私聊 player/talkRecorder.ts 共用）：
-// 每 chunkMs 一段，先开下一段再停这一段，中间不漏。每一段都交出来，不看声音大小（2026-12-23 用户定的：没人说话他不会录；以前离得远的人整段被当成太安静扔掉）。
+// 半分钟左右一段，在说话停顿的地方断开（speech.ts 的 pauseFinder），一句话不切成两半；先开下一段再停这一段，中间不漏。每一段都交出来，不看声音大小（2026-12-23 用户定的：没人说话他不会录；以前离得远的人整段被当成太安静扔掉）。
 // 交出来的一律是 16k WAV（2026-12-22）：浏览器自己录的 webm、mp4 OpenAI 常说文件坏了，一段都转不出来。声音直接从麦克风记一份（tap），
 // 记不全的（锁过屏、系统打断）再从浏览器录的那份解码；都不行才交浏览器录的原样。小声的先放大（speech.ts）。
 // 录着时屏幕常亮；锁屏、切到别的 app 回来，麦克风被系统收回了就重新拿，接着录。
-import { levelSpeech, RATE, wavOf } from './speech'
+import { levelSpeech, pauseFinder, RATE, wavOf } from './speech'
 
 /** 这个浏览器能不能录 */
 export const canRecord = () => typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined'
@@ -18,9 +18,11 @@ function mimeType(): string {
   return ''
 }
 
+/** 一段最短、最长几秒。中转一段最多收 40 秒（relay/src/transcribe.ts 的 MAX_SECONDS） */
+const MIN_S = 24
+const MAX_S = 38
+
 export interface MicChunksOptions<T> {
-  /** 一段多长 */
-  chunkMs: number
   bitrate: number
   /** 一段开始时记下的东西（比如第几天），交出来时带着 */
   meta: () => T
@@ -48,6 +50,8 @@ export function micChunks<T>(o: MicChunksOptions<T>): MicChunks {
   let wake: WakeLockSentinel | null = null
   /** 正在录的这一段，直接从麦克风记下的声音 */
   let heard: Heard = { parts: [], length: 0, rate: 0 }
+  /** 正在录的这一段：到停顿了没有 */
+  let paused = pauseFinder(MIN_S, MAX_S)
   /** 正在等系统给麦克风（弹着权限框）：这时再点一次不再要一个，不然会多开一个关不掉的 */
   let starting: Promise<boolean> | null = null
   let getting = false
@@ -88,6 +92,7 @@ export function micChunks<T>(o: MicChunksOptions<T>): MicChunks {
     const info = { at: Date.now(), meta: o.meta() }
     const mine: Heard = { parts: [], length: 0, rate: 0 }
     heard = mine
+    paused = pauseFinder(MIN_S, MAX_S)
     rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data) }
     rec.onstop = () => {
       // 没人叫它停、自己停了（麦克风断了）：重新拿。在后台时等回到前台再拿
@@ -102,11 +107,9 @@ export function micChunks<T>(o: MicChunksOptions<T>): MicChunks {
     // 麦克风已经断了时这里会出错：重新拿，不然后面一段都不录了、界面还写着正在录
     try { rec.start() } catch { void regain(); return }
     recorder = rec
-    rotateTimer = window.setTimeout(() => {
-      if (!on || recorder !== rec) return
-      startChunk()
-      if (rec.state !== 'inactive') rec.stop()
-    }, o.chunkMs)
+    // 一般在停顿的地方断（startTap），记不到声音时靠它
+    window.clearTimeout(rotateTimer)
+    rotateTimer = window.setTimeout(() => { if (recorder === rec) cut() }, MAX_S * 1000)
   }
 
   /** 直接从麦克风记一份声音，记进正在录的那一段 */
@@ -123,6 +126,7 @@ export function micChunks<T>(o: MicChunksOptions<T>): MicChunks {
         heard.rate = ctx.sampleRate
         heard.parts.push(new Float32Array(x))
         heard.length += x.length
+        if (paused(x, ctx.sampleRate)) cut()
       }
       ctx.createMediaStreamSource(stream).connect(node)
       // 要接到输出才会跑；没有往输出里写东西，不会放出声音
@@ -233,14 +237,17 @@ async function decode(blob: Blob): Promise<Float32Array> {
 /** 一段录音换成放大过的 WAV；声音读不出来就交浏览器录的原样（什么都没录到才是 null） */
 async function readable(heard: Heard, blob: Blob, seconds: number): Promise<Blob | null> {
   let pcm: Float32Array | null = null
-  // 直接记的要够长（锁屏、来电话时会停）、不能全是 0（没叫醒）
-  if (heard.rate && heard.length / heard.rate >= seconds * 0.8) {
+  // 直接记的漏了多少（页面卡住、锁屏、来电话时会漏）：漏得多了改用浏览器录的那份，那份读不出来再用它。不能全是 0（没叫醒）
+  const had = heard.rate ? heard.length / heard.rate : 0
+  const tapped = async () => {
     const all = new Float32Array(heard.length)
     let k = 0
     for (const p of heard.parts) { all.set(p, k); k += p.length }
-    if (all.some((v) => v !== 0)) pcm = await resample(all, heard.rate).catch(() => null)
+    return all.some((v) => v !== 0) ? resample(all, heard.rate).catch(() => null) : null
   }
+  if (had && seconds - had <= Math.max(0.5, seconds * 0.04)) pcm = await tapped()
   if (!pcm && blob.size) pcm = await decode(blob).catch(() => null)
+  if (!pcm && had >= seconds * 0.8) pcm = await tapped()
   if (!pcm) return blob.size ? blob : null
   return wavOf(levelSpeech(pcm))
 }

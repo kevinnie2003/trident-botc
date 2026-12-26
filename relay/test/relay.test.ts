@@ -1511,6 +1511,26 @@ describe('录音统一传到房间转（公聊、私聊）、旁观和结束后�
     expect((await host.waitFor('talkDone')).lines[0].text).toBe('转好了 9 秒')
   })
 
+  it('说书人用 AI 校对过录音：中转自己换字，玩家看到的、存进战绩的都跟着改；玩家发来的不理', async () => {
+    const { code, hostToken, host, players } = await openRoom(2)
+    host.send({ type: 'talkSetup', setup: setup('sk-test-0120-key') })
+    await host.waitFor('room', (m) => !m.room.talkWav)
+    expect((await talk(code, hostToken, 'POST', { audio, seconds: 10 })).status).toBe(200)
+    const { at } = (await host.waitFor('talkDone')).lines[0]
+    await endGame(code, hostToken, 2)
+    await players[0].waitFor('talk', (m) => m.lines.length > 0)
+    const n = players[0].log.length
+    players[1].send({ type: 'talkFix', lines: [{ at, pairs: [['转好', '乱改']] }] })
+    // 别人录的私聊、没有这几个字的、太长的都不换
+    host.send({ type: 'talkFix', lines: [{ at, seat: 1, pairs: [['转好', '乱改']] }, { at: at + 1, pairs: [['转好', '乱改']] }] })
+    host.send({ type: 'talkFix', lines: [{ at, pairs: [['没有', '乱改'], ['10', '字'.repeat(41)], ['转好', '传好']] }] })
+    const got = await players[0].waitFor('talk', (m) => m.lines.length > 0, n)
+    expect(got).toMatchObject({ reset: true, lines: [{ at, text: 'GPT 传好了 10 秒', fixes: [{ i: 4, from: '转好', to: '传好' }] }] })
+    await runInDurableObject(env.ROOM.get(env.ROOM.idFromName(code)), async (_o, state) => {
+      expect(await state.storage.get('talkText')).toMatchObject([{ text: 'GPT 传好了 10 秒' }])
+    })
+  })
+
   it('结束以后才坐下的：也收到录音转的文字', async () => {
     const { code, hostToken, host } = await openRoom(2, 1)
     expect((await talk(code, hostToken, 'POST', { audio, type: 'audio/wav', seconds: 6 })).status).toBe(200)

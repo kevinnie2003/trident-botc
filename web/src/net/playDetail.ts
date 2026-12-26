@@ -48,6 +48,7 @@ function slimTalk(v: unknown): TalkLine[] {
     const p = obj(l.private)
     return [{
       at: l.at, phase: String(l.phase ?? '').slice(0, 20), text: l.text.slice(0, 4000),
+      ...(list(l.fixes).length ? { fixes: list(l.fixes).slice(0, 50).map(obj).filter((f) => typeof f.i === 'number' && typeof f.from === 'string' && typeof f.to === 'string').map((f) => ({ i: f.i as number, from: f.from as string, to: f.to as string })) } : {}),
       ...(typeof p.seat === 'number' ? { private: { seat: p.seat, name: String(p.name ?? '').slice(0, 40), ...(list(p.with).length ? { with: nums(p.with).slice(0, 30) } : {}) } } : {}),
     }]
   })

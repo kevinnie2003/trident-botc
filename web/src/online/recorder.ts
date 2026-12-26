@@ -10,7 +10,7 @@
 import { create } from 'zustand'
 import { game, setGame, useGame } from '../game/store'
 import { phaseLabel } from '../game/phase'
-import { addLine, cleanTranscript } from '../game/transcript'
+import { addLine, cleanTranscript, dropEcho, talkContext } from '../game/transcript'
 import { hostRoomAuth, setRoomRecording, useHost } from '../net/host'
 import { accountToken } from '../net/account'
 import { relayURL } from '../net/relay'
@@ -18,6 +18,7 @@ import { lang, t } from '../i18n'
 import { showAlert } from '../ui/Alert'
 import { toastLost } from './toastLost'
 import { countTalk, gotTalk, newerStat, type TalkCount } from './talkCount'
+import { talkPrompt, talkVocabulary, talkWords } from './talkWords'
 import { uuid } from '../game/uuid'
 import { AISettings, openAIProvider, VoiceSettings } from '../ai/providers'
 import { blobToBase64, canRecord, micChunks, toWav } from './micChunks'
@@ -25,8 +26,6 @@ import { talkRetryLater, type RoomError, type RoomErrorCode, type TalkSetup, typ
 
 export { canRecord }
 
-/** 一段多长 */
-const CHUNK_MS = 30_000
 /** 认不出格式、换成 WAV 以后记着，下次直接用 WAV */
 const WAV_KEY = 'RecorderWav'
 /** OpenAI 的转文字模型 */
@@ -103,7 +102,7 @@ export function setRecordWith(seats: number[]) {
 }
 
 const mic = micChunks<{ phase: string; secret: Secret }>({
-  chunkMs: CHUNK_MS, bitrate: 32_000,
+  bitrate: 32_000,
   meta: () => ({ phase: phaseLabel(game().gameState, game().allLogs), secret: session }),
   onChunk: (blob, at, seconds, m) => { void upload(blob, at, m.phase, seconds, m.secret?.with ?? null) },
   onLost: () => {
@@ -158,28 +157,23 @@ export function stopRecording() {
 
 const wavOnly = () => { try { return localStorage.getItem(WAV_KEY) === '1' } catch { return false } }
 
-/** 桌上常说的词，不给的话会听成同音字（“提名”听成“弃名”、“跳身份”听成“想过身份”） */
-const TERMS = ['提名', '处决', '投票', '弃票', '死人票', '过半', '平票', '上处决台', '跳身份', '对跳', '镇民', '外来者', '爪牙', '恶魔', '旅行者', '中毒', '醉酒', '首夜', '刀口', '平安夜', '好人', '邪恶', '说书人', '信息', '私聊'] // i18n-ignore 给转文字的提示，要和录音同一种语言
-/** 给转文字的提示词：常说的词、这局的角色名，最多 100 个 */
-const words = () => [...new Set([...(lang === 'en' ? [] : TERMS), ...roleNames()])].slice(0, 100)
+/** 给转文字的提示词（talkWords.ts）：旅行者要有人拿着才算，不然十几个没来的名字占着名额，还会把别的话听成它们 */
+function words(): string[] {
+  const s = game(), seated = new Set(s.playersAssignedCharacters.map((c) => c.name))
+  const roles = [...s.playableCharacters, ...s.travelers].filter((c) => c.team !== 'traveler' || seated.has(c.name))
+  const names = hostRoomAuth() ? (useHost.getState().room?.seats ?? []).flatMap((x) => x.names ?? [x.name]) : []
+  return talkWords(talkVocabulary({ roles: [...s.selectedFabledCharacters, ...roles].map((c) => c.name), names, en: lang === 'en' }))
+}
 
 /** 给 Whisper 的提示：角色名和常说的词，认得准一些 */
-function promptWords(): string {
-  return words().join('、').slice(0, 400)
-}
-
-/** 这局的角色名，去掉 GPT 不收的字符 */
-function roleNames(): string[] {
-  const s = game()
-  return [...new Set([...s.playableCharacters, ...s.travelers].map((c) => c.name.replace(/[<>\r\n]/g, ' ').trim()).filter(Boolean))]
-}
+const promptWords = () => words().join('、').slice(-400)
 
 /** 交给中转的转文字设置（online/talkSync.ts）：选了 GPT 才带 Key；语言、角色名、提示 */
 export function talkSetup(): TalkSetup {
   const key = VoiceSettings.usesGPT ? AISettings.apiKey(openAI()).trim() : ''
   return {
     ...(key ? { key } : {}), languages: [lang === 'en' ? 'en' : 'zh'], keywords: words(),
-    prompt: lang === 'en' ? '' : '这是一局《血染钟楼》桌游的发言，玩家在讨论身份、交换信息、商量提名和投票。', // i18n-ignore 给 GPT 的提示，要和录音同一种语言
+    prompt: talkPrompt(lang === 'en'),
   }
 }
 
@@ -188,7 +182,7 @@ export type Sent = { text: string; left?: number } | { error: string; code?: str
 const extOf = (type: string) => type.includes('wav') ? 'wav' : type.includes('mp4') ? 'mp4' : type.includes('ogg') ? 'ogg' : 'webm'
 
 /** 用说书人自己的 OpenAI Key 转（不经过中转）。code 'format' 是认不出格式，'key' 是 Key 不对 */
-async function sendGPT(blob: Blob): Promise<Sent> {
+async function sendGPT(blob: Blob, prompt: string): Promise<Sent> {
   const p = openAI()
   const form = new FormData()
   form.append('file', blob, `talk.${extOf(blob.type)}`)
@@ -197,13 +191,13 @@ async function sendGPT(blob: Blob): Promise<Sent> {
   form.append('languages[]', lang === 'en' ? 'en' : 'zh')
   // 这局的角色名当关键词，认得准一些（不能带尖括号、换行，不然整个请求被拒）
   for (const w of words()) form.append('keywords[]', w)
-  if (lang !== 'en') form.append('prompt', '这是一局《血染钟楼》桌游白天的发言，玩家在讨论身份、提名和投票。') // i18n-ignore 给 GPT 的提示，要和录音同一种语言
+  if (prompt) form.append('prompt', prompt)
   try {
     const res = await fetch(`${AISettings.baseURL(p).replace(/\/+$/, '')}/audio/transcriptions`, {
       method: 'POST', headers: { Authorization: `Bearer ${AISettings.apiKey(p)}` }, body: form, signal: AbortSignal.timeout(90_000),
     })
     const b = await res.json().catch(() => ({})) as { text?: string; error?: { message?: string; code?: string } }
-    if (res.ok) return { text: b.text ?? '' }
+    if (res.ok) return { text: dropEcho(b.text ?? '', prompt) }
     const message = b.error?.message ?? ''
     const code = res.status === 401 ? 'key' : res.status === 400 && /format|decode|corrupt|invalid file/i.test(message) ? 'format' : undefined
     return { error: message, code, status: res.status }
@@ -213,16 +207,16 @@ async function sendGPT(blob: Blob): Promise<Sent> {
 }
 
 /** 用 GPT 转一段；认不出格式换成 WAV 再来一次 */
-async function gptTranscribe(blob: Blob): Promise<Sent> {
-  const r = await sendGPT(blob)
+async function gptTranscribe(blob: Blob, prompt: string): Promise<Sent> {
+  const r = await sendGPT(blob, prompt)
   if (!('error' in r) || r.code !== 'format' || blob.type === 'audio/wav') return r
   const wav = await toWav(blob).catch(() => null)
-  return wav ? sendGPT(wav) : r
+  return wav ? sendGPT(wav, prompt) : r
 }
 
 /** 先用 GPT 转；Key 不对原样返回（停下来）；别的转不了的退回中转 */
-async function viaGPT(blob: Blob, seconds: number): Promise<Sent> {
-  const r = await gptTranscribe(blob)
+async function viaGPT(blob: Blob, seconds: number, prompt: string): Promise<Sent> {
+  const r = await gptTranscribe(blob, prompt)
   if (!('error' in r)) setRec({ fellBack: false })
   if (!('error' in r) || r.code === 'key' || !auth() || !relayURL()) return r
   const free = await viaRelay(blob, seconds)
@@ -313,7 +307,7 @@ async function upload(blob: Blob, at: number, phase: string, seconds: number, se
       try { await toRoom(chunk, id, room.room, room.token, blob, seconds, phase, at, secret) } finally { setRec((s) => ({ ids: s.ids.filter((x) => x !== chunk) })) }
       return
     }
-    const r = usesGPT() ? await viaGPT(blob, seconds) : await viaRelay(blob, seconds)
+    const r = usesGPT() ? await viaGPT(blob, seconds, talkContext(talkPrompt(lang === 'en'), game().transcript, at, secret ? -1 : undefined)) : await viaRelay(blob, seconds)
     if ('error' in r) {
       if (r.code === 'key') {
         add('failed', id)

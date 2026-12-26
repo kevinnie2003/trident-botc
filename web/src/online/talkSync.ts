@@ -1,11 +1,11 @@
 // 说书人这台和房间里的录音转文字（2026-12-21 统一的）：说书人录的公聊、私聊（recorder.ts）和玩家录的私聊（player/talkRecorder.ts）都传到房间，
 // 由中转统一转（说书人关了网页也照样转）：有说书人的 GPT Key 用 GPT，没有用免费额度。这里做三件事：
-// 1. 把转文字设置交给中转（连上房间、改了 AI 设置时；recorder.ts 的 talkSetup：选了 GPT 才带 Key，还有语言、这局的角色名）。
+// 1. 把转文字设置交给中转（连上房间、改了 AI 设置、换了剧本、来了旅行者、有人入座时；recorder.ts 的 talkSetup：选了 GPT 才带 Key，还有语言、这局的角色名和昵称）。
 // 2. 中转转好的发回来（talkDone）就记进这一局的 transcript（私聊的标着是几号的手机录的），再告诉中转收下了（ackTalk）。
 // 3. 私聊录音默认允许（2026-12-21 用户定的）：连上房间就打开，说书人在这个房间点过“不允许”的不再自动开（localStorage 的 PrivateTalkOff 记房间号）。
 // 旁观的人、结束后的玩家看到的文字由中转直接发，不经过这里。
-import { setGame } from '../game/store'
-import { addLine, cleanTranscript } from '../game/transcript'
+import { setGame, useGame } from '../game/store'
+import { addLine, cleanTranscript, rawText } from '../game/transcript'
 import { ackTalk, hostRoomAuth, sendTalkSetup, setPrivateTalk, useHost } from '../net/host'
 import { useAISettings } from '../ai/providers'
 import { talkSetup, useRecorder, stopRecording } from './recorder'
@@ -31,14 +31,26 @@ export function allowPrivateTalk(on: boolean): boolean {
 /** 上一次交给中转的设置（变了才再交） */
 let gave = ''
 
+/** 交转文字设置，没变过就不交 */
+function giveSetup(force = false) {
+  if (useHost.getState().status !== 'online' || !useHost.getState().room || !hostRoomAuth()) return
+  const setup = talkSetup()
+  const sig = JSON.stringify(setup)
+  if ((force || sig !== gave) && sendTalkSetup(setup)) gave = sig
+}
+
+/** 角色、昵称变了：重新交词表。Key 不对、没余额停着的时候不交，不然中转拿原来的 Key 又试一次，又弹一次框 */
+function wordsChanged() {
+  const { talkError } = useHost.getState()
+  if (talkError !== 'badKey' && talkError !== 'noMoney') giveSetup()
+}
+
 /** 连上房间、改了 AI 设置：交转文字设置；私聊录音默认打开 */
 function refresh(force: boolean) {
   const auth = hostRoomAuth()
   const room = useHost.getState().room
   if (!room || !auth || useHost.getState().status !== 'online') return
-  const setup = talkSetup()
-  const sig = JSON.stringify(setup)
-  if ((force || sig !== gave) && sendTalkSetup(setup)) gave = sig
+  giveSetup(force)
   if (!room.privateTalk && !room.ended && !turnedOff(auth.room)) setPrivateTalk(true)
 }
 
@@ -51,7 +63,7 @@ function takeInbox() {
     for (const l of lines) {
       const text = cleanTranscript(l.text)
       // 中转重发的（上次收下没送到）不重复记
-      if (!text || tr.some((x) => x.at === l.at && x.text === text && x.private?.seat === l.private?.seat)) continue
+      if (!text || tr.some((x) => x.at === l.at && rawText(x) === text && x.private?.seat === l.private?.seat)) continue
       tr = addLine(tr, { at: l.at, phase: l.phase, text, ...(l.private ? { private: l.private } : {}) })
     }
     return { transcript: tr }
@@ -69,6 +81,7 @@ useHost.subscribe((s, prev) => {
   }
   // 房间信息刚到（连上、换了房间）
   if (s.room && s.room.code !== prev.room?.code) refresh(true)
+  else if (s.room?.seats !== prev.room?.seats) wordsChanged()
   if (s.talkInbox !== prev.talkInbox) takeInbox()
   // 又丢了一段、又转不了：同一种也要再说（Key 不对、没余额的每次连上都会发来，只说一次）
   const again = s.talkErrors !== prev.talkErrors && s.talkError !== 'badKey' && s.talkError !== 'noMoney'
@@ -84,3 +97,7 @@ useHost.subscribe((s, prev) => {
   }
 })
 useAISettings.subscribe(() => refresh(false))
+// 先开房间后选剧本的、中途来了旅行者的：不重新交，中转手里一直是旧的角色名
+useGame.subscribe((s, prev) => {
+  if (s.playableCharacters !== prev.playableCharacters || s.travelers !== prev.travelers || s.playersAssignedCharacters !== prev.playersAssignedCharacters || s.selectedFabledCharacters !== prev.selectedFabledCharacters) wordsChanged()
+})

@@ -197,8 +197,9 @@ await pA.waitForTimeout(3000)
 for (const p of [pA, pB]) await p.getByText(T('记住了')).click().catch(() => {})
 // ——— 夜里 ———
 await step('night role', async () => {
-  // 开始游戏后身份自动锁住，先点锁解开
+  // 开始游戏后身份自动锁住（可能晚一两秒才锁），等锁上了再点锁解开
   const unlock = pA.locator(`[aria-label="${T('解锁身份')}"]`)
+  await unlock.waitFor({ timeout: 8000 }).catch(() => {})
   if (await unlock.count()) { await unlock.click(); await pA.waitForTimeout(400) }
   const btn = pA.getByText(T('长按查看我的角色')).first(); await btn.waitFor({ state: 'visible' }); const box = await btn.boundingBox()
   await pA.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await pA.mouse.down(); await pA.waitForTimeout(2500)
@@ -409,7 +410,7 @@ await step('play out the game', async () => {
   }, [L.says, L.talk])
   await st.waitForTimeout(800)
   // 放过标记的人死亡时，网站会问他留下的标记要不要移除，每死一个问一次，全部关掉
-  const leave = st.locator('button', { hasText: new RegExp(`^${T('都不动')}$`) }).last()
+  const leave = st.locator('button', { hasText: new RegExp(`^${T('保持不变')}$`) }).last()
   for (let i = 0; i < 8 && await leave.isVisible(); i++) { await leave.click(); await st.waitForTimeout(400) }
 })
 await step('end game', async () => {

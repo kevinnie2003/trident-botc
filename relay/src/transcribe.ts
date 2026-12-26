@@ -139,7 +139,7 @@ export async function whisperTranscribe(env: Env, key: string, setup: { language
     if (env.ASR_FAKE) return { text: `转好了 ${sec} 秒` }
     if (!env.AI) throw new Error('没有 AI 绑定')
     const out = await env.AI.run(ASR_MODEL, {
-      audio, language: lang, initial_prompt: promptOf(lang, setup.keywords.join('、').slice(0, 400)),
+      audio, language: lang, initial_prompt: promptOf(lang, setup.keywords.join('、').slice(-400)),
       // 同上，不过人声检测
       vad_filter: false, condition_on_previous_text: false,
     }) as { text?: string }

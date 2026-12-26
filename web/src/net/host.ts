@@ -16,6 +16,7 @@ import { awakeSeat, nightOrder, tonight } from '../game/nightOrder'
 import { team2Int } from '../game/loadScript'
 import { withoutGroups } from '../game/groupChat'
 import type { Character, EndSummary, GameLogEntry, OrderInfo, SentKind } from '../game/types'
+import type { TranscriptLine } from '../game/transcript'
 import { uuid } from '../game/uuid'
 import { embeddedIcons, iconsKey, type IconMap } from './icons'
 import { announceNextRoom, createRoom, encodeForRelay, fitsRelay, relayURL, RoomSocket, type SocketStatus } from './relay'
@@ -905,6 +906,13 @@ export function sendTalkSetup(setup: TalkSetup): boolean {
 /** 转好的记进这一局了，中转可以删了 */
 export function ackTalk(ids: string[]): boolean {
   return !!socket?.send({ type: 'talkAck', ids })
+}
+
+/** AI 校对过的录音：房间里存的一起改，玩家结束后看的、存进战绩的也是校对过的 */
+export function sendTalkFix(lines: readonly TranscriptLine[]) {
+  if (!hostRoomAuth()) return
+  const all = lines.filter((l) => l.fixes?.length).map((l) => ({ at: l.at, ...(l.private ? { seat: l.private.seat } : {}), pairs: l.fixes!.map((f): [string, string] => [f.from, f.to]) }))
+  for (let i = 0; i < all.length; i += 100) socket?.send({ type: 'talkFix', lines: all.slice(i, i + 100) })
 }
 
 /** 录音转文字认人用：开着这一局的房间就是房间号和说书人口令 */

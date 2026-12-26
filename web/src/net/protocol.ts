@@ -1,4 +1,5 @@
 // 联机系统的消息格式：网页（说书人、玩家）和中转服务（relay/）共用这一份
+import type { TalkEdit } from '../game/transcript'
 
 /** 发给玩家的一条东西 */
 export type MessageKind =
@@ -862,6 +863,8 @@ export interface TalkLine {
   text: string
   /** with：录的人自己选的和谁私聊（从 0 开始，-1 是说书人），没选就没有 */
   private?: { seat: number; name: string; with?: number[] }
+  /** AI 校对改过的地方（game/transcript.ts），没校对过的没有 */
+  fixes?: TalkEdit[]
 }
 
 /**
@@ -1001,6 +1004,8 @@ export type ClientMessage =
   | { type: 'privateTalk'; on: boolean; gpt?: TalkSetup }
   | { type: 'talkSetup'; setup: TalkSetup }
   | { type: 'talkAck'; ids: string[] }
+  /** 说书人用 AI 校对过录音：哪一段（开始的时刻、谁录的私聊）的哪几个字换成什么。中转自己换，不收整段文字 */
+  | { type: 'talkFix'; lines: { at: number; seat?: number; pairs: [from: string, to: string][] }[] }
   /** 转好的公聊文字发给旁观的人：reset 是整份重来（连上房间时），不然接在后面 */
   /**
    * logsFrom：story.logs 从第几条开始，前面的用中转已经有的（不写就是整份，以前的网页）；more：后面还有，收齐了再给旁观的人看。

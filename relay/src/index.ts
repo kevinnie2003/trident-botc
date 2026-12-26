@@ -17,7 +17,7 @@ import { Community } from './community'
 import { handleLibrary, Library, noteScriptPlayed } from './library'
 import { handleErrors } from './errors'
 import { handleTranscribe, gptTranscribe, whisperTranscribe } from './transcribe'
-import { cleanTranscript } from '../../web/src/game/transcript'
+import { applyFixes, cleanTranscript, dropEcho, talkContext } from '../../web/src/game/transcript'
 import { withoutGroups } from '../../web/src/game/groupChat'
 import { MAX_ICONS, MAX_ICONS_TEXT, type IconMap } from '../../web/src/net/icons'
 import { playIcon, slimFinal } from '../../web/src/net/playDetail'
@@ -1378,8 +1378,10 @@ export class Room extends DurableObject<Env> {
       if (setup.key && await this.ctx.storage.get('talkBadKey')) return
       const chunk = await this.ctx.storage.get<StoredChunk>(`talk:${id}`)
       if (!chunk) { await this.dropChunk(id); continue }
+      // 只给 GPT：Whisper 拿到上一段会把里面的话一直重复下去
+      const prompt = setup.key ? talkContext(setup.prompt, (await this.ctx.storage.get<TalkLine[]>('talkText')) ?? [], chunk.at, chunk.private || chunk.seat >= 0 ? chunk.seat : undefined) : ''
       const free = async () => whisperTranscribe(this.env, `r:${(await this.load())?.code ?? ''}`, setup, chunk.audio, chunk.type, chunk.seconds)
-      let out = setup.key ? await gptTranscribe(this.env, { ...setup, key: setup.key }, chunk.audio, chunk.type, chunk.seconds) : await free()
+      let out = setup.key ? await gptTranscribe(this.env, { ...setup, key: setup.key, prompt }, chunk.audio, chunk.type, chunk.seconds) : await free()
       let by: 'free' | undefined
       if (setup.key && 'error' in out && (out.error === 'format' || out.error === 'other')) {
         await this.noteTalkFail(chunk.type, out.why ?? out.error)
@@ -1392,7 +1394,7 @@ export class Room extends DurableObject<Env> {
       // 转的时候新的一局了（录音被清掉了），结果不要
       if (!(await this.talkIndex()).includes(id)) continue
       if ('text' in out) {
-        const text = cleanTranscript(out.text).slice(0, 4000)
+        const text = cleanTranscript(setup.key && !by ? dropEcho(out.text, prompt) : out.text).slice(0, 4000)
         if (text) added = true
         if (text) await this.addTalk({ id, at: chunk.at, phase: chunk.phase, text, ...(by ? { by } : {}), ...(chunk.private || chunk.seat >= 0 ? { private: { seat: chunk.seat, name: chunk.name, ...(chunk.with ? { with: chunk.with } : {}) } } : {}) })
         await this.endChunk(id, chunk, text ? 'done' : 'empty')
@@ -1445,6 +1447,31 @@ export class Room extends DurableObject<Env> {
       if (this.who(ws).role === 'host') this.send(ws, { type: 'talkDone', lines: [line] })
       else if (data && this.hearsTalk(ws, data)) this.send(ws, { type: 'talk', lines: [pub] })
     }
+  }
+
+  /** 说书人用 AI 校对过：把存着的文字换掉（原来的字留在 fixes 里），看得到的人重发一份，结束了的战绩也跟着改 */
+  private async fixTalk(data: RoomData, raw: unknown[]) {
+    const str = (x: unknown): x is string => typeof x === 'string' && x.length > 0 && x.length <= 40
+    const edits = new Map<string, [string, string][]>()
+    for (const x of raw.slice(0, MAX_TALK_LINES)) {
+      const l = x as { at?: unknown; seat?: unknown; pairs?: unknown }
+      if (!l || typeof l !== 'object' || !Array.isArray(l.pairs)) continue
+      const pairs = l.pairs.filter((p): p is [string, string] => Array.isArray(p) && str(p[0]) && str(p[1])).slice(0, 50)
+      if (pairs.length) edits.set(`${String(l.at)}/${String(l.seat ?? '')}`, pairs)
+    }
+    const had = (await this.ctx.storage.get<TalkLine[]>('talkText')) ?? []
+    let changed = false
+    const text = had.map((l) => {
+      const pairs = edits.get(`${l.at}/${l.private?.seat ?? ''}`)
+      const next = pairs && applyFixes(l, pairs)
+      if (!next?.fixes?.length || next.text.length > 4000) return l
+      changed = true
+      return next
+    })
+    if (!changed) return
+    await this.ctx.storage.put('talkText', text)
+    for (const ws of this.sockets()) if (this.hearsTalk(ws, data)) await this.sendAllTalk(ws)
+    if (data.ended) await this.recordAgain(data)
   }
 
   /** 存下说书人的转文字设置；换了 Key 的清掉“Key 不对”，接着转 */
@@ -2277,6 +2304,13 @@ export class Room extends DurableObject<Env> {
       case 'talkSetup': {
         if (who.role !== 'host') return
         await this.setTalk(data, msg.setup)
+        return
+      }
+
+      // 说书人用 AI 校对过录音
+      case 'talkFix': {
+        if (who.role !== 'host' || !Array.isArray(msg.lines)) return
+        await this.fixTalk(data, msg.lines)
         return
       }
 

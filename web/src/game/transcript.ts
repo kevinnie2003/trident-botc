@@ -9,6 +9,30 @@ export interface TranscriptLine {
   text: string
   /** 私聊：哪个座位（从 0 开始，-1 是说书人）的手机录的、他的昵称、他选的和谁聊（也是 -1 是说书人；没选就没有）。没有 private 就是说书人录的公聊 */
   private?: { seat: number; name: string; with?: number[] }
+  /** AI 校对改过的地方（ai/talkFix.ts）：在 text 的第几个字、原来是什么、改成了什么。校对过、没有要改的是空的，没校对过的没有 */
+  fixes?: TalkEdit[]
+}
+
+export interface TalkEdit { i: number; from: string; to: string }
+
+/** 校对以前的文字 */
+export function rawText(l: Pick<TranscriptLine, 'text' | 'fixes'>): string {
+  let out = l.text
+  for (const f of [...(l.fixes ?? [])].sort((a, b) => b.i - a.i)) out = out.slice(0, f.i) + f.from + out.slice(f.i + f.to.length)
+  return out
+}
+
+/** 把听错的词换掉，记下改了哪里：从校对以前的文字算起，重新校对不会一层一层改上去。同一处两个词都对得上时换长的 */
+export function applyFixes<T extends Pick<TranscriptLine, 'text' | 'fixes'>>(line: T, pairs: readonly (readonly [from: string, to: string])[]): T {
+  const raw = rawText(line), fixes: TalkEdit[] = []
+  const list = pairs.filter(([from, to]) => from && from !== to).sort((a, b) => b[0].length - a[0].length)
+  let text = ''
+  for (let k = 0; k < raw.length;) {
+    const hit = list.find(([from]) => raw.startsWith(from, k))
+    if (hit) { fixes.push({ i: text.length, from: hit[0], to: hit[1] }); text += hit[1]; k += hit[0].length }
+    else text += raw[k++]
+  }
+  return { ...line, text, fixes }
 }
 
 /**
@@ -34,6 +58,34 @@ export function cleanTranscript(raw: string): string {
   }
   // 一句话里同一个短语原样重复好几遍（“我是好人我是好人我是好人……”）：压成一遍
   return kept.join(' ').replace(/(.{2,12}?)\1{3,}/g, '$1').trim()
+}
+
+/** 还没校对过的 */
+export const unchecked = (lines: readonly TranscriptLine[] | undefined) => (lines ?? []).filter((l) => !l.fixes)
+/** 校对改了几处 */
+export const fixCount = (lines: readonly TranscriptLine[] | undefined) => (lines ?? []).reduce((n, l) => n + (l.fixes?.length ?? 0), 0)
+
+/** 只比字，不管标点、空格、大小写 */
+const bare = (x: string) => x.replace(/[\s\p{P}\p{S}]+/gu, '').toLowerCase()
+
+/** 隔得比这还久就不算紧接着的一段（一段最长 38 秒，online/micChunks.ts） */
+const NEXT_MS = 50_000
+
+/**
+ * 转这一段时交给 GPT 的说明：设好的那句，加上同一个人刚录的上一段的结尾，接着上半句话听得准一些。
+ * private 是谁录的私聊（公聊没有）：公聊、私聊、不同人录的不混在一起
+ */
+export function talkContext(prompt: string, lines: readonly TranscriptLine[], at: number, seat?: number): string {
+  const last = lines.filter((l) => l.private?.seat === seat && l.at < at && at - l.at < NEXT_MS).at(-1)
+  return last ? `${prompt}\n上一段的结尾（只供参考，不要写出来）：${rawText(last).slice(-60)}`.trim() : prompt // i18n-ignore 给 GPT 的提示
+}
+
+/** 没听清时 GPT 会把说明、上一段的结尾抄一遍当成录音里说的：开头照抄的句子扔掉 */
+export function dropEcho(text: string, prompt: string): string {
+  const said = bare(prompt)
+  const parts = text.split(/(?<=[。！？!?；;\n])/)
+  while (parts.length && (bare(parts[0]) === '' || (bare(parts[0]).length >= 6 && said.includes(bare(parts[0]))))) parts.shift()
+  return parts.join('').trim()
 }
 
 /** 两段文字有多像（0 到 1）：按相邻两个字算，标点和空格不算 */

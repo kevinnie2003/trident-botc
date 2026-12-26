@@ -505,6 +505,35 @@ export function talkSummaryUser(chunk: string, n: number, total: number): string
   return `${total > 1 ? `这是第 ${n} 段，一共 ${total} 段。\n\n` : ''}${chunk}`
 }
 
+/** 校对录音转写里听错的词（ai/talkFix.ts） */
+export const talkFixSystem = `你在校对一局血染钟楼（Blood on the Clocktower）线下对局的录音转写。转写是机器做的，常把角色名、玩家昵称、桌上常说的词听成同音、音近的别的字，例如“送葬”写成“宋藏”，“上处决台”写成“上台主角”，“异端分子”写成“一袋份子”。
+你会收到这个剧本的角色名、玩家昵称、桌上常说的词、这几天的提名记录，和编了号的一段一段转写。找出听错的词，写出原来的字和应该是什么。
+
+- 只改听错的词，换成角色名（或者它的简称）、昵称、桌上常说的词。读音要接近，放回整句里要说得通。
+- 拿不准的不改。口头语、语病、重复、标点、说话的人自己说错的都不改。
+- 不改数字。座位号、票数和提名记录对不上也照原样。
+- 原来写的就是一个角色名、昵称的，不要换成另一个。
+- from 从那一段里原样抄，只抄听错的那几个字，不带前后没错的字。同一段里出现好几次的写一次就行，会一起换掉。
+
+只输出 JSON，不要说明文字：{"fixes":[{"n":段的编号,"from":"原来的字","to":"应该是"}]}。没有要改的输出 {"fixes":[]}。`
+
+export function talkFixUser(o: { words: { terms: string[]; names: string[]; roles: string[] }; seats: string[]; votes: string; lines: string[] }): string {
+  return `【角色名】
+${o.words.roles.join('、')}${o.seats.length ? `
+
+【玩家昵称】
+${o.seats.join('、')}` : ''}${o.words.terms.length ? `
+
+【桌上常说的词】
+${o.words.terms.join('、')}` : ''}${o.votes ? `
+
+【提名记录】
+${o.votes}` : ''}
+
+【转写】
+${o.lines.join('\n')}`
+}
+
 // MARK: AI 配版
 
 /** 配版的规则，配版和点评共用 */
