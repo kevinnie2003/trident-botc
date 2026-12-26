@@ -14,162 +14,163 @@
 
 ![Trident](docs/images/en/home.jpg)
 
-It runs in any browser on a phone, tablet or computer, nothing to install. The home page has two cards: players type the room code, Storytellers tap Start a game and pick a script.
+No installation required—open the site in any browser on a phone, tablet, or desktop. The home page provides two primary actions: players enter a room code to join, and Storytellers select "Start a game" to choose a script and begin.
 
 ## Storytellers
 
-### Your phone is the Grimoire
+### Mobile Grimoire
 
-Run a whole game one-handed: seats on top, the night order or voting below. Lay out seats as cards, a round table or a list, tap a character to read its ability, and undo almost anything.
+Manage an entire game one-handed: seats appear above, with the night order and nominations below. Switch between card, circle, and list layouts; tap any character name to view its ability. Most actions support undo.
 
-![Grimoire on your phone](docs/images/en/grimoire.jpg)
+![Mobile Grimoire](docs/images/en/grimoire.jpg)
 
-### Start a game
+### Setup and Drawing
 
-Pick a script from the library, import a script JSON, or photograph a script sheet and let AI read it. Build the setup yourself or with AI, then pass the phone around to draw, or deal everyone at random in one tap.
+Select a script from the library, import a script JSON, or upload a script image for AI extraction. Configure the setup manually or with AI, then pass the device for players to draw or deal remaining seats randomly in one tap.
 
-![Start a game](docs/images/en/start.jpg)
+![Setup and drawing](docs/images/en/start.jpg)
 
-### Night
+### Night Phase
 
-The night order lists only characters in play; tap a row to wake them, with reminders, poison and drunkenness in view. First-night Minion and Demon info is written for you, taking the Poppy Grower, Lunatic, Magician and friends into account.
+The night order displays only in-play characters; tap any row to wake them, with reminders, poisoning, and drunkenness clearly visible. First-night Minion and Demon information is generated automatically from the Grimoire, accounting for special roles such as the Poppy Grower, Lunatic, and Magician.
 
 ![Night order](docs/images/en/night.jpg)
 
-On a tablet or computer the seats, night order and voting share one screen.
+On tablets and desktops, seats, night order, and nominations appear side by side on a single screen.
 
-![Tablet and computer](docs/images/en/tablet.jpg)
+![Tablet and desktop view](docs/images/en/tablet.jpg)
 
 ### Trident Online
 
-Open a room and players join on their phones with the room code. Night info and choices go straight to their phones, so no one has to close their eyes and nothing leaks across the table. Nominations and votes still happen out loud.
+Open an online room and players join on their phones using the room code. Night information and choice requests are delivered directly to player devices—no need to close eyes, reducing outside-information risk. Day discussions, nominations, and votes continue in person.
 
 ![Trident Online](docs/images/en/online.jpg)
 
-"Let them choose" lets you set how many players and characters they pick, whether they can pick themselves or the dead, with defaults guessed from the ability. Once they pick, one tap puts the right reminder on the Grimoire.
+"Let them choose" configures target counts, character filters, and constraints (such as self-selection or dead players), with defaults inferred from each ability. Once players submit, a single tap applies the corresponding reminder token to the Grimoire.
 
 ![Night choices](docs/images/en/choose.jpg)
 
-The message list holds every seat's conversation and group chats; tap word blocks to build a line.
+The message list consolidates private threads and group chats per seat, with quick word tiles for rapid replies.
 
-![Messages](docs/images/en/whisper.jpg)
+![Messages and group chats](docs/images/en/whisper.jpg)
 
-### Record the day
+### Recording to Text
 
-Tap the mic during the day and public talk is turned into text every 30 seconds and saved with the game, for you to read back and for the AI recap. No audio stays on the phone. Tell the table before you record.
+During the day, enable recording to transcribe table talk every 30 seconds and save it with the game for later review and AI recaps. Audio is never retained on the device; please inform all players present before recording.
 
-![Record the day](docs/images/en/record.jpg)
+![Recording to text](docs/images/en/record.jpg)
 
-### End and recap
+### Results and Recaps
 
-End the game and pick the winner: every phone shows win or loss and the recap timeline, players vote for an MVP and rate the Storyteller. Games save automatically and sync to the cloud when you sign in, so you can pick up on another device.
+After ending a game and choosing the winner, every player's phone displays the result and timeline, supports MVP voting, and allows anonymous Storyteller ratings. Games auto-save locally and sync across devices when signed in.
 
-![End and recap](docs/images/en/ending.jpg)
+![Results and recaps](docs/images/en/ending.jpg)
 
 ## Players
 
-### Info and notes
+### Information and Notes
 
-After taking a seat, choose players and read info on your phone at night; hold to see your character. Notes stay on your phone: type them, or mark the seat circle with who looks good and who claimed what.
+Once seated, submit night choices and receive information on your phone; press and hold to reveal your character. Notes stay strictly local, supporting both free-form text and circle markers for alignment leans and claims.
 
-![Receiving info](docs/images/en/player-night.jpg)
+![Receiving night info](docs/images/en/player-night.jpg)
 
-![Notes](docs/images/en/player-day.jpg)
+![Player notes](docs/images/en/player-day.jpg)
 
-### Performance and stats
+### Performance and Stats
 
-The end screen lists what you did each night and day, with the whole table on one chart. Sign in and every game is recorded: win rate, MVPs and over two hundred achievements.
+The summary view reviews your nightly and daily actions alongside the full table. Sign in to record game history, win rate, MVP counts, and over two hundred achievements.
 
-![Who did what](docs/images/en/perf.jpg)
+![Performance summary](docs/images/en/perf.jpg)
 
-![My stats](docs/images/en/stats.jpg)
+![Player stats](docs/images/en/stats.jpg)
 
-### Me
+### Profile
 
-Avatar, stats, friends and notifications live under Me. People you play with become friends automatically, and you can jump into a friend's room with one tap.
+Manage your avatar, stats, friends, and notification preferences under Me. Signed-in players who finish a game together become friends automatically, with one-tap room joining.
 
-![Me](docs/images/en/me.jpg)
+![Profile](docs/images/en/me.jpg)
 
-## Script makers
+## Script and Role Tools
 
-### Script library
+### Script Library
 
-Over a thousand scripts: official, tournament and community uploads. Search by name, author or character, filter by kind and character set, see every character before you start, favourite and share links, and upload your own once signed in. Not sure what to play? Tap AI pick.
+Browse over a thousand official, tournament, and community scripts. Search by name, author, or character; filter by tags and character sets; preview all roles, save favorites, share links, and upload your own scripts once signed in. Use "AI pick" when unsure what to play.
 
 ![Script library](docs/images/en/library.jpg)
 
-### Role guide
+### Role Guide
 
-Look up a role to see its ability, night reminders, jinxes and the scripts that use it. During a game, tap any role in the list of all abilities to see the same page.
+Search any role to inspect its ability, night reminders, jinxes, and the scripts that include it. Tap any character under "All abilities" during a game to view the same reference.
 
 ### Script Maker
 
-No JSON needed: pick from the catalogue of every character in the library or write your own, and drag to arrange the night order. Start a game, export JSON or upload to the library when you're done.
+No JSON editing required: select from the library catalogue or author custom characters, and reorder the night order via drag and drop. Start a game immediately, export JSON, or upload directly to the library.
 
-![Script maker](docs/images/en/maker.jpg)
+![Script Maker](docs/images/en/maker.jpg)
 
-### Script sheets
+### Script Sheets
 
-Classic-style script sheets in seven colours and nine title styles, from the Script Maker, the library or any script JSON.
+Generate classic-style script sheets in seven color palettes and nine title styles from the Script Maker, library, or any script JSON.
 
 ![Script sheets](docs/images/en/sheets.jpg)
 
-Only have a picture of a sheet? Photograph it and AI copies the characters and abilities, filling in icons and night reminders from the library where it can.
+If you only have an image, use "Script from image" to extract characters and abilities with AI, automatically filling icons and night reminders from the library.
 
-## New players
+## Onboarding
 
-The beginner rules come in nine chapters, each with small examples to tap through, and a quiz at the end.
+The beginner rules span nine chapters with interactive examples and a short quiz at the end.
 
 ![Beginner rules](docs/images/en/learn.jpg)
 
-To try things first, players get a demo room and Storytellers a demo town, guided step by step on the real screens. Nothing goes online and nothing is saved.
+Both players and Storytellers get interactive offline walkthroughs—a demo room and a demo town—built on the real interface with no network required and no data saved.
 
-![Try it first](docs/images/en/tutorial.jpg)
+![Interactive walkthrough](docs/images/en/tutorial.jpg)
 
-## AI features
+## AI Features
 
-AI uses your own key: choose a provider in Settings and enter the key and model. Claude, DeepSeek, OpenAI, Gemini, OpenRouter and any OpenAI-compatible API work. The key stays in this browser and is not uploaded. The only exception: when you use your own OpenAI key to turn recordings into text in an online room, the key is held in that room and deleted with the room. Everything except AI works without one.
+AI features use your own API key: select a provider in AI settings and configure your key and model (Claude, DeepSeek, OpenAI, Gemini, OpenRouter, or any OpenAI-compatible endpoint). Keys stay in your local browser and are never saved to your account. The sole exception is when using your own OpenAI key for transcription inside an online room, where it is held temporarily in that room and deleted when the room expires. All non-AI features work without a key.
 
-- **AI setup**: builds the setup for the script and player count, and after the draw fills in the Drunk, Red Herring and Demon bluffs.
-- **AI advisor**: ask anything mid-game; it reads the Grimoire and the game log.
-- **Night info**: with an online room open, what each player should learn is written automatically every night, marked true or false with the reason (e.g. "Vortox in play, but the Monk in seat 5 protects them"). You check it and tap send.
-- **AI recap**: a long recap image with turning points and an MVP for each side. If the Storyteller has no AI set up, a player can generate it with their own key.
-- **AI script pick**: describe what you want and it picks three scripts from the library and explains why.
-- **Script from a picture**: photograph a script sheet and it reads the characters, abilities and night order.
-- **AI in the Script Maker**: fills in night reminders and reminder tokens from the ability, and draws icons and logos with an OpenAI key.
+- **AI setup**: generates a complete setup for the script and player count, supports locking selected characters while filling the rest, accepts targeted revisions (e.g., "swap out the Drunk"), and reviews custom setups. After the draw, it can also assign the Drunk, Red Herring, and Demon bluffs.
+- **AI advisor**: ask questions at any time mid-game using the current Grimoire, full game log, recording transcripts, and group chats; suggested player messages can be sent with one tap.
+- **Night info**: in active online rooms, drafts each player's nightly message automatically—marking whether it is true or false with reasoning (e.g., "Vortox in play, but the Monk in seat 5 protects them")—for Storyteller review before sending.
+- **AI recap**: generates a shareable recap image highlighting turning points and MVPs for both teams. If the Storyteller has no AI configured, players may generate it using their own key.
+- **AI script pick**: describe preferences to receive three recommended scripts from the library with explanations.
+- **Script from image**: extracts characters, abilities, and night order from a script sheet photo.
+- **Script Maker AI**: drafts night reminders and tokens from ability text, and generates icons or logos using an OpenAI key.
 
-## More
+## Additional Features
 
-- **Home screen**: add the site to your phone's home screen to open it full screen like an app and get notifications; an unfinished room or game picks up right away. The home page shows the steps the first time.
-- **Accounts**: sign in with Google or an email code. Storyteller saves and AI recaps sync automatically, and games you play are recorded. Everything works without an account, and you can delete it any time.
-- **Offline**: after the first visit, running a game without a room needs no connection.
-- **Languages**: Chinese by default; switch to English under Me.
+- **Add to Home Screen**: install as a PWA for full-screen display, notifications, and instant resumption of active rooms or games. Step-by-step instructions appear on first visit.
+- **Accounts and sync**: sign in via Google or email verification code to sync Storyteller saves, AI recaps, and player stats. Optional for all core play, with permanent account deletion available anytime.
+- **Offline support**: after the initial visit, in-person hosting without an online room works offline.
+- **Bilingual interface**: defaults to Simplified Chinese; switch to English under Me.
 
 ## Development
 
-- `web/`: the website (Vite + React), published automatically on every push to main. See [web/README.md](web/README.md).
-- `relay/`: the online relay and accounts, on Cloudflare Workers. See [relay/README.md](relay/README.md).
-- `tools/readme-images/`: the scripts that take these screenshots.
+- `web/`: frontend application (Vite + React), automatically deployed on push to `main`. See [web/README.md](web/README.md).
+- `relay/`: online relay and account service built on Cloudflare Workers. See [relay/README.md](relay/README.md).
+- `tools/readme-images/`: screenshot generation scripts for this README.
 
 ## Credits
 
-This project was first built with reference to [storytellerplus](https://github.com/txstc55/storytellerplus) (an iPad app) by [txstc55](https://github.com/txstc55). Thank you.
+This project was originally built with reference to [storytellerplus](https://github.com/txstc55/storytellerplus) (an iPad app) by [txstc55](https://github.com/txstc55). Thank you.
 
-The earlier web repository was [kevinnie2003/storytellerplus](https://github.com/kevinnie2003/storytellerplus); its old address redirects here.
+The previous web repository was [kevinnie2003/storytellerplus](https://github.com/kevinnie2003/storytellerplus); its old address redirects here.
 
-English character data and icons come from the resources The Pandemonium Institute publishes for community toolmakers ([botc-release](https://github.com/ThePandemoniumInstitute/botc-release)), used under the [Community Created Content Policy](https://bloodontheclocktower.com/pages/community-created-content-policy).
+English character data and icons come from resources published by The Pandemonium Institute for community toolmakers ([botc-release](https://github.com/ThePandemoniumInstitute/botc-release)), used under the [Community Created Content Policy](https://bloodontheclocktower.com/pages/community-created-content-policy).
 
 <img src="docs/images/ccc-sleeve.png" width="160" alt="Community Created Content" />
 
-Achievement badge icons come from [game-icons.net](https://game-icons.net) by Lorc, Delapouite and other contributors, used under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
+Achievement badge icons come from [game-icons.net](https://game-icons.net) by Lorc, Delapouite, and other contributors, used under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
-Script sheets use Noto Serif SC (Google and Adobe), and for titles Ma Shan Zheng, ZCOOL XiaoWei, Zhi Mang Xing, ZCOOL QingKe HuangYou, Long Cang and ZCOOL KuaiLe (all from [Google Fonts](https://fonts.google.com)), all under the [SIL Open Font License 1.1](https://openfontlicense.org). The sheet layout follows the classic style of [botc-script-sheet](https://github.com/kevinnie2003/botc-script-sheet).
+Script sheets use Noto Serif SC (Google and Adobe), and for titles Ma Shan Zheng, ZCOOL XiaoWei, Zhi Mang Xing, ZCOOL QingKe HuangYou, Long Cang, and ZCOOL KuaiLe (all from [Google Fonts](https://fonts.google.com)), under the [SIL Open Font License 1.1](https://openfontlicense.org). Sheet layout follows the classic style of [botc-script-sheet](https://github.com/kevinnie2003/botc-script-sheet).
 
-Licensed under [CC BY-NC 4.0](LICENSE), like the original project: share and adapt with attribution, no commercial use.
+Licensed under [CC BY-NC 4.0](LICENSE), consistent with the original project: share and adapt with attribution for non-commercial use.
 
 ## Disclaimer
 
-- This is an unofficial fan-made tool. It is not affiliated with, endorsed, sponsored or approved by Blood on the Clocktower or The Pandemonium Institute.
-- It is for personal, non-commercial use, to help in-person games run smoothly.
-- Game names, images, characters and related material belong to their respective owners.
-- The app ships the English character text from TPI's public toolmaker resources so official scripts can load. Character images are loaded from their original sources at runtime and cached on the device for offline use; the app does not redistribute them. Screenshots in this README are for illustration only.
+- This is an unofficial third-party tool. It is not affiliated with, endorsed, sponsored, or approved by Blood on the Clocktower or The Pandemonium Institute.
+- It is intended solely for personal, non-commercial use to support in-person play.
+- All game names, images, characters, and related materials belong to their respective copyright and trademark holders.
+- The app ships only the English character text published by TPI for community toolmakers so official scripts can load. Character images are fetched from their original sources at runtime and cached locally for offline display without redistribution. Screenshots in this README are for illustration and demonstration only.
+- All referenced assets are used strictly for illustration, demonstration, and non-profit purposes under fair use principles.
