@@ -3,6 +3,7 @@ import { chromium } from 'playwright-core'
 import { writeFileSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { appleLikeCSS, serveWindowsNoto } from './appleFonts.mjs'
 
 // 截图在 shots/ 里（shots.mjs 拍的）；用 file:// 地址，Windows 路径也能用
 // README_LANG=en 排英文版：截图用 shots-en/，输出到 docs/images/en/
@@ -64,6 +65,15 @@ const slides = [
   ['me.jpg', '个人中心', '集中管理头像、战绩、好友与通知，并可将网站添加到主屏幕', phone('me-phone.png') + phone('install.png')],
 ]
 
+// Windows 上没有圆体：标题用思源黑体加一圈圆角描边，看着接近圆体；说明用思源黑体
+const WIN = process.platform === 'win32'
+if (WIN) await serveWindowsNoto()
+const heading = (title) => (WIN
+  ? `<svg class="title" width="1500" height="134"><text x="750" y="102" text-anchor="middle">${title}</text></svg>`
+  : `<h1>${title}</h1>`)
+const winCSS = () => `${appleLikeCSS()}
+  html body { font-family: ${EN ? "" : "\"Mock Quotes\", "}"Mock Rounded", "Mock CJK", sans-serif; }
+  .title { margin: 74px 0 14px; } .title text { font-size: 92px; font-weight: ${EN ? 700 : 400}; letter-spacing: 2px; fill: #111; ${EN ? '' : 'stroke: #111; stroke-width: 4.5px; stroke-linejoin: round; stroke-linecap: round;'} }`
 const page = (title, sub, devices) => `<!doctype html><html><head><meta charset="utf-8"><style>
   body { margin: 0; width: 1600px; height: 1200px; background: #fff; font-family: '.SF NS Rounded', 'Yuanti SC', 'Arial Rounded MT Bold', 'YouYuan', 'Nowar Rounded CN', sans-serif; color: #111;
     display: flex; flex-direction: column; align-items: center; }
@@ -79,7 +89,7 @@ const page = (title, sub, devices) => `<!doctype html><html><head><meta charset=
   .mac .bar i { width: 12px; height: 12px; border-radius: 50%; background: #5a5a5e; }
   .mac img { display: block; border-radius: 8px; }
   .sheet img { display: block; border-radius: 10px; box-shadow: 0 24px 60px rgba(0,0,0,.2); }
-</style></head><body><h1>${title}</h1><p>${sub}</p><div class="row">${devices}</div></body></html>`
+${WIN ? winCSS() : ''}</style></head><body>${heading(title)}<p>${sub}</p><div class="row">${devices}</div></body></html>`
 
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH, headless: true } : { channel: 'chrome', headless: true })
 const p = await browser.newPage({ viewport: { width: 1600, height: 1200 }, deviceScaleFactor: 1 })
@@ -90,6 +100,7 @@ for (const [name, zhTitle, zhSub, devices] of slides.filter(([n]) => only.length
   const file = resolve(`slide-${EN ? 'en-' : ''}${name}.html`)
   writeFileSync(file, page(title, sub, devices))
   await p.goto(pathToFileURL(file).href)
+  await p.evaluate(async () => { await document.fonts.ready })
   await p.waitForTimeout(300)
   await p.screenshot({ path: out + name, type: 'jpeg', quality: 82 })
   console.log('ok', name)

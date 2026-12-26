@@ -69,7 +69,7 @@ export async function fakeAccount(context, { user = me(), plays = [], chars = []
     if (path === '/me/sync') return reply(200, { push: [], pull: [], remove: [], recapPush: [], recapPull: [] })
     if (req.method() !== 'GET' && path !== '/me/favorites') return reply(200, { ok: true })
     const body = path === '/me' ? user : path === '/me/plays' ? plays : path === '/me/hosted' ? [] : path === '/me/friends' ? friends()
-      : path === '/me/friends/requests' ? [] : path === '/me/favorites' ? { ids: [] } : path === '/me/library' ? { ids: [] } : null
+      : path === '/me/friends/requests' ? [] : path === '/me/favorites' ? { ids: [] } : path === '/me/library' ? { ids: [], ratings: {}, played: [] } : null
     return body ? reply(200, body) : reply(404, { error: 'not found' })
   })
 }

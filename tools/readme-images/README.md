@@ -32,11 +32,11 @@ npm install
 
 造的对局里不给任何座位发酒鬼牌（酒鬼是“是酒鬼”标记），外来者用管家。
 
-手机说书是主力，所以说书人这边几乎都拍手机（`shots.mjs` 拍到这几张时把窗口换成手机大小再换回来），平板只拍一张（`tablet.jpg`），电脑只拍主网站的首页、剧本工坊和新手规则。卡片、圆桌、名册三种摆法（`grimoire.jpg`）也在开着房间的那一局里拍，座位下面有昵称。几处不在那一局里拍：配版选牌页另开一个还没发角色的局拍；`choose.jpg` 中间那台手机另开一个《梦殒春宵》房间拍麻脸巫婆选一人一角色（暗流涌动里没人夜里选角色）。英文版用只写 id 的官方剧本；中文的梦殒春宵剧本不在仓库里，从本机 iCloud 的 `血染钟楼剧本JSON/官方已发行剧本/#梦殒春宵.json` 读，别的位置用 `SV_SCRIPT=路径` 指定，没有这个文件那一张会拍失败（其他照常）。
+手机说书是主力，所以说书人这边几乎都拍手机（`shots.mjs` 拍到这几张时把窗口换成手机大小再换回来），平板只拍一张（`tablet.jpg`），电脑只拍主网站的首页、剧本工坊和新手规则。卡片、圆桌、名册三种摆法（`grimoire.jpg`）也在开着房间的那一局里拍，座位下面有昵称。几处不在那一局里拍：配版选牌页另开一个还没发角色的局拍；`choose.jpg` 中间那台手机另开一个《梦殒春宵》房间拍麻脸巫婆选一人一角色（暗流涌动里没人夜里选角色）。英文版用只写 id 的官方剧本；中文的梦殒春宵剧本不在仓库里，从本机 iCloud 的 `血染钟楼剧本JSON/官方已发行剧本/#梦殒春宵.json` 读，别的位置用 `SV_SCRIPT=路径` 指定（Windows 上是 `test-assets/剧本JSON/官方已发行剧本/#梦殒春宵.json` 的完整路径），没有这个文件那一张会拍失败（其他照常）。
 
 只改了一部分界面时，只重拍、重排受影响的那几张，别整套重来。
 
-网页用的是系统字体（SF 圆体、苹方），标题用 SF 圆体和圆体（Yuanti SC），Mac 上拍出来就是这样。不是 Mac 的机器（Windows、Linux、云端）上，`appleFonts.mjs` 往页面里换上长得像的开源字体：英文 Nunito（`npm install` 时装好）、中文思源黑体（Noto Sans CJK SC，系统要装）、等宽 JetBrains Mono；`compose.mjs` 的标题在没有圆体时用有爱圆体（Nowar Rounded CN，要自己装进系统字体）。看着接近，但不完全一样。Mac 上不换，想在 Mac 上也换就加 `APPLE_LIKE_FONTS=1`。
+网页用的是系统字体（SF 圆体、苹方），标题用 SF 圆体和圆体（Yuanti SC），Mac 上拍出来就是这样。不是 Mac 的机器（Windows、Linux、云端）上，`appleFonts.mjs` 往页面里换上长得像的开源字体：英文 Nunito（`npm install` 时装好）、中文思源黑体、等宽 JetBrains Mono。Windows 11 不用另装字体：思源黑体用系统自带的 Noto Sans SC，等宽用 Cascadia Mono，标题由 `compose.mjs` 给思源黑体描一圈圆边，接近圆体。Linux、云端要自己装 Noto Sans CJK SC、JetBrains Mono 和标题用的有爱圆体（Nowar Rounded CN）。看着接近，但不完全一样。Mac 上不换，想在 Mac 上也换就加 `APPLE_LIKE_FONTS=1`。
 
 ## 图标
 
