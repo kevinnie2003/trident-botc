@@ -2,21 +2,28 @@
 import { create } from 'zustand'
 import { isEnglish } from '../i18n'
 
-/** 记事本常用词的默认值。英文界面给一套英文的；用户存过的（settings.notepadTags）照旧，不改 */
 /** 记事本和私信词块里的一排数字：共情者、厨师、调查员这类信息常常就是一个数字 */
 export const NUMBER_WORDS = ['0', '1', '2', '3', '4', '5']
 
+/** 记事本常用词的默认值。英文界面给一套英文的；用户存过的（settings.notepadTags）照旧，不改 */
 export const defaultNotepadTags: string[] = isEnglish
   ? [
-    'You are', 'They are', 'Is', 'Alive', 'Dead', 'Evil', 'Good',
+    'You are', 'They are', 'Is', 'Is not', 'Yes', 'No', 'Alive', 'Dead', 'Evil', 'Good',
     'Townsfolk', 'Outsider', 'Minion', 'Traveller', 'Demon', 'Poisoned', 'Drunk', 'You were', 'Mad',
     'Use your ability?', 'Neighbours', 'Not neighbours', 'Left', 'Right', "Can't say", 'Not allowed', 'Not advised', 'Please choose', 'Choose', '?',
   ]
   : [
-    '你是', '他是', '是', '活着', '死亡', '邪恶', '善良', // i18n-ignore 中文界面的默认常用词
+    '你是', '他是', '是', '不是', '有', '没有', '活着', '死亡', '邪恶', '善良', // i18n-ignore 中文界面的默认常用词
     '镇民', '外来者', '爪牙', '旅行者', '恶魔', '中毒', '醉酒', '你被', '洗脑', // i18n-ignore
     '使用能力吗', '共边', '不共边', '左边', '右边', '不能说', '不可以', '不建议', '请选择', '选择', '?', // i18n-ignore
   ]
+
+/** 后来加进默认值的词 */
+const addedWords = ['不是', '有', '没有', 'Is not', 'Yes', 'No'] // i18n-ignore
+
+/** 存的正好是加词以前的默认值（点过“恢复默认”，没自己改过）：换成现在的默认值 */
+export const upToDateTags = (saved: string[]): string[] =>
+  JSON.stringify(saved) === JSON.stringify(defaultNotepadTags.filter((w) => !addedWords.includes(w))) ? defaultNotepadTags : saved
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -84,7 +91,7 @@ export const useSettings = create<Settings>((set) => ({
   undoEnabled: read('settings.undoEnabled', true),
   seatLayout: read<SeatLayout>('settings.seatLayout', read('settings.circleLayout', false) ? 'ring' : 'cards'),
   defaultPlayerCount: read('settings.defaultPlayerCount', 0),
-  notepadTags: read('settings.notepadTags', defaultNotepadTags),
+  notepadTags: upToDateTags(read('settings.notepadTags', defaultNotepadTags)),
   houseRules: read('settings.houseRules', ''),
   setupAI: read('settings.setupAI', false),
   nightAI: read<Settings['nightAI']>('settings.nightAI', 'ask'),

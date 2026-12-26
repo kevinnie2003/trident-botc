@@ -183,10 +183,10 @@ export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, 
               style={{ ...rounded(cardFont(big ? 20 : 16, fontScale), 800), color: name ? ink : 'var(--muted)', lineHeight: 1.15 }}
             />
             {nickname || dead ? (
-              // 放不下时截昵称，“已死亡”一直写全
+              // 手机上有昵称就只写昵称：“已死亡”会把两个字的昵称挤没，号码划掉、整张变淡已经看得出来
               <div style={{ ...rounded(cardFont(big ? 13 : 11, fontScale), 600), color: 'var(--muted)', lineHeight: 1.25, whiteSpace: 'nowrap', display: 'flex', gap: 4 }}>
                 {nickname ? <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{nickname}</span> : null}
-                {dead ? <span style={{ flexShrink: 0 }}>{t('已死亡')}</span> : null}
+                {dead && (big || !nickname) ? <span style={{ flexShrink: 0 }}>{t('已死亡')}</span> : null}
               </div>
             ) : null}
             {below}

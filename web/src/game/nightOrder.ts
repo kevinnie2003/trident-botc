@@ -2,6 +2,8 @@
 import type { Character, GameLogEntry, OrderInfo, Reminder } from './types'
 import { isDeathTag } from './phasePrompts'
 import { demonInfo, minionInfo } from './builtins'
+import { cardIs, isFakeCard, poppyInPlay } from './rules'
+import { disablingTag } from './sourceTags'
 
 /**
  * 剧本没写“所有爪牙”“恶魔”排第几时用的位置。角色的夜晚顺序有两套编号：一套是一两位数（哲学家 3、疯子 7、国王 9），
@@ -136,11 +138,24 @@ export interface NightTable {
 /** 今晚刚死的、挂上“死亡”标签等天亮再死的 */
 export const isDying = (id: number, { states, alive, died }: NightTable) => id >= 0 && (died.has(id) || (!!alive[id] && (states[id] ?? []).some(isDeathTag)))
 
-/** “下一个”跳过的：七人以下的局没有爪牙信息、恶魔信息；死了又没有死后能力的 */
+const hasPoppy = (t: NightTable) => poppyInPlay({ players: t.seats, states: t.states, alive: t.alive })
+/** 罂粟种植者中毒、醉酒：能力可能不起作用，“下一个”照常停在爪牙信息上，发不发说书人决定 */
+const poppyImpaired = (t: NightTable) => t.seats.some((c, i) => cardIs(c, '罂粟种植者') && (t.states[i] ?? []).some((r) => disablingTag(r) === 'impaired')) // i18n-ignore
+
+/**
+ * “下一个”跳过的（只是不自动叫到，列表里照样能点、能发）：七人以下的局没有爪牙信息、恶魔信息；死了又没有死后能力的；
+ * 罂粟种植者在场时的爪牙信息，和罂粟种植者自己（只有他死的当晚要安排爪牙和恶魔相认）
+ */
 export function skipsTonight(r: OrderInfo, table: NightTable): boolean {
+  if (r.playerID === -2 && hasPoppy(table) && !poppyImpaired(table)) return true
   if (r.playerID === -2 || r.playerID === -3) return table.seats.filter((c) => c.team !== 'traveler').length < 7
   if (r.playerID < 0) return false
-  const ability = table.seats[r.playerID]?.ability ?? ''
+  const seat = table.seats[r.playerID]
+  if (cardIs(seat, '罂粟种植者')) { // i18n-ignore
+    const diedNow = isDying(r.playerID, table) || (!table.alive[r.playerID] && !!table.today?.has(r.playerID))
+    return !diedNow || isFakeCard(seat, table.states[r.playerID])
+  }
+  const ability = seat?.ability ?? ''
   const effects = (table.states[r.playerID] ?? []).map((x) => x.effect)
   if (isDying(r.playerID, table)) return !wakesWhenDying(ability, effects)
   return !table.alive[r.playerID] && restsWhenDead(ability, effects, table.today?.has(r.playerID))
@@ -155,7 +170,8 @@ export function notWoken(s: NightFabled & { playersAssignedCharacters: Character
   if (!woken.size || (s.gameState !== 1 && s.gameState !== 3)) return []
   const table: NightTable = { seats: s.playersAssignedCharacters, states: s.playersStates, alive: s.playersIsAlive, died, today }
   return nightOrder(s.playersAssignedCharacters, s.playableCharacters, s.gameState === 1, s).night
-    .filter((r) => !isAbsentRow(r.playerID) && !woken.has(nightRowKey(r)) && !skipsTonight(r, table))
+    // 罂粟种植者在场时爪牙信息可发可不发，没发的不提醒（投毒者排在后面，毒了他也不用回头补）
+    .filter((r) => !isAbsentRow(r.playerID) && !woken.has(nightRowKey(r)) && !skipsTonight(r, table) && !(r.playerID === -2 && hasPoppy(table)))
 }
 
 /**

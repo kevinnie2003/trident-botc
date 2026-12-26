@@ -205,6 +205,10 @@ describe('firstNightInfo：首夜爪牙信息和恶魔信息', () => {
       expect(d.poppy).toBe(true)
       expect(d.items).toEqual([])
     })
+    it('说书人坚持要发爪牙信息时，照没有罂粟种植者写', () => {
+      const d = firstNightInfo('minion', t, false)
+      expect(textsBySeat(d)).toEqual({ 3: '恶魔是 2号\n你的爪牙同伴：4号', 4: '恶魔是 2号\n你的爪牙同伴：3号' })
+    })
     it('活着时恶魔只得知不在场的角色', () => {
       const d = firstNightInfo('demon', t)
       expect(textsBySeat(d)).toEqual({ 2: '不在场的角色：士兵、镇长、僧侣' })

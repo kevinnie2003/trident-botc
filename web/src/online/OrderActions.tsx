@@ -60,6 +60,18 @@ export function closeOrderSheets() {
 const CLOSE_EVENT = 'st-close-order-sheets'
 
 /**
+ * 首夜的爪牙信息、恶魔信息。罂粟种植者在场时爪牙信息“下一个”不会叫到，但说书人要发照样能发（他可能中了毒，或者是还没挂标记的酒鬼）：
+ * 内容照常写好，旁边和发送前都写着 held 这句提醒
+ */
+function infoFor(kind: 'minion' | 'demon', table: Parameters<typeof firstNightInfo>[1]) {
+  const info = firstNightInfo(kind, table)
+  if (kind === 'demon' || !info.poppy) return { ...info, held: '' }
+  const held = t('罂粟种植者在场，爪牙不知道恶魔是谁')
+  const all = firstNightInfo(kind, table, false)
+  return { ...all, notes: [held, ...all.notes], held }
+}
+
+/**
  * 不开房间（举设备给玩家看）时，首夜的爪牙信息、恶魔信息一键写进记事本。
  * 爪牙一起唤醒，写一份：恶魔是谁，爪牙不止一个时再写全部爪牙；恶魔和疯子各写一份
  */
@@ -68,7 +80,7 @@ function NotepadInfo({ kind, stop }: { kind: 'minion' | 'demon'; stop: (e: React
   const states = useGame((s) => s.playersStates)
   const alive = useGame((s) => s.playersIsAlive)
   const bluffs = useGame((s) => s.notPresentedGoodCharacters)
-  const { items, notes, poppy } = firstNightInfo(kind, { players, states, alive, bluffs })
+  const { items, notes } = infoFor(kind, { players, states, alive, bluffs })
   const seats = (list: number[]) => list.map((i) => t('{n}号', { n: i + 1 })).join(t('、'))
   const texts = kind === 'minion'
     ? (items.length ? [{ label: '', text: items[0].text.split('\n')[0] + (items.length > 1 ? '\n' + t('爪牙：{seats}', { seats: seats(items.map((x) => x.seat)) }) : '') }] : [])
@@ -82,7 +94,7 @@ function NotepadInfo({ kind, stop }: { kind: 'minion' | 'demon'; stop: (e: React
             {x.label ? t('{who} 写进记事本', { who: x.label }) : t('写进记事本')}
           </button>
         ))}
-        {!texts.length ? <span style={dim}>{poppy && kind === 'minion' ? t('罂粟种植者在场，爪牙不知道恶魔是谁') : t('场上没有这类角色')}</span> : null}
+        {!texts.length ? <span style={dim}>{t('场上没有这类角色')}</span> : null}
       </div>
       {texts.length ? notes.map((n, i) => <span key={i} style={dim}>{n}</span>) : null}
     </div>
@@ -113,7 +125,7 @@ export function OrderActions({ info }: { info: OrderInfo }) {
   if (info.playerID === -2 || info.playerID === -3) {
     // 谁收什么信息的规则在 game/rules.ts
     const kind: InfoKind = info.playerID === -2 ? 'minion' : 'demon'
-    const { items, notes, poppy } = firstNightInfo(kind, { players, states, alive, bluffs })
+    const { items, notes, held } = infoFor(kind, { players, states, alive, bluffs })
     const seated = items.length > 0 && items.every((x) => room.seats[x.seat]?.taken)
     const ready = online && seated
     // 发过了：每个人读了没有
@@ -125,7 +137,8 @@ export function OrderActions({ info }: { info: OrderInfo }) {
       <div onPointerDown={stop} onPointerUp={stop} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 5 }}>
         <button style={{ ...chip, opacity: ready ? 1 : 0.35 }} disabled={!ready} onClick={open}>{sent.length ? t('再发一次…') : t('发到手机…')}</button>
         {status ? <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 70%, transparent)' }}>{status}</span> : null}
-        {!seated ? <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{items.length ? t('有人还没入座') : poppy && info.playerID === -2 ? t('罂粟种植者在场，爪牙不知道恶魔是谁') : t('场上没有这类角色')}</span> : null}
+        {!seated ? <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{items.length ? t('有人还没入座') : t('场上没有这类角色')}</span> : null}
+        {held && items.length ? <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{held}</span> : null}
         {draft ? <DraftSheet draft={draft} info={info} onClose={() => setDraft(null)} /> : null}
       </div>
     )

@@ -28,7 +28,7 @@ export function openNotepadWith(text: string) {
   window.setTimeout(() => setGame({ showNotepad: true }), 0)
 }
 
-/** 常用词分几组：座位号和他的角色、数字、伪装、不在场的角色、自己存的词 */
+/** 词块分几组：常用词、数字、座位号和他的角色、伪装、不在场的角色 */
 function useWordGroups(): string[][] {
   const players = useGame((s) => s.playersAssignedCharacters)
   const playable = useGame((s) => s.playableCharacters)
@@ -38,7 +38,7 @@ function useWordGroups(): string[][] {
   const seats = players.flatMap((p, i) => [t('{n}号', { n: i + 1 }), p.name])
   const inPlay = new Set(players.map((p) => p.name))
   const absent = absentNames(playable, inPlay)
-  return [seats, NUMBER_WORDS, bluffs.map((c) => c.name), absent, saved]
+  return [saved, NUMBER_WORDS, seats, bluffs.map((c) => c.name), absent]
     .map((g) => g.filter((w) => w !== ''))
     .filter((g) => g.length > 0)
 }

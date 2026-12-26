@@ -122,6 +122,32 @@ describe('天亮前提醒今晚还没唤醒的', () => {
     expect(skipsTonight(row(-2, '所有爪牙'), table(7))).toBe(false)
     expect(skipsTonight(row(-2, '所有爪牙'), table(6))).toBe(true)
   })
+  it('罂粟种植者活着时不叫他，首夜也不叫爪牙认恶魔；他死的当晚才叫', () => {
+    const poppy = card('罂粟种植者', 'townsfolk', '爪牙和恶魔互相不认识。如果你死亡，当晚他们会互相认识。', 4, 3)
+    const seats = [poisoner, imp, poppy, mayor, mayor, mayor, mayor]
+    const wake = [log(11), log(2, 1, '投毒者')]
+    const dead = [true, true, false, true, true, true, true]
+    const none = seats.map((): Reminder[] => [])
+    const tagged = (effect: string, from: string) => none.map((x, i) => (i === 2 ? [{ effect, from } as Reminder] : x))
+    // 首夜：恶魔照样要叫（给伪装），爪牙和罂粟种植者不叫
+    expect(names(state(seats, 1, [log(9), log(2, 1, '投毒者')])).filter((n) => n !== '投毒者')).toEqual(['恶魔'])
+    expect(names(state(seats, 3, wake))).toEqual(['小恶魔'])
+    // 挂上“死亡”标记、今晚点死、白天死的，当晚都要安排相认
+    expect(names(state(seats, 3, wake, { states: tagged('死亡', '小恶魔') }))).toEqual(['小恶魔', '罂粟种植者'])
+    expect(names(state(seats, 3, [...wake, { ...log(6), playerNumbers: [3] }], { alive: dead }))).toEqual(['小恶魔', '罂粟种植者'])
+    expect(names(state(seats, 3, [log(10), { ...log(6), playerNumbers: [3] }, ...wake], { alive: dead }))).toEqual(['小恶魔', '罂粟种植者'])
+    // 以前的晚上死的不再叫
+    expect(names(state(seats, 3, wake, { alive: dead }))).toEqual(['小恶魔'])
+    // 中毒、醉酒：“下一个”照常停在所有爪牙，天亮时没发也不提醒；倒置的标记不算
+    const at = (states: Reminder[][]) => skipsTonight(row(-2, '所有爪牙'), { seats, states, alive: seats.map(() => true), died: new Set<number>() })
+    expect([at(none), at(tagged('醉酒', '哲学家')), at(tagged('中毒', '投毒者'))]).toEqual([true, false, false])
+    expect(at(none.map((x, i) => (i === 2 ? [{ effect: '中毒', from: '投毒者', isReversed: true } as Reminder] : x)))).toBe(true)
+    expect(names(state(seats, 1, [log(9), log(2, 1, '投毒者')], { states: tagged('中毒', '投毒者') }))).toEqual(['恶魔'])
+    // 其实是酒鬼：没有这个能力，爪牙照常认恶魔，他死了也不用安排
+    const drunk = tagged('是酒鬼', '酒鬼')
+    expect(names(state(seats, 1, [log(9), log(2, 1, '投毒者')], { states: drunk }))).toEqual(['所有爪牙', '恶魔'])
+    expect(names(state(seats, 3, [log(10), { ...log(6), playerNumbers: [3] }, ...wake], { states: drunk, alive: dead }))).toEqual(['小恶魔'])
+  })
 })
 
 describe('标题栏、旁观写的正在唤醒谁（awakeSeat）', () => {

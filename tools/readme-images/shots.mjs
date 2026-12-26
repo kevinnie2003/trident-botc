@@ -282,6 +282,8 @@ await step('whispers', async () => {
   const word = (w) => st.locator('button', { hasText: new RegExp(`^${w}$`) }).last().click()
   await word(T('{n}号').replace('{n}', '3')); await word(T('{n}号').replace('{n}', '6'))
   await st.locator(`[data-placeholder^="${T('发给 {who}').split('{who}')[0]}"]`).evaluate((el, tail) => { el.focus(); document.getSelection().selectAllChildren(el); document.getSelection().collapseToEnd(); document.execCommand('insertText', false, tail); el.blur() }, L.chatTail)
+  // 点座位号时词块往下滚过，拍之前滚回最上面
+  await st.evaluate((w) => { for (const e of document.querySelectorAll('.scroll-hidden')) if (e.textContent.startsWith(w)) e.scrollTop = 0 }, T('常用词'))
   await st.waitForTimeout(500); await clear(); await snap(st, { path: D + 'phone-chat.png' })
   await st.getByText(T('展示'), { exact: true }).last().click(); await st.waitForTimeout(600)
   await snap(st, { path: D + 'phone-show.png' })

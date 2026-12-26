@@ -120,6 +120,14 @@ export const hasBlankLine = (text: string) => text.split('\n').some((l) => /[：
 const sorted = (list: number[]) => [...new Set(list)].sort((a, b) => a - b)
 const seatsText = (list: number[]) => list.map((i) => t('{n}号', { n: i + 1 })).join(t('、'))
 
+/** 以为自己是手上这张牌，其实不是：酒鬼、提线木偶、疯子 */
+export const isFakeCard = (c: Character | undefined, states: Reminder[] | undefined) =>
+  ['酒鬼', '提线木偶', '疯子'].some((name) => seatIs(c, states, name)) // i18n-ignore
+
+/** 罂粟种植者在场（活着、真是他）：爪牙和恶魔互相不知道 */
+export const poppyInPlay = ({ players, states, alive }: Pick<FirstNightTable, 'players' | 'states' | 'alive'>) =>
+  players.some((c, i) => cardIs(c, '罂粟种植者') && !isFakeCard(c, states[i]) && alive[i] !== false) // i18n-ignore
+
 /**
  * 首夜的爪牙信息（kind = 'minion'）和恶魔信息（kind = 'demon'），按场上情况预先写好：
  * - 爪牙得知恶魔和其他爪牙，恶魔得知爪牙和三个不在场的角色
@@ -131,9 +139,10 @@ const seatsText = (list: number[]) => list.map((i) => t('{n}号', { n: i + 1 }))
  * - 罂粟种植者在场（活着）：爪牙和恶魔互相不知道，恶魔只得知伪装
  * - 魔术师在场：爪牙看到的恶魔、恶魔看到的爪牙里都多一个魔术师（按座位号排，看不出是谁）
  * - 拿着罂粟种植者、魔术师的牌，其实是酒鬼、提线木偶的，没有能力，不算在场
+ * poppy 传 false：不管罂粟种植者在不在场，照常写（说书人坚持要发爪牙信息时用）
  */
-export function firstNightInfo(kind: 'minion' | 'demon', table: FirstNightTable): FirstNightDraft {
-  const { players, states, alive, bluffs } = table
+export function firstNightInfo(kind: 'minion' | 'demon', table: FirstNightTable, poppy = poppyInPlay(table)): FirstNightDraft {
+  const { players, states, bluffs } = table
   const is = (i: number, name: string) => seatIs(players[i], states[i], name)
   const seats = players.map((_, i) => i)
   const marionettes = seats.filter((i) => is(i, '提线木偶'))
@@ -145,10 +154,7 @@ export function firstNightInfo(kind: 'minion' | 'demon', table: FirstNightTable)
   const demons = seats.filter((i) => players[i].team === 'demon' && !lunatics.includes(i))
   const minions = seats.filter((i) => (players[i].team === 'minion' || marionettes.includes(i)) && !alchemists.includes(i) && !goodMinions.includes(i))
   const awake = minions.filter((i) => !marionettes.includes(i))
-  /** 以为自己是手上这张牌，其实不是：酒鬼、提线木偶、疯子 */
-  const fake = (i: number) => is(i, '酒鬼') || marionettes.includes(i) || lunatics.includes(i)
-  const poppy = seats.some((i) => cardIs(players[i], '罂粟种植者') && !fake(i) && alive[i] !== false)
-  const magicians = seats.filter((i) => is(i, '魔术师') && !fake(i))
+  const magicians = seats.filter((i) => is(i, '魔术师') && !isFakeCard(players[i], states[i]))
   const minionsText = sorted([...minions, ...magicians]).map((i) => t('{n}号', { n: i + 1 }) + (marionettes.includes(i) ? t('（提线木偶）') : '')).join(t('、'))
   const bluffText = bluffLine(bluffs)
   // 真恶魔得知谁是疯子（这是疯子的能力，罂粟种植者在场也照样得知）

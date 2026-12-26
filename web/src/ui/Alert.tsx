@@ -12,7 +12,8 @@ const keepSeat = (text: string) => text.replace(/(\d)号/g, '$1\u2060号') // i1
 
 export interface AlertButton {
   label: string
-  role?: 'cancel' | 'destructive'
+  /** 不写是主要的（黑白强调色）；plain 是灰底的普通选项，旁边有更常用的主要按钮时用 */
+  role?: 'cancel' | 'destructive' | 'plain'
   action?: () => void
 }
 
@@ -136,7 +137,7 @@ function AlertButtonView({ button, onClick, full, wrap }: {
   /** 横排按钮放不下时换行：按字的宽度排，一行放不下就自己占一行 */
   wrap?: boolean
 }) {
-  const cancel = button.role === 'cancel'
+  const cancel = button.role === 'cancel' || button.role === 'plain'
   const danger = button.role === 'destructive'
   return (
     <button

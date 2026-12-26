@@ -323,6 +323,8 @@ interface HistoryLine {
   note: string
   /** 同座位时是谁发的 */
   by?: string
+  /** 他对这一条的回应（选了谁、这次不发动），私信列表里写这个 */
+  answer?: string
 }
 
 /** 和某个座位的全部往来：说书人发给他的、他的回应、他的私信，按时间排 */
@@ -338,7 +340,8 @@ function historyFor(seat: number, messages: RoomMessage[], whispers: Whisper[]):
     const status = m.cancelled ? t('已收回') : messageStatus(m)
     // 同座位时写上是谁回的
     const note = m.by && !m.cancelled && status ? t('{status} · {name}', { status, name: m.by }) : status
-    lines.push({ at: m.sentAt, phase: m.phase, fromPlayer: false, text, note })
+    const answered = !m.cancelled && ((m.kind === 'choose' && !!m.picks) || (m.kind === 'ask' && m.reply !== undefined))
+    lines.push({ at: m.sentAt, phase: m.phase, fromPlayer: false, text, note, answer: !answered ? undefined : m.by ? t('{name}：{text}', { name: m.by, text: status }) : status })
   }
   for (const w of whispers) {
     if (w.seat !== seat) continue
@@ -447,7 +450,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
                   </span>
                 </span>
                 <span style={{ ...rounded(13, unread ? 800 : 600), opacity: unread ? 0.9 : 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {last ? (last.fromPlayer ? (last.by ? t('{name}：{text}', { name: last.by, text: last.text }) : last.text) : t('你：{text}', { text: last.text })) : taken ? t('还没有往来') : ''}
+                  {last ? (last.answer ?? (last.fromPlayer ? (last.by ? t('{name}：{text}', { name: last.by, text: last.text }) : last.text) : t('你：{text}', { text: last.text }))) : taken ? t('还没有往来') : ''}
                 </span>
               </span>
               {/* 右边：最后一条的时间，底下是未读条数（像微信的聊天列表，2026-12-12 用户要的） */}
@@ -470,7 +473,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
 
 /**
  * 和一个座位的私信：上面是这一局的全部往来（说书人发的、他的回应和私信，按阶段分段，给酒鬼、中毒的人编假信息时翻这里对前后），
- * 下面直接写、直接发到他手机。词块和记事本的一样（座位号、角色、伪装、常用词），点一下加到后面。
+ * 下面直接写、直接发到他手机。词块和记事本的一样（常用词、数字、座位号、角色、伪装），点一下加到后面。
  * 给玩家手机发文字只走这里，记事本只是给玩家看的大字板
  */
 function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
@@ -517,12 +520,13 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
   })
   const assigned = new Set(players.map((p) => p.name))
   const words: [string, string[]][] = ([
+    // 常用词、数字放最前面：“是”“有”“1”用得最多，以前常用词在最后，人多时要滑两屏
+    [t('常用词'), predefinedTags.length ? predefinedTags : notepadTags],
+    [t('数字'), NUMBER_WORDS],
     // 座位号后面紧跟他的角色（1号 投毒者 2号 小恶魔……），写的时候看得出谁是谁（2026-12-12 用户要的，恢复以前的样子）
     [t('座位和角色'), players.flatMap((p, i) => [t('{n}号', { n: i + 1 }), p.name]).filter(Boolean)],
-    [t('数字'), NUMBER_WORDS],
     [t('恶魔伪装'), bluffs.map((c) => c.name).filter(Boolean)],
     [t('不在场的角色'), absentNames(playable, assigned)],
-    [t('常用词'), predefinedTags.length ? predefinedTags : notepadTags],
   ] as [string, string[]][]).filter(([, g]) => g.length)
   const send = () => {
     if (!text.trim()) return
