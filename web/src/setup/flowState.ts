@@ -1,4 +1,4 @@
-// 配版的状态（zustand）：现在在哪一页、桌上有哪些牌、选了哪些、谁抽了哪张。
+// 配板的状态（zustand）：现在在哪一页、桌上有哪些牌、选了哪些、谁抽了哪张。
 // 新手教程读它看到哪一步了，也能直接换页、塞一套抽卡堆
 import { create } from 'zustand'
 import { defaultCharacter, type Character } from '../game/types'
@@ -8,12 +8,12 @@ import { cancelAIJob, clearAIJob } from '../ai/jobs'
 import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
 
-/** 配版页上四类牌的顺序：恶魔、爪牙、外来者、镇民 */
+/** 配板页上四类牌的顺序：恶魔、爪牙、外来者、镇民 */
 export const TEAM_ORDER = ['demon', 'minion', 'outsider', 'townsfolk'] as const
 export const teamNames = [t('恶魔'), t('爪牙'), t('外来者'), t('镇民')]
 export const teamFill = (team: string) => `var(--${team})`
 
-/** pick 选牌（一打开就是），blind 把设备递给玩家盲选某一类（blindTeam），deal 玩家一个一个抽 */
+/** pick 选牌（一打开就是），blind 盲选某一类（blindTeam），deal 玩家一个一个抽 */
 export type SetupStep = 'pick' | 'blind' | 'deal'
 
 export interface SetupFlow {
@@ -76,7 +76,7 @@ const KEYS = ['id', 'name', 'ability', 'firstNightOrder', 'otherNightOrder', 'fi
 /** 角色所有字段都一样才算同一个 */
 export const sameCharacter = (a: Character, b: Character) => KEYS.every((k) => a[k] === b[k])
 
-/** 打开配版时：洗牌，清空选择（上次选到一半的由 setupDraft.ts 的 resume 放回去） */
+/** 打开配板时：洗牌，清空选择（上次选到一半的由 setupDraft.ts 的 resume 放回去） */
 export function startSetupFlow() {
   const { playableCharacters, playerCount } = game()
   const deck = shuffled(playableCharacters)
@@ -104,7 +104,7 @@ const clearLeftovers = () => {
 
 /**
  * 换到某一页。抽卡堆的牌数对了才能开抽，不然有人没有牌可抽。
- * 重新配版时角色全换了，上一版的标记（“是酒鬼”这类）和恶魔伪装还挂着：开抽前问要不要清空（2026-12-21 用户定的），第一次配版没有这些，不问
+ * 重新配板时角色全换了，上一版的标记（“是酒鬼”这类）和恶魔伪装还挂着：开抽前问要不要清空（2026-12-21 用户定的），第一次配板没有这些，不问
  */
 export function setSetupStep(step: SetupStep, blindTeam = 0) {
   if (step === flow().step) return
@@ -122,7 +122,7 @@ export function setSetupStep(step: SetupStep, blindTeam = 0) {
       return
     }
     if (game().gameID !== 'demo') {
-      // 上一版的“AI 补完配版”没应用的方案，不能再套到新抽的角色上
+      // 上一版的“AI 补完配板”没应用的方案，不能再套到新抽的角色上
       cancelAIJob('postDraw')
       clearAIJob('postDraw')
       if (leftovers()) {
@@ -141,11 +141,11 @@ export function setSetupStep(step: SetupStep, blindTeam = 0) {
   setFlow({ step, blindTeam: step === 'blind' ? blindTeam : flow().blindTeam })
 }
 
-/** 说书人不想自己选的：挑一类，把设备递给玩家，让他在背面朝上的牌里点 */
+/** 挑一类，在背面朝上的牌里点。递给玩家点，或者说书人自己点（双盲，说书人也不挑角色） */
 export function askBlindPick() {
   showAlert({
-    title: t('让玩家盲选哪一类？'),
-    message: t('玩家仅可见牌背，选择完成后返回当前页面继续配版。'),
+    title: t('盲选哪一类？'),
+    message: t('仅显示牌背，选择完成后返回当前页面继续配板。'),
     sheet: true,
     buttons: [
       ...teamNames.map((label, i) => ({ label, action: () => setSetupStep('blind', i) })),

@@ -142,7 +142,7 @@ function stageText(entry: ArchiveEntry): string {
     case 1: return t('首夜')
     case 2: return t('第 {n} 天白天', { n: Math.max(entry.dayCount, 1) })
     case 3: return t('第 {n} 夜', { n: entry.dayCount + 1 })
-    default: return t('配版中')
+    default: return t('配板中')
   }
 }
 

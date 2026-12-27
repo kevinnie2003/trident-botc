@@ -97,8 +97,8 @@ const untilVisible = () => new Promise<void>((resolve) => {
 })
 
 /**
- * 跑一个 AI 任务：同一个任务（name 和 key 都一样）正在跑就不再开；key 不一样的（加了人重新配版、换了一局）停掉旧的再开，
- * 旧的结果已经用不上，面板上也看不到它。title 用在通知上（“AI 配版好了”）；open 是通知上“查看”按钮要做的事，没有就不放按钮。
+ * 跑一个 AI 任务：同一个任务（name 和 key 都一样）正在跑就不再开；key 不一样的（加了人重新配板、换了一局）停掉旧的再开，
+ * 旧的结果已经用不上，面板上也看不到它。title 用在通知上（“AI 配板好了”）；open 是通知上“查看”按钮要做的事，没有就不放按钮。
  * 返回结果（出错、被跳过是 undefined）
  */
 export async function runAIJob<T>(name: string, key: string, opts: { title: string; open?: () => void; /** 自动跑的：做完、出错都不弹通知，自己在界面上写 */ quiet?: boolean }, work: (io: AIJobIO) => Promise<T>): Promise<T | undefined> {

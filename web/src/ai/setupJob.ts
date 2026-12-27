@@ -1,4 +1,4 @@
-// AI 配版的几种问法：生成（补齐说书人选剩下的）、按要求改、点评。结果直接选在配版页的牌上（setup/setupDraft.ts）
+// AI 配板的几种问法：生成（补齐说书人选剩下的）、按要求改、点评。结果直接选在配板页的牌上（setup/setupDraft.ts）
 import type { Character } from '../game/types'
 import { game } from '../game/store'
 import { runAIJob } from './jobs'
@@ -38,7 +38,7 @@ export function reviewFrom(object: Record<string, unknown>, roles: Character[], 
 
 type From = Pick<AIBag, 'kept' | 'dropped' | 'wish'>
 
-/** 生成时先写好在做什么，配版页上照着显示；停掉、出错、好了都清掉 */
+/** 生成时先写好在做什么，配板页上照着显示；停掉、出错、好了都清掉 */
 async function asking<T>(what: AIAsking, run: () => Promise<T>): Promise<T> {
   setAISetup({ asking: what })
   try { return await run() } finally { setAISetup({ asking: null }) }
@@ -46,8 +46,8 @@ async function asking<T>(what: AIAsking, run: () => Promise<T>): Promise<T> {
 
 async function generate(ask: SetupAsk, from: From, what: AIAsking, effort?: string) {
   const roles = candidates(), key = setupKey()
-  const got = await asking(what, () => runAIJob('setup', key, { title: t('AI 配版'), open: () => openSetup(true) }, async (io) =>
-    bagFrom(await aiRequestJSON(withHouseRules(setupSystem), setupUser(roles, game().playerCount, ask), t('正在生成配版…'), io, effort), roles, from)))
+  const got = await asking(what, () => runAIJob('setup', key, { title: t('AI 配板'), open: () => openSetup(true) }, async (io) =>
+    bagFrom(await aiRequestJSON(withHouseRules(setupSystem), setupUser(roles, game().playerCount, ask), t('正在生成配板…'), io, effort), roles, from)))
   // 按要求改时，他自己选的也可能照要求换掉了，不算没放进来
   if (got) receiveBag(key, ask.change ? { ...got, kept: got.kept.filter((n) => got.bag.some((c) => c.name === n)) } : got)
 }

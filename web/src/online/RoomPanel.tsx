@@ -139,7 +139,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
                 <span style={rounded(17, 800)}>{status === 'connecting' && !elsewhere ? t('正在开房间…') : elsewhere ? t('开一个新房间') : t('开房间')}</span>
               </STChoice>
             </div>
-            {players.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('请先在“配版”上方设定玩家人数')}</div> : null}
+            {players.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('请先在“配板”上方设定玩家人数')}</div> : null}
             {/* 教程的演示局里就不用提教程了 */}
             {demo ? null : (
               <div style={{ ...rounded(14), opacity: 0.6 }}>{t('首次使用可在新手教程中选择“玩家用手机接收信息”进行演练。')}</div>

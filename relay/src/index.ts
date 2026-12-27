@@ -346,8 +346,8 @@ interface SeatData { token: string | null; name: string; push?: PushSub; userId?
 interface Leaver { seat: number; token: string; name: string; userId?: string; at?: number }
 /** 坐下不到这么久就离开的不算在玩（旁观的人点错入座又退出来） */
 const PLAYED_MS = 10 * 60 * 1000
-/** 网页发来的阶段名（game/phase.ts 的 phaseLabel）：配版时还没开始 */
-const SETUP_PHASE = '配版'
+/** 网页发来的阶段名（game/phase.ts 的 phaseLabel）：配板时还没开始 */
+const SETUP_PHASE = '配版' // 界面写“配板”，这是数据，不能改
 
 /** 坐在这个座位上的人：坐下的那个在前，一起坐的在后。没人坐是空的 */
 function peopleOf(s: SeatData | undefined): SeatData[] {
@@ -2429,7 +2429,7 @@ export class Room extends DurableObject<Env> {
         const changed = data.phase !== String(msg.phase).slice(0, 20)
         data.phase = String(msg.phase).slice(0, 20)
         data.night = !!msg.night
-        // 回到配版：是新的一局了，上一局退出的人不算
+        // 回到配板：是新的一局了，上一局退出的人不算
         if (data.phase === SETUP_PHASE) delete data.leavers
         // 入夜：私聊录音玩家手机自己停，这里也不再写谁在录
         if (data.night) delete data.talking

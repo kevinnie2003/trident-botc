@@ -1,4 +1,4 @@
-// 配版的其他路：酒鬼要安排、添加重复角色、设置调整、玩家盲选、手动开抽；再看信息页和传奇角色
+// 配板的其他路：酒鬼要安排、添加重复角色、设置调整、盲选、手动开抽；再看信息页和传奇角色
 module.exports = async ({ page, tap, tour }) => {
   await tap(page.locator('[data-tour="setup.buttons"] button'), { wait: 1200 })
   for (const n of ['小恶魔', '男爵', '酒鬼', '圣徒', '洗衣妇', '占卜师']) await tap(n, { wait: 250 })
@@ -6,7 +6,7 @@ module.exports = async ({ page, tap, tour }) => {
   await tap('添加重复角色', { button: true, wait: 900 })
   await tap('洗衣妇', { wait: 900 })
   await tap('设置调整 2', { button: true, exact: false, wait: 900 })
-  await tap('玩家盲选', { button: true, wait: 900 })
+  await tap('盲选', { button: true, wait: 900 })
   await tap('镇民', { button: true, last: true, wait: 1200 })
   // 牌背没有字，按位置点两张
   await page.mouse.click(73, 240); await page.waitForTimeout(400)

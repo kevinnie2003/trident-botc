@@ -86,7 +86,7 @@ export function DealCards() {
   // 翻开的只有选中的座位抽到的那张（换座位时别人的都盖上）
   const faceUp = current === -1 ? -1 : choiceOf(current)
 
-  // 牌全抽完后还空着的座位（15 人以上只有 15 张牌）：重新配版时不留上一版的角色，旅行者照旧。没抽完时先不动
+  // 牌全抽完后还空着的座位（15 人以上只有 15 张牌）：重新配板时不留上一版的角色，旅行者照旧。没抽完时先不动
   const clearRest = (drawn: number[], cards: Character[], after: Character[]) => {
     if (drawn.filter((c) => c >= 0).length < cards.length) return after
     return after.map((c, seat) => ((drawn[seat] ?? -1) >= 0 || c.team === 'traveler' ? c : defaultCharacter))

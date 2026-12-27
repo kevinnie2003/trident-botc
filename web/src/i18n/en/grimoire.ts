@@ -45,7 +45,7 @@ export default {
   '额外的一票': 'one extra vote',
 
   // 阶段
-  '配版': 'Setup',
+  '配板': 'Setup',
   '第一夜': 'Night 1',
   '第{n}天': 'Day {n}',
   '第{n}夜': 'Night {n}',
@@ -131,7 +131,7 @@ export default {
   '夜晚顺序': 'Night order',
   '提名投票': 'Nominations',
   '当前：{n}号 {name}': 'Now: #{n} {name}',
-  '会改配版的角色': 'Characters that change setup',
+  '会改配板的角色': 'Characters that change setup',
   '离开小镇': 'Leave town',
 
   // 通知条

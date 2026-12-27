@@ -55,7 +55,7 @@ export interface Settings {
   defaultPlayerCount: number
   notepadTags: string[]
   houseRules: string
-  /** 配版页上开不开 AI：在那一页右上角改，下次打开照旧（2026-12-22） */
+  /** 配板页上开不开 AI：在那一页右上角改，下次打开照旧（2026-12-22） */
   setupAI: boolean
   /** 入夜后自动让 AI 写好要发的信息：会花说书人的额度，第一次先问（ask） */
   nightAI: 'ask' | 'on' | 'off'

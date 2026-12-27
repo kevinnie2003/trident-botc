@@ -1,4 +1,4 @@
-// AI 配版：说书人先选的牌留着、换过的记住、照点评换一张：npm test
+// AI 配板：说书人先选的牌留着、换过的记住、照点评换一张：npm test
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Character } from '../game/types'
 import { game, setGame } from '../game/store'
@@ -95,7 +95,7 @@ describe('选的牌一直留着', () => {
 })
 
 describe('AI 给的几套', () => {
-  it('直接选好，选中的排在每一类最前面；关着配版时好了，打开也是选好的', () => {
+  it('直接选好，选中的排在每一类最前面；关着配板时好了，打开也是选好的', () => {
     tap('厨师'); close()
     receiveBag(setupKey(), plan(one, { kept: ['厨师'] }))
     reopen()
@@ -174,7 +174,7 @@ describe('换一套：先到“新的一套”，不会马上生成', () => {
 
 describe('AI 开不开：照上次选的', () => {
   const on = () => useAISetup.getState().on
-  it('在配版页上开过，下次打开还开着；关了就关着；通知点进来的不算他选的', () => {
+  it('在配板页上开过，下次打开还开着；关了就关着；通知点进来的不算他选的', () => {
     settings().set('setupAI', false)
     openSetup(); expect(on()).toBe(false)
     openSetup(true); openSetup(); expect(on()).toBe(false)

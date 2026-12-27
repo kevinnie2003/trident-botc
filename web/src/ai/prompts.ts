@@ -80,7 +80,7 @@ export function seatingText(ctx: AIGameContext): string {
 export function phaseText(ctx: AIGameContext): string {
   const day = ctx.logs.filter((l) => l.type === 10).length
   switch (ctx.gameState) {
-    case 0: return '配版中，游戏还没开始'
+    case 0: return '配板中，游戏还没开始'
     case 1: return '首个夜晚'
     case 2: return `第 ${Math.max(day, 1)} 个白天`
     case 3: return `第 ${day + 1} 个夜晚`
@@ -183,7 +183,7 @@ ${misreadCraft}
 
 // MARK: AI 说书
 
-/** 写给说书人看的话怎么写（2026-12-22 用户嫌 AI 味太浓、“某方占便宜”听不懂）：配版、点评、补完配版、选剧本、AI 说书共用。复盘另有一套（recapSystem） */
+/** 写给说书人看的话怎么写（2026-12-22 用户嫌 AI 味太浓、“某方占便宜”听不懂）：配板、点评、补完配板、选剧本、AI 说书共用。复盘另有一套（recapSystem） */
 const plainTalk = `【给说书人看的话怎么写】
 说人话，像坐在旁边的朋友当面跟他讲，念出来顺口：
 - 直接说是哪几个角色、会发生什么事。句子写完整，一句话讲一件事，讲完就停，不要总结升华。
@@ -534,12 +534,12 @@ ${o.votes}` : ''}
 ${o.lines.join('\n')}`
 }
 
-// MARK: AI 配版
+// MARK: AI 配板
 
-/** 配版的规则，配版和点评共用 */
-const setupRules = `你是血染钟楼（Blood on the Clocktower）的资深说书人，负责为一局线下游戏配版，也就是决定哪些角色牌放进抽卡堆。
+/** 配板的规则，配板和点评共用 */
+const setupRules = `你是血染钟楼（Blood on the Clocktower）的资深说书人，负责为一局线下游戏配板，也就是决定哪些角色牌放进抽卡堆。
 
-配版规则：
+配板规则：
 - 抽卡堆的牌数必须等于需要的牌数，每名玩家抽一张。只能用给出的剧本里的镇民、外来者、爪牙、恶魔，角色名必须和剧本里的完全一致。
 - 先按标准人数配置，再按在场角色的能力调整。能力里方括号的说明（如 [+1 外来者]、[-1 外来者]）会改变各阵营数量，必须严格执行。
 - 有些角色“在场但不进抽卡堆”，要用别的牌代替，玩家抽完之后由说书人指定谁其实是这个角色：
@@ -551,7 +551,7 @@ const setupRules = `你是血染钟楼（Blood on the Clocktower）的资深说�
 - 抽卡堆允许出现重复的角色名，需要几张就写几次。
 - 以剧本里给出的能力文字为准，这个剧本可能改过官方能力。
 
-配版步骤（高水平说书人的做法，按顺序来，不要一上来就凑牌）：
+配板步骤（高水平说书人的做法，按顺序来，不要一上来就凑牌）：
 1. 定恶魔和一两个核心看点。看点可以是一个有戏的恶魔和爪牙组合、一对信息会互相打架的角色、一个会让全场互相猜疑的外来者。
 2. 配镇民，按下面“平衡的数量”和类型搭配来。
 3. 配外来者。数量按标准配置和在场角色的方括号说明，选哪几个按负担轻重搭配。
@@ -596,7 +596,7 @@ reasoning 写给说书人看，两三句话：这一局玩起来大概会发生�
   "post_draw": ["玩家抽完卡之后说书人要做的事，每条一句话，没有就给空数组"]
 }`
 
-/** 说书人自己配好了一套，请 AI 看看（配版页的“点评这一套”） */
+/** 说书人自己配好了一套，请 AI 看看（配板页的“点评这一套”） */
 export const setupReviewSystem = `${setupRules}
 
 ${plainTalk}
@@ -612,7 +612,7 @@ text 写给说书人看，三四句话，不要每张牌都讲一遍。哪边更
   "swaps": [{"out": "角色名", "in": "角色名", "why": "一句话说明为什么换"}]
 }`
 
-/** 配版时除了诉求，还要告诉 AI 的 */
+/** 配板时除了诉求，还要告诉 AI 的 */
 export interface SetupAsk {
   wish?: string
   /** 说书人先选好的牌：留着，AI 补齐其余的 */
@@ -648,7 +648,7 @@ ${scriptText(characters)}${characterTipsSection(characters)}`
   return text
 }
 
-// MARK: 抽卡后补完配版
+// MARK: 抽卡后补完配板
 
 export const postDrawSystem = `你是血染钟楼（Blood on the Clocktower）的资深说书人。玩家已经抽完角色牌并入座，第一个夜晚马上开始。你要做的只有两件事：把首夜开始前必须由说书人定下来的事定好并打上标记，以及选三个恶魔伪装。
 
@@ -721,7 +721,7 @@ ${scriptText(ctx.playableCharacters)}${characterTipsSection(ctx.playableCharacte
 
 可用标记（角色·标记）：
 ${tagLines.join('、')}`
-  if (ctx.setupNotes !== '') text += `\n\n配版时留下的待办：\n${ctx.setupNotes}`
+  if (ctx.setupNotes !== '') text += `\n\n配板时留下的待办：\n${ctx.setupNotes}`
   const w = wish.trim()
   if (w !== '') text += `\n\n说书人的诉求：${w}`
   return text

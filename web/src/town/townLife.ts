@@ -92,7 +92,7 @@ export function runTown(): () => void {
     if (s.predefinedTags !== prev.predefinedTags && JSON.stringify(s.predefinedTags) !== JSON.stringify(settings().notepadTags)) {
       settings().set('notepadTags', s.predefinedTags)
     }
-    // 用 AI 配的版，玩家抽完卡回到小镇时直接接上“AI 补完配版”（只是打开配版看一眼又关掉的不弹）
+    // 用 AI 配的版，玩家抽完卡回到小镇时直接接上“AI 补完配板”（只是打开配板看一眼又关掉的不弹）
     if (prev.showSetup && !s.showSetup && s.gameState === 0 && s.aiSetupNotes !== '' && useSetupFlow.getState().step === 'deal' && everyoneDealt(s)) {
       later.push(window.setTimeout(() => setGame({ showAIPostDraw: true }), 600))
     }

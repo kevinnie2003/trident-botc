@@ -354,7 +354,7 @@ export default {
   '在演示房间中演练入座、查看角色、夜间行动与私信说书人。': 'Walk through a demo room: take a seat, view your role, act at night, and message the Storyteller.',
   '适合已熟悉规则的玩家，约 3 分钟': 'For players who know the rules, about 3 min',
   '玩家：联机使用指南': 'Player: Online guide',
-  '在演示小镇中演练配版、唤醒、提名投票与结算流程。': 'Walk through a demo town: setup, waking, nominations, voting, and ending the game.',
+  '在演示小镇中演练配板、唤醒、提名投票与结算流程。': 'Walk through a demo town: setup, waking, nominations, voting, and ending the game.',
   '需选择带局方式': 'Choose a hosting mode',
   "玩家用手机接收信息": "Players get info on their phones",
   '信息与行动请求直达玩家手机，无需闭眼。': "Info and choice requests go directly to players' phones; no need to close eyes.",

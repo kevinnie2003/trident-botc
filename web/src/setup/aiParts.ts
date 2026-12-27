@@ -1,4 +1,4 @@
-// 配版页里 AI 的几块，第一次用到才下载（带着很长的提示词），断网也能先下载好
+// 配板页里 AI 的几块，第一次用到才下载（带着很长的提示词），断网也能先下载好
 import { lazyPart } from '../ui/lazyPart'
 
 const load = () => import('./AISetup')

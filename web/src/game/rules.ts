@@ -190,7 +190,7 @@ export const isNight = (gameState: number) => gameState === 1 || gameState === 3
 
 /**
  * 谁死了、谁还有死人票，现在能不能同步给玩家。
- * 夜里的死亡要等天亮说书人宣布：夜里不同步（返回 null），白天和配版时同步
+ * 夜里的死亡要等天亮说书人宣布：夜里不同步（返回 null），白天和配板时同步
  */
 export function shareableStatus(gameState: number, alive: boolean[], deadVote: boolean[]): { alive: boolean[]; deadVote: boolean[] } | null {
   return isNight(gameState) ? null : { alive, deadVote }

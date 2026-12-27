@@ -17,7 +17,7 @@ function cols(n: number, gameState = 0): SeatColumns {
 }
 
 describe('加减座位', () => {
-  it('配版时加座位不记记录', () => {
+  it('配板时加座位不记记录', () => {
     const r = addSeat(cols(5))
     expect(r.playerCount).toBe(6)
     expect(r.aliveCount).toBe(6)

@@ -64,7 +64,7 @@ export function RoleEditor({ draft, roleKey, zIndex, onClose }: { draft: Draft; 
         </div>
       </div>
       <Field label={t('能力')} value={role.ability} onChange={(ability) => set({ ability })} lines={4} max={1000}
-        hint={t('影响配版的写在方括号里，比如“[+1 外来者]”。只在首夜以外发动的写“每个夜晚*”。')} />
+        hint={t('影响配板的写在方括号里，比如“[+1 外来者]”。只在首夜以外发动的写“每个夜晚*”。')} />
       {role.custom ? <AIFillButton draft={draft} keys={fillable(role) ? [role.key] : []} label={t('AI 照能力写夜晚提示和标记')} /> : null}
 
       <SetGroup title={t('夜晚')}>
@@ -83,7 +83,7 @@ export function RoleEditor({ draft, roleKey, zIndex, onClose }: { draft: Draft; 
       </SetGroup>
 
       <SetGroup title={t('其他')}>
-        <SetRow title={t('影响配版')} hint={t('能力里有方括号的打开，配版时会提醒说书人')} right={<SetSwitch on={role.setup} onChange={(setup) => set({ setup })} />} />
+        <SetRow title={t('影响配板')} hint={t('能力里有方括号的打开，配板时会提醒说书人')} right={<SetSwitch on={role.setup} onChange={(setup) => set({ setup })} />} />
         <SetRow title={t('编号（id）')} hint={ids.includes(role.id.trim()) ? t('与已有角色 ID 重复，请更换') : t('剧本 JSON 里的编号，同一个剧本里不能重复')}>
           <Field label="" value={role.id} onChange={(id) => set({ id })} max={60} />
         </SetRow>

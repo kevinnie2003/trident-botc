@@ -12,7 +12,7 @@ import { rounded, STChoice } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { LoadState } from '../ui/LoadState'
 import { teamColor, inkOf as colorInk } from '../game/teams'
-import { isEnglish, locale, t } from '../i18n'
+import { locale, t } from '../i18n'
 import { hostedStats, playStats, TEAMS, winRate, type HostedStats, type MateTally, type PlayStats, type RoleTally, type Tally } from './stats'
 import { AchievementDetail } from './AchievementDetail'
 import { LazyAvatar } from './LazyAvatar'
@@ -610,16 +610,19 @@ export function StatsSummary({ onOpen, onAchievements, inCard = false }: { onOpe
           {hosted.length ? fact(hosted.length, t('带过的局')) : null}
         </div>
         <button onClick={() => onAchievements(list)} style={{ display: 'flex', alignItems: 'center', gap: 9, color: 'var(--ink)', minWidth: 0 }}>
-          {done.slice(0, isEnglish ? 4 : 5).map((a) => {
-            const ring = rareRing(a.id, a.level, true, 2, 2)
-            return (
-              <span key={a.id} style={{ position: 'relative', width: 38, height: 38, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', ...badgeFace(a.id, a.level, a.levels, true, 2) }}>
-                {ring ? <span style={ring} /> : null}
-                <BadgeGlyph name={badgeOf(a)!.now.icon} size={19} />
-              </span>
-            )
-          })}
-          <span style={{ ...rounded(14, 700), color: 'var(--muted)', marginLeft: 'auto', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 3 }}>
+          {/* 放不下的图标换到第二行，被裁掉，不会挤出卡片；四周留 4 给稀有的那一圈 */}
+          <span style={{ flex: '1 1 0', minWidth: 0, boxSizing: 'content-box', height: 38, padding: 4, margin: -4, overflow: 'hidden', display: 'flex', flexWrap: 'wrap', gap: 9 }}>
+            {done.slice(0, 5).map((a) => {
+              const ring = rareRing(a.id, a.level, true, 2, 2)
+              return (
+                <span key={a.id} style={{ position: 'relative', width: 38, height: 38, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', ...badgeFace(a.id, a.level, a.levels, true, 2) }}>
+                  {ring ? <span style={ring} /> : null}
+                  <BadgeGlyph name={badgeOf(a)!.now.icon} size={19} />
+                </span>
+              )
+            })}
+          </span>
+          <span style={{ ...rounded(14, 700), color: 'var(--muted)', flexShrink: 0, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 3 }}>
             {t('成就 {done}/{all}', { done: done.length, all: list.filter((a) => BADGES[a.id]).length })}<SFIcon name="chevron.right" size={13} weight="bold" />
           </span>
         </button>

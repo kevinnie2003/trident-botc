@@ -3,7 +3,7 @@
 //   cd web && npx vite --port 5190 --strictPort      （另开一个干净的开发服务器）
 //   node tools/regress/flow.cjs base.json            （改之前）
 //   node tools/regress/flow.cjs after.json && diff base.json after.json
-// FLOW=setup 跑配版的另一条路，FLOW=reserve 跑提前定角色（steps-setup.cjs），FLOW=tags 点标签菜单、全局标签、死活、撤销、加减人。SHOTS=<目录> 每一步截一张图，改界面时拿来对比。
+// FLOW=setup 跑配板的另一条路，FLOW=reserve 跑提前定角色（steps-setup.cjs），FLOW=tags 点标签菜单、全局标签、死活、撤销、加减人。SHOTS=<目录> 每一步截一张图，改界面时拿来对比。
 // 随机数固定了种子，所以“一键随机发”每次发的都一样。需要 playwright（tools/readme-images 里装过的那份就行）。
 const { chromium, devices } = require('playwright')
 const fs = require('fs')

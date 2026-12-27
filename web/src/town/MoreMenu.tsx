@@ -1,4 +1,4 @@
-// 顶栏“更多”弹下来的菜单：玩家人数，配版时的开始游戏（开始后换成结束游戏、结束后是看复盘），
+// 顶栏“更多”弹下来的菜单：玩家人数，配板时的开始游戏（开始后换成结束游戏、结束后是看复盘），
 // 隐藏阵营颜色、联机房间、说书记录、设置。手机和大屏一样
 import { setGame, useGame } from '../game/store'
 import { settings, useSettings } from '../settings/store'

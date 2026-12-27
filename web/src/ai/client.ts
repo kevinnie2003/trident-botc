@@ -180,7 +180,7 @@ export function buildAnthropicRequest(cfg: AIConfig, o: SendOptions & { stream?:
     const oldModel = model.includes('haiku-4') || model.includes('-4-5') || model.includes('-4-1') || model.includes('-3-')
     if (o.wantThinking && official && !oldModel) body.thinking = { type: 'adaptive', display: 'summarized' }
   } else if (o.thorough && effortOK) {
-    // 配版这类要反复权衡的任务，让 Claude 用更高的思考强度。只对官方接口发这个参数，第三方的 Claude 兼容接口不一定认识它。
+    // 配板这类要反复权衡的任务，让 Claude 用更高的思考强度。只对官方接口发这个参数，第三方的 Claude 兼容接口不一定认识它。
     body.output_config = { effort: 'high' }
   }
   return {

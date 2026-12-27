@@ -36,7 +36,7 @@ export function addSeat(s: SeatColumns): Partial<SeatColumns> & { joinLog?: Game
   }
 }
 
-/** 能不能去掉最后一个座位：配版时随时可以；开始后只能去掉还没发角色的（中途误加的人） */
+/** 能不能去掉最后一个座位：配板时随时可以；开始后只能去掉还没发角色的（中途误加的人） */
 export function canDropLastSeat(s: Pick<SeatColumns, 'playerCount' | 'gameState' | 'playersAssignedCharacters'>): boolean {
   const last = s.playersAssignedCharacters.at(-1)
   return s.playerCount > 0 && !!last && (s.gameState === 0 || last.name === '')

@@ -1,4 +1,4 @@
-// AI 功能（ai/）：AI 说书、配版、补完配版、图片生成剧本、AI 设置、复盘和复盘长图、请求出错的提示
+// AI 功能（ai/）：AI 说书、配板、补完配板、图片生成剧本、AI 设置、复盘和复盘长图、请求出错的提示
 export default {
   // AI 说书
   'AI 说书': 'AI Storyteller',
@@ -35,26 +35,26 @@ export default {
   '清空对话': 'Clear chat',
   '输入问题…': 'Ask a question…',
 
-  // AI 补完配版
-  'AI 补完配版': 'Finish setup with AI',
+  // AI 补完配板
+  'AI 补完配板': 'Finish setup with AI',
   '正在生成结果…': 'Generating result…',
   '开始': 'Start',
   '重新生成': 'Regenerate',
   '开局无需添加标记。': 'No starting reminders required.',
   '应用到魔典': 'Apply to Grimoire',
 
-  // AI 配版
-  'AI 配版': 'AI setup',
+  // AI 配板
+  'AI 配板': 'AI setup',
   '选择需保留的角色，其余由 AI 补齐。长按可查看能力。': 'Select characters to keep; AI fills the rest. Long-press to view abilities.',
   'AI 补齐 {n} 张': 'AI adds {n:card|cards}',
   '第 {n} 套，共 {total} 套': 'Setup {n} of {total}',
   '上一套': 'Previous setup',
   '下一套': 'Next setup',
   '新的一套': 'New setup',
-  '正在生成配版…': 'Generating setup…',
+  '正在生成配板…': 'Generating setup…',
   '保留已选角色，正在补齐其余 {n} 张…': 'Keeping selected characters; AI is adding {n:card|cards}…',
   '正在按要求调整：{wish}': 'Applying change: {wish}',
-  '正在生成点评，当前配版不变。': 'Generating review. Current setup will not change.',
+  '正在生成点评，当前配板不变。': 'Generating review. Current setup will not change.',
   '保留已选角色，其余由 AI 补齐。': 'These stay, and AI picks the rest.',
   '保留已选角色，其余由 AI 重新生成。': 'The selected characters stay, and AI generates the rest again.',
   '将重新生成整套配置，可先点选需保留的角色。': 'Regenerates the entire setup. Select any characters to keep first.',
@@ -65,7 +65,7 @@ export default {
   '提高善良方强度': 'Strengthen good',
   '提高邪恶方强度': 'Strengthen evil',
   // 点评现在选的这一套
-  '点评当前配版': 'Review setup',
+  '点评当前配板': 'Review setup',
   '重新点评': 'Review again',
   '查看点评': 'View review',
   '查看说明': 'View notes',
@@ -79,7 +79,7 @@ export default {
   '军团局（恶魔都是军团）': 'Legion game (all Demons are Legion)',
   '疯子局（外来者有疯子，放两张恶魔牌）': 'Lunatic game (Lunatic in play, two Demon cards in the bag)',
   'AI 返回的角色均不在当前剧本中': 'None of the returned characters belong to this script',
-  '生成配版': 'Create setup',
+  '生成配板': 'Create setup',
   '至少需要 5 名玩家': 'Needs at least 5 players',
   '不在剧本里，已忽略：{names}': 'Not on the script, ignored: {names}',
   '；': '; ',
@@ -165,7 +165,7 @@ export default {
   '尚有 {n} 人未分配角色，请先完成抽牌': '{n:player has|players have} no character assigned yet',
   '自动生成': 'Auto-assign',
   '需在首夜前确定：酒鬼、提线木偶、疯子、占卜师干扰项、首夜信息对象及三个恶魔伪装。': 'Assign before Night 1: Drunk, Marionette, Lunatic, red herring, first-night info targets, and three Demon bluffs.',
-  '配版待办事项': 'Pending setup tasks',
+  '配板待办事项': 'Pending setup tasks',
   '补充要求，例如“酒鬼不给占卜师”（选填）': 'Additional constraints, e.g. "not Fortune Teller as Drunk" (optional)',
   '选一张剧本图片': 'Choose a script image',
   '请确保角色名称与能力文字清晰可见': 'Ensure every character name and ability is clearly readable.',
@@ -214,7 +214,7 @@ export default {
   'OpenAI Key': 'OpenAI key',
   '输入 OpenAI Key': 'Enter OpenAI key',
   'AI 模型': 'AI model',
-  '用于配版、AI 说书、夜晚信息及复盘。Key 仅保存在本地浏览器，请求直连所选服务商。': 'Used for setup, advisor, night info, and recaps. Stored locally; requests go directly to your selected provider.',
+  '用于配板、AI 说书、夜晚信息及复盘。Key 仅保存在本地浏览器，请求直连所选服务商。': 'Used for setup, advisor, night info, and recaps. Stored locally; requests go directly to your selected provider.',
   '未填写 OpenAI Key，当前使用免费转写（每日限量）。': 'No OpenAI key configured; currently using free transcription (daily limit).',
   '{text}（{seconds} 秒）': '{text} ({seconds}s)',
 

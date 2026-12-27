@@ -28,7 +28,7 @@ function assignWithUndo(character: Character) {
   const players = [...s.playersAssignedCharacters]
   players[slot] = character
 
-  // 不是配版阶段才记录；选回原来那个角色不记（战绩会算成换了角色）
+  // 不是配板阶段才记录；选回原来那个角色不记（战绩会算成换了角色）
   let added: string | null = null
   const logs = [...s.allLogs]
   if (s.gameState !== 0 && !same) {

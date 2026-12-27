@@ -31,7 +31,7 @@ export interface GameState {
   notPresentedGoodCharacters: Character[]
   selectedFabledCharacters: Character[]
 
-  // 进程：0 配版 1 第一夜 2 白天 3 夜晚
+  // 进程：0 配板 1 第一夜 2 白天 3 夜晚
   gameState: number
   firstNightOrder: boolean
   currentlyAwakePlayerIndex: number

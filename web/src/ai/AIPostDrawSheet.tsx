@@ -71,7 +71,7 @@ function PostDrawBody({ onClose }: { onClose: () => void }) {
 
   const generate = () => {
     const ctx = makeAIContext()
-    void runAIJob('postDraw', jobKey, { title: t('AI 补完配版'), open: () => useGame.setState({ showAIPostDraw: true }) }, async (io) => {
+    void runAIJob('postDraw', jobKey, { title: t('AI 补完配板'), open: () => useGame.setState({ showAIPostDraw: true }) }, async (io) => {
       const object = await aiRequestJSON(withHouseRules(postDrawSystem), postDrawUser(ctx, wish), t('正在生成结果…'), io)
       const result: AIPostDrawPlan = { tags: [], bluffs: [], bluffsReason: '', notes: '' }
       const items = Array.isArray(object.tags) ? object.tags.filter(isObject) : []
@@ -110,7 +110,7 @@ function PostDrawBody({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <AIPanel title={t('AI 补完配版')} onClose={onClose} footer={
+    <AIPanel title={t('AI 补完配板')} onClose={onClose} footer={
       <AIActions name="postDraw" job={job} has={!!plan}>
         {plan ? <>
           <AIButton text={t('换一套')} onClick={generate} />
@@ -125,7 +125,7 @@ function PostDrawBody({ onClose }: { onClose: () => void }) {
         <div style={{ ...rounded(16), lineHeight: 1.55 }}>{t('需在首夜前确定：酒鬼、提线木偶、疯子、占卜师干扰项、首夜信息对象及三个恶魔伪装。')}</div>
         {setupNotes !== '' ? (
           <div style={aiCard}>
-            <div style={{ ...rounded(16, 900), marginBottom: 5 }}>{t('配版待办事项')}</div>
+            <div style={{ ...rounded(16, 900), marginBottom: 5 }}>{t('配板待办事项')}</div>
             <ul style={{ ...rounded(15), lineHeight: 1.5, margin: 0, paddingLeft: 20 }}>{setupNotes.split('\n').filter((x) => x.trim()).map((line, i) => <li key={i}>{line}</li>)}</ul>
           </div>
         ) : null}

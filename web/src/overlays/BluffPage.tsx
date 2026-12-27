@@ -40,7 +40,7 @@ export function BluffPage() {
 
 const tick = <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
 
-/** 一个能选的角色：没选的是素净的底，选中的有阵营色底、粗框和右上角的勾（和配版选牌一样）；长按看能力 */
+/** 一个能选的角色：没选的是素净的底，选中的有阵营色底、粗框和右上角的勾（和配板选牌一样）；长按看能力 */
 function Option({ character: c, on, full, icon, onTap }: { character: Character; on: boolean; full: boolean; icon: number; onTap: () => void }) {
   const ink = teamInk(c.team)
   const compact = useCompact()

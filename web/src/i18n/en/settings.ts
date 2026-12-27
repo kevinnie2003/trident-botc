@@ -1,4 +1,4 @@
-// 设置页、游戏存档页（settings/）和说书人配版、玩家开抽（setup/）
+// 设置页、游戏存档页（settings/）和说书人配板、玩家开抽（setup/）
 export default {
   // 设置页
   '登录后自动同步存档，并记录玩家战绩。': 'Sign in to sync saves automatically and record player stats.',
@@ -79,7 +79,7 @@ export default {
   '已结束，邪恶阵营胜利': 'Finished, evil wins',
   '首夜': 'First night',
   '第 {n} 天白天': 'Day {n}',
-  '配版中': 'Setting up',
+  '配板中': 'Setting up',
   '删除“{name}”的存档吗？': 'Delete the save for "{name}"?',
   '删除后无法恢复。': 'This cannot be undone.',
   '分配角色后自动保存': 'Games save automatically once characters are assigned.',
@@ -92,7 +92,7 @@ export default {
   '无效的存档文件。': 'Invalid Storyteller save file.',
   '该存档由更新版本导出，请刷新页面至最新版后重试。': 'This save file was exported by a newer version. Reload to update, then try importing again.',
 
-  // 配版和玩家开抽
+  // 配板和玩家开抽
   '{team}盲选': '{team} blind pick',
   '玩家开抽': 'Players draw',
   '减一': 'Minus one',
@@ -121,12 +121,12 @@ export default {
   '非官方的社区工具，与 Blood on the Clocktower 和 The Pandemonium Institute 没有关系。英文角色资料来自 TPI 给社区工具作者公开的资源。': 'An unofficial community tool, not affiliated with Blood on the Clocktower or The Pandemonium Institute. English character data comes from resources TPI publishes for community toolmakers.',
   '还差 {n} 张': '{n:more card|more cards} needed',
   '多了 {n} 张': '{n:card|cards} too many',
-  '玩家盲选': 'Blind pick',
+  '盲选': 'Blind pick',
   '当前已选 {count} 张牌，玩家共 {players} 人。请调整至数量一致后再开始抽牌。': '{count:card|cards} selected for {players:player|players}. Adjust until the counts match to begin.',
-  '让玩家盲选哪一类？': 'Which type should a player pick blind?',
-  '玩家仅可见牌背，选择完成后返回当前页面继续配版。': 'Players see only card backs. Returns to this page after selection.',
+  '盲选哪一类？': 'Pick which type blind?',
+  '仅显示牌背，选择完成后返回当前页面继续配板。': 'Only card backs are shown. Returns to this page after selection.',
   '请选 {n} 张{team}': '{team}: pick {n}',
-  '设定数量后交由玩家点选牌背，完成后交还设备。': 'Set the count, hand the device to a player to pick face-down cards, then take it back.',
+  '设定数量后，由玩家或说书人点选牌背。': 'Set the count, then a player or the Storyteller picks face-down cards.',
   '选好了': 'Done',
   "已抽": "Taken",
   '和上一局一样': 'Same as last game',

@@ -22,7 +22,7 @@ function content(kind: PickerKind): { title: string; sub?: string; options: Opti
   if (kind === 'any') return {
     title: t('新手教程'),
     options: [rules, { ...demo, title: t('玩家：联机使用指南') }, {
-      art: <HostArt />, crop: '50 8 140 120', title: t('说书人：带局流程演示'), desc: t('在演示小镇中演练配版、唤醒、提名投票与结算流程。'), meta: t('需选择带局方式'),
+      art: <HostArt />, crop: '50 8 140 120', title: t('说书人：带局流程演示'), desc: t('在演示小镇中演练配板、唤醒、提名投票与结算流程。'), meta: t('需选择带局方式'),
       go: () => useTutorialPicker.setState({ kind: 'host' }),
     }],
   }

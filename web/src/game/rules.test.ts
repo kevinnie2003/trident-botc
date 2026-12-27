@@ -329,7 +329,7 @@ describe('shareableStatus：夜里的死亡天亮后才同步', () => {
     expect(shareableStatus(1, alive, deadVote)).toBeNull()
     expect(shareableStatus(3, alive, deadVote)).toBeNull()
   })
-  it('白天和配版时同步', () => {
+  it('白天和配板时同步', () => {
     expect(shareableStatus(2, alive, deadVote)).toEqual({ alive, deadVote })
     expect(shareableStatus(0, alive, deadVote)).toEqual({ alive, deadVote })
   })

@@ -90,7 +90,7 @@ function Banner({ narrow, onStart }: { narrow: boolean; onStart: () => void }) {
 
   const storyteller = (
     <NightCard
-      narrow={narrow} title={t('我是说书人')} sub={t('选择剧本并完成配版后开局')}
+      narrow={narrow} title={t('我是说书人')} sub={t('选择剧本并完成配板后开局')}
       right={<NightButton small ghost onClick={startTutorial}>{t('新手教程')}</NightButton>}
     >
       {game ? <NightRow title={gameName} sub={gameSub} button={t('继续带局')} onClick={resumeGame} /> : null}

@@ -491,7 +491,7 @@ await step('stats', async () => {
 bots.forEach((b) => b.close())
 await st.evaluate(async () => { const h = await import('/src/net/host.ts'); h.closeRoom() })
 
-// ——— 配版（手机）：选牌页上选好这一局的 8 张，底下是“玩家盲选”“玩家开抽” ———
+// ——— 配板（手机）：选牌页上选好这一局的 8 张，底下是“盲选”“玩家开抽” ———
 await step('phone setup', async () => {
   const ph = await ctx(390, 844)
   await ph.goto(B + '/grimoire/?stay'); await ph.waitForTimeout(1500)

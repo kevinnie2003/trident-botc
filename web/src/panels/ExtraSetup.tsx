@@ -1,4 +1,4 @@
-// 配版时右栏的“设置调整”：剧本里会改配版的角色（男爵这类），场上有的亮着，没有的淡一点
+// 配板时右栏的“设置调整”：剧本里会改配板的角色（男爵这类），场上有的亮着，没有的淡一点
 import { useGame } from '../game/store'
 import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'

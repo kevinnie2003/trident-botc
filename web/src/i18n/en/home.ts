@@ -50,7 +50,7 @@ export default {
   '添加到主屏幕': 'Add to Home Screen',
   '像 app 一样打开，能收提醒': 'Opens like an app and gets alerts',
   '我是说书人': 'I’m the Storyteller',
-  '选择剧本并完成配版后开局': 'Select a script, configure characters, and start.',
+  '选择剧本并完成配板后开局': 'Select a script, configure characters, and start.',
   '开始说书': 'Start a game',
   '我是玩家': 'I’m a player',
   '继续、复盘': 'Resume, recap',

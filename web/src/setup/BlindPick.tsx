@@ -1,4 +1,4 @@
-// 玩家盲选某一类：选牌页点“玩家盲选”挑一类进来，牌背朝上，玩家点几张，选好回到选牌页，说书人看得到选了什么再接着配
+// 盲选某一类：选牌页点“盲选”挑一类进来，牌背朝上，玩家或说书人点几张，选好回到选牌页，说书人看得到选了什么再接着配
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { ActionBar } from './ActionBar'
@@ -27,7 +27,7 @@ export function BlindPick({ team: index }: { team: number }) {
     if (!now[i] && chosen >= want) return
     setFlow({ picked: now.map((v, k) => (k === i ? !v : v)) })
   }
-  // 让玩家选几张：一开始是默认配置，场上有男爵这类角色时说书人自己加减
+  // 选几张：一开始是默认配置，场上有男爵这类角色时说书人自己加减
   const change = (delta: number) => {
     const counts = [...useSetupFlow.getState().blindCounts]
     counts[index] = Math.min(Math.max(counts[index] + delta, 0), mine.length)
@@ -43,7 +43,7 @@ export function BlindPick({ team: index }: { team: number }) {
             <div style={{ ...rounded(22, 900), minWidth: 150 }}>{t('请选 {n} 张{team}', { n: want, team: teamNames[index] })}</div>
             <button aria-label={t('加一')} style={roundButton} onClick={() => change(1)}><SFIcon name="plus" size={20} weight="bold" /></button>
           </div>
-          <div style={phoneHint}>{t('设定数量后交由玩家点选牌背，完成后交还设备。')}</div>
+          <div style={phoneHint}>{t('设定数量后，由玩家或说书人点选牌背。')}</div>
         </div>
         <CardGrid target={width} center data-tour="setup.pickCards" style={{ padding: '6px 4px' }}>
           {mine.map((i) => (

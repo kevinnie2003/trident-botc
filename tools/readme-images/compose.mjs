@@ -50,7 +50,7 @@ const slides = [
   ['learn.jpg', '新手规则', '共九章，每章配有可交互示例，最后附小测验', mac('rules-wide.png', 1060) + phone('rules-phone.png', 330)],
   ['tutorial.jpg', '互动教程', '在演示房间中，按真实界面逐步操作', phone('tut-picker.png') + phone('tour-05.png') + phone('tour-06.png')],
   ['grimoire.jpg', '移动端魔典', '单手完成带局，座位支持卡片、圆桌与名册三种视图', phone('phone-cards.png') + phone('phone-ring.png') + phone('phone-ledger.png')],
-  ['start.jpg', '开局与配版', '选择剧本并完成配版，再传递手机供玩家抽牌', phone('lib-start.png') + phone('phone-setup.png')],
+  ['start.jpg', '开局与配板', '选择剧本并完成配板，再传递手机供玩家抽牌', phone('lib-start.png') + phone('phone-setup.png')],
   ['night.jpg', '夜晚流程', '仅展示在场角色，点击即可唤醒，首夜信息自动生成', phone('phone-mark.png') + phone('phone-draft.png')],
   ['tablet.jpg', '平板与电脑', '座位、夜晚顺序与提名投票同屏展示', ipad('ipad-night.png')],
   ['online.jpg', '三叉戟联机', '玩家输入房间号入座，夜间信息直达手机', phone('phone-room.png') + phone('p-seat.png')],

@@ -51,7 +51,7 @@ function savedSheetShare(): number {
   return v >= SHEET_MIN && v <= SHEET_MAX ? v : 0.52
 }
 
-/** 底部可以拉起的流程面板：配版时是设置调整，夜里是唤醒顺序，白天是提名投票 */
+/** 底部可以拉起的流程面板：配板时是设置调整，夜里是唤醒顺序，白天是提名投票 */
 function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded: (v: boolean) => void }) {
   const gameState = useGame((s) => s.gameState)
   const awake = useGame((s) => (s.currentlyAwakePlayerIndex >= 0 ? awakeSeat(s.currentlyAwakePlayerIndex, s.playersAssignedCharacters[s.currentlyAwakePlayerIndex], tonight(s.allLogs).woken) : -666))
@@ -62,7 +62,7 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
   const block = useBlockText()
   const hint = kind === 'order'
     ? (awake >= 0 && awakeName ? t('当前：{n}号 {name}', { n: awake + 1, name: awakeName }) : '')
-    : kind === 'voting' ? block : t('会改配版的角色')
+    : kind === 'voting' ? block : t('会改配板的角色')
   // 按住标题栏拖到多高就停在多高，记在本机（2026-12-19 用户要的：只能弹回固定高度的拖动没有用），
   // 下次展开还是这么高；拖到很矮就收起。点一下照旧是展开、收起
   const sheet = useRef<HTMLDivElement>(null)

@@ -52,7 +52,7 @@ export function showSeat(index: number, nickname: string) {
   const s = game()
   const character = s.playersAssignedCharacters[index]
   const life = s.gameState !== 0 && index < s.playersIsAlive.length
-  // 还没有角色的座位：开局后照样能改死活，配版时没什么可看
+  // 还没有角色的座位：开局后照样能改死活，配板时没什么可看
   if (!character || (!character.name && !life)) return
   const alive = s.playersIsAlive[index]
   showAlert({

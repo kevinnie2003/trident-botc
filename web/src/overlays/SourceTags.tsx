@@ -19,7 +19,7 @@ const asked = new Map<string, WeakSet<Reminder>>()
 
 /**
  * 座位（从 0 数）刚死亡，或刚挂上 trigger（“死亡”“中毒”“醉酒”）：他放的标签还有生效的就问一下。
- * 配版时、新手教程里不问
+ * 配板时、新手教程里不问
  */
 export function offerSourceTags(seat: number, trigger?: Reminder) {
   const s = game()

@@ -1,6 +1,6 @@
-// 配版：盖住小镇的一整页，标题栏写现在是哪一步，右上角 AI 配版的开关和 ✕（回小镇）。
-// 一打开是选牌页（PickCards），某一类可以让玩家盲选（BlindPick），牌数够了玩家开抽（DealCards）。
-// 说书人自己配、AI 配是同一页（2026-12-22 用户要的，以前 AI 配版是浮在上面的窗口，关了又回到说书人配版）：
+// 配板：盖住小镇的一整页，标题栏写现在是哪一步，右上角 AI 配板的开关和 ✕（回小镇）。
+// 一打开是选牌页（PickCards），某一类可以盲选（BlindPick），牌数够了玩家开抽（DealCards）。
+// 说书人自己配、AI 配是同一页（2026-12-22 用户要的，以前 AI 配板是浮在上面的窗口，关了又回到说书人配板）：
 // 开着 AI 时底下多一个输入框，AI 直接把牌选好，说书人接着点（setupDraft.ts、AISetup.tsx）。
 // 手机和 iPad 是同一种排法，状态在 flowState.ts
 import { useLayoutEffect, useState } from 'react'
@@ -14,7 +14,7 @@ import { PickCards } from './PickCards'
 import { t } from '../i18n'
 
 const titleOf = (step: SetupStep, team: number) =>
-  step === 'blind' ? t('{team}盲选', { team: teamNames[team] }) : step === 'deal' ? t('玩家开抽') : t('配版')
+  step === 'blind' ? t('{team}盲选', { team: teamNames[team] }) : step === 'deal' ? t('玩家开抽') : t('配板')
 
 function Setup() {
   const step = useSetupFlow((s) => s.step)
@@ -37,7 +37,7 @@ function Setup() {
       zIndex={117}
       scroll={false}
       typing={step === 'pick' && ai}
-      right={step === 'pick' ? <HeaderButton icon="sparkles" label={t('AI 配版')} on={ai} disabled={busy} onClick={toggleAISetup} /> : null}
+      right={step === 'pick' ? <HeaderButton icon="sparkles" label={t('AI 配板')} on={ai} disabled={busy} onClick={toggleAISetup} /> : null}
       bodyStyle={{ paddingBottom: 0, paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }}
     >
       {/* 换一步时新的一页淡入 */}
@@ -48,7 +48,7 @@ function Setup() {
   )
 }
 
-/** useGame 的 showSetup 为真时打开配版 */
+/** useGame 的 showSetup 为真时打开配板 */
 export function SetupView() {
   const showSetup = useGame((s) => s.showSetup)
   return showSetup ? <Setup /> : null

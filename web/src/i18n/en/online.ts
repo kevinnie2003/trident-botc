@@ -641,7 +641,7 @@ export default {
   '本局未保存至说书记录': 'Game not saved to records',
   '设备存储空间可能已满，清理后重新打开本局即可自动保存。': 'Device storage may be full. Free space and reopen this game to save.',
   '恢复连接后请重试。': 'Try closing again once reconnected.',
-  '请先在“配版”上方设定玩家人数': 'Set the player count above "Setup" first.',
+  '请先在“配板”上方设定玩家人数': 'Set the player count above "Setup" first.',
   '转写文字对说书人及授权旁观者实时可见，对局结束后全员可见。录音前请告知对方，并保持屏幕常亮。': 'The Storyteller and authorized spectators can read the text in real time, and everyone can after the game. Tell the others before recording, and keep the screen on.',
   '由玩家主动点击“录私聊”开启。关闭本页仍会在后台转写；授权旁观者可实时查看，对局结束后在复盘“录音”中全员可见，并供 AI 复盘参考。': 'Players start it themselves by tapping "Record private chat". Transcription continues in the background after you close this page. Authorized spectators can read it in real time, everyone can under "Recordings" in the recap after the game, and the AI recap uses it.',
   '麦克风连接已断开，请检查设备权限后重新开始录音。': 'The microphone disconnected. Check its permission, then start recording again.',

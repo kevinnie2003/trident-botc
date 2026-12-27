@@ -188,7 +188,7 @@ export default {
   '文件不是有效的剧本 JSON 或未下载完整，请重新下载后重试。': 'Not a valid or complete script JSON file. Download it again and retry.',
   '未检测到有效角色。请确认文件格式标准，且每个角色均包含 id、name、team 与 ability 字段。': 'No valid characters found. Verify the JSON format and ensure each character has id, name, team, and ability.',
   '安排醉酒、干扰项和恶魔伪装': 'Drunk, red herring and Demon bluffs',
-  '重新配版': 'Set up again',
+  '重新配板': 'Set up again',
   '自己选角色，或者让 AI 选': 'Pick characters yourself, or let AI pick',
   '已选 {n} / {total} 张，点开接着配': '{n} of {total} cards picked. Tap to continue',
   '全部取消': 'Clear all',

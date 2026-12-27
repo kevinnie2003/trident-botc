@@ -139,7 +139,7 @@ function SeatTags({ index, width, align, onMore }: { index: number; width: numbe
 function SeatPanel({ seat, width, onClose }: { seat: number; width: number; onClose: () => void }) {
   const character = useGame((s) => s.playersAssignedCharacters[seat])
   const reminders = useGame((s) => s.playersStates[seat]) ?? []
-  // 配版时没有死活可改
+  // 配板时没有死活可改
   const alive = useGame((s) => (s.gameState === 0 ? undefined : s.playersIsAlive[seat]))
   const nickname = useSeatNickname(seat)
   const fontScale = useSettings((s) => s.cardFontScale)

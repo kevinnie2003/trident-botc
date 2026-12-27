@@ -54,7 +54,7 @@ const allDealt = () => {
 
 const stage = () => useSetupFlow.getState().step
 
-/** 演示从一个空的 8 人小镇开始：还没配版、没发角色 */
+/** 演示从一个空的 8 人小镇开始：还没配板、没发角色 */
 export function setupDemo() {
   const count = 8
   setGame({
@@ -169,7 +169,7 @@ function ensureVoted() {
   })
 }
 
-/** 打开配版并且停在某一步；跳过配版时直接塞一套抽卡堆 */
+/** 打开配板并且停在某一步；跳过配板时直接塞一套抽卡堆 */
 function openSetup(target: SetupStep, fillBag = false) {
   setGame({ showMenu: false, selectNewReminder: false, showNotepad: false })
   if (game().gameState !== 0) return
@@ -179,7 +179,7 @@ function openSetup(target: SetupStep, fillBag = false) {
   window.setTimeout(() => { setSetupStep(target) }, filling ? 800 : 400)
 }
 
-/** 小镇的卡片区滚到最上面，或者滚到配版按钮 */
+/** 小镇的卡片区滚到最上面，或者滚到配板按钮 */
 function scrollTown(to: 'top' | 'setup') {
   window.setTimeout(() => {
     // 只滚卡片那一栏（scrollIntoView 会顶掉上面留给状态栏的空白，还可能带着外层一起滚）。
@@ -202,7 +202,7 @@ function closePanels(menu = false, scroll: 'top' | 'setup' = 'top') {
 }
 
 /**
- * 新手教程“上一步”用：存下演示小镇此刻的样子（魔典、配版进行到哪、手机版面板开没开），返回恢复它的函数。
+ * 新手教程“上一步”用：存下演示小镇此刻的样子（魔典、配板进行到哪、手机版面板开没开），返回恢复它的函数。
  * 演示房间（联机路线）不恢复：本机模拟的玩家有自己的状态，已经发出去的就留着
  */
 export function captureDemo(): () => void {
@@ -214,7 +214,7 @@ export function captureDemo(): () => void {
     useGame.setState(g)
     useSetupFlow.setState(flow)
     useMobileUI.setState(ui)
-    // 配版页重新打开时会洗牌、清空（startSetupFlow），等它打开后再放回去
+    // 配板页重新打开时会洗牌、清空（startSetupFlow），等它打开后再放回去
     if (reopen) window.setTimeout(() => useSetupFlow.setState(flow), 150)
   }
 }
@@ -240,24 +240,24 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
   // 文字里要用到当时的座位号，所以拼一句话这一步的文字在用到时才算
   const steps: TourStep[] = [
     { title: t('完整对局流程演示'), lines: [
-      t('当前为《暗流涌动》8 人演示局，涵盖配版、玩家抽牌至第二夜流程。'),
+      t('当前为《暗流涌动》8 人演示局，涵盖配板、玩家抽牌至第二夜流程。'),
       t('演示过程不会存档，不影响已有对局，可随时点击“退出教程”。'),
       t('操作引导步骤请在高亮区域完成，或点击“帮我做”跳过；点击“上一步”可回看。'),
       t('新建对局时，在首页点击“开始说书”，可从剧本库检索、导入剧本 JSON，或通过“图片生成”由 AI 识别剧本。'),
     ], prepare: () => closePanels() },
     { targets: ['menu.gear', 'gear.players'], title: t('先定人数'), lines: [
-      t('点击右上角齿轮打开面板，使用 + − 调整人数（配版前亦可直接点击“配版”上方的 + −）。'),
+      t('点击右上角齿轮打开面板，使用 + − 调整人数（配板前亦可直接点击“配板”上方的 + −）。'),
       t('演示局已设为 8 人，面板中同时提供隐藏阵营颜色、说书记录与设置。'),
     ], prepare: () => closePanels(true) },
-    { targets: ['setup.buttons'], title: t('开始配版'), lines: [
-      t('点击卡片下方的“配版”，选定本局角色后供玩家抽取。'),
-      t('也可点击配版页右上角“AI 配版”，由 AI 按剧本与人数生成（需先配置 AI Key）。'),
-      t('全部分配完成后，可使用“AI 补完配版”自动安排醉酒、干扰项与恶魔伪装。'),
-      t('请点击“配版”。'),
+    { targets: ['setup.buttons'], title: t('开始配板'), lines: [
+      t('点击卡片下方的“配板”，选定本局角色后供玩家抽取。'),
+      t('也可点击配板页右上角“AI 配板”，由 AI 按剧本与人数生成（需先配置 AI Key）。'),
+      t('全部分配完成后，可使用“AI 补完配板”自动安排醉酒、干扰项与恶魔伪装。'),
+      t('请点击“配板”。'),
     ], prepare: () => closePanels(false, 'setup'), interactive: true, done: () => game().showSetup },
     { targets: ['setup.check', 'setup.deal'], title: t('选角色'), lines: [
       t('点击卡牌选中或取消，长按查看能力。标题右侧显示已选与应有数量：8 人局标准配置为 1 恶魔、1 爪牙、1 外来者、5 镇民。'),
-      t('需添加重复角色时点击底部 ⊕。如需玩家参与配版，点击“玩家盲选”并交由玩家点选牌背。'),
+      t('需添加重复角色时点击底部 ⊕。如需盲选角色，点击“盲选”，由玩家或说书人点选牌背。'),
       t('选满 8 张后，点击底部“玩家开抽”。'),
     ], prepare: () => openSetup('pick'), interactive: true, done: () => game().showSetup && stage() === 'deal', skipLabel: t('帮我配好') },
     { targets: ['deal.seats', 'deal.cards', 'deal.buttons'], title: t('抽卡：第一位玩家'), lines: [
@@ -276,7 +276,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     ], prepare: () => { ensureDealt(); closePanels() } },
     { targets: ['bluffs'], title: t('恶魔伪装'), lines: [
       t('首夜展示给恶魔的三个不在场善良角色。'),
-      t('点击打开选择页，选定三个角色后点击“确定”（使用 AI 补完配版时自动生成）。'),
+      t('点击打开选择页，选定三个角色后点击“确定”（使用 AI 补完配板时自动生成）。'),
     ], prepare: () => { ensureDealt(); closePanels() } },
     { targets: ['setup.start'], title: t('开始游戏'), lines: [
       t('所有座位分配完毕后，点击卡片下方或右上角齿轮菜单中的“开始游戏”进入首夜。'),
@@ -558,7 +558,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
   }
   if (intro) {
     intro.lines = [
-      t('当前为《暗流涌动》8 人演示局（玩家通过手机接收夜间信息，无需闭眼），涵盖配版、开房、发角色至第二夜流程。'),
+      t('当前为《暗流涌动》8 人演示局（玩家通过手机接收夜间信息，无需闭眼），涵盖配板、开房、发角色至第二夜流程。'),
       t('演示过程不会存档，不影响已有对局，可随时点击“退出教程”。'),
       compact ? t('操作引导步骤请在高亮区域完成，或点击“帮我做”跳过。如卡片遮挡内容可拖动移开，点击“上一步”可回看。') : t('操作引导步骤请在高亮区域完成，或点击“帮我做”跳过；点击“上一步”可回看。'),
     ]
@@ -597,21 +597,21 @@ function applyPhone(steps: TourStep[]) {
   const expandSheet = () => setMobileUI({ sheetExpanded: true })
   const patch: Record<string, Partial<TourStep> & { after?: () => void }> = {
     [t('完整对局流程演示')]: { lines: [
-      t('当前为《暗流涌动》8 人演示局，涵盖配版、玩家抽牌至第二夜流程。'),
+      t('当前为《暗流涌动》8 人演示局，涵盖配板、玩家抽牌至第二夜流程。'),
       t('演示过程不会存档，不影响已有对局，可随时点击“退出教程”。'),
       t('操作引导步骤请在高亮区域完成，或点击“帮我做”跳过。如卡片遮挡内容可拖动移开，点击“上一步”可回看。'),
     ] },
     [t('先定人数')]: { lines: [
-      t('点击右上角齿轮打开面板，使用 + − 调整人数（配版前亦可直接点击“配版”上方的 + −）。'),
+      t('点击右上角齿轮打开面板，使用 + − 调整人数（配板前亦可直接点击“配板”上方的 + −）。'),
       t('演示局已设为 8 人，面板中同时提供隐藏阵营颜色、说书记录与设置。'),
     ] },
-    [t('开始配版')]: { lines: [
-      t('点击“配版”选定角色后供玩家抽取，或点击“AI 配版”自动生成（需先配置 AI Key）。全部分配后可使用“AI 补完配版”安排醉酒、干扰项与恶魔伪装。'),
-      t('请点击“配版”。'),
+    [t('开始配板')]: { lines: [
+      t('点击“配板”选定角色后供玩家抽取，或点击“AI 配板”自动生成（需先配置 AI Key）。全部分配后可使用“AI 补完配板”安排醉酒、干扰项与恶魔伪装。'),
+      t('请点击“配板”。'),
     ] },
     [t('选角色')]: { lines: [
       t('点击卡牌选中或取消，长按查看能力。8 人局为 1 恶魔、1 爪牙、1 外来者、5 镇民；重复角色点击 ⊕ 添加。'),
-      t('如需玩家参与配版，可点击“玩家盲选”。选满 8 张后，点击底部“玩家开抽”。'),
+      t('如需盲选角色，可点击“盲选”。选满 8 张后，点击底部“玩家开抽”。'),
     ], phoneCard: 'middle' },
     [t('抽卡：第一位玩家')]: { lines: [
       t('点击上方“1号”，由该玩家长按翻牌查看角色。完成后点击“下一位”盖牌并传递给下一位玩家。'),
@@ -627,7 +627,7 @@ function applyPhone(steps: TourStep[]) {
     ] },
     [t('恶魔伪装')]: { lines: [
       t('底部“信息”页可设置恶魔伪装，即首夜展示给恶魔的三个不在场善良角色。'),
-      t('点击打开选择页，选定三个角色后点击“确定”（使用 AI 补完配版时自动生成）。'),
+      t('点击打开选择页，选定三个角色后点击“确定”（使用 AI 补完配板时自动生成）。'),
     ], after: openInfo },
     [t('开始游戏')]: { lines: [
       t('所有座位分配完毕后，点击卡片下方或右上角齿轮菜单中的“开始游戏”进入首夜。'),

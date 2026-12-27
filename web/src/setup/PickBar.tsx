@@ -1,4 +1,4 @@
-// 选牌页底下的操作条：写选了几张，“玩家盲选”和“玩家开抽”。剧本里有会改配置的角色（男爵这类）时，
+// 选牌页底下的操作条：写选了几张，“盲选”和“玩家开抽”。剧本里有会改配置的角色（男爵这类）时，
 // 右上角多一个“设置调整”，点开列出这些角色的能力。开着 AI 时多一个输入框，没选够时主按钮是让 AI 配（AISetup.tsx）
 import { useState } from 'react'
 import { useGame } from '../game/store'
@@ -54,7 +54,7 @@ export function PickBar() {
   return (
     <ActionBar buttonsTour="setup.deal" status={t('已选 {n} / {total} 张', { n: count, total: Math.max(cardsNeeded(playerCount), off ? 0 : count) })} accessory={<>{clear}{toggle}</>} panel={ai ? <>{list}<AISetupAsk /></> : list}>
       {ai ? <AISetupButtons deal={deal} /> : <>
-        <button style={{ ...barButton(), flex: '0 0 108px' }} onClick={askBlindPick}>{t('玩家盲选')}</button>
+        <button style={{ ...barButton(), flex: '0 0 108px' }} onClick={askBlindPick}>{t('盲选')}</button>
         {deal}
       </>}
     </ActionBar>

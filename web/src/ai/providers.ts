@@ -123,7 +123,7 @@ export const useAISettings = create<AISettingsState>((set) => ({
 
 const bump = () => useAISettings.setState((s) => ({ version: s.version + 1 }))
 
-/** 录公聊转文字用谁（和上面写复盘、配版的 AI 分开设，2026-12-21 用户要的） */
+/** 录公聊转文字用谁（和上面写复盘、配板的 AI 分开设，2026-12-21 用户要的） */
 export type VoiceEngine = 'relay' | 'gpt'
 export const openAIProvider = () => aiProviders.find((p) => p.id === 'openai')!
 export const VoiceSettings = {

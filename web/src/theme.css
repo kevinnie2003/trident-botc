@@ -127,7 +127,7 @@ button {
   cursor: pointer;
 }
 
-/* 开始页和配版的底色（以前是圆点底纹，2026-12-19 换成纯色） */
+/* 开始页和配板的底色（以前是圆点底纹，2026-12-19 换成纯色） */
 .dot-bg { background-color: var(--mainbg); }
 
 .scroll-hidden { scrollbar-width: none; }

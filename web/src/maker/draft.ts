@@ -18,7 +18,7 @@ export interface DraftRole {
   remindersGlobal: string[]
   firstNightReminder: string
   otherNightReminder: string
-  /** 影响配版（能力里有方括号的那种） */
+  /** 影响配板（能力里有方括号的那种） */
   setup: boolean
   /** 首夜的位置（roleCatalog.ts 的段落坐标：0 到 1 在“所有爪牙”之前，1 到 2 在“所有爪牙”和“恶魔”之间，2 到 3 在之后）；首夜不唤醒的是 null */
   firstAt: number | null

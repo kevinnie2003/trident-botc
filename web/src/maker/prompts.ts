@@ -5,5 +5,5 @@ export const fillSystem = `你是《血染钟楼》剧本设计助手。作者�
 - firstNightReminder / otherNightReminder：给说书人看的夜间操作提示，照官方剧本的写法，比如“唤醒占卜师，让他指向两名玩家。如果其中有恶魔，点头。”不用唤醒的写空字符串。
 - reminders：放在座位上的提醒标记，2 到 4 个字，比如“中毒”“死亡”“已用”“保护”。没有就空数组。
 - remindersGlobal：不放在某个座位上、管全场的标记，一般没有。
-- setup：能力里有方括号写着改变配版（比如“[+1 外来者]”）就是 true。
+- setup：能力里有方括号写着改变配板（比如“[+1 外来者]”）就是 true。
 只输出一个 JSON：{"roles":[{"name":"角色名","firstNight":true,"otherNight":false,"firstNightReminder":"","otherNightReminder":"","reminders":[],"remindersGlobal":[],"setup":false}]}，名字和输入一模一样，不要别的文字。`

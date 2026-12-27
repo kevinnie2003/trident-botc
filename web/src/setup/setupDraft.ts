@@ -1,6 +1,6 @@
 // 文件名不能和界面的 AISetup.tsx 只差大小写（以前叫 aiSetup.ts）：Windows 上认成同一个文件，类型检查、打包都过不了
-// 配版页的状态：选到一半的牌、AI 给过的几套、写到一半的要求、点评。生成在 ai/setupJob.ts（带着很长的提示词，用到才下载）。
-// 选的牌一直留着：关掉配版、刷新网页、加减一个人都还在（2026-12-22 用户嫌退出去就没了），存在 localStorage 的 SetupDraft，只存最近一局。
+// 配板页的状态：选到一半的牌、AI 给过的几套、写到一半的要求、点评。生成在 ai/setupJob.ts（带着很长的提示词，用到才下载）。
+// 选的牌一直留着：关掉配板、刷新网页、加减一个人都还在（2026-12-22 用户嫌退出去就没了），存在 localStorage 的 SetupDraft，只存最近一局。
 // AI 给的一套是一页（at 是第几页），最后面那一页是“新的一套”：点“换一套”先到这一页，只剩说书人自己选的牌，看清楚了再生成
 import { create } from 'zustand'
 import type { Character } from '../game/types'
@@ -37,7 +37,7 @@ interface AISetupState {
   /** 手上这些是哪一局、几个人的 */
   game: string
   players: number
-  /** 配版页上开着 AI */
+  /** 配板页上开着 AI */
   on: boolean
   bags: AIBag[]
   /** 正在看第几套，等于 bags.length 是“新的一套” */
@@ -73,7 +73,7 @@ export const bagText = (list: Character[]) => names(list).sort().join('、')
 export const joinWish = (...parts: (string | undefined)[]) => parts.map((x) => x?.trim()).filter(Boolean).join(t('；'))
 
 const gameKey = (s = game()) => `${s.gameID}|${names(s.playableCharacters).join(',')}`
-/** 同一局、同样的人数和剧本才算同一次配版 */
+/** 同一局、同样的人数和剧本才算同一次配板 */
 export const setupKey = (s = game()) => `${s.playerCount}|${gameKey(s)}`
 export const useSetupJob = () => useAIJob<unknown>('setup', setupKey())
 export const setupBusy = () => aiJobBusy('setup')
@@ -145,7 +145,7 @@ export const draftIsMine = () => ai().game === gameKey()
 
 // MARK: 打开、开关、开抽
 
-/** 打开配版。AI 开不开照说书人上次在这一页选的（教程里一律先关着），通知上点“查看”进来的写明要开。所有打开配版的地方都走这里 */
+/** 打开配板。AI 开不开照说书人上次在这一页选的（教程里一律先关着），通知上点“查看”进来的写明要开。所有打开配板的地方都走这里 */
 export function openSetup(withAI = !useNav.getState().demo && settings().setupAI) {
   // 开始游戏以后才点通知上的“查看”
   if (game().gameState !== 0) return
@@ -153,20 +153,20 @@ export function openSetup(withAI = !useNav.getState().demo && settings().setupAI
   setGame({ showSetup: true })
 }
 
-/** 配版页刚打开：洗好牌，把上次选到一半的放回去 */
+/** 配板页刚打开：洗好牌，把上次选到一半的放回去 */
 export function startAISetup() {
   resume()
   setAISetup({ on: ai().on || (setupBusy() && !isDemo()) })
 }
 
-/** 右上角的“AI 配版”开关，选着的牌不动 */
+/** 右上角的“AI 配板”开关，选着的牌不动 */
 export function toggleAISetup() {
   const on = !ai().on
   setAISetup({ on })
   if (!useNav.getState().demo) settings().set('setupAI', on)
 }
 
-/** 玩家开抽。AI 配的那一套写了“抽完卡之后要做”的，留给 AI 补完配版 */
+/** 玩家开抽。AI 配的那一套写了“抽完卡之后要做”的，留给 AI 补完配板 */
 export function dealCards() {
   keepEdits()
   if (isFull()) setGame({ aiSetupNotes: ai().bags[ai().at]?.postDraw.join('\n') ?? '' })

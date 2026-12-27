@@ -1,4 +1,4 @@
-// 配版每一页底下的操作条：上面一行是数量、提示，下面一排按钮，贴着底部安全区
+// 配板每一页底下的操作条：上面一行是数量、提示，下面一排按钮，贴着底部安全区
 import { rounded } from '../ui/kit'
 
 export function ActionBar({ status, accessory, panel, buttonsTour, children }: {

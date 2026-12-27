@@ -16,7 +16,7 @@ export function beginGame() {
 }
 
 function begin() {
-  // 还在生成的配版用不上了
+  // 还在生成的配板用不上了
   cancelAIJob('setup')
   startGame()
 }

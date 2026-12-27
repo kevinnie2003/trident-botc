@@ -9,7 +9,7 @@ const room = (phase: string, gameStart?: number, code = 'ABCD') => ({
 })
 
 describe('开始游戏时自动锁一次身份', () => {
-  it('配版时不锁，开始游戏锁上', () => {
+  it('配板时不锁，开始游戏锁上', () => {
     expect(nextLock('', room(SETUP), SETUP)).toBeNull()
     expect(nextLock('', room('第一夜', T), SETUP)).toEqual({ mark: `ABCD ${T}`, lock: true })
   })
@@ -17,10 +17,10 @@ describe('开始游戏时自动锁一次身份', () => {
     expect(nextLock(`ABCD ${T}`, room('第2夜', T), SETUP)).toBeNull()
     expect(nextLock(`ABCD ${T}`, room('第2夜', T + 8000), SETUP)).toBeNull()
   })
-  it('回到配版清掉，下一局再锁', () => {
+  it('回到配板清掉，下一局再锁', () => {
     expect(nextLock(`ABCD ${T}`, room(SETUP), SETUP)).toEqual({ mark: '', lock: false })
   })
-  it('配版时手机没开着，下一局开始了也认得出；换了房间也锁', () => {
+  it('配板时手机没开着，下一局开始了也认得出；换了房间也锁', () => {
     expect(nextLock(`ABCD ${T}`, room('第一夜', T + 3_600_000), SETUP)?.lock).toBe(true)
     expect(nextLock(`ABCD ${T}`, room('第一夜', T, 'WXYZ'), SETUP)?.lock).toBe(true)
   })
@@ -58,7 +58,7 @@ describe('每局开始清空笔记', () => {
   it('笔记是在别的房间写的：不管开始时间、改动时刻，都是上一局的，清掉', () => {
     // 昨天在 WXYZ 写的、没记改动时刻（记改动时刻以前的版本写的），今天进了 ABCD
     expect(notesReset(`WXYZ ${T - 86_400_000}`, room('第1天', T), SETUP, null)).toEqual({ mark: `ABCD ${T}`, clear: true })
-    // 记了是哪个房间写的：配版时进了新房间也清
+    // 记了是哪个房间写的：配板时进了新房间也清
     expect(notesReset('', room(SETUP), SETUP, null, 'WXYZ')).toEqual({ clear: true })
     // 说书人那边没发计时也清
     expect(notesReset(`WXYZ ${T}`, { ...room('第一夜'), timer: null }, SETUP, null).clear).toBe(true)

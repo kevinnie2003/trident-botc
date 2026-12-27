@@ -24,7 +24,7 @@ export const bigButton = (filled = true, disabled = false): React.CSSProperties 
 export const KINDS: string[] = ['text', 'choose', 'role', 'ask', 'grimoire']
 export const shownKind = (m: RoomMessage) => KINDS.includes(m.kind)
 /** 说书人发来的阶段名是中文数据（game/phase.ts 的 phaseLabel），显示时用 phaseText */
-export const SETUP_PHASE = '配版' // i18n-ignore 阶段名是数据
+export const SETUP_PHASE = '配版' // i18n-ignore 阶段名是数据，界面写“配板”，这里不能改
 /** 座位页顶上那排按钮：图标加字 */
 export const tabButton: React.CSSProperties = {
   flex: 1, minWidth: 0, height: 38, borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)',

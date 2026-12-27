@@ -659,7 +659,7 @@ describe('玩家战绩', () => {
       expect((await g.plays(2)).map((p) => p.seat)).toEqual([0])
     })
 
-    it('配版时退出的、坐下没多久就退出的、被说书人移出的不记', async () => {
+    it('配板时退出的、坐下没多久就退出的、被说书人移出的不记', async () => {
       const a = await game('gone-4', '配版')
       await a.leave(0)
       await a.end()

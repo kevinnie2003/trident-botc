@@ -149,7 +149,7 @@ export function goDay() {
 
 // MARK: 更多面板：加减人、开始游戏（规则在 seats.ts）
 
-/** 能不能减少玩家：配版阶段随时可以；游戏开始后只能去掉最后一个、还没分配角色的玩家（比如中途误加的人） */
+/** 能不能减少玩家：配板阶段随时可以；游戏开始后只能去掉最后一个、还没分配角色的玩家（比如中途误加的人） */
 export function canRemoveLastPlayer(s = game()): boolean {
   return canDropLastSeat(s)
 }
@@ -182,13 +182,13 @@ export function addPlayer() {
 export function startGame() {
   const s = game()
   if (s.playersAssignedCharacters.length < 5) return
-  // 配版时的“撤销”还亮着的话收掉：开始了再撤销，发好的角色会空掉
+  // 配板时的“撤销”还亮着的话收掉：开始了再撤销，发好的角色会空掉
   clearUndo()
   const logs = [...s.allLogs, ...openingLogs(s.playersAssignedCharacters, s.playersStates, s.notPresentedGoodCharacters)]
   setGame({ allLogs: logs, gameState: s.gameState === 0 ? 1 : s.gameState, showMenu: false, startedAt: s.startedAt || Date.now() })
 }
 
-// MARK: AI 补完配版
+// MARK: AI 补完配板
 
 export interface AIPostDrawTagLike { playerIndex: number; from: string; effect: string }
 

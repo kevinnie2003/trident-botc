@@ -28,6 +28,7 @@
 
 - 只写结果和下一步，不写“多半”“吧”，不安慰人，不用逗号连成一长串。弹框里的说明最多一句，不写成免责声明。
 - 直接说哪个角色、会发生什么，不写金句、比喻和自造的词（“某方占便宜”“解局”“信息位”）。
+- 写“配板”，不写“配版”。代码里作阶段名的 `'配版'` 是数据，不能改。
 - 同一个动作全站用同一个词。座位上放的东西一律叫“标记”（英文 reminder），代码和注释里叫“标签”不用改。
 - 新手规则、成就、年度总结保持轻松的口吻。
 - 原来就通顺的字不要顺手改。改了哪些，列出改前改后给用户看。
@@ -41,7 +42,7 @@ cd web && npx vitest run src/game/rules.test.ts         # 只跑一个测试文�
 cd web && node scripts/i18n-check.mjs                   # 查漏翻，缺英文、没包 t() 的都要清零
 cd relay && npm run dev                                 # 本地中转 8787，网页在 localhost 上自动连它
 cd relay && npx tsc --noEmit -p . && npm test
-node tools/regress/check.cjs                            # 魔典、配版的回归流程，要先开 5190，见 rules/testing.md
+node tools/regress/check.cjs                            # 魔典、配板的回归流程，要先开 5190，见 rules/testing.md
 ```
 
 ## 写代码时注意
@@ -50,7 +51,7 @@ node tools/regress/check.cjs                            # 魔典、配版的回�
 - 规则里认角色用 `game/rules.ts` 的 `cardIs`、`seatIs`、`isRoleName`，不要写 `c.name === '某角色'`（英文剧本会认不出）。
 - 页面网址从 `src/site.ts` 拿，不要自己拼。
 - 要输中文的框用 `ui/PlainTextArea`，不用 `<input>`。
-- 改规则、中转时同时改测试。改了魔典、配版，前后各跑一遍回归流程。
+- 改规则、中转时同时改测试。改了魔典、配板，前后各跑一遍回归流程。
 
 ## 用户定过不做的，别再加、别再提
 

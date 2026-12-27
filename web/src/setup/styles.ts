@@ -1,4 +1,4 @@
-// 配版几页共用的样式。手机和 iPad 是同一种排法（上面牌、底下操作条），iPad 上牌大一些、边距宽一些
+// 配板几页共用的样式。手机和 iPad 是同一种排法（上面牌、底下操作条），iPad 上牌大一些、边距宽一些
 import { useCompact } from '../ui/compact'
 import { rounded } from '../ui/kit'
 

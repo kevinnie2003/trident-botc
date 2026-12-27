@@ -1,5 +1,5 @@
-// 配版页开着 AI 时多出来的几块：牌上面 AI 写的话（AISetupNotes）、底下的输入框（AISetupAsk）和按钮（AISetupButtons）、
-// 正在生成的进度（AISetupBusy）。用到才下载（带着配版的提示词）
+// 配板页开着 AI 时多出来的几块：牌上面 AI 写的话（AISetupNotes）、底下的输入框（AISetupAsk）和按钮（AISetupButtons）、
+// 正在生成的进度（AISetupBusy）。用到才下载（带着配板的提示词）
 import { useState } from 'react'
 import type { Character } from '../game/types'
 import { cardIs } from '../game/rules'
@@ -41,7 +41,7 @@ export function AISetupNotes() {
   const now = bagOf(flow)
   if (busy) {
     return <div style={card}>
-      <div style={rounded(17, 900)}>{asking ? askingText(asking, short) : t('正在生成配版…')}</div>
+      <div style={rounded(17, 900)}>{asking ? askingText(asking, short) : t('正在生成配板…')}</div>
       <Chosen bag={now} />
     </div>
   }
@@ -64,7 +64,7 @@ export function AISetupNotes() {
       {ready && short === 0 ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {review && (b || reviewOff) ? <Pill text={showing ? t('查看说明') : t('查看点评')} onClick={() => setAISetup({ reviewOff: !reviewOff })} /> : null}
-          {!review || review.of !== bagText(now) ? <Pill text={review ? t('重新点评') : t('点评当前配版')} onClick={() => void reviewBag()} /> : null}
+          {!review || review.of !== bagText(now) ? <Pill text={review ? t('重新点评') : t('点评当前配板')} onClick={() => void reviewBag()} /> : null}
         </div>
       ) : null}
     </div>
@@ -75,9 +75,9 @@ const card: React.CSSProperties = { background: 'var(--paper)', borderRadius: 16
 const small: React.CSSProperties = { ...rounded(14), lineHeight: 1.45, color: faint(64) }
 
 const askingText = (a: AIAsking, short: number) =>
-  a.kind === 'review' ? t('正在生成点评，当前配版不变。')
+  a.kind === 'review' ? t('正在生成点评，当前配板不变。')
     : a.kind === 'change' ? t('正在按要求调整：{wish}', { wish: a.text })
-      : a.keep ? t('保留已选角色，正在补齐其余 {n} 张…', { n: short }) : t('正在生成配版…')
+      : a.keep ? t('保留已选角色，正在补齐其余 {n} 张…', { n: short }) : t('正在生成配板…')
 
 const Pill = ({ text, onClick }: { text: string; onClick: () => void }) => (
   <STChoice selected={false} onClick={onClick} style={{ padding: '7px 14px' }}><span style={rounded(15, 800)}>{text}</span></STChoice>
@@ -215,10 +215,10 @@ export function AISetupButtons({ deal }: { deal: React.ReactNode }) {
   const left = (text: string, onClick: () => void) => <button style={{ ...barButton(), flex: '0 0 108px' }} onClick={onClick}>{text}</button>
   const main = !ready ? <button style={barButton(true)} onClick={() => setSettings(true)}>{t('请先配置 AI Key')}</button>
     : players < 5 ? <button style={{ ...barButton(true), opacity: 0.35 }} disabled>{t('至少需要 5 名玩家')}</button>
-      : <button style={barButton(true)} onClick={fillBag}>{count ? t('AI 补齐 {n} 张', { n: short }) : t('生成配版')}</button>
+      : <button style={barButton(true)} onClick={fillBag}>{count ? t('AI 补齐 {n} 张', { n: short }) : t('生成配板')}</button>
   return (
     <>
-      {bags[at] && ready ? left(t('换一套'), newBag) : bags.length ? left(t('返回'), () => goToBag(bags[from] ? from : bags.length - 1)) : left(t('玩家盲选'), askBlindPick)}
+      {bags[at] && ready ? left(t('换一套'), newBag) : bags.length ? left(t('返回'), () => goToBag(bags[from] ? from : bags.length - 1)) : left(t('盲选'), askBlindPick)}
       {short > 0 ? main : deal}
       <AISettingsView open={settings} onClose={() => setSettings(false)} />
     </>

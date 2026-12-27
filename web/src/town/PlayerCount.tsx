@@ -1,4 +1,4 @@
-// 玩家人数：− 数字 +。右上角“更多”里和配版按钮上面用同一个
+// 玩家人数：− 数字 +。右上角“更多”里和配板按钮上面用同一个
 import { useGame } from '../game/store'
 import { addPlayer, canRemoveLastPlayer, removeLastPlayer } from '../game/actions'
 import { SFIcon } from '../ui/SFIcon'

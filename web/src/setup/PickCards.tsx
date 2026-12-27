@@ -1,5 +1,5 @@
-// 选牌页（打开配版就是这一页）：四类角色的牌全部翻开，点一下选中、再点取消，长按看能力；同一个角色要两张时加重复角色。
-// 底下的操作条在 PickBar（玩家盲选、玩家开抽、设置调整）
+// 选牌页（打开配板就是这一页）：四类角色的牌全部翻开，点一下选中、再点取消，长按看能力；同一个角色要两张时加重复角色。
+// 底下的操作条在 PickBar（盲选、玩家开抽、设置调整）
 import { useEffect, useRef, useState } from 'react'
 import type { Character } from '../game/types'
 import { useGame } from '../game/store'

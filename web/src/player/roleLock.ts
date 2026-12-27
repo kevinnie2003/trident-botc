@@ -20,8 +20,8 @@ export function setRoleLocked(locked: boolean) {
 const SAME_GAME_MS = 10 * 60_000
 
 /**
- * 房间信息变了，要不要自动锁。返回要记下的新标记（空字符串是回到配版，等下一局），和现在要不要锁；没变化是 null。
- * setupPhase 是“配版”那个阶段名
+ * 房间信息变了，要不要自动锁。返回要记下的新标记（空字符串是回到配板，等下一局），和现在要不要锁；没变化是 null。
+ * setupPhase 是“配板”那个阶段名
  */
 export function nextLock(mark: string, room: Pick<RoomInfo, 'code' | 'phase' | 'timer' | 'ended'>, setupPhase: string): { mark: string; lock: boolean } | null {
   if (!room.phase || room.phase === setupPhase) return mark ? { mark: '', lock: false } : null
@@ -67,7 +67,7 @@ export const useNotesEpoch = create<{ epoch: number }>(() => ({ epoch: 0 }))
  * edited 是笔记最后一次改动的时刻，比这局开始晚的（这一局写的）不清
  */
 export function notesReset(saved: string | null, room: Pick<RoomInfo, 'code' | 'phase' | 'timer' | 'ended'>, setupPhase: string, edited: number | null, owner: string | null = null): { mark?: string; clear: boolean } {
-  // 还不知道在哪个阶段（刚连上、房间信息还没到齐）：先不动，免得把标记清成配版、阶段一到就把这局的笔记清了
+  // 还不知道在哪个阶段（刚连上、房间信息还没到齐）：先不动，免得把标记清成配板、阶段一到就把这局的笔记清了
   if (!room.phase) return { clear: false }
   const next = nextLock(saved ?? '', room, setupPhase)
   // 笔记是在别的房间写的（没记房间号的，看上次认出的那一局在哪个房间）：上一局的，清掉

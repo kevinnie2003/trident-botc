@@ -1,4 +1,4 @@
-// 配版用的卡牌正反面、排牌的格子和淡入淡出
+// 配板用的卡牌正反面、排牌的格子和淡入淡出
 import { Children, isValidElement, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Character } from '../game/types'
 import { CachedImage } from '../ui/CachedImage'
