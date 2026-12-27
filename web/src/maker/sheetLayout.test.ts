@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { noteFontSize, sectionRows, STRIP, stripTop } from './sheetLayout'
+import { noteFontSize, nowrapParts, sectionRows, STRIP, stripTop } from './sheetLayout'
 import { titleStyleOf } from './sheetTitle'
 import { blankRole, type DraftRole } from './draft'
 import { draftToScript, scriptToDraft } from './convert'
@@ -30,6 +30,12 @@ describe('剧本图的排法（和 botc-script-sheet 一致）', () => {
     expect(stripTop([14, 12])).toBe(314)
     expect(stripTop([18, 14])).toBe(STRIP.y)
     expect(stripTop([26, 20])).toBe(STRIP.y)
+  })
+  it('“夜晚*”、“[+0~2”切出来，不从中间断行', () => {
+    expect(nowrapParts('每个夜晚*，你要选择')).toEqual(['每个夜', '晚*', '，你要选择'])
+    expect(nowrapParts('[+0~2村夫]')).toEqual(['', '[+0~2', '村夫]'])
+    expect(nowrapParts('[-1外来者]')).toEqual(['', '[-1', '外来者]'])
+    expect(nowrapParts('每个夜晚，你会得知')).toEqual(['每个夜晚，你会得知'])
   })
   it('标题样式按剧本名挑，和那边的 crc32 一样；写了编号用编号', () => {
     expect(['暗流涌动', '股掌之上', '穷境求生 V1.0', '测试剧本'].map((n) => titleStyleOf(n))).toEqual([0, 5, 2, 8])

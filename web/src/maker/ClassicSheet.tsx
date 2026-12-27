@@ -8,7 +8,7 @@ import { nightSteps, type Draft, type DraftJinx, type DraftRole } from './draft'
 import './sheetFonts'
 import { useTrimmedIcons, useTrimmedLogo } from './trimLogo'
 import { SheetTitle, titleStyleOf } from './sheetTitle'
-import { noteFontSize, PAGE_H, RULES_LAYOUT, sectionRows, STRIP, stripIcon, stripTop } from './sheetLayout'
+import { noteFontSize, nowrapParts, PAGE_H, RULES_LAYOUT, sectionRows, STRIP, stripIcon, stripTop } from './sheetLayout'
 
 export const SHEET_W = 1024
 export const SHEET_H = PAGE_H
@@ -77,19 +77,23 @@ function keywordColors(roles: DraftRole[]): Map<string, string> {
 
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+/** 没有颜色的文字：“夜晚*”、“[+0~2”不从中间断行 */
+const plain = (text: string, key: string): React.ReactNode[] =>
+  nowrapParts(text).map((s, i) => (i % 2 ? <span key={`${key}n${i}`} style={{ whiteSpace: 'nowrap' }}>{s}</span> : s))
+
 /** 只给关键词上色 */
 function paint(text: string, color: Map<string, string>, key: string): React.ReactNode[] {
-  if (!color.size) return [text]
+  if (!color.size) return plain(text, key)
   const rx = new RegExp([...color.keys()].sort((a, b) => b.length - a.length).map(esc).join('|'), 'g')
   const out: React.ReactNode[] = []
   let pos = 0
   for (const m of text.matchAll(rx)) {
     const at = m.index ?? 0
-    if (at > pos) out.push(text.slice(pos, at))
+    if (at > pos) out.push(...plain(text.slice(pos, at), `${key}${pos}`))
     out.push(<b key={`${key}${at}`} style={{ color: color.get(m[0]), fontWeight: 700 }}>{m[0]}</b>)
     pos = at + m[0].length
   }
-  if (pos < text.length) out.push(text.slice(pos))
+  if (pos < text.length) out.push(...plain(text.slice(pos), `${key}${pos}`))
   return out
 }
 
@@ -101,8 +105,10 @@ function Colored({ text, color }: { text: string; color: Map<string, string> }) 
     const s = m[0], at = m.index ?? 0
     if (at > pos) out.push(...paint(text.slice(pos, at), color, `p${pos}-`))
     if (s.startsWith('[')) {
+      // 方括号整块落到下一行时才显示的换行（ClassicSheet 排版时决定）
+      out.push(<span key={`br${at}`} data-br style={{ display: 'none' }}><br /></span>)
       out.push(<span key={at} style={{ background: 'rgba(110,102,90,.22)', borderRadius: 2, padding: '0 .15em', whiteSpace: s.length <= 12 ? 'nowrap' : undefined }}>
-        {s.split(/(（[^（）]*）|\([^()]*\))/).map((part, i) => (i % 2 ? <i key={i}>{part}</i> : part))}
+        {s.split(/(（[^（）]*）|\([^()]*\))/).map((part, i) => (i % 2 ? <i key={i}>{part}</i> : plain(part, `b${i}-`)))}
       </span>)
     } else out.push(<i key={at}>{paint(s, color, `i${at}-`)}</i>)
     pos = at + s.length
@@ -187,6 +193,8 @@ export function ClassicSheet({ draft, icons }: {
     if (!m || !f) return
     const rows = [...f.querySelectorAll<HTMLElement>('[data-row]')]
     rows.forEach((el) => { el.style.marginBottom = '' })
+    const breaks = [...f.querySelectorAll<HTMLElement>('[data-br]')]
+    breaks.forEach((el) => { el.style.display = 'none' })
     const gloss = f.querySelector<HTMLElement>('[data-gloss]')
     if (gloss) gloss.style.display = ''
     // 底部留出墨迹的位置：墨迹的顶伸进正文区 8 像素，再空一点，最后一个框才不会被裁掉、贴着墨迹
@@ -197,6 +205,15 @@ export function ClassicSheet({ draft, icons }: {
     shrink()
     // 名词解释框挤得正文要缩小时，不要它
     if (gloss && s < 0.99) { gloss.style.display = 'none'; shrink() }
+    // 方括号整块落到下一行时，上一行会被两端对齐拉得很开：在它前面明确换行，上一行就按正常字距排
+    for (const el of breaks) {
+      const before = el.previousSibling, box = el.nextElementSibling?.getClientRects()[0]
+      if (!before || !box) continue
+      const range = document.createRange()
+      range.selectNodeContents(before)
+      const last = [...range.getClientRects()].pop()
+      if (last && box.top > last.top + last.height / 2) el.style.display = ''
+    }
     // 还有余高：平均加在各行之间，不让下面空一大截（每处最多加 70）
     const spare = room() - f.scrollHeight
     if (spare > 0 && rows.length > 1) rows.slice(0, -1).forEach((el) => { el.style.marginBottom = `${5 * s + Math.min(spare / (rows.length - 1), 70 * s)}px` })

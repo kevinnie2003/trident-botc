@@ -47,3 +47,6 @@ export function stripTop(counts: number[]): number {
   }))
   return STRIP.y + Math.max(0, Math.round(PAGE_H / 2 - tall / 2 - STRIP.y))
 }
+
+/** 按“不能从中间断行”的词切开：单数位的是“夜晚*”的“晚*”、“[+0~2”，双数位的是别的文字 */
+export const nowrapParts = (text: string): string[] => text.split(/(晚\*|\[[+-]\d+(?:~\d+)?)/) // i18n-ignore 认中文能力里的词
