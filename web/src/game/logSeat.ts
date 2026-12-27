@@ -1,6 +1,6 @@
 // 整局记录“只看一个座位”：哪些记录和这个座位有关。座位从 0 数；记录里的座位号从 1 数，21 是说书人
 import type { GameLogEntry } from './types'
-import { sentInfo } from '../net/timeline'
+import { sentInfo } from '../net/sentInfo'
 
 /** 第几天、第几夜这类分段标题：筛选时照样留着，看得出是哪一晚 */
 export const isPhaseHead = (e: GameLogEntry) => e.type >= 8 && e.type <= 11

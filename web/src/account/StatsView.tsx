@@ -499,7 +499,7 @@ export function Badge({ a, note, count = true }: { a: Achievement; note?: string
         ) : null}
       </span>
       {/* 英文名里有长单词（Sharpshooter、Shapeshifter）时字小一点，不然在单词中间断开 */}
-      <span style={{ ...rounded(longWord(b.now.name()) ? 10.5 : 12.5, 900), color: a.done ? 'var(--ink)' : dim(50), maxWidth: '100%', textAlign: 'center', lineHeight: 1.15, overflowWrap: 'break-word' }}>{b.now.name()}</span>
+      <span style={{ ...rounded(longWord(b.now.name()) ? 10.5 : 12.5, 900), color: a.done ? 'var(--ink)' : dim(50), maxWidth: '100%', textAlign: 'center', lineHeight: 1.15, overflowWrap: 'break-word', textWrap: 'balance' }}>{b.now.name()}</span>
       {a.levels > 1 || sub ? (
         <span style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: -3, ...rounded(11, 700), color: dim(45) }}>
           {a.levels > 1 ? (

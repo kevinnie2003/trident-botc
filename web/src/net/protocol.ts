@@ -421,8 +421,6 @@ export interface SeatPerf {
   selfVote?: number
   /** 自己这一票刚好够处决人（票数正好是活人的一半）几次 */
   keyVote?: number
-  /** 投票处决了自己阵营的人几次（按游戏结束时的阵营） */
-  votedTeammate?: number
   /** 游戏结束时还活着几个人 */
   aliveEnd?: number
   /** 游戏中途换了几次角色；换成了恶魔 */
@@ -444,6 +442,8 @@ export interface SeatPerf {
   nomExecuted?: number
   /** 游戏结束时善良阵营只有你还活着（你是善良） */
   soleGood?: boolean
+  /** 你是邪恶，游戏结束时邪恶玩家（至少 2 个）全都活着（输赢另看） */
+  evilIntact?: boolean
   /** 这局一共几次提名；有提名的白天几天、其中第一个提名的是你几天 */
   nomsTotal?: number
   nomDays?: number
@@ -456,8 +456,6 @@ export interface SeatPerf {
   soloNoms?: number
   /** 同一天里你提名了他，他也提名了你 */
   faceOff?: boolean
-  /** 被别人提名，投完票一票都没有，几次 */
-  zeroNoms?: number
   /** 差一票就够处决你，那天你没被处决，几次 */
   oneShort?: number
   /** 你是善良，投过票的提名，被提名的全是邪恶（按游戏结束时的阵营） */
@@ -468,8 +466,6 @@ export interface SeatPerf {
   chosenBy?: number
   /** 同一晚你用手机选了他，他也选了你 */
   mutualPick?: boolean
-  /** 死后又有至少 3 次提名，死人票一直没用 */
-  ticketKept?: boolean
   /** 只剩 4 人以内时你提名的恶魔被处决几次 */
   clutchDemon?: number
   /** 当猎手时恶魔白天死了、不是被处决的（开枪打中） */
@@ -585,7 +581,7 @@ export interface SeatPerf {
   soldOut?: boolean
   /** 我是邪恶，投票处决了邪恶队友（不是恶魔） */
   votedMinion?: boolean
-  /** 我死了以后，用死人票处决了以前提名过我的人 */
+  /** 我因为他的提名被处决，死后用死人票处决了他 */
   deadRevenge?: boolean
   /** 当巫毒师时，有人被处决，投票的除了我都是死人 */
   voudonExec?: boolean
@@ -597,6 +593,8 @@ export interface SeatPerf {
   gnomeKill?: boolean
   /** 拿着 F4（只在首夜得到信息的镇民）的牌，其实是酒鬼 */
   f4Drunk?: boolean
+  /** 名字和 F4 一样，能力却不是（别人的同名角色） */
+  notF4?: boolean
   /** 当共情者，开局两边邻座都是爪牙或恶魔 */
   empathFlanked?: boolean
   /** 当送葬者（活着）时，恶魔被处决了 */
@@ -697,6 +695,220 @@ export interface SeatPerf {
   grinderSober?: boolean
   /** 小怪宝局里所有邪恶玩家都照看过小怪宝（身上放过小怪宝的标记） */
   monstaAll?: boolean
+  /** 当帕克，把别人变成了你选的角色 */
+  puckSwap?: boolean
+  /** 当猫猫探险队，至少 3 个人放过“探险者” */
+  catTrips?: boolean
+  /** 当斯芬克斯（活着）时，被提问的人白天死了，不是投票处决的 */
+  sphinxExec?: boolean
+  /** 当忍者，你当天第一个或最后一个提名的邪恶玩家当晚死了 */
+  ninjaKill?: boolean
+  /** 当堂吉诃德时，风车（堂吉诃德的标记）被处决了 */
+  windmillExec?: boolean
+  /** 当女武神，夜里替别人死了 */
+  valkyrieAlone?: boolean
+  /** 当海猫王死了，至少 3 个人放过“寻宝人” */
+  pirateShare?: boolean
+  /** 开局是地狱弃子，白天被拥立成了恶魔 */
+  outcastCrown?: boolean
+  /** 开局是亚瑟，和爪牙换了角色 */
+  arthurCastle?: boolean
+  /** 当牛仔，你提名的人（投票前）当场死了 */
+  cowboyDuel?: boolean
+  /** 当浪人，你选的人被恶魔选中，没死 */
+  roninParry?: boolean
+  /** 当夜叉，当晚杀了提名过你的人 */
+  yashaRevenge?: boolean
+  /** 当刀客（活着）时，白天有爪牙死了，不是被处决的 */
+  bladeMinion?: boolean
+  /** 当混沌，夜里杀了邻座的镇民（善良中毒） */
+  chaosPoison?: boolean
+  /** 当逆臣，你选的人先被处决，你变成了邪恶 */
+  sworn?: boolean
+  /** 当饕餮时，一晚死了 3 个以上的人 */
+  taotieFeast?: boolean
+  /** 当煞星死了，当晚邻座也死了 */
+  omenNeighbor?: boolean
+  /** 当提刑官，第一次提名就提了恶魔 */
+  provostDemon?: boolean
+  /** 当养蛊人，白天提名你的人当晚死了 */
+  guKill?: boolean
+  /** 当入殓师，提名处决了恶魔，自己变成了恶魔 */
+  morticianDemon?: boolean
+  /** 当狐媚娘被处决，之后有人变成了邪恶 */
+  foxCharm?: boolean
+  /** 当王牌，镇民、外来者、爪牙、恶魔都用手机选到过 */
+  aceFour?: boolean
+  /** 当死眠少女，挡下恶魔第一次攻击以后，投票处决了恶魔 */
+  sleeperWake?: boolean
+  /** 当半人马，用能力杀死了邪恶玩家 */
+  centaurKill?: boolean
+  /** 当捕虫少年，提名了恶魔 */
+  bugDemon?: boolean
+  /** 当灵媒，至少 2 个镇民死于我发起的提名处决 */
+  mediumTwo?: boolean
+  /** 当猎人，我提名的人当晚死了，又用能力带走了邪恶玩家 */
+  trapEvil?: boolean
+  /** 当猎魔人，夜里变成了恶魔 */
+  witcherDemon?: boolean
+  /** 当维京人，死后第一次投票，邪恶玩家当场被处决 */
+  vikingVote?: boolean
+  /** 当木乃伊，死后复活了 */
+  mummyBack?: boolean
+  /** 当近卫，恶魔选了我护着的邻座，他没死 */
+  vanguardSave?: boolean
+  /** 当月光骑士，夜里选中爪牙，他死了 */
+  lunarMinion?: boolean
+  /** 当邪术师，夜里死了以后，又杀了爪牙或恶魔 */
+  warlockRevenge?: boolean
+  /** 当武僧，恶魔选了我，我没死，死的是邪恶玩家 */
+  marMonkSwap?: boolean
+  /** 当养蜂人，选中了因我中毒的人 */
+  beeCure?: boolean
+  /** 当狼孩，变成了爪牙 */
+  wolfTurn?: boolean
+  /** 当乌贼娘，该死的时候没死，镇民醉酒 */
+  squidInk?: boolean
+  /** 当双面人，至少换了两次阵营 */
+  twoFaceTwice?: boolean
+  /** 当猫猫合唱团，合唱成功了 */
+  choirHigh?: boolean
+  /** 当石像鬼，白天有邪恶玩家当场死了，我变成了爪牙或恶魔 */
+  gargoyleSwap?: boolean
+  /** 当化妆师，被提名的当晚恶魔换了角色 */
+  makeover?: boolean
+  /** 当盗血者，变成了恶魔（或爪牙） */
+  bloodHeir?: boolean
+  /** 当雪怪，被恶魔猜中，替他死了 */
+  yetiStandIn?: boolean
+  /** 其实是双生花，两朵双生花都没被处决（输赢另看） */
+  twinSafe?: boolean
+  /** 当代号X，一晚毒了至少 3 个人 */
+  codeThree?: boolean
+  /** 当克隆，杀了人，变成了他的角色 */
+  cloneSwap?: boolean
+  /** 其实是玩偶，夜里死了，同一晚别人成了新玩偶 */
+  dollPass?: boolean
+  /** 当麻风侏儒，有人变成了麻风侏儒 */
+  leperSpread?: boolean
+  /** 当黑骑士，猜中了死去外来者的角色，当晚有人因此死了 */
+  darkKnightGuess?: boolean
+  /** 当巫医，有人死亡延迟，之后的晚上才死 */
+  voodooDelay?: boolean
+  /** 当逆蝶，毒过至少 3 个人 */
+  crosswingThree?: boolean
+  /** 当回响，一晚杀了至少 3 个人 */
+  echoTriple?: boolean
+  /** 当百臂巨人，死后第一次投票，处决了善良玩家 */
+  hekatonVote?: boolean
+  /** 当萨满，一晚让至少 2 个人换了角色 */
+  shamanSwap?: boolean
+  /** 当达摩，有人因为回答问题死了 */
+  darumaReply?: boolean
+  /** 当骚客，有人念出那句诗，当场被处决 */
+  versifierExec?: boolean
+  /** 当刻耳柏洛斯，一晚死了至少 3 个人 */
+  cerberusTriple?: boolean
+  /** 当塞壬，攻击过邪恶玩家（输赢另看） */
+  sirenEncore?: boolean
+  /** 当大巫妖，选过至少 2 个死人 */
+  lichTwo?: boolean
+  /** 当骷髅王，至少 2 个镇民上交了投票标记（输赢另看） */
+  skullSurrender?: boolean
+  /** 开局是龙卷，换成爪牙以后又换回了恶魔 */
+  tornadoBack?: boolean
+  /** 当海德拉被处决，有两个人变成了海德拉 */
+  hydraHeads?: boolean
+  /** 当恶堕，至少 2 个外来者死了（输赢另看） */
+  fallenTwo?: boolean
+  /** 当色孽，魅惑过至少 3 个人 */
+  slaaneshThree?: boolean
+  /** 当奇美拉，用过至少 3 种恶魔的能力 */
+  chimeraThree?: boolean
+  /** 当米诺陶，邪恶玩家全都被处决了（输赢另看） */
+  minotaurWin?: boolean
+  /** 当劣魔，喊来了同伴 */
+  dretchKin?: boolean
+  /** 当女裁缝，一次选的两个人都是邪恶 */
+  seamstressPair?: boolean
+  /** 当赌徒，猜中了恶魔拿的是什么角色 */
+  gamblerDemon?: boolean
+  /** 当气球驾驶员，四种角色类型的人都得知过 */
+  balloonTour?: boolean
+  /** 当女祭司，得知的人是恶魔 */
+  priestessDemon?: boolean
+  /** 当将军，善良占优、邪恶占优都得知过 */
+  generalSwing?: boolean
+  /** 当渔夫，用了能力（自己身上放了渔夫的标记） */
+  fisherAdvice?: boolean
+  /** 当魔术师时，恶魔被处决，爪牙也投了票 */
+  magicianFooled?: boolean
+  /** 当卡扎力，至少 3 天，爪牙一个都没被处决 */
+  kazaliSafe?: boolean
+  /** 当郎中，选中了恶魔 */
+  herbDemon?: boolean
+  /** 当变脸师，在至少两个晚上获得过能力 */
+  twoFaces?: boolean
+  /** 当引路人，你选的人里有恶魔那晚选的人 */
+  guideSensed?: boolean
+  /** 其实是悟道者，从外来者变成了镇民 */
+  enlightened?: boolean
+  /** 当蛊雕时，昨晚被你毒到的善良玩家被处决了 */
+  hekwingExec?: boolean
+  /** 当鸩，你选的镇民当晚死了 */
+  zhenKill?: boolean
+  /** 当姑获鸟，获得了爪牙的能力 */
+  guhorniaSteal?: boolean
+  /** 当巡察，恶魔选的人正好被你护着，没死 */
+  patrolSave?: boolean
+  /** 当道士，选中恶魔，当晚自己死了 */
+  dawnsealDemon?: boolean
+  /** 当赶尸人，至少两个人成了活尸 */
+  corpsePair?: boolean
+  /** 当典狱长，一个囚犯被处决，当晚别的囚犯也死了 */
+  wardenChain?: boolean
+  /** 当暴君时，一晚死了至少两个人 */
+  tyrantDouble?: boolean
+  /** 当歌伶，恶魔当了观众，当晚你死了 */
+  divaDemon?: boolean
+  /** 当书童，因为你选的人在夜里死了 */
+  pageDeath?: boolean
+  /** 当书生，被恶魔猜中了 */
+  pedantCaught?: boolean
+  /** 当酿酒师，至少 3 个人喝过你的酒（微醺） */
+  brewerThree?: boolean
+  /** 当画皮，重获了能力 */
+  huskaRegain?: boolean
+  /** 开局是狸猫，夜里和别人换了角色 */
+  leopardSwap?: boolean
+  /** 当巫女，一次选的两个人都是邪恶 */
+  mikoPair?: boolean
+  /** 当驿使，至少 3 次报中在场的角色 */
+  courierThree?: boolean
+  /** 当熊孩子，给至少 3 个人捣过蛋 */
+  rascalThree?: boolean
+  /** 当打更人，猜中了距离，那晚除了你没人死 */
+  watchGuess?: boolean
+  /** 当孟婆，有人选了失去能力 */
+  mengpoSoup?: boolean
+  /** 当锦衣卫，替你护着的人死了 */
+  brocadeGuard?: boolean
+  /** 当梼杌，有爪牙替你失去了能力 */
+  taowuShield?: boolean
+  /** 当和尚，挡住了一次邪恶玩家的能力 */
+  heshangBlock?: boolean
+  /** 当大小姐，至少两个人替你死了 */
+  missTwo?: boolean
+  /** 当殉情者，你和恋人都死了 */
+  loversDead?: boolean
+  /** 开局是偃师，夜里死了，换成了爪牙 */
+  yanshiSwap?: boolean
+  /** 当游侠，夜里杀了爪牙 */
+  rangerMinion?: boolean
+  /** 当殉教少女，爪牙被处决，当晚你死了 */
+  martyrMaiden?: boolean
+  /** 当晓时，被处决的恶魔重获了能力 */
+  dawnDemon?: boolean
 }
 
 /** 说书人带的一局（同步上来的存档算出的摘要） */

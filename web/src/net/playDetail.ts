@@ -4,6 +4,7 @@
 // 测试在 relay/test/account.test.ts
 import type { FinalInfo, TalkLine } from './protocol'
 import { realRoles } from './playMetrics'
+import { needsAbility } from './roleFeats'
 
 /** 战绩里记的角色图标：网址，或者剧本里直接嵌着的小图（1 万字以内；再大的不记，战绩列表一次全下载会很慢） */
 export function playIcon(v: unknown): string | undefined {
@@ -18,10 +19,13 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
 
 const nums = (v: unknown): number[] => list(v).map((n) => (typeof n === 'number' && Number.isFinite(n) ? n : 0))
 
-/** 角色只留名字、阵营、图标（时间线和长图上显示的） */
+/** 角色只留名字、阵营、图标（时间线和长图上显示的），有同名不同能力的留着能力（重算成就时认） */
 function slimCharacter(v: unknown) {
   const c = obj(v)
-  return { id: c.id ?? '', name: c.name ?? '', team: c.team ?? '', imageURL: c.imageURL ?? '' }
+  return {
+    id: c.id ?? '', name: c.name ?? '', team: c.team ?? '', imageURL: c.imageURL ?? '',
+    ...(typeof c.name === 'string' && typeof c.ability === 'string' && needsAbility(c.name) ? { ability: c.ability.slice(0, 300) } : {}),
+  }
 }
 
 /** 记录只留时间线要的字段，不要录音地址、时间戳 */

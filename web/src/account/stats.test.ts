@@ -78,7 +78,7 @@ describe('战绩统计', () => {
     expect(get('demonWin')).toMatchObject({ done: true, level: 1 })
     expect(get('host')).toMatchObject({ done: true, level: 1, need: 10 })
   })
-  it('成就：要看单局的（大义灭亲、死里逃生、第一刀、速战速决、大场面、夜猫子）', () => {
+  it('成就：要看单局的（大义灭亲、第一刀、速战速决、大场面、夜猫子）', () => {
     const perf = { nominations: 0, nominated: 0, votes: 1, votedOut: 1, votedDemon: 0, days: 3, nights: 3 }
     const plays: PlayRecord[] = [
       { ...play('投毒者', true, false), perf: { ...perf, votedDemon: 1 } },
@@ -89,7 +89,6 @@ describe('战绩统计', () => {
     const list = achievements(playStats(plays), null, plays)
     const get = (id: string) => list.find((a) => a.id === id)
     expect(get('betrayal')).toMatchObject({ done: true, times: 1 })
-    expect(get('dodge')?.done).toBe(true)
     expect(get('firstBlood')?.done).toBe(true)
     expect(get('quickWin')?.done).toBe(true)
     expect(get('longGame')?.done).toBe(true)
@@ -117,7 +116,7 @@ describe('战绩统计', () => {
     const now: PlayRecord = { ...play('小恶魔', true, true), gameId: 'now', team: 'demon', perf }
     const got = gameAchievements([now, old], [], 'now')
     const of = (id: string) => got.find((a) => a.id === id)
-    // 第一次赢、第一次当恶魔赢：新达成；大义灭亲、猎魔人以前达成过，这局又一次
+    // 第一次赢、第一次当恶魔赢：新达成；大义灭亲、小试牛刀以前达成过，这局又一次
     expect(of('wins')).toMatchObject({ change: 'new', level: 1 })
     expect(of('demonWin')).toMatchObject({ change: 'new' })
     expect(of('betrayal')).toMatchObject({ change: 'again', times: 2 })
@@ -137,7 +136,7 @@ describe('战绩统计', () => {
     expect(got.find((a) => a.id === 'demonHunter')).toMatchObject({ change: 'up', level: 3, levels: 4, times: 10, have: 10, need: 25 })
     // 第 9 局：还是火眼金睛，只多一次
     expect(gameAchievements(plays, [], 'g1').find((a) => a.id === 'demonHunter')).toMatchObject({ change: 'again', level: 2, times: 9, have: 9, need: 10 })
-    // 第 5 局：投出恶魔第 5 次，从猎魔人升到火眼金睛
+    // 第 5 局：投出恶魔第 5 次，从小试牛刀升到火眼金睛
     const five = plays.slice(5)
     expect(gameAchievements(five, [], 'g5').find((a) => a.id === 'demonHunter')).toMatchObject({ change: 'up', level: 2, times: 5 })
     // 战绩里点开以前的一局：只看那局和更早的，第 5 局（g5）当时升到火眼金睛，第 1 局（g9）是第一次赢、第一次投出恶魔
@@ -150,12 +149,12 @@ describe('战绩统计', () => {
     const perf = { nominations: 0, nominated: 0, votes: 1, votedOut: 1, votedDemon: 0, days: 3, nights: 3 }
     const day = new Date(2026, 10, 20, 20).getTime()
     const plays: PlayRecord[] = [
-      // 拿着镇民牌的酒鬼，被提名 3 次，活到最后 3 人赢了，死人票投出恶魔
-      { ...play('酒鬼', false, true), team: 'outsider', endedAt: day, perf: { ...perf, nominated: 3, aliveEnd: 3, deadVoteDemon: 1, keyVote: 2, votedTeammate: 1 } },
+      // 拿着镇民牌的酒鬼，被提名 4 次，活到最后 3 人赢了，死人票投出恶魔
+      { ...play('酒鬼', false, true), team: 'outsider', endedAt: day, perf: { ...perf, nominated: 4, aliveEnd: 3, deadVoteDemon: 1, keyVote: 2 } },
       // 当恶魔被处决了还赢了；换过两次角色、变成邪恶
       { ...play('小恶魔', true, true), team: 'demon', endedAt: day + 1000, perf: { ...perf, nominated: 1, death: 'executed', deathDay: 2, roleChanges: 2, turned: 'evil', becameDemon: true } },
-      // 当爪牙赢，没人提名过；邪恶时误伤队友不算误伤友军
-      { ...play('Poisoner', true, true), team: 'minion', endedAt: day + 2000, perf: { ...perf, votedTeammate: 2, passedDemon: true, revived: 1 } },
+      // 当爪牙赢，没人提名过
+      { ...play('Poisoner', true, true), team: 'minion', endedAt: day + 2000, perf: { ...perf, passedDemon: true, revived: 1 } },
       { ...play('Lunatic', false, false), team: 'demon', endedAt: day + 3000 },
       { ...play('厨师', false, false), endedAt: day + 4000 },
     ]
@@ -169,7 +168,6 @@ describe('战绩统计', () => {
     const charmed: PlayRecord[] = [{ ...play('舞蛇人', false, true), perf: { ...perf, passedDemon: true } }]
     expect(achievements(playStats(charmed), null, charmed).find((a) => a.id === 'heir')?.done).toBe(false)
     expect(get('keyVote')).toMatchObject({ done: true, times: 2 })
-    expect(get('friendlyFire')).toMatchObject({ done: true, times: 1 })
     expect(get('marionette')?.done).toBe(false)
     expect(get('redeemed')?.done).toBe(false)
     expect(get('invisible')?.done).toBe(false)
@@ -180,7 +178,7 @@ describe('战绩统计', () => {
     const perf = { nominations: 1, nominated: 1, votes: 2, votedOut: 1, votedDemon: 0, days: 3, nights: 3 }
     const plays: PlayRecord[] = [
       // 没提名、没被提名、一票没投，活到最后
-      { ...play('厨师', false, true), perf: { ...perf, nominations: 0, nominated: 0, votes: 0 } },
+      { ...play('厨师', false, true), perf: { ...perf, nominations: 0, nominated: 0, votes: 0, nomsTotal: 5 } },
       { ...play('洗衣妇', false, true), perf: { ...perf, demonDay1: true, calledDemon: 1, roleChanges: 3 } },
       // 邪恶时第一天恶魔被处决不算首日斩首
       { ...play('投毒者', true, false), team: 'minion', perf: { ...perf, demonDay1: true, death: 'executed', deathDay: 1, selfNomExecuted: 1, blockSaved: 2 } },
@@ -203,11 +201,38 @@ describe('战绩统计', () => {
     expect(get('swiftJustice')?.times).toBe(1)
     expect(get('blockSaved')).toMatchObject({ done: true, times: 2 })
     expect(get('hostLikes')).toMatchObject({ level: 1, levels: 4, have: 11, need: 25 })
-    // 一天就结束的局不算吃瓜、冷眼旁观
-    const short = [{ ...play('厨师', false, true), perf: { ...perf, nominations: 0, nominated: 0, votes: 0, days: 1 } }]
-    const s = achievements(playStats(short), null, short)
-    expect(s.find((a) => a.id === 'bystander')?.done).toBe(false)
-    expect(s.find((a) => a.id === 'abstainer')?.done).toBe(false)
+    // 不到 3 天的局、说书人没记提名的局不算吃瓜、冷眼旁观
+    for (const x of [{ days: 2, nomsTotal: 5 }, { days: 3 }]) {
+      const none = [{ ...play('厨师', false, true), perf: { ...perf, nominations: 0, nominated: 0, votes: 0, ...x } }]
+      const s = achievements(playStats(none), null, none)
+      expect(s.find((a) => a.id === 'bystander')?.done).toBe(false)
+      expect(s.find((a) => a.id === 'abstainer')?.done).toBe(false)
+    }
+  })
+  it('夜猫子只算凌晨 2 点到 5 点，持久战要到第 7 天，众矢之的要被提名 4 次', () => {
+    const perf = { nominations: 0, nominated: 3, votes: 1, votedOut: 0, votedDemon: 0, days: 6, nights: 6 }
+    const at = (h: number, x = {}) => { const p = [{ ...play('厨师', false, true), endedAt: new Date(2026, 10, 20, h, 30).getTime(), perf: { ...perf, ...x } }]; return achievements(playStats(p), null, p).filter((a) => a.done).map((a) => a.id) }
+    expect([1, 2, 4, 5].map((h) => at(h).includes('nightOwl'))).toEqual([false, true, true, false])
+    expect(at(20)).not.toContain('longGame')
+    expect(at(20)).not.toContain('target')
+    expect(at(20, { days: 7, nominated: 4 })).toEqual(expect.arrayContaining(['longGame', 'target']))
+  })
+  it('双生花、塞壬、骷髅王、恶堕、米诺陶的成就，还有“一个都不能少”，要邪恶赢了才算', () => {
+    const perf = { nominations: 0, nominated: 0, votes: 1, votedOut: 0, votedDemon: 0, days: 4, nights: 4 }
+    const has = (id: string, p: PlayRecord) => achievements(playStats([p]), null, [p]).find((a) => a.id === id)?.done
+    for (const [id, role, f] of [['twinflower', '双生花', 'twinSafe'], ['siren', '塞壬', 'sirenEncore'], ['skeletonKing', '骷髅王', 'skullSurrender'], ['corruptus', '恶堕', 'fallenTwo'], ['minotaur', '米诺陶', 'minotaurWin'], ['evilIntact', '小恶魔', 'evilIntact']]) {
+      expect(has(id, { ...play(role, true, true), perf: { ...perf, [f]: true } })).toBe(true)
+      expect(has(id, { ...play(role, true, false), perf: { ...perf, [f]: true } })).toBe(false)
+    }
+  })
+  it('渔夫、卡扎力的成就要赢才算', () => {
+    const perf = { nominations: 0, nominated: 0, votes: 1, votedOut: 0, votedDemon: 0, days: 4, nights: 4 }
+    const has = (id: string, p: PlayRecord) => achievements(playStats([p]), null, [p]).find((a) => a.id === id)?.done
+    const of = (role: string, x = {}, evil = false, win = true): PlayRecord => ({ ...play(role, evil, win), perf: { ...perf, ...x } })
+    expect(has('fisherman', of('渔夫', { fisherAdvice: true }))).toBe(true)
+    expect(has('fisherman', of('渔夫', { fisherAdvice: true }, false, false))).toBe(false)
+    expect(has('kazali', of('卡扎力', { kazaliSafe: true }, true))).toBe(true)
+    expect(has('kazali', of('卡扎力', { kazaliSafe: true }, true, false))).toBe(false)
   })
   it('再多一批：连败、翻身、两面派、连着当恶魔、同一个剧本、投票提名、说书人的长局和剧本', () => {
     const perf = { nominations: 1, nominated: 1, votes: 2, votedOut: 1, votedDemon: 0, days: 3, nights: 3 }

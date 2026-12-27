@@ -2,7 +2,7 @@
 
 这个文件是自动生成的，不要手改。成就都写在 `web/src/account/achievements.ts`，改完在 `web` 目录跑 `npx vitest run -u` 更新这个文件，不更新的话测试（CI）会报错。
 
-一共 263 个成就（分级的算一个），手挑的稀有成就 65 个。
+一共 368 个成就（分级的算一个），手挑的稀有成就 103 个。
 
 - 一次：达成一次就算，进度写在成就上。
 - 多次：能多次达成，徽章上写次数。
@@ -65,7 +65,7 @@
 | 改换门庭 | 当异教领袖，游戏中途换了阵营 | 多次 |  | New congregation | `cultLeader` | GiCultist |
 | 以和为贵 | 当和平主义者，有善良玩家上了处决台却没死 | 多次 | ★ | Peacekeeper | `pacifist` | GiPeaceDove |
 | 福大命大 | 当弄臣，上了处决台却没死 | 多次 |  | Lucky fool | `fool` | GiJesterHat |
-| 推翻神权 | 当无神论者，说书人票数过半被处决，善良赢了 | 多次 | ★ | No gods | `atheist` | GiBrokenTablet |
+| 推翻神权 | 当无神论者，说书人票数过半被处决，善良赢了 | 多次 | ★ | No gods | `atheist` | GiAncientRuins |
 | 护友心切 | 当侏儒，当场杀了提名你朋友的人 | 多次 |  | Protective friend | `gnome` | GiBadGnome |
 | 功成身退 | 当 F4（只在首夜得到信息的镇民），第一天被处决了 | 多次 |  | Job done | `f4Day1` | GiCoffin |
 | 情报员 | 当 F4（洗衣妇、厨师这类只在首夜得到信息的镇民）玩满 5 局 | 分级 1/4 |  | Informant | `f4Plays` | GiMagnifyingGlass |
@@ -89,7 +89,7 @@
 | 花语 | 当卖花女孩，恶魔举手投了票 | 多次 |  | Language of flowers | `flowergirl` | GiRose |
 | 赏金到手 | 当赏金猎人，有邪恶的镇民被处决了 | 多次 |  | Bounty collected | `bountyHunter` | GiWantedReward |
 | 弑君 | 当国王在夜里死了 | 多次 |  | Regicide | `king` | GiCrownOfThorns |
-| 一语成真 | 当造谣者，有一晚死了至少 2 个人 | 多次 |  | Prophetic words | `gossip` | GiSpeaker |
+| 谣言成真 | 当造谣者，有一晚死了至少 2 个人 | 多次 |  | The rumour was true | `gossip` | GiSpeaker |
 | 布道 | 当传教士，选中了爪牙 | 多次 |  | Sermon | `preacher` | GiChurch |
 | 月圆之夜 | 当半兽人，夜里咬死了一名善良玩家 | 多次 |  | Full moon | `lycanthrope` | GiWolfHead |
 | 铜皮铁骨 | 当士兵，活到了第 4 天 | 多次 |  | Battle hardened | `soldier` | GiVisoredHelm |
@@ -100,15 +100,61 @@
 | 乱成一锅粥 | 当数学家，一晚有至少 3 个能力出了异常 | 多次 |  | Total chaos | `mathematician` | GiAbacus |
 | 失足 | 当杂技演员在夜里死了，你选的人那晚中毒或醉酒 | 多次 |  | Missed step | `acrobat` | GiTightrope |
 | 花开不败 | 当罂粟种植者活到了最后 | 多次 |  | Everbloom | `poppyGrower` | GiPoppy |
+| 天造地设 | 当女裁缝，选的两个人都是邪恶 | 多次 | ★ | Cut from the same cloth | `seamstress` | GiSewingNeedle |
+| 豪赌一场 | 当赌徒，选中了恶魔，也猜对了他的角色 | 多次 | ★ | All in | `gambler` | GiRollingDices |
+| 环球旅行 | 当气球驾驶员，镇民、外来者、爪牙、恶魔都得知过 | 多次 | ★ | Around the world | `balloonist` | GiAirBalloon |
+| 与虎谋皮 | 当女祭司，得知最该去聊的人是恶魔 | 多次 |  | Tea with the Devil | `highPriestess` | GiFaceToFace |
+| 审时度势 | 当将军，一局里得知过善良占优，也得知过邪恶占优 | 多次 |  | Tides of war | `general` | GiMeepleArmy |
+| 愿者上钩 | 当渔夫，听了说书人的建议，善良赢了 | 多次 |  | Hook, line and sinker | `fisherman` | GiFishingPole |
+| 大变活人 | 当魔术师，恶魔被处决，爪牙也投了票 | 多次 | ★ | Now you see me | `magician` | GiMagicHat |
+| 绝笔 | 当秉笔在夜里死了 | 多次 |  | Last words in ink | `brushHolder` | GiQuillInk |
+| 手起刀落 | 当刀客，白天一刀杀了爪牙 | 多次 |  | Clean cut | `blade` | GiMachete |
+| 明镜高悬 | 当提刑官，第一次提名就提中了恶魔 | 多次 | ★ | The mirror never lies | `inspector` | GiShintoShrineMirror |
+| 喵喵远征队 | 当猫猫探险队，一局里至少 3 个人出去探险 | 多次 | ★ | Meow expedition | `catTrips` | GiPawPrint |
+| 影杀 | 当忍者，你提名的邪恶玩家当晚死了 | 多次 |  | Shadow strike | `ninja` | GiNinjaHead |
+| 一人赴死 | 当女武神，否决了死亡名单，当晚只有你死了 | 多次 |  | I alone shall fall | `valkyrie` | GiWingedShield |
+| 正午决斗 | 当牛仔，提名了知道你在场的爪牙，他当场被处决 | 多次 | ★ | High noon | `cowboy` | GiWesternHat |
+| 拔刀相助 | 当浪人，你选的人正好被恶魔选中，邪恶玩家替他挨了刀 | 多次 | ★ | Drawn in time | `ronin` | GiKatana |
+| 四张王牌 | 当王牌，四种花色的人都选到过 | 多次 | ★ | Four of a kind | `ace` | GiPokerHand |
+| 大梦初醒 | 当死眠少女，挡下恶魔第一次攻击以后，投票处决了恶魔 | 多次 | ★ | Rude awakening | `sleeper` | GiSleepy |
+| 铁蹄之下 | 当半人马，夜里杀死了邪恶玩家 | 多次 | ★ | Under the hooves | `centaur` | GiCentaur |
+| 抓到大虫 | 当捕虫少年，你提名的人就是恶魔 | 多次 |  | Caught a big one | `bugCatcher` | GiLadybug |
+| 好心办坏事 | 当灵媒，至少 2 个镇民死于你发起的提名处决 | 多次 | ★ | Good intentions | `medium` | GiSpectre |
+| 请君入瓮 | 当猎人，你提名的人当晚死了，你又带走了一个邪恶玩家 | 多次 | ★ | Walk into my trap | `trapper` | GiMantrap |
+| 终成恶龙 | 当猎魔人，杀了恶魔，自己变成了恶魔 | 多次 | ★ | Become the dragon | `witcher` | GiDragonHead |
+| 英灵殿 | 当维京人，死后第一次投票，当场处决了邪恶玩家 | 多次 | ★ | Valhalla | `viking` | GiVikingHelmet |
+| 木乃伊归来 | 当木乃伊，死后又复活了 | 多次 |  | The mummy returns | `mummy` | GiMummyHead |
+| 寸步不离 | 当近卫，恶魔选了你护着的邻座，他没死 | 多次 | ★ | Never leave your side | `closeGuard` | GiRoundShield |
+| 代表月亮消灭你 | 当月光骑士，夜里选中爪牙，他死了 | 多次 | ★ | In the name of the moon | `lunarKnight` | GiEvilMoon |
+| 做鬼也不放过你 | 当邪术师，被恶魔杀死以后，又杀了爪牙或恶魔 | 多次 | ★ | Vengeance from beyond | `warlock` | GiWarlockHood |
+| 借力打力 | 当武僧，恶魔来杀你，死的却是邪恶玩家 | 多次 | ★ | Redirected | `marMonk` | GiHighKick |
+| 病入膏肓 | 当郎中，给恶魔把过脉 | 多次 |  | Beyond cure | `herbDoctor` | GiStethoscope |
+| 川剧变脸 | 当变脸师，一局里换了至少两张脸 | 多次 |  | Quick change | `faceChanger` | GiCurlyMask |
+| 立地成佛 | 当悟道者，被邪恶玩家的能力影响，变成了镇民 | 多次 |  | Awakened | `enlightened` | GiEnlightenment |
+| 指点迷津 | 当引路人，你选的人正好被恶魔盯上 | 多次 |  | Danger ahead | `guide` | GiLighthouse |
+| 饮鸩止渴 | 当鸩，你选的镇民在场，当晚就被毒死了 | 多次 |  | Poisoned chalice | `zhen` | GiStandingPotion |
+| 巡夜有功 | 当巡察，恶魔选的人正好被你护着，没死 | 多次 | ★ | On the beat | `patrolman` | GiOldLantern |
+| 替天行道 | 当道士，选中了恶魔，当晚自己死了 | 多次 | ★ | Final exorcism | `dawnseal` | GiPrayerBeads |
+| 绝唱 | 当歌伶，恶魔来看了你的演出，当晚你死了 | 多次 |  | Swan song | `diva` | GiMicrophone |
+| 狸猫换太子 | 当狸猫，你选的人夜里被杀，你和他换了角色 | 多次 |  | Prince swap | `dragonLi` | GiPawHeart |
+| 一箭双雕 | 当巫女，选的两个邻座都是邪恶 | 多次 | ★ | Two birds, one arrow | `miko` | GiSunPriest |
+| 使命必达 | 当驿使，一局里至少 3 次报中在场的角色 | 多次 |  | Special delivery | `estafette` | GiMailbox |
+| 上房揭瓦 | 当熊孩子，一局里给至少 3 个人捣过蛋 | 多次 |  | Little menace | `rascal` | GiSlingshot |
+| 小心火烛 | 当打更人，猜中了距离，当晚其他人都没死 | 多次 | ★ | All's well | `firewatcher` | GiGong |
+| 舍命相护 | 当锦衣卫，替你保护的人死了 | 多次 | ★ | Human shield | `brocadier` | GiSharpHalberd |
+| 慈悲为怀 | 当和尚，替邻座挡住了邪恶玩家的能力 | 多次 |  | Mercy for all | `heshang` | GiMonkFace |
+| 偷天换日 | 当偃师在夜里死了，和爪牙换了角色 | 多次 |  | Ghost in the machine | `yanshi` | GiRobotGolem |
+| 行侠仗义 | 当游侠，夜里杀了爪牙 | 多次 | ★ | Vigilante | `ranger` | GiSwordsEmblem |
+| 以身殉道 | 当殉教少女，有爪牙被处决，当晚你死了 | 多次 |  | Martyrdom | `martyrMaiden` | GiGothicCross |
 | 外来者得胜 | 当外来者赢一局 | 多次 |  | Outsider victory | `outsiderWin` | GiGhost |
 | 醉生梦死 | 当一次酒鬼 | 多次 |  | Bottoms up | `drunk` | GiBeerStein |
 | 自封恶魔 | 当一次疯子 | 多次 |  | Self-made Demon | `lunatic` | GiDevilMask |
-| 圣徒殉道 | 当圣徒被处决，善良因此输了 | 多次 | ★ | Saintly sacrifice | `saintMartyr` | GiSpikedHalo |
+| 好人没好报 | 当圣徒被处决，善良因此输了 | 多次 | ★ | No good deed | `saintMartyr` | GiSpikedHalo |
 | 泥人一拳 | 当魔像，你提名的人当场死了 | 多次 |  | Golem smash | `golemPunch` | GiRockGolem |
 | 见风使舵 | 当政客，变成邪恶，邪恶赢了 | 多次 |  | Weathervane | `politician` | GiWindsock |
 | 背锅侠 | 当陌客被处决了 | 多次 |  | Fall guy | `recluse` | GiHoodedFigure |
 | 祸从口出 | 当畸形秀演员，说漏了嘴，被说书人处决了 | 多次 |  | Loose lips | `mutant` | GiShouting |
-| 随波逐流 | 当莽夫，游戏中途换了阵营 | 多次 |  | Go with the flow | `goon` | GiMagnet |
+| 随波逐流 | 当莽夫，游戏中途换了阵营 | 多次 |  | Go with the flow | `goon` | GiPaperBoat |
 | 苦尽甘来 | 当落难少女，后来变成了镇民 | 多次 | ★ | Happy ending | `damsel` | GiClover |
 | 飞来横祸 | 当修补匠，白天突然死了 | 多次 |  | Out of nowhere | `tinker` | GiGears |
 | 傻人有傻福 | 当呆瓜死了，善良还是赢了 | 多次 |  | Fool's luck | `klutz` | GiBanana |
@@ -123,6 +169,25 @@
 | 狂热信徒 | 当狂热者，一局里投了至少 10 次票 | 多次 |  | True believer | `zealot` | GiKneeling |
 | 瘟疫蔓延 | 当瘟疫医生死了，说书人获得了爪牙能力 | 多次 |  | Contagion | `plagueDoctor` | GiPlagueDoctorProfile |
 | 瞒天过海 | 当异端分子，骗过了邪恶，善良赢了 | 多次 |  | Fooled them all | `heretic` | GiBurningBook |
+| 大战风车 | 当堂吉诃德，被当成恶魔的“风车”被处决了 | 多次 |  | Tilting at windmills | `donQuixote` | GiWindmill |
+| 满载而归 | 当海猫王死了，场上有至少 3 名寻宝人 | 多次 |  | Treasure haul | `pirateCat` | GiOpenChest |
+| 王者归来 | 当地狱弃子被爪牙拥立，和恶魔换了角色 | 多次 |  | Return of the king | `hellsOutcast` | GiImperialCrown |
+| 解铃还须系铃人 | 当养蜂人，找到了因你中毒的人 | 多次 |  | Undo the sting | `beekeeper` | GiBee |
+| 狼性觉醒 | 当狼孩，别的狼孩都死了，你变成了邪恶的爪牙 | 多次 |  | Call of the wild | `wolfboy` | GiWolfHowl |
+| 喷你一脸墨 | 当乌贼娘，该死的时候没死，镇民全部醉酒 | 多次 |  | Ink in your face | `squidGirl` | GiSquid |
+| 左右横跳 | 当双面人，一局里至少换了两次阵营 | 多次 | ★ | Back and forth | `twoFace` | GiDuality |
+| 全场大合唱 | 当猫猫合唱团，大家合唱成功了 | 多次 |  | Everybody sing | `catChorus` | GiSing |
+| 石破天惊 | 当石像鬼，杀了提名你的邪恶玩家，变成了他的角色 | 多次 | ★ | Stone cold | `gargoyle` | GiGargoyle |
+| 一键换装 | 当化妆师，你被提名，当晚恶魔换了角色 | 多次 |  | Instant makeover | `visagiste` | GiLipstick |
+| 血脉觉醒 | 当盗血者，最后一个邪恶玩家死了，你接替了他 | 多次 | ★ | In the blood | `bloodThief` | GiVampireDracula |
+| 雪地替身 | 当雪怪，被恶魔猜中，替他被处决了 | 多次 |  | Snow double | `yeti` | GiSnowman |
+| 不共戴天 | 当逆臣，你选的人先被处决，你变成了邪恶 | 多次 |  | Sworn enemies | `swornEnemy` | GiSwordClash |
+| 扫把星 | 当煞星死了，当晚邻座也死了 | 多次 |  | Bad luck next door | `misfortune` | GiEvilComet |
+| 取而代之 | 当入殓师，提名并处决了恶魔，自己变成了恶魔 | 多次 | ★ | Taking their place | `mortician` | GiGraveFlowers |
+| 东窗事发 | 当书生，被恶魔猜中了身份 | 多次 |  | Found out | `pedant` | GiSecretBook |
+| 伴读书童 | 当书童，恶魔盯上了你选的人，当晚你死了 | 多次 |  | Loyal page | `page` | GiNotebook |
+| 千金之躯 | 当大小姐，有两个人替你死了 | 多次 | ★ | Worth two lives | `youngMiss` | GiLargeDress |
+| 至死不渝 | 当殉情者，你和恋人都死了 | 多次 |  | Till death | `lover` | GiPiercedHeart |
 | 爪牙得胜 | 当爪牙赢一局 | 多次 |  | Minion victory | `minionWin` | GiPoisonBottle |
 | 身不由己 | 当一次提线木偶 | 多次 |  | Pulled strings | `marionette` | GiPuppet |
 | 接班人 | 开局是红唇女郎，后来变成了恶魔 | 多次 |  | Heir apparent | `scarletHeir` | GiLips |
@@ -131,7 +196,7 @@
 | 运筹帷幄 | 当主谋，恶魔被处决后邪恶还是赢了 | 多次 | ★ | Master plan | `mastermind` | GiChessKnight |
 | 偷看魔典 | 当间谍或寡妇，看了魔典 | 多次 |  | Peeking | `grimoirePeek` | GiEvilBook |
 | 白日行凶 | 当精神病患者，白天杀了一个人 | 多次 |  | Broad daylight | `psychopath` | GiDrippingKnife |
-| 刀不出鞘 | 当精神病患者，活了至少 2 个白天，一刀没开 | 多次 | ★ | Sheathed | `psychoCalm` | GiScabbard |
+| 刀不出鞘 | 当精神病患者，活了至少 2 个白天，一刀没开 | 多次 | ★ | Sheathed | `psychoCalm` | GiSwordInStone |
 | 舍身取义 | 当哥布林被处决，邪恶赢了 | 多次 | ★ | Taking the fall | `goblin` | GiGoblinHead |
 | 独断专行 | 当维齐尔，票数没过半也强行处决了一个人 | 多次 |  | By decree | `vizier` | GiTurban |
 | 一炸到底 | 当炸弹人被处决，最后只剩 3 人，邪恶赢了 | 多次 | ★ | Big bang | `boomdandy` | GiUnlitBomb |
@@ -141,7 +206,7 @@
 | 巧舌如簧 | 当魔鬼代言人，有人上了处决台却没死 | 多次 |  | Silver tongue | `devilsAdvocate` | GiEvilFork |
 | 蛊惑人心 | 当灵言师，有善良玩家变成了邪恶 | 多次 |  | Silver words | `mezepheles` | GiLoveMystery |
 | 挑拨离间 | 当鹰身女妖，你选的人没照做，白天死了 | 多次 |  | Sowing discord | `harpy` | GiHarpy |
-| 替罪羊 | 当爪牙被处决，邪恶最后还是赢了 | 多次 |  | Scapegoat | `scapegoat` | GiSacrificialDagger |
+| 死得其所 | 当爪牙被处决，邪恶最后还是赢了 | 多次 |  | Worthy sacrifice | `scapegoat` | GiSacrificialDagger |
 | 借刀杀人 | 当男爵，有外来者被处决了 | 多次 |  | Borrowed knife | `baron` | GiSwordman |
 | 恐惧成真 | 当恐惧之灵，你选中的人被处决了 | 多次 | ★ | Worst fears | `fearmonger` | GiScreaming |
 | 以假乱真 | 当镜像双子，善良的那个双子被处决了 | 多次 | ★ | Spitting image | `evilTwin` | GiGemini |
@@ -150,6 +215,30 @@
 | 心想事成 | 当巫师许愿成功，邪恶赢了 | 多次 |  | Wish granted | `wizard` | GiMagicLamp |
 | 琴声悠扬 | 当街头风琴手，一整局没让自己醉酒过 | 多次 |  | The music plays on | `organGrinder` | GiPianoKeys |
 | 轮流带娃 | 小怪宝局里，所有邪恶玩家都照看过小怪宝，你是其中之一 | 多次 | ★ | Shared babysitting | `lilMonsta` | GiBabyBottle |
+| 调包计 | 当帕克，把别人变成了另一个角色 | 多次 |  | The old switcheroo | `puck` | GiSwapBag |
+| 谜底揭晓 | 当斯芬克斯，有人没答对你的问题，被处决了 | 多次 |  | Riddle solved | `sphinx` | GiGreekSphinx |
+| 有仇必报 | 当夜叉，当晚就杀了提名你的人 | 多次 |  | Grudge settled | `yasha` | GiOni |
+| 并蒂花开 | 当双生花，两朵双生花都没被处决，邪恶赢了 | 多次 |  | In full bloom | `twinflower` | GiDaisy |
+| 蓄谋已久 | 当代号X，一晚毒了至少 3 个人 | 多次 | ★ | Long time coming | `codeX` | GiCrosshair |
+| 复制粘贴 | 当克隆，你选的人死了，你变成了他的角色 | 多次 |  | Copy and paste | `clone` | GiDna2 |
+| 击鼓传花 | 当玩偶，你被恶魔杀了，别人成了新玩偶 | 多次 |  | Pass the parcel | `doll` | GiMatryoshkaDolls |
+| 碰瓷 | 当麻风侏儒，镇民用能力选了你，变成了麻风侏儒 | 多次 |  | Do not touch | `leperGnome` | GiBandaged |
+| 死人开口 | 当黑骑士，猜中了死去外来者的角色，当晚有人死了 | 多次 |  | Dead men do tell tales | `darkKnight` | GiBlackKnightHelm |
+| 死缓 | 当巫医，有人本来该死，拖到后面的晚上才死 | 多次 |  | Living on borrowed time | `witchDoctor` | GiDuration |
+| 蝴蝶效应 | 当逆蝶，一局里毒过至少 3 个人 | 多次 |  | Butterfly effect | `crosswing` | GiButterflyFlower |
+| 余音绕梁 | 当回响，一晚杀了至少 3 个人 | 多次 | ★ | Reverberation | `echo` | GiSoundOn |
+| 千手观音 | 当百臂巨人，死后那一票处决了善良玩家 | 多次 | ★ | A hundred hands up | `hekatonkheires` | GiVitruvianMan |
+| 跳大神 | 当萨满，一晚让至少 2 个人换了角色 | 多次 |  | Spirit dance | `shaman` | GiDjembe |
+| 别接话 | 当达摩，有人回答了你的问题，死了 | 多次 |  | Do not answer | `daruma` | GiMeditation |
+| 出口成章 | 当骚客，有人念出那句诗，当场被处决 | 多次 |  | Poetic justice | `versifier` | GiScrollQuill |
+| 蛊毒攻心 | 当养蛊人，提名你的人当晚死了 | 多次 |  | Venom in the veins | `bugKeeper` | GiScorpion |
+| 倾国倾城 | 当狐媚娘被处决，被你魅惑的人变成了邪恶 | 多次 |  | Fatal beauty | `vixen` | GiFoxHead |
+| 雕虫小技 | 当蛊雕，夜里中毒的善良玩家第二天被处决了 | 多次 |  | Bird of prey | `hekwing` | GiVulture |
+| 湘西赶尸 | 当赶尸人，两边的镇民都成了活尸 | 多次 |  | Dead men walking | `corpseWalker` | GiShamblingZombie |
+| 酒后真言 | 当酿酒师，一局里灌醉过至少 3 个人 | 多次 |  | House special | `brewer` | GiBrandyBottle |
+| 画皮难画骨 | 当画皮，你选的人死后重生，你重获了能力 | 多次 |  | Second skin | `veilhuska` | GiCeremonialMask |
+| 一碗孟婆汤 | 当孟婆，有人为了活命，选了失去能力 | 多次 |  | Soup of oblivion | `mengPo` | GiBubblingBowl |
+| 破晓时分 | 当晓，被处决的恶魔重获了能力 | 多次 |  | Break of dawn | `daybreak` | GiSunbeams |
 | 恶魔得胜 | 当恶魔赢一局 | 分级 1/4 |  | Demon victory | `demonWin` | GiHornedSkull |
 | 恶魔领主 | 当恶魔赢 3 局 | 分级 2/4 |  | Demon lord |  | GiCrownedSkull |
 | 魔王 | 当恶魔赢 5 局 | 分级 3/4 |  | Archfiend |  | GiImpLaugh |
@@ -159,7 +248,7 @@
 | 反被蛇咬 | 当恶魔被舞蛇人选中，换成了舞蛇人 | 多次 | ★ | Bitten back | `charmedAway` | GiSnakeBite |
 | 被附身 | 开局是外来者，后来变成了恶魔（比如方古跳到你身上） | 多次 | ★ | Possessed | `possessed` | GiBrainTentacle |
 | 深海巨兽 | 当利维坦撑到第 5 天，邪恶赢了 | 多次 |  | From the deep | `leviathan` | GiGiantSquid |
-| 星火相传 | 当小恶魔在夜里死了，同一晚有爪牙变成了小恶魔 | 多次 | ★ | Passing the torch | `starPass` | GiStarSwirl |
+| 传位诏书 | 当小恶魔在夜里死了，同一晚有爪牙变成了小恶魔 | 多次 | ★ | Passing the crown | `starPass` | GiTiedScroll |
 | 移魂换体 | 当方古在夜里死了，同一晚有外来者变成了方古 | 多次 | ★ | Body snatcher | `fangJump` | GiBodySwapping |
 | 颠倒是非 | 当涡流，因为白天没有人被处决，邪恶赢了 | 多次 | ★ | Upside down | `vortox` | GiVortex |
 | 蓄力一击 | 当珀，一晚死了至少 3 个人 | 多次 |  | Charged up | `poBurst` | GiMuscleUp |
@@ -168,13 +257,32 @@
 | 三人同命 | 当哈迪寂亚，一晚死了 3 个人 | 多次 | ★ | Three fates | `hadikhia` | GiMoebiusTriangle |
 | 亡者大军 | 当亡骨魔，夜里杀了一个爪牙 | 多次 |  | Army of the dead | `vigormortis` | GiRaiseZombie |
 | 不死之身 | 当痢蛭，上了处决台却没死 | 多次 |  | Undying | `lleech` | GiLeechingWorm |
-| 装死 | 当僵怖，上了处决台却没死 | 多次 |  | Playing dead | `zombuul` | GiShamblingZombie |
+| 装死 | 当僵怖，上了处决台却没死 | 多次 |  | Playing dead | `zombuul` | GiDeadHead |
 | 一语成谶 | 当牙噶巴卜，一晚死了至少 3 个人 | 多次 | ★ | Famous last words | `yaggababble` | GiTalk |
-| 指名道姓 | 当奥赫，至少猜了两晚，每次都猜中在场的角色 | 多次 | ★ | Named and claimed | `ojo` | GiEyeball |
+| 指名道姓 | 当奥赫，至少猜了两晚，每次都猜中在场的角色 | 多次 | ★ | Named and claimed | `ojo` | GiDeathNote |
 | 慢性毒药 | 当普卡，连着 3 晚都有人死 | 多次 |  | Slow poison | `pukka` | GiPoisonGas |
 | 众志成城 | 当军团，有人票数过半，但投票的全是邪恶，当天没被处决 | 多次 | ★ | Strength in numbers | `legion` | GiSpartanHelmet |
 | 毒邻 | 当诺-达鲺，被你毒到的邻座被处决了 | 多次 |  | Toxic neighbor | `noDashii` | GiCentipede |
 | 弃车保帅 | 当堤丰之首，两边的爪牙都被处决了，邪恶还是赢了 | 多次 | ★ | Sacrifice the rooks | `lordOfTyphon` | GiChessKing |
+| 用人不疑 | 当卡扎力，至少打到第 3 天，你选的爪牙一个都没被处决，邪恶赢了 | 多次 |  | Hand-picked | `kazali` | GiMinions |
+| 王车易位 | 当亚瑟，攻击爪牙，和他换了角色 | 多次 |  | Castling | `arthur` | GiChessRook |
+| 三头并进 | 当刻耳柏洛斯，一晚死了至少 3 个人 | 多次 | ★ | Three heads are better | `cerberus` | GiTripleClaws |
+| 安可 | 当塞壬，攻击过邪恶玩家，邪恶照样赢了 | 多次 |  | Encore | `siren` | GiHarp |
+| 亡灵天灾 | 当大巫妖，一局里让至少 2 个死人替你选了人 | 多次 |  | Scourge | `archlich` | GiRaiseSkeleton |
+| 望风而降 | 当骷髅王，至少 2 个镇民上交了投票标记，邪恶赢了 | 多次 |  | Bend the knee | `skeletonKing` | GiOverlordHelm |
+| 风水轮流转 | 当龙卷，换成爪牙以后，又换回了恶魔 | 多次 |  | What goes around | `tornado` | GiTornado |
+| 越砍越多 | 当海德拉，你被处决后，有两个人变成了海德拉 | 多次 |  | Two more heads | `hydra` | GiHydra |
+| 一起堕落 | 当恶堕，至少 2 个外来者死了，邪恶赢了 | 多次 |  | Fall together | `corruptus` | GiFeatheredWing |
+| 裙下之臣 | 当色孽，一局里魅惑过至少 3 个人 | 多次 |  | Devoted followers | `slaanesh` | GiHearts |
+| 七十二变 | 当奇美拉，一局里用过至少 3 种恶魔的能力 | 多次 |  | Demon of many faces | `chimera` | GiGriffinSymbol |
+| 求死得生 | 当米诺陶，邪恶玩家全被处决，邪恶反而赢了 | 多次 | ★ | Way out of the maze | `minotaur` | GiMinotaur |
+| 呼朋引伴 | 当劣魔，喊来了同伴，爪牙变成了劣魔 | 多次 |  | Bring a friend | `dretch` | GiImp |
+| 天下大乱 | 当混沌，杀了邻座的镇民，善良玩家全部中毒 | 多次 |  | World in turmoil | `hunDun` | GiWhirlwind |
+| 饕餮盛宴 | 当饕餮，一晚死了至少 3 个人 | 多次 | ★ | Grand feast | `taoTie` | GiCarnivoreMouth |
+| 借尸还魂 | 当姑获鸟，获得了被处决的爪牙的能力 | 多次 |  | Borrowed feathers | `guhornia` | GiBirdClaw |
+| 苛政猛于虎 | 当暴君，一晚死了至少 2 个人 | 多次 |  | Iron fist | `pokkkun` | GiWhip |
+| 连坐 | 当典狱长，一个囚犯被处决，当晚别的囚犯也死了 | 多次 | ★ | Guilt by association | `warden` | GiPrisoner |
+| 拉人垫背 | 当梼杌，该死的时候没死，爪牙替你失去了能力 | 多次 |  | Scapegoated minion | `taoWu` | GiBoarTusks |
 | 过客 | 当一次旅行者 | 多次 |  | Passing through | `traveler` | GiBackpack |
 | 枪下亡魂 | 当枪手，投票后杀了一个投票的人 | 多次 |  | Quick draw | `gunKill` | GiRevolver |
 | 一日双斩 | 当屠夫，同一天处决了两个人 | 多次 | ★ | Double cut | `butcher` | GiMeatCleaver |
@@ -190,7 +298,7 @@
 | 唤醒亡魂 | 当集骨者，让一名死了的玩家重获能力 | 多次 |  | Raise the dead | `boneCollector` | GiSkeleton |
 | 代天行罚 | 当主教，说书人提名的人被处决了 | 多次 |  | Divine judgment | `bishop` | GiHolySymbol |
 | 釜底抽薪 | 当窃贼，一次提名因为你偷的票没过半 | 多次 |  | Stolen vote | `thief` | GiRobber |
-| 一锤定音 | 当官员，靠你多给的票处决了一个人 | 多次 |  | Rubber stamp | `bureaucrat` | GiStamper |
+| 官大一级 | 当官员，靠你多给的票处决了一个人 | 多次 |  | Pulling rank | `bureaucrat` | GiStamper |
 | 双倍浓缩 | 当咖啡师，让一名玩家的能力生效两次 | 多次 |  | Double shot | `barista` | GiCoffeeBeans |
 
 ## 游戏中途换角色、换阵营
@@ -210,7 +318,7 @@
 
 | 名字 | 怎么达成 | 类型 | 稀有 | 英文名 | id | 图标 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 猎魔人 | 投票处决了恶魔 | 分级 1/4 |  | Demon hunter | `demonHunter` | GiBowArrow |
+| 小试牛刀 | 投票处决了恶魔 | 分级 1/4 |  | First hunt | `demonHunter` | GiBowArrow |
 | 火眼金睛 | 投票处决恶魔 5 次 | 分级 2/4 |  | Eagle eye |  | GiAllSeeingEye |
 | 降妖除魔 | 投票处决恶魔 10 次 | 分级 3/4 |  | Exorcist of the town |  | GiWingedSword |
 | 屠魔英雄 | 投票处决恶魔 25 次 | 分级 4/4 | ★ | Demonslayer |  | GiHolyGrail |
@@ -218,7 +326,7 @@
 | 亡灵之票 | 死了以后用死人票投出了恶魔 | 多次 |  | Ghost vote | `ghostVote` | GiGhostAlly |
 | 关键一票 | 你这一票刚好够处决 | 多次 |  | Deciding vote | `keyVote` | GiKey |
 | 毒奶 | 一局里投了至少 5 次票，一次都没处决成 | 多次 |  | Jinx | `jinx` | GiMilkCarton |
-| 死后复仇 | 死了以后用死人票，处决了以前提名过你的人 | 多次 | ★ | Revenge from the Grave | `deadRevenge` | GiDrippingBlade |
+| 死后复仇 | 你因为他的提名被处决，死后又用死人票处决了他 | 多次 | ★ | Revenge from the Grave | `deadRevenge` | GiDrippingBlade |
 | 弹无虚发 | 一局里投了至少 3 次票，每一票都处决了人 | 多次 |  | Sharpshooter | `sharpshooter` | GiBullseye |
 | 明察秋毫 | 你是善良，一局里投了至少 3 次票，投的全是邪恶 | 多次 |  | Clear-sighted | `evilOnlyVotes` | GiBinoculars |
 | 自投罗网 | 投票处决了自己 | 多次 |  | Own goal | `selfVote` | GiWolfTrap |
@@ -228,35 +336,31 @@
 | 绝杀 | 只剩 4 人以内时，你提名的恶魔被处决了 | 多次 |  | Buzzer beater | `clutch` | GiAlarmClock |
 | 一针见血 | 你提名的恶魔被处决了 | 多次 |  | Called it | `calledDemon` | GiSyringe |
 | 慧眼识人 | 你是善良，一局里你提名的人有至少 2 个邪恶被处决 | 多次 | ★ | Good judge of character | `insight` | GiEyeTarget |
-| 颠倒黑白 | 你是邪恶，一局里你提名的人有至少 2 个善良被处决 | 多次 | ★ | Black is white | `framer` | GiDualityMask |
+| 残害忠良 | 你是邪恶，一局里你提名的人有至少 2 个善良被处决 | 多次 | ★ | Framing the innocent | `framer` | GiDualityMask |
 | 孤掌难鸣 | 你提名了人，结果只有你自己投了票 | 多次 |  | One hand clapping | `soloNom` | GiOpenPalm |
 | 针锋相对 | 同一天里你提名了他，他也提名了你 | 多次 |  | Tit for tat | `faceOff` | GiCrossedPistols |
 | 首日斩首 | 你在善良阵营，第一天就处决了恶魔 | 多次 | ★ | Day one takedown | `swiftJustice` | GiExecutionerHood |
-| 误伤友军 | 自己是善良，投票处决了善良的人 | 多次 |  | Friendly fire | `friendlyFire` | GiUnfriendlyFire |
 | 积极分子 | 一共发起 30 次提名 | 一次 |  | Outspoken | `nominator` | GiMegaphone |
 | 急先锋 | 一局里每天第一个提名的都是你（至少 3 天） | 多次 |  | First to the block | `vanguard` | GiFlyingFlag |
 | 提名狂魔 | 一局里提名至少 4 次 | 多次 |  | Gavel happy | `nomSpree` | GiHammerDrop |
 | 举手狂人 | 一局里投了至少 8 次票 | 多次 |  | Hands up | `handRaiser` | GiHand |
 | 墙头草 | 一局里每次提名你都举了手（至少 5 次） | 多次 |  | Fence sitter | `fence` | GiWoodenFence |
-| 冷眼旁观 | 一整局一票都没投 | 多次 |  | Abstainer | `abstainer` | GiCancel |
-| 众矢之的 | 一局里被提名至少 3 次 | 多次 |  | Prime suspect | `target` | GiHumanTarget |
-| 死里逃生 | 一局里被提名过，还活到了最后 | 多次 |  | Close call | `dodge` | GiLifeBuoy |
+| 冷眼旁观 | 至少打到第 3 天，一整局一票都没投 | 多次 |  | Abstainer | `abstainer` | GiCctvCamera |
+| 众矢之的 | 一局里被提名至少 4 次 | 多次 |  | Prime suspect | `target` | GiHumanTarget |
 | 铜墙铁壁 | 一局里被提名至少 3 次，还活到了最后 | 多次 | ★ | Iron wall | `ironWall` | GiStoneWall |
 | 九死一生 | 一局里上了两次处决台，都没死 | 多次 | ★ | Narrow escape | `closeCall` | GiCrackedShield |
 | 刀下留人 | 上了处决台，却没被处决 | 多次 |  | Stay of execution | `blockSaved` | GiHealingShield |
 | 一票之差 | 差一票就够处决你，你没被处决 | 多次 |  | One vote short | `oneShort` | GiRazorBlade |
-| 人畜无害 | 被人提名，结果一票都没有 | 多次 |  | Harmless | `zeroNom` | GiSheep |
 | 万众瞩目 | 同一晚被至少 3 个人选中 | 多次 | ★ | Centre of attention | `spotlight` | GiSurroundedEye |
 | 心有灵犀 | 夜里你选了一个人，同一晚他也选了你 | 多次 |  | Telepathy | `mutualPick` | GiTelepathy |
-| 带进棺材 | 死后又有至少 3 次提名，你的死人票却一直没用 | 多次 |  | Took it to the grave | `ticketKept` | GiHastyGrave |
-| 吃瓜群众 | 一整局没提名、没被提名，活到了最后 | 多次 |  | Popcorn eater | `bystander` | GiPopcorn |
+| 吃瓜群众 | 至少打到第 3 天，没提名、没被提名，活到了最后 | 多次 |  | Popcorn eater | `bystander` | GiPopcorn |
 | 被队友卖了 | 你是邪恶，投票处决你的人里有至少 2 个邪恶队友 | 多次 |  | Thrown Under the Bus | `soldOut` | GiPayMoney |
-| 挥泪斩马谡 | 你是邪恶，投票处决了自己的队友，邪恶最后赢了 | 多次 |  | Tearful Sacrifice | `tearfulCut` | GiSwordBreak |
+| 挥泪斩马谡 | 你是邪恶，投票处决了自己的队友，邪恶最后赢了 | 多次 |  | Tearful Sacrifice | `tearfulCut` | GiTearTracks |
 | 队友祭天 | 你是善良，被处决时投你的大多是善良的人 | 多次 |  | Thrown under the bus | `teamSacrifice` | GiCampfire |
 | 全票打飞 | 被全票处决，连你自己和有死人票的人都投了 | 多次 | ★ | Landslide | `unanimousOut` | GiBootKick |
 | 第一刀 | 第一天就被处决 | 多次 |  | First blood | `firstBlood` | GiBattleAxe |
 | 出师未捷 | 当恶魔第一天就被处决 | 多次 | ★ | Early exit | `demonDown1` | GiBrokenSkull |
-| 金蝉脱壳 | 当恶魔被处决了，邪恶还是赢了 | 多次 | ★ | Shed skin | `goldenCicada` | GiCloak |
+| 金蝉脱壳 | 当恶魔被处决了，邪恶还是赢了 | 多次 | ★ | Shed skin | `goldenCicada` | GiBeetleShell |
 | 隐身大师 | 当恶魔赢，整局没被提名过 | 多次 |  | Invisible | `invisible` | GiInvisible |
 | 完美伪装 | 当爪牙赢，整局没被提名过 | 多次 |  | Perfect disguise | `disguise` | GiDominoMask |
 | 命不该绝 | 夜里被恶魔选中，却活过了这一晚 | 多次 | ★ | Not My Time | `dodgedDemon` | GiDodging |
@@ -265,6 +369,7 @@
 | 虽死犹荣 | 自己死了，但阵营赢了，一共 5 次 | 一次 |  | Died for the cause | `martyr` | GiAngelWings |
 | 幸存者 | 活到最后 10 次 | 一次 |  | Survivor | `survivor` | GiHeartBeats |
 | 孤胆英雄 | 游戏结束时善良阵营只剩你还活着，并且赢了 | 多次 |  | Lone hero | `loneHero` | GiKnightBanner |
+| 一个都不能少 | 游戏结束时邪恶赢了，邪恶玩家全都活着，你是其中之一 | 多次 | ★ | No one left behind | `evilIntact` | GiDarkSquad |
 | 最后三人 | 活到只剩 3 人的决战，并且赢了 | 多次 |  | Final three | `finalThree` | GiDiceSixFacesThree |
 
 ## 一局的长短、一天玩几局
@@ -272,18 +377,18 @@
 | 名字 | 怎么达成 | 类型 | 稀有 | 英文名 | id | 图标 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 速战速决 | 只打了两天就赢了一局 | 多次 |  | Swift victory | `quickWin` | GiStopwatch |
-| 持久战 | 有一局打到了第 6 天 | 多次 |  | Long haul | `longGame` | GiHourglass |
+| 持久战 | 有一局打到了第 7 天 | 多次 |  | Long haul | `longGame` | GiHourglass |
 | 闪电战 | 一局 30 分钟内打完 | 多次 |  | Blitz | `blitz` | GiFastArrow |
 | 史诗之战 | 一局打了至少 3 小时 | 多次 |  | Epic | `epic` | GiMountains |
 | 座无虚席 | 玩一局 15 人以上的大局 | 多次 |  | Full house | `bigTable` | GiRoundTable |
 | 挑灯夜战 | 累计玩满 10 小时 | 分级 1/4 |  | Midnight oil | `hours` | GiCandleLight |
 | 通宵达旦 | 累计玩满 24 小时 | 分级 2/4 |  | All-nighter |  | GiCoffeeCup |
 | 钟楼常驻 | 累计玩满 50 小时 | 分级 3/4 |  | Clocktower resident |  | GiRingingBell |
-| 钟楼之魂 | 累计玩满 100 小时 | 分级 4/4 | ★ | Soul of the clocktower |  | GiSandsOfTime |
+| 钟楼之魂 | 累计玩满 100 小时 | 分级 4/4 | ★ | Soul of the clocktower |  | GiBellShield |
 | 连轴转 | 一天里玩 5 局 | 一次 |  | Back to back | `marathonDay` | GiClockwork |
 | 钟楼打卡 | 连续 7 天每天都玩了 | 一次 |  | Daily regular | `dayStreak` | GiCalendar |
 | 早鸟 | 一局在上午 6 点到 12 点之间结束 | 多次 |  | Early bird | `earlyBird` | GiRooster |
-| 夜猫子 | 一局在凌晨 0 点到 5 点之间结束 | 多次 |  | Night owl | `nightOwl` | GiBat |
+| 夜猫子 | 一局在凌晨 2 点到 5 点之间结束 | 多次 |  | Night owl | `nightOwl` | GiOwl |
 
 ## MVP
 
@@ -309,7 +414,7 @@
 | AI 偏爱 | 被 AI 复盘评为 MVP 3 次 | 分级 2/4 |  | AI's Favorite |  | GiMicrochip |
 | AI 钦点 | 被 AI 复盘评为 MVP 5 次 | 分级 3/4 |  | AI's Pick |  | GiCircuitry |
 | AI 封神 | 被 AI 复盘评为 MVP 10 次 | 分级 4/4 | ★ | AI Legend |  | GiArtificialIntelligence |
-| 双料 MVP | 同一局里 AI 复盘和同桌玩家都评你为 MVP | 多次 |  | Double MVP | `doubleMvp` | GiGems |
+| 双料 MVP | 同一局里 AI 复盘和同桌玩家都评你为 MVP | 多次 |  | Double MVP | `doubleMvp` | GiTrophiesShelf |
 
 ## 一起玩的人
 
@@ -337,7 +442,7 @@
 | 平衡大师 | 带的局里善良、邪恶各赢 5 局 | 一次 |  | Balanced | `hostBalance` | GiLifeInTheBalance |
 | 熬鹰 | 带的一局打了至少 3 小时 | 多次 |  | Marathon session | `hostEpic` | GiEagleHead |
 | 血流成河 | 带的一局有一晚死了至少 4 个人 | 多次 |  | Bloodbath | `hostBlood` | GiBlood |
-| 平安无事 | 带的一局有至少两个平安夜 | 多次 |  | All is well | `hostCalm` | GiDove |
+| 平安无事 | 带的一局有至少两个平安夜 | 多次 |  | All is well | `hostCalm` | GiNightSky |
 | 百变魔典 | 带的一局至少有 5 个人中途换了角色 | 多次 |  | Ever-changing Grimoire | `hostSwaps` | GiChameleonGlyph |
 | 本命剧本 | 同一个剧本带 20 次 | 一次 |  | Signature script | `hostMainScript` | GiBlackBook |
 | 百宝箱 | 带完 5 个不同的剧本 | 一次 |  | Treasure chest | `hostScripts` | GiOpenTreasureChest |

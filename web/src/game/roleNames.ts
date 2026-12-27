@@ -142,6 +142,105 @@ export const ROLES: Record<string, [id: string, english: string]> = {
   异端分子: ['heretic', 'Heretic'], // i18n-ignore
   街头风琴手: ['organgrinder', 'Organ Grinder'], // i18n-ignore
   小怪宝: ['lilmonsta', "Lil' Monsta"], // i18n-ignore
+  女裁缝: ['seamstress', 'Seamstress'], // i18n-ignore
+  赌徒: ['gambler', 'Gambler'], // i18n-ignore
+  气球驾驶员: ['balloonist', 'Balloonist'], // i18n-ignore
+  女祭司: ['highpriestess', 'High Priestess'], // i18n-ignore
+  将军: ['general', 'General'], // i18n-ignore
+  渔夫: ['fisherman', 'Fisherman'], // i18n-ignore
+  卡扎力: ['kazali', 'Kazali'], // i18n-ignore
+  // 奥德赛（英文名照它的百科）
+  帕克: ['puck', 'Puck'], // i18n-ignore
+  猫猫探险队: ['thecatadventurers', 'The Cat Adventurers'], // i18n-ignore
+  斯芬克斯: ['sphinx', 'Sphinx'], // i18n-ignore
+  忍者: ['ninja', 'Ninja'], // i18n-ignore
+  堂吉诃德: ['donquixote', 'Don Quixote'], // i18n-ignore
+  女武神: ['valkyrie', 'Valkyrie'], // i18n-ignore
+  海猫王: ['piratecatking', 'Pirate Cat King'], // i18n-ignore
+  地狱弃子: ['hellsoutcast', "Hell's Outcast"], // i18n-ignore
+  亚瑟: ['arthur', 'Arthur'], // i18n-ignore
+  浪人: ['ronin', 'Ronin'], // i18n-ignore
+  夜叉: ['yasha', 'Yasha'], // i18n-ignore
+  王牌: ['joker', 'Joker'], // i18n-ignore
+  死眠少女: ['somnmaid', 'Somnmaid'], // i18n-ignore
+  半人马: ['centaur', 'Centaur'], // i18n-ignore
+  捕虫少年: ['bugcatcher', 'Bug Catcher'], // i18n-ignore
+  灵媒: ['medium', 'Medium'], // i18n-ignore
+  猎人: ['hunter', 'Hunter'], // i18n-ignore
+  猎魔人: ['witcher', 'Witcher'], // i18n-ignore
+  维京人: ['viking', 'Viking'], // i18n-ignore
+  木乃伊: ['mummy', 'Mummy'], // i18n-ignore
+  近卫: ['vanguard', 'Vanguard'], // i18n-ignore
+  月光骑士: ['lunarknight', 'Lunar Knight'], // i18n-ignore
+  邪术师: ['warlock', 'Warlock'], // i18n-ignore
+  武僧: ['marmonk', 'MarMonk'], // i18n-ignore
+  养蜂人: ['beekeeper', 'Beekeeper'], // i18n-ignore
+  狼孩: ['wolfboy', 'Wolfboy'], // i18n-ignore
+  乌贼娘: ['squidgirl', 'Squid Girl'], // i18n-ignore
+  双面人: ['twoface', 'Two-Face'], // i18n-ignore
+  猫猫合唱团: ['thecatchorus', 'The Cat Chorus'], // i18n-ignore
+  石像鬼: ['gargoyle', 'Gargoyle'], // i18n-ignore
+  化妆师: ['visagiste', 'Visagiste'], // i18n-ignore
+  盗血者: ['bloodthief', 'Blood Thief'], // i18n-ignore
+  雪怪: ['yeti', 'Yeti'], // i18n-ignore
+  双生花: ['twinflower', 'Twinflower'], // i18n-ignore
+  代号X: ['codex', 'CodeX'], // i18n-ignore
+  克隆: ['clone', 'Clone'], // i18n-ignore
+  玩偶: ['doll', 'Doll'], // i18n-ignore
+  麻风侏儒: ['lepergnome', 'Leper Gnome'], // i18n-ignore
+  黑骑士: ['darkknight', 'Dark Knight'], // i18n-ignore
+  巫医: ['witchdoctor', 'Witch Doctor'], // i18n-ignore
+  逆蝶: ['crosswing', 'Crosswing'], // i18n-ignore
+  回响: ['echo', 'Echo'], // i18n-ignore
+  百臂巨人: ['hekatonkheires', 'Hekatonkheires'], // i18n-ignore
+  萨满: ['shaman', 'Shaman'], // i18n-ignore
+  达摩: ['daruma', 'Daruma'], // i18n-ignore
+  骚客: ['versifier', 'Versifier'], // i18n-ignore
+  刻耳柏洛斯: ['cerberus', 'Cerberus'], // i18n-ignore
+  塞壬: ['siren', 'Siren'], // i18n-ignore
+  大巫妖: ['archlich', 'Archlich'], // i18n-ignore
+  骷髅王: ['skeletonking', 'Skeleton King'], // i18n-ignore
+  龙卷: ['tornado', 'Tornado'], // i18n-ignore
+  海德拉: ['hydra', 'Hydra'], // i18n-ignore
+  恶堕: ['corruptus', 'Corruptus'], // i18n-ignore
+  色孽: ['slaanesh', 'Slaanesh'], // i18n-ignore
+  奇美拉: ['chimera', 'Chimera'], // i18n-ignore
+  米诺陶: ['minotaur', 'Minotaur'], // i18n-ignore
+  劣魔: ['dretch', 'Dretch'], // i18n-ignore
+  // 华灯初上、山雨欲来（英文名照钟楼百科）
+  秉笔: ['brushholder', 'Brush Holder'], // i18n-ignore
+  混沌: ['hundun', 'Hun Dun'], // i18n-ignore
+  逆臣: ['turncoat', 'Turncoat'], // i18n-ignore
+  饕餮: ['taotie', 'Tao Tie'], // i18n-ignore
+  煞星: ['mrmisfortune', 'Mr. Misfortune'], // i18n-ignore
+  提刑官: ['inspector', 'Inspector'], // i18n-ignore
+  养蛊人: ['bugkeeper', 'Bug Keeper'], // i18n-ignore
+  入殓师: ['mortician', 'Mortician'], // i18n-ignore
+  狐媚娘: ['vixen', 'Vixen'], // i18n-ignore
+  郎中: ['herbdoctor', 'Herb Doctor'], // i18n-ignore
+  变脸师: ['facechanger', 'Face Changer'], // i18n-ignore
+  引路人: ['guide', 'Guide'], // i18n-ignore
+  悟道者: ['enlightenedone', 'Enlightened One'], // i18n-ignore
+  蛊雕: ['hekwing', 'Hekwing'], // i18n-ignore
+  鸩: ['zhen', 'Zhen'], // i18n-ignore
+  姑获鸟: ['guhornia', 'Guhornia'], // i18n-ignore
+  巡察: ['patrolman', 'Patrolman'], // i18n-ignore
+  道士: ['dawnseal', 'Dawnseal'], // i18n-ignore
+  赶尸人: ['corpsewalker', 'Corpse Walker'], // i18n-ignore
+  典狱长: ['warden', 'Warden'], // i18n-ignore
+  暴君: ['pokkkun', 'Pok-kkun'], // i18n-ignore
+  歌伶: ['diva', 'Diva'], // i18n-ignore
+  书生: ['pedant', 'Pedant'], // i18n-ignore
+  酿酒师: ['brewer', 'Brewer'], // i18n-ignore
+  画皮: ['veilhuska', 'Veilhuska'], // i18n-ignore
+  狸猫: ['dragonli', 'Dragon Li'], // i18n-ignore
+  驿使: ['estafette', 'Estafette'], // i18n-ignore
+  熊孩子: ['rascal', 'Rascal'], // i18n-ignore
+  打更人: ['firewatcher', 'Firewatcher'], // i18n-ignore
+  孟婆: ['mengpo', 'Meng Po'], // i18n-ignore
+  锦衣卫: ['brocadier', 'Brocadier'], // i18n-ignore
+  梼杌: ['taowu', 'Tao Wu'], // i18n-ignore
+  和尚: ['heshang', 'Heshang'], // i18n-ignore
 }
 
 /** 有的剧本用的非官方中文译名（以前这里也这么写过），一样认。注意隐士是 Hermit，不是陌客（Recluse）；半兽人是 Lycanthrope，Ogre 是食人魔 */

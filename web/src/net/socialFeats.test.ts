@@ -20,13 +20,8 @@ const perf = (seat: number, ...logs: ReturnType<typeof L>[]) => seatPerf(game(..
 const D1 = () => [L(9), L(10)]
 
 describe('提名的来回', () => {
-  it('只有自己投了票；被提名一票都没有', () => {
+  it('只有自己投了票', () => {
     expect(perf(1, ...D1(), nom(1, 2), vote(1), nom(1, 3), vote(1, 4), nom(1, 1), vote(1)).soloNoms).toBe(1)
-    const zero = [...D1(), nom(1, 2), vote(), nom(3, 3), vote(), L(11)]
-    expect(perf(2, ...zero).zeroNoms).toBe(1)
-    // 自己提名自己不算；投票前当场死了人、没投票的不算
-    expect(perf(3, ...zero).zeroNoms).toBeUndefined()
-    expect(perf(2, ...D1(), nom(1, 2), L(6, 1), L(11)).zeroNoms).toBeUndefined()
   })
   it('同一天互相提名；隔了一天不算', () => {
     const same = [...D1(), nom(1, 2), vote(1), nom(2, 1), vote(2)]
@@ -63,14 +58,6 @@ describe('夜里用手机选人', () => {
     expect(perf(1, L(9), pick(1, 2), pick(1, 3), pick(2, 1), L(10)).mutualPick).toBeUndefined()
     expect(perf(1, L(9), pick(1, 2), L(10), L(11), pick(2, 1), L(10)).mutualPick).toBeUndefined()
   })
-})
-
-it('死人票一直没用：死后至少 3 次提名', () => {
-  const noms = (...v: number[]) => [nom(2, 3), vote(2), nom(3, 4), vote(3), nom(4, 5), vote(4, ...v)]
-  expect(perf(1, L(9), L(10), L(11), L(6, 1), L(10), ...noms()).ticketKept).toBe(true)
-  expect(perf(1, L(9), L(10), L(11), L(6, 1), L(10), ...noms(1)).ticketKept).toBeUndefined()
-  expect(perf(1, L(9), L(10), ...noms(), L(11), L(6, 1), L(10), nom(2, 3), vote(2)).ticketKept).toBeUndefined()
-  expect(perf(1, L(9), L(10), ...noms()).ticketKept).toBeUndefined()
 })
 
 describe('说书人：平安夜、换角色', () => {

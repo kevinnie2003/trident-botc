@@ -4,7 +4,7 @@ import { HOSTED_VERSION, PERF_VERSION, hostedSummary, mvpOf, realRoles, seatInTe
 import { gameTimeline, lastDeath } from './timeline'
 import { slimFinal } from './playDetail'
 import type { FinalInfo } from './protocol'
-import { ROLE_FEATS } from './roleFeats'
+import { ROLE_FEATS, isF4 } from './roleFeats'
 import { ROLES } from '../game/roleNames'
 
 const T0 = 1_700_000_000_000
@@ -27,8 +27,8 @@ const logs = [
 const game = { playName: '暗流涌动', winner: 'good', playersAssignedCharacters: board.map((name, i) => ({ name, team: teams[i] })), allLogs: logs }
 
 describe('个人表现', () => {
-  it('角色表里的角色都在 ROLES 里（英文剧本才认得）', () => {
-    expect(Object.keys(ROLE_FEATS).filter((k) => !(k in ROLES))).toEqual([])
+  it('角色表里的角色都在 ROLES 里（英文剧本才认得），没有英文名的除外', () => {
+    expect(Object.keys(ROLE_FEATS).filter((k) => !(k in ROLES)).sort()).toEqual(['刀客', '牛仔', '巫女', '书童', '大小姐', '殉情者', '偃师', '游侠', '殉教少女', '晓'].sort())
   })
   it('占卜师：提名两次，三次投票都处决了人，其中一次是恶魔（自己提名的），活到最后', () => {
     expect(seatPerf(game, 1)).toEqual({ nominations: 2, nominated: 0, votes: 3, votedOut: 3, votedDemon: 1, days: 3, nights: 3, minutes: 16, calledDemon: 1, nomExecuted: 2, nomsTotal: 3, nomDays: 3, firstNoms: 2, clutchDemon: 1, demonExecuted: true, v: PERF_VERSION })
@@ -230,10 +230,12 @@ describe('个人表现', () => {
     expect(seatPerf(sold([1, 2, 3, 6]), 5, roles).votedMinion).toBe(true)
     expect(seatPerf(sold([1, 3, 5, 6]), 3, roles).soldOut).toBeUndefined()
     expect(seatPerf(sold([1, 2, 3, 6]), 0, roles).votedMinion).toBeUndefined()
-    // 死后复仇：3号提名 1号处决了；第二天 1号用死人票投 3号，3号被处决；投的不是提名过他的人不算
+    // 死后复仇：3号提名 1号处决了；第二天 1号用死人票投 3号，3号被处决；投的不是他不算
     const revenge = (nominee: number) => g(log(8), log(9), log(10), log(4, 3, [3, 1]), vote(3, [2, 3, 4, 5, 6]), log(6, 1, [1]), log(11), log(10), log(4, 2, [2, nominee]), vote(2, [1, 2, 4, 5]), log(6, nominee, [nominee]))
     expect(seatPerf(revenge(3), 0).deadRevenge).toBe(true)
     expect(seatPerf(revenge(7), 0).deadRevenge).toBeUndefined()
+    // 3号提名过 1号，但 1号是夜里死的，不算
+    expect(seatPerf(g(log(8), log(9), log(10), log(4, 3, [3, 1]), vote(3, [3]), log(11), log(6, 1, [1]), log(10), log(4, 2, [2, 3]), vote(2, [1, 2, 4, 5]), log(6, 3, [3])), 0).deadRevenge).toBeUndefined()
     // 说书人票数过半（说书人成就“无辜的上帝”用）：没有无神论者的局记下；有无神论者在场、票不够都不算
     expect(seatPerf(g(card(2, '小恶魔', 3), log(8), log(9), log(10), log(4, 1, [1]), vote(1, [1, 2, 3, 4, 5]), log(11)), 2).godExec).toBe(true)
     expect(seatPerf(g(card(3, '无神论者'), card(2, '小恶魔', 3), log(8), log(9), log(10), log(4, 1, [1]), vote(1, [1, 2, 3, 4, 5]), log(11)), 2).godExec).toBeUndefined()
@@ -273,6 +275,14 @@ describe('个人表现', () => {
     expect(seatPerf({ ...g, playersIsAlive: [false, true, true, true, false, true, false, false] }, 1, roles).soleGood).toBeUndefined()
     // 没有阵营信息不算
     expect(seatPerf(g, 1).soleGood).toBeUndefined()
+    // 邪恶全都活着：4号投毒者、6号小恶魔都算，善良的不算；死了一个就都不算
+    expect(seatPerf(g, 3, roles).evilIntact).toBe(true)
+    expect(seatPerf(g, 5, roles).evilIntact).toBe(true)
+    expect(seatPerf(g, 1, roles).evilIntact).toBeUndefined()
+    expect(seatPerf({ ...g, playersIsAlive: [true, true, true, false, true, true, true, true] }, 5, roles).evilIntact).toBeUndefined()
+    // 只有一个邪恶不算；没有阵营信息不算
+    expect(seatPerf(g, 5, roles.map((r, i) => ({ ...r, evil: i === 5 }))).evilIntact).toBeUndefined()
+    expect(seatPerf(g, 5).evilIntact).toBeUndefined()
     // 3号提名 8号被处决
     expect(seatPerf(game, 2).nomExecuted).toBe(1)
   })
@@ -536,14 +546,10 @@ describe('个人表现', () => {
     expect(seatPerf(monsta(6), 0, evil).monstaAll).toBeUndefined()
     expect(seatPerf(monsta(4), 3, evil).monstaAll).toBeUndefined()
   })
-  it('死人票、误伤自己人、刚好够票', () => {
+  it('死人票、刚好够票', () => {
     const roles = board.map((name, i) => ({ name, evil: i === 3 || i === 5, team: teams[i] }))
     // 1号第二夜死了，第三天用死人票投出了小恶魔
     expect(seatPerf(game, 0, roles)).toMatchObject({ deadVotes: 1, deadVoteDemon: 1 })
-    // 2号占卜师投出了僧侣（第一天）、管家（第二天），都是善良
-    expect(seatPerf(game, 1, roles).votedTeammate).toBe(2)
-    // 投毒者投出僧侣不算误伤
-    expect(seatPerf(game, 3, roles).votedTeammate).toBeUndefined()
     // 4 个人活着，2 票刚好够：投票的人都算关键一票；8号投自己
     const g = { ...game, playersAssignedCharacters: game.playersAssignedCharacters.slice(0, 4), allLogs: [log(9), log(10), log(4, 1, [1, 4]), log(5, 1, [3, 4], ['共情者', '投毒者']), log(6, 4, [4])] }
     expect(seatPerf(g, 2)).toMatchObject({ keyVote: 1 })
@@ -822,5 +828,499 @@ describe('2026-12-22 检查出来的', () => {
     const cards = { playersAssignedCharacters: [{ name: '政客', team: 'outsider', imageURL: 'p.png' }, { name: '占卜师', team: 'townsfolk' }] }
     expect(realRoles(cards, roles)).toEqual([{ name: '政客', evil: true, team: 'outsider', icon: 'p.png' }, roles[1]])
     expect(realRoles(cards, [roles[1], roles[1]])).toEqual([roles[1], roles[1]])
+  })
+})
+
+describe('奥德赛、华灯初上、山雨欲来的角色专属', () => {
+  const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
+  const mark = (who: number, from: string, effect: string) => { const e = log(1, who); e.source = from; e.message = effect; return e }
+  const pick = (who: number, ...seats: number[]) => log(3, who, seats)
+  const nom = (by: number, who: number) => log(4, by, [by, who])
+  const die = (who: number) => log(6, who, [who])
+  /** 处决：by 提名，4 个人投票 */
+  const exec = (by: number, who: number, voters = [1, 2, 3, 4, 7]) => [nom(by, who), vote(by, voters), die(who)]
+  const N1 = () => [log(8), log(9)], D = () => log(10), N = () => log(11)
+  /** 8 人局：seat 号拿着这个角色，其他人照 board（4号爪牙、5号外来者、6号恶魔）；ability 是剧本里写的能力 */
+  const T = ['townsfolk', 'outsider', 'minion', 'demon']
+  const run = (seat: number, name: string, team: number, logs: ReturnType<typeof log>[], ability?: string) => {
+    const cards = board.map((b, i) => (i + 1 === seat ? { name, team: T[team], ...(ability ? { ability } : {}) } : { name: b, team: teams[i] }))
+    const roles = cards.map((c) => ({ name: c.name, team: c.team, evil: c.team === 'minion' || c.team === 'demon' }))
+    return seatPerf({ ...game, playersAssignedCharacters: cards, allLogs: [...cards.map((c, i) => card(i + 1, c.name, T.indexOf(c.team))), ...logs] }, seat - 1, roles)
+  }
+  it('帕克、猫猫探险队、斯芬克斯、忍者', () => {
+    const puck = (l: ReturnType<typeof log>[]) => run(4, '帕克', 2, [...N1(), D(), N(), ...l]).puckSwap
+    expect(puck([mark(3, '帕克', '被变化'), card(3, '僧侣')])).toBe(true)
+    expect(puck([pick(4, 3), card(3, '僧侣')])).toBe(true)
+    // 别的能力换的角色不算
+    expect(puck([pick(4, 2), card(3, '僧侣')])).toBeUndefined()
+    const cats = (...seats: number[]) => run(1, '猫猫探险队', 0, [...N1(), ...seats.map((s) => mark(s, '猫猫探险队', '探险者'))]).catTrips
+    expect(cats(2, 3, 4)).toBe(true)
+    expect(cats(2, 3, 3)).toBeUndefined()
+    const sphinx = (l: ReturnType<typeof log>[]) => run(4, '斯芬克斯', 2, [...N1(), mark(3, '斯芬克斯', '提问'), D(), ...l]).sphinxExec
+    expect(sphinx([die(3)])).toBe(true)
+    expect(sphinx([die(2)])).toBeUndefined()
+    expect(sphinx(exec(1, 3))).toBeUndefined()
+    const ninja = (l: ReturnType<typeof log>[]) => run(1, '忍者', 0, [...N1(), D(), ...l]).ninjaKill
+    expect(ninja([nom(1, 4), vote(1, [1]), nom(2, 3), vote(2, [2]), N(), die(4)])).toBe(true)
+    // 天亮后才点死的也算；中间提名的、提的是善良、当晚没死都不算
+    expect(ninja([nom(1, 4), vote(1, [1]), N(), D(), die(4)])).toBe(true)
+    expect(ninja([nom(2, 3), vote(2, [2]), nom(1, 4), vote(1, [1]), nom(3, 2), vote(3, [3]), N(), die(4)])).toBeUndefined()
+    expect(ninja([nom(1, 3), vote(1, [1]), N(), die(3)])).toBeUndefined()
+    expect(ninja([nom(1, 4), vote(1, [1]), N(), D(), N(), die(4)])).toBeUndefined()
+  })
+  it('堂吉诃德、女武神、海猫王、地狱弃子、亚瑟、牛仔', () => {
+    const quixote = (...marks: number[]) => run(5, '堂吉诃德', 1, [...N1(), ...marks.map((m) => mark(m, '堂吉诃德', '风车')), D(), ...exec(1, 3)]).windmillExec
+    expect(quixote(3)).toBe(true)
+    expect(quixote(2, 3)).toBe(true)
+    // 风车后来换了人
+    expect(quixote(3, 2)).toBeUndefined()
+    const valkyrie = (l: ReturnType<typeof log>[]) => run(1, '女武神', 0, [...N1(), D(), N(), ...l]).valkyrieAlone
+    expect(valkyrie([mark(1, '女武神', '死亡'), die(1)])).toBe(true)
+    expect(valkyrie([pick(6, 3), die(1)])).toBe(true)
+    // 恶魔就是选的你
+    expect(valkyrie([pick(6, 1), die(1)])).toBeUndefined()
+    expect(valkyrie([die(1)])).toBeUndefined()
+    const pirate = (seats: number[], dead = true) => run(5, '海猫王', 1, [...N1(), D(), ...(dead ? exec(1, 5) : []), ...seats.map((s) => mark(s, '海猫王', '寻宝人'))]).pirateShare
+    expect(pirate([1, 2, 3])).toBe(true)
+    expect(pirate([1, 2, 2])).toBeUndefined()
+    expect(pirate([1, 2, 3], false)).toBeUndefined()
+    expect(run(5, '地狱弃子', 1, [...N1(), D(), card(5, '小恶魔', 3), card(6, '地狱弃子', 1)]).outcastCrown).toBe(true)
+    expect(run(5, '地狱弃子', 1, [...N1(), D(), N(), card(5, '方古', 3), D()]).outcastCrown).toBeUndefined()
+    expect(run(6, '亚瑟', 3, [...N1(), D(), N(), card(6, '投毒者', 2), card(4, '亚瑟', 3), D()]).arthurCastle).toBe(true)
+    const cowboy = (l: ReturnType<typeof log>[]) => run(1, '牛仔', 0, [...N1(), mark(4, '牛仔', '宿敌'), D(), ...l]).cowboyDuel
+    expect(cowboy([nom(1, 4), die(4)])).toBe(true)
+    // 没投票，提名没进记录
+    expect(cowboy([die(4)])).toBe(true)
+    // 投票处决的、死的不是爪牙不算
+    expect(cowboy(exec(1, 4))).toBeUndefined()
+    expect(cowboy([nom(1, 3), die(3)])).toBeUndefined()
+  })
+  it('浪人：选的人正好是恶魔选的，没死；普卡的毒第二晚才死，再看一晚', () => {
+    const ronin = (l: ReturnType<typeof log>[]) => run(2, '浪人', 0, [...N1(), D(), N(), ...l]).roninParry
+    expect(ronin([pick(2, 7), pick(6, 7), die(4), D()])).toBe(true)
+    expect(ronin([mark(7, '浪人', '弹刀'), pick(6, 7), D()])).toBe(true)
+    // 恶魔选了别人、选的人还是死了不算
+    expect(ronin([pick(2, 7), pick(6, 3), die(3), D()])).toBeUndefined()
+    expect(ronin([pick(2, 7), pick(6, 7), die(7), D()])).toBeUndefined()
+    // 恶魔没用手机：那晚死的是邪恶玩家才算
+    expect(ronin([pick(2, 7), die(4), D()])).toBe(true)
+    expect(ronin([pick(2, 7), die(3), D()])).toBeUndefined()
+    const pukka = (dead: number) => {
+      const cards = board.map((b, i) => (i === 1 ? { name: '浪人', team: 'townsfolk' } : i === 5 ? { name: '普卡', team: 'demon' } : { name: b, team: teams[i] }))
+      const l = [...N1(), D(), N(), pick(2, 7), pick(6, 7), D(), N(), die(dead)]
+      return seatPerf({ ...game, playersAssignedCharacters: cards, allLogs: [...cards.map((c, i) => card(i + 1, c.name, T.indexOf(c.team))), ...l] }, 1, cards.map((c) => ({ name: c.name, team: c.team, evil: c.team === 'minion' || c.team === 'demon' }))).roninParry
+    }
+    expect(pukka(4)).toBe(true)
+    expect(pukka(7)).toBeUndefined()
+  })
+  it('夜叉、养蛊人：提名你的人当晚死了', () => {
+    const yasha = (l: ReturnType<typeof log>[]) => run(4, '夜叉', 2, [...N1(), D(), nom(3, 4), vote(3, [3]), N(), ...l]).yashaRevenge
+    expect(yasha([pick(4, 3), die(3)])).toBe(true)
+    expect(yasha([mark(3, '夜叉', '死亡'), die(3)])).toBe(true)
+    // 恶魔杀的、过了一晚才杀不算
+    expect(yasha([pick(4, 2), die(3)])).toBeUndefined()
+    expect(yasha([D(), N(), pick(4, 3), die(3)])).toBeUndefined()
+    const gu = (l: ReturnType<typeof log>[]) => run(4, '养蛊人', 2, [...N1(), D(), nom(3, 4), vote(3, [3]), ...l]).guKill
+    expect(gu([N(), die(3)])).toBe(true)
+    expect(gu([N(), D(), die(3)])).toBe(true)
+    expect(gu([N(), die(2)])).toBeUndefined()
+    expect(gu([N(), D(), N(), die(3)])).toBeUndefined()
+  })
+  it('刀客、混沌、逆臣、饕餮、煞星', () => {
+    expect(run(1, '刀客', 0, [...N1(), D(), die(4)]).bladeMinion).toBe(true)
+    expect(run(1, '刀客', 0, [...N1(), D(), die(3)]).bladeMinion).toBeUndefined()
+    expect(run(1, '刀客', 0, [...N1(), D(), ...exec(1, 4)]).bladeMinion).toBeUndefined()
+    expect(run(6, '混沌', 3, [...N1(), D(), N(), pick(6, 7), die(7)]).chaosPoison).toBe(true)
+    expect(run(6, '混沌', 3, [...N1(), D(), N(), mark(1, '混沌', '善良中毒')]).chaosPoison).toBe(true)
+    // 邻座是外来者、死的不是邻座不算
+    expect(run(6, '混沌', 3, [...N1(), D(), N(), die(5)]).chaosPoison).toBeUndefined()
+    expect(run(6, '混沌', 3, [...N1(), D(), N(), die(2)]).chaosPoison).toBeUndefined()
+    const sworn = (foe: number, l: ReturnType<typeof log>[]) => run(5, '逆臣', 1, [...N1(), pick(5, foe), mark(foe, '逆臣', '不共戴天'), D(), ...exec(1, 3), N(), ...l]).sworn
+    expect(sworn(3, [mark(5, '逆臣', '邪恶')])).toBe(true)
+    expect(sworn(2, [mark(5, '灵言师', '邪恶')])).toBeUndefined()
+    expect(sworn(3, [])).toBeUndefined()
+    expect(run(6, '饕餮', 3, [...N1(), D(), N(), die(1), die(4), die(5)]).taotieFeast).toBe(true)
+    expect(run(6, '饕餮', 3, [...N1(), D(), N(), die(1), die(4)]).taotieFeast).toBeUndefined()
+    // 5号煞星：白天被处决，当晚邻座 4号死了；邻座早就死了的看再过去的活人
+    const omen = (l: ReturnType<typeof log>[]) => run(5, '煞星', 1, [...N1(), D(), ...l]).omenNeighbor
+    expect(omen([...exec(1, 5), N(), die(4)])).toBe(true)
+    expect(omen([...exec(1, 5), N(), die(3)])).toBeUndefined()
+    expect(omen([N(), die(4), D(), ...exec(1, 5), N(), die(3)])).toBe(true)
+    expect(omen([N(), die(5), die(6)])).toBe(true)
+    expect(omen([...exec(1, 5), N(), D(), N(), die(4)])).toBeUndefined()
+  })
+  it('提刑官、入殓师、狐媚娘', () => {
+    expect(run(1, '提刑官', 0, [...N1(), D(), nom(1, 6)]).provostDemon).toBe(true)
+    expect(run(1, '提刑官', 0, [...N1(), D(), nom(1, 3), vote(1, [1]), N(), D(), nom(1, 6)]).provostDemon).toBeUndefined()
+    const mortician = (by: number, l: ReturnType<typeof log>[]) => run(5, '入殓师', 1, [...N1(), D(), ...exec(by, 6), ...l]).morticianDemon
+    expect(mortician(5, [card(5, '小恶魔', 3), N()])).toBe(true)
+    expect(mortician(1, [card(5, '小恶魔', 3), N()])).toBeUndefined()
+    expect(mortician(5, [])).toBeUndefined()
+    const vixen = (l: ReturnType<typeof log>[]) => run(4, '狐媚娘', 2, [...N1(), D(), ...l]).foxCharm
+    expect(vixen([...exec(1, 4), N(), mark(3, '狐媚娘', '邪恶')])).toBe(true)
+    expect(vixen([N(), die(4), mark(3, '狐媚娘', '邪恶')])).toBeUndefined()
+  })
+  it('同名但能力不一样的角色不算；不知道能力的、英文的照算', () => {
+    const ninja = (ability?: string) => run(1, '忍者', 0, [...N1(), D(), nom(1, 4), vote(1, [1]), N(), die(4)], ability).ninjaKill
+    expect(ninja('每个白天，如果你是首位或末位发起提名的玩家，且被你提名的玩家是邪恶的，他会在当晚死亡。')).toBe(true)
+    expect(ninja('每个夜晚*，你可以选择一名未以此法选择过的玩家：如果他是镇民，你获得他的能力，直到下个黄昏。否则你中毒。')).toBeUndefined()
+    expect(ninja('Each day, if you were the first or last to nominate, your evil nominee dies tonight.')).toBe(true)
+    // 复盘存进战绩后能力还在，重算结果一样
+    const slim = slimFinal({ winner: 'good', results: [], roles: [], recap: null, game: { ...game, playersAssignedCharacters: [{ id: 'n', name: '忍者', team: 'townsfolk', ability: '每个夜晚*' }, { id: 'x', name: '洗衣妇', team: 'townsfolk', ability: '在你的首个夜晚' }] } } as unknown as FinalInfo)
+    expect((slim.game as { playersAssignedCharacters: unknown[] }).playersAssignedCharacters).toEqual([{ id: 'n', name: '忍者', team: 'townsfolk', imageURL: '', ability: '每个夜晚*' }, { id: 'x', name: '洗衣妇', team: 'townsfolk', imageURL: '' }])
+  })
+  it('F4：同名的治安官、皮匠看能力', () => {
+    expect(isF4('治安官') && isF4('海女') && isF4('Chef')).toBe(true)
+    expect(isF4('刀客')).toBe(false)
+    expect(run(1, '治安官', 0, N1(), '在你的首个夜晚，你会得知一名善良玩家。如果外来者玩家数量异常，你改为得知一名邪恶玩家。').notF4).toBeUndefined()
+    expect(run(1, '治安官', 0, N1(), '每局游戏限一次，在夜晚时*，你可以选择三名存活玩家。').notF4).toBe(true)
+    expect(run(1, '治安官', 0, N1(), '在你的首个夜晚，你会得知一名外来者或爪牙玩家。如果你在夜晚死亡，你会得知一名外来者或爪牙玩家。').notF4).toBe(true)
+    expect(run(5, '皮匠', 1, N1(), '如果你“疯狂”地想要死亡时死于处决，你独自获胜。').notF4).toBe(true)
+  })
+})
+
+describe('其他官方角色、常见非官方角色的专属', () => {
+  const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
+  const mark = (who: number, from: string, effect: string) => { const e = log(1, who); e.source = from; e.message = effect; return e }
+  const pick = (who: number, ...seats: number[]) => log(3, who, seats)
+  const nom = (by: number, who: number) => log(4, by, [by, who])
+  const die = (who: number) => log(6, who, [who])
+  /** 处决：by 提名，4 个人投票 */
+  const exec = (by: number, who: number, voters = [1, 2, 3, 4, 7]) => [nom(by, who), vote(by, voters), die(who)]
+  const N1 = () => [log(8), log(9)], D = () => log(10), N = () => log(11)
+  /** 8 人局：seat 号拿着这个角色，其他人照 board（4号爪牙、5号外来者、6号恶魔）；ability 是剧本里写的能力 */
+  const T = ['townsfolk', 'outsider', 'minion', 'demon']
+  const run = (seat: number, name: string, team: number, logs: ReturnType<typeof log>[], ability?: string) => {
+    const cards = board.map((b, i) => (i + 1 === seat ? { name, team: T[team], ...(ability ? { ability } : {}) } : { name: b, team: teams[i] }))
+    const roles = cards.map((c) => ({ name: c.name, team: c.team, evil: c.team === 'minion' || c.team === 'demon' }))
+    return seatPerf({ ...game, playersAssignedCharacters: cards, allLogs: [...cards.map((c, i) => card(i + 1, c.name, T.indexOf(c.team))), ...logs] }, seat - 1, roles)
+  }
+  /** 说书人发给 who 号的信息 */
+  const tell = (who: number, text: string) => Object.assign(log(3, 21), { message: `发给${who}号：${text}`, sentTo: who, sentKind: 'text' })
+  /** 用手机选人、选角色 */
+  const pickRole = (who: number, text: string, ...seats: number[]) => Object.assign(log(3, who, seats), { message: `选了 ${text}` })
+  const D2 = () => [...N1(), D(), N()]
+  it('女裁缝、赌徒、巫女、郎中：看选了谁', () => {
+    expect(run(1, '女裁缝', 0, [...N1(), pick(1, 4, 6)]).seamstressPair).toBe(true)
+    expect(run(1, '女裁缝', 0, [...N1(), pick(1, 4, 5)]).seamstressPair).toBeUndefined()
+    expect(run(1, '巫女', 0, [...N1(), pick(1, 4, 6)]).mikoPair).toBe(true)
+    expect(run(1, '赌徒', 0, [...D2(), pickRole(1, '6号、小恶魔', 6)]).gamblerDemon).toBe(true)
+    expect(run(1, '赌徒', 0, [...D2(), pickRole(1, '6号、投毒者', 6)]).gamblerDemon).toBeUndefined()
+    expect(run(1, '赌徒', 0, [...D2(), pickRole(1, '4号、小恶魔', 4)]).gamblerDemon).toBeUndefined()
+    expect(run(1, '郎中', 0, [...N1(), pick(1, 6)]).herbDemon).toBe(true)
+  })
+  it('气球驾驶员、女祭司、将军：看得知了什么（标记，或者手机上发的）', () => {
+    const balloon = (...seats: number[]) => run(1, '气球驾驶员', 0, [...N1(), ...seats.slice(0, 2).map((s) => mark(s, '气球驾驶员', '得知')), ...seats.slice(2).map((s) => tell(1, `${s}号`))]).balloonTour
+    expect(balloon(2, 4, 5, 6)).toBe(true)
+    expect(balloon(2, 4, 3, 6)).toBeUndefined()
+    expect(run(1, '女祭司', 0, [...N1(), tell(1, '6号')]).priestessDemon).toBe(true)
+    // 发给别人的、不是恶魔的不算
+    expect(run(1, '女祭司', 0, [...N1(), tell(2, '6号'), tell(1, '3号')]).priestessDemon).toBeUndefined()
+    expect(run(1, '将军', 0, [...N1(), tell(1, '善良'), D(), N(), tell(1, '邪恶占优')]).generalSwing).toBe(true)
+    expect(run(1, '将军', 0, [...N1(), tell(1, '善良'), D(), N(), tell(1, '均势')]).generalSwing).toBeUndefined()
+  })
+  it('渔夫、魔术师', () => {
+    expect(run(1, '渔夫', 0, [...N1(), D(), mark(1, '渔夫', '失去能力')]).fisherAdvice).toBe(true)
+    expect(run(1, '魔术师', 0, [...N1(), D(), ...exec(1, 6)]).magicianFooled).toBe(true)
+    expect(run(1, '魔术师', 0, [...N1(), D(), ...exec(1, 6, [1, 2, 3, 7])]).magicianFooled).toBeUndefined()
+  })
+  it('卡扎力', () => {
+    const kazali = (l: ReturnType<typeof log>[]) => run(6, '卡扎力', 3, [...D2(), D(), ...l]).kazaliSafe
+    expect(kazali([N(), D()])).toBe(true)
+    expect(kazali([])).toBeUndefined()
+    expect(kazali([...exec(1, 4), N(), D()])).toBeUndefined()
+  })
+  it('悟道者：拿着外来者的牌、挂“是悟道者”，后来变成了镇民', () => {
+    const wu = (tag: string, team = 0) => run(5, '管家', 1, [mark(5, '悟道者', tag), ...N1(), D(), N(), card(5, '僧侣', team), D()]).enlightened
+    expect(wu('是悟道者')).toBe(true)
+    expect(wu('是酒鬼')).toBeUndefined()
+    expect(wu('是悟道者', 1)).toBeUndefined()
+  })
+  it('变脸师、引路人、鸩、巡察、道士、歌伶、狸猫', () => {
+    const face = (nights: number) => run(1, '变脸师', 0, [...N1(), ...Array.from({ length: nights }, () => [D(), N(), card(1, '僧侣'), mark(1, '变脸师', '是变脸师')]).flat(), D()]).twoFaces
+    expect(face(2)).toBe(true)
+    expect(face(1)).toBeUndefined()
+    expect(run(1, '引路人', 0, [...D2(), pick(1, 2, 3), pick(6, 3)]).guideSensed).toBe(true)
+    expect(run(1, '引路人', 0, [...D2(), pick(1, 2, 3), pick(6, 7)]).guideSensed).toBeUndefined()
+    expect(run(1, '鸩', 0, [...D2(), pickRole(1, '共情者'), die(3)]).zhenKill).toBe(true)
+    expect(run(1, '鸩', 0, [...D2(), mark(3, '鸩', '死亡'), die(3)]).zhenKill).toBe(true)
+    expect(run(1, '鸩', 0, [...D2(), pickRole(1, '共情者'), die(7)]).zhenKill).toBeUndefined()
+    expect(run(1, '巡察', 0, [...D2(), pickRole(1, '共情者、僧侣'), pick(6, 3), D()]).patrolSave).toBe(true)
+    expect(run(1, '巡察', 0, [...D2(), mark(3, '巡察', '不会死亡'), pick(6, 3), D()]).patrolSave).toBe(true)
+    expect(run(1, '巡察', 0, [...D2(), pickRole(1, '共情者、僧侣'), pick(6, 2), D()]).patrolSave).toBeUndefined()
+    expect(run(1, '巡察', 0, [...D2(), pickRole(1, '共情者、僧侣'), pick(6, 3), die(3)]).patrolSave).toBeUndefined()
+    expect(run(1, '道士', 0, [...D2(), pick(1, 6), die(1)]).dawnsealDemon).toBe(true)
+    expect(run(1, '道士', 0, [...D2(), pick(1, 4), die(1)]).dawnsealDemon).toBeUndefined()
+    const diva = (l: ReturnType<typeof log>[]) => run(1, '歌伶', 0, [...N1(), D(), ...l]).divaDemon
+    expect(diva([mark(1, '歌伶', '死亡'), N(), die(1)])).toBe(true)
+    expect(diva([mark(6, '歌伶', '观众'), N(), die(1)])).toBe(true)
+    expect(diva([mark(3, '歌伶', '观众'), N(), die(1)])).toBeUndefined()
+    const cat = (l: ReturnType<typeof log>[]) => run(1, '狸猫', 0, [...D2(), ...l, D()]).leopardSwap
+    expect(cat([card(1, '共情者'), card(3, '狸猫'), die(3)])).toBe(true)
+    expect(cat([card(1, '共情者')])).toBeUndefined()
+  })
+  it('驿使、熊孩子、打更人、锦衣卫、和尚、偃师、游侠、殉教少女', () => {
+    const post = (n: number) => run(1, '驿使', 0, [...N1(), ...Array.from({ length: n }, () => [D(), mark(1, '驿使', '在场'), N()]).flat(), mark(1, '驿使', '失去能力')]).courierThree
+    expect(post(3)).toBe(true)
+    expect(post(2)).toBeUndefined()
+    expect(run(1, '熊孩子', 0, [...N1(), mark(2, '熊孩子', '捣蛋'), mark(3, '熊孩子', '捣蛋'), mark(7, '熊孩子', '捣蛋')]).rascalThree).toBe(true)
+    expect(run(1, '熊孩子', 0, [...N1(), mark(2, '熊孩子', '捣蛋'), mark(3, '熊孩子', '捣蛋'), mark(3, '熊孩子', '捣蛋')]).rascalThree).toBeUndefined()
+    const watch = (l: ReturnType<typeof log>[]) => run(1, '打更人', 0, [...D2(), mark(3, '打更人', '警惕'), mark(7, '打更人', '警惕'), ...l]).watchGuess
+    expect(watch([pick(6, 3), D()])).toBe(true)
+    expect(watch([pick(6, 3), die(1)])).toBe(true)
+    expect(watch([pick(6, 2), D()])).toBeUndefined()
+    expect(watch([pick(6, 3), die(2)])).toBeUndefined()
+    const guard = (l: ReturnType<typeof log>[]) => run(1, '锦衣卫', 0, [...D2(), pick(1, 3), ...l]).brocadeGuard
+    expect(guard([pick(6, 3), die(1)])).toBe(true)
+    // 恶魔选的就是你、选的是别人
+    expect(guard([pick(6, 1), die(1)])).toBeUndefined()
+    expect(guard([pick(6, 2), die(1)])).toBeUndefined()
+    // 白天替他死；自己被处决的不算
+    expect(guard([D(), nom(2, 3), vote(2, [2, 4, 5, 6]), die(1)])).toBe(true)
+    expect(guard([D(), ...exec(2, 1)])).toBeUndefined()
+    expect(run(1, '和尚', 0, [...N1(), mark(1, '和尚', '已生效')]).heshangBlock).toBe(true)
+    expect(run(1, '偃师', 0, [...D2(), die(1), card(1, '投毒者', 2), card(4, '偃师'), D()]).yanshiSwap).toBe(true)
+    expect(run(1, '偃师', 0, [...D2(), card(1, '投毒者', 2), D()]).yanshiSwap).toBeUndefined()
+    expect(run(1, '游侠', 0, [...D2(), pick(1, 4), die(4)]).rangerMinion).toBe(true)
+    expect(run(1, '游侠', 0, [...D2(), pick(1, 3), die(3)]).rangerMinion).toBeUndefined()
+    expect(run(1, '殉教少女', 0, [...N1(), D(), ...exec(2, 4), N(), die(1)]).martyrMaiden).toBe(true)
+    expect(run(1, '殉教少女', 0, [...N1(), D(), ...exec(2, 3), N(), die(1)]).martyrMaiden).toBeUndefined()
+  })
+  it('外来者：书生、书童、大小姐、殉情者', () => {
+    expect(run(5, '书生', 1, [...N1(), D(), mark(6, '书生', '已猜测')]).pedantCaught).toBe(true)
+    expect(run(5, '书生', 1, [...N1(), D(), mark(5, '书生', '已猜测')]).pedantCaught).toBeUndefined()
+    const page = (l: ReturnType<typeof log>[]) => run(5, '书童', 1, [...N1(), mark(3, '书童', '选择'), D(), N(), ...l]).pageDeath
+    expect(page([pick(6, 3), die(5)])).toBe(true)
+    expect(page([mark(5, '书童', '死亡'), die(5)])).toBe(true)
+    expect(page([pick(6, 5), die(5)])).toBeUndefined()
+    expect(run(5, '大小姐', 1, [...D2(), mark(2, '大小姐', '替死'), mark(3, '大小姐', '替死')]).missTwo).toBe(true)
+    expect(run(5, '大小姐', 1, [...D2(), mark(2, '大小姐', '替死')]).missTwo).toBeUndefined()
+    const lover = (l: ReturnType<typeof log>[]) => run(5, '殉情者', 1, [...N1(), mark(3, '殉情者', '恋人'), D(), ...l]).loversDead
+    expect(lover([...exec(1, 5), N(), die(3)])).toBe(true)
+    expect(lover([...exec(1, 5), N(), die(2)])).toBeUndefined()
+  })
+  it('爪牙：蛊雕、赶尸人、酿酒师、画皮、孟婆、晓', () => {
+    const bird = (night2: boolean) => run(4, '蛊雕', 2, [...N1(), mark(3, '蛊雕', '中毒'), D(), ...(night2 ? [N(), D()] : []), ...exec(1, 3)]).hekwingExec
+    expect(bird(false)).toBe(true)
+    expect(bird(true)).toBeUndefined()
+    expect(run(4, '赶尸人', 2, [...D2(), mark(3, '赶尸人', '活尸'), mark(7, '赶尸人', '以为存活')]).corpsePair).toBe(true)
+    expect(run(4, '赶尸人', 2, [...D2(), mark(3, '赶尸人', '活尸')]).corpsePair).toBeUndefined()
+    expect(run(4, '酿酒师', 2, [...N1(), mark(1, '酿酒师', '微醺'), mark(2, '酿酒师', '微醺'), mark(3, '酿酒师', '微醺')]).brewerThree).toBe(true)
+    expect(run(4, '画皮', 2, [...N1(), mark(3, '画皮', '以为存活')]).huskaRegain).toBeUndefined()
+    expect(run(4, '画皮', 2, [...N1(), mark(4, '画皮', '重获能力')]).huskaRegain).toBe(true)
+    expect(run(4, '孟婆', 2, [...D2(), mark(3, '孟婆', '存活并失去能力')]).mengpoSoup).toBe(true)
+    expect(run(4, '孟婆', 2, [...D2(), mark(3, '孟婆', '死亡并保留能力')]).mengpoSoup).toBeUndefined()
+    expect(run(4, '晓', 2, [...N1(), D(), ...exec(1, 6), N(), mark(6, '晓', '重获能力')]).dawnDemon).toBe(true)
+  })
+  it('恶魔：姑获鸟、暴君、典狱长、梼杌', () => {
+    expect(run(6, '姑获鸟', 3, [...N1(), D(), ...exec(1, 4), mark(4, '姑获鸟', '获得能力')]).guhorniaSteal).toBe(true)
+    expect(run(6, '姑获鸟', 3, [...D2(), mark(3, '姑获鸟', '死亡')]).guhorniaSteal).toBeUndefined()
+    expect(run(6, '暴君', 3, [...D2(), die(1), die(2)]).tyrantDouble).toBe(true)
+    expect(run(6, '暴君', 3, [...D2(), die(1)]).tyrantDouble).toBeUndefined()
+    const jail = (l: ReturnType<typeof log>[]) => run(6, '典狱长', 3, [...N1(), pick(6, 1, 2, 3), D(), ...l]).wardenChain
+    expect(jail([...exec(7, 1, [2, 3, 4, 7]), N(), die(2), die(3)])).toBe(true)
+    expect(jail([...exec(1, 7), N(), die(2)])).toBeUndefined()
+    expect(run(6, '梼杌', 3, [...D2(), mark(4, '梼杌', '失去能力')]).taowuShield).toBe(true)
+  })
+})
+
+describe('奥德赛的角色专属（第二批）', () => {
+  const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
+  const mark = (who: number, from: string, effect: string) => { const e = log(1, who); e.source = from; e.message = effect; return e }
+  const pick = (who: number, ...seats: number[]) => log(3, who, seats)
+  const nom = (by: number, who: number) => log(4, by, [by, who])
+  const die = (who: number) => log(6, who, [who])
+  /** 处决：by 提名，4 个人投票 */
+  const exec = (by: number, who: number, voters = [1, 2, 3, 4, 7]) => [nom(by, who), vote(by, voters), die(who)]
+  const N1 = () => [log(8), log(9)], D = () => log(10), N = () => log(11)
+  /** 8 人局：seat 号拿着这个角色，其他人照 board（4号爪牙、5号外来者、6号恶魔）；ability 是剧本里写的能力 */
+  const T = ['townsfolk', 'outsider', 'minion', 'demon']
+  const run = (seat: number, name: string, team: number, logs: ReturnType<typeof log>[], ability?: string) => {
+    const cards = board.map((b, i) => (i + 1 === seat ? { name, team: T[team], ...(ability ? { ability } : {}) } : { name: b, team: teams[i] }))
+    const roles = cards.map((c) => ({ name: c.name, team: c.team, evil: c.team === 'minion' || c.team === 'demon' }))
+    return seatPerf({ ...game, playersAssignedCharacters: cards, allLogs: [...cards.map((c, i) => card(i + 1, c.name, T.indexOf(c.team))), ...logs] }, seat - 1, roles)
+  }
+  /** 用手机选人、选角色 */
+  const pickRole = (who: number, text: string, ...seats: number[]) => Object.assign(log(3, who, seats), { message: `选了 ${text}` })
+  const D2 = () => [...N1(), D(), N()]
+  const revive = (who: number) => log(12, who)
+  it('王牌、死眠少女、半人马、捕虫少年、灵媒', () => {
+    const ace = (...seats: number[]) => run(1, '王牌', 0, [...N1(), ...seats.flatMap((n) => [pick(1, n), D(), N()])]).aceFour
+    expect(ace(2, 4, 5, 6)).toBe(true)
+    expect(ace(2, 4, 3, 6)).toBeUndefined()
+    // 同一晚重选了只算最后一次
+    expect(run(1, '王牌', 0, [...N1(), pick(1, 5), pick(1, 2), D(), N(), pick(1, 4), D(), N(), pick(1, 6)]).aceFour).toBeUndefined()
+    const maid = (used: boolean, voters: number[]) => run(1, '死眠少女', 0, [...D2(), ...(used ? [mark(1, '死眠少女', '失去能力')] : []), D(), ...exec(2, 6, voters)]).sleeperWake
+    expect(maid(true, [1, 2, 3, 7])).toBe(true)
+    expect(maid(true, [2, 3, 7, 8])).toBeUndefined()
+    expect(maid(false, [1, 2, 3, 7])).toBeUndefined()
+    const horse = (l: ReturnType<typeof log>[]) => run(1, '半人马', 0, [...N1(), ...l]).centaurKill
+    expect(horse([D(), N(), mark(4, '半人马', '死亡'), die(4)])).toBe(true)
+    expect(horse([D(), N(), mark(3, '半人马', '死亡'), die(3)])).toBeUndefined()
+    // 选过他，但是恶魔杀的（前一晚选的不是同一类型）
+    expect(horse([pick(1, 2), D(), N(), pick(1, 4), die(4)])).toBeUndefined()
+    expect(run(1, '捕虫少年', 0, [...N1(), D(), nom(1, 6)]).bugDemon).toBe(true)
+    expect(run(1, '捕虫少年', 0, [...N1(), D(), nom(1, 4), nom(2, 6)]).bugDemon).toBeUndefined()
+    const medium = (second: number) => run(1, '灵媒', 0, [...N1(), D(), ...exec(1, 2), N(), D(), ...exec(1, second)]).mediumTwo
+    expect(medium(3)).toBe(true)
+    expect(medium(4)).toBeUndefined()
+  })
+  it('猎人、猎魔人、维京人、木乃伊、近卫', () => {
+    const trap = (l: ReturnType<typeof log>[]) => run(1, '猎人', 0, [...N1(), D(), nom(1, 3), vote(1, [1]), N(), ...l]).trapEvil
+    expect(trap([die(3), pick(1, 4), die(4)])).toBe(true)
+    expect(trap([die(3), mark(4, '猎人', '死亡'), die(4)])).toBe(true)
+    expect(trap([die(3), pick(1, 2), die(2)])).toBeUndefined()
+    expect(trap([pick(1, 4), die(4)])).toBeUndefined()
+    expect(run(1, '猎魔人', 0, [...D2(), pick(1, 6), die(6), card(1, '小恶魔', 3), card(6, '猎魔人'), D()]).witcherDemon).toBe(true)
+    expect(run(1, '猎魔人', 0, [...D2(), pick(1, 4), die(4), D()]).witcherDemon).toBeUndefined()
+    const viking = (l: ReturnType<typeof log>[]) => run(1, '维京人', 0, [...D2(), die(1), D(), ...l]).vikingVote
+    expect(viking([nom(2, 4), vote(2, [2, 1]), die(4)])).toBe(true)
+    // 今天前面有人票更多也算（当场处决，不比票数）
+    expect(viking([nom(2, 7), vote(2, [2, 3, 5]), nom(3, 4), vote(3, [1]), die(4)])).toBe(true)
+    expect(viking([nom(2, 3), vote(2, [2, 1]), die(3)])).toBeUndefined()
+    // 不是死后第一次投票
+    expect(viking([nom(2, 7), vote(2, [1]), nom(3, 4), vote(3, [1, 2, 3, 5]), die(4)])).toBeUndefined()
+    expect(run(1, '木乃伊', 0, [...D2(), die(1), D(), N(), D(), revive(1)]).mummyBack).toBe(true)
+    expect(run(1, '木乃伊', 0, [...D2(), die(1), D()]).mummyBack).toBeUndefined()
+    expect(run(1, '近卫', 0, [...D2(), pick(1, 2, 8), pick(6, 2), D()]).vanguardSave).toBe(true)
+    expect(run(1, '近卫', 0, [...D2(), mark(2, '近卫', '不会死亡'), pick(6, 2), D()]).vanguardSave).toBe(true)
+    expect(run(1, '近卫', 0, [...D2(), pick(1, 1), pick(6, 1), D()]).vanguardSave).toBeUndefined()
+    expect(run(1, '近卫', 0, [...D2(), pick(1, 2, 8), pick(6, 2), die(2)]).vanguardSave).toBeUndefined()
+  })
+  it('月光骑士、邪术师、武僧', () => {
+    expect(run(1, '月光骑士', 0, [...D2(), pick(1, 4), die(4)]).lunarMinion).toBe(true)
+    expect(run(1, '月光骑士', 0, [...D2(), pick(1, 3), die(3)]).lunarMinion).toBeUndefined()
+    const lock = (l: ReturnType<typeof log>[]) => run(1, '邪术师', 0, [...D2(), ...l]).warlockRevenge
+    expect(lock([die(1), D(), N(), pick(1, 4), die(4)])).toBe(true)
+    expect(lock([die(1), D(), N(), pick(1, 3), die(3)])).toBeUndefined()
+    expect(lock([pick(1, 4), die(4)])).toBeUndefined()
+    const monk = (l: ReturnType<typeof log>[]) => run(1, '武僧', 0, [...D2(), ...l, D()]).marMonkSwap
+    expect(monk([pick(6, 1), die(4)])).toBe(true)
+    expect(monk([pick(6, 1), die(3)])).toBeUndefined()
+    expect(monk([pick(6, 4), die(4)])).toBeUndefined()
+    // 早就死了，恶魔再选他
+    expect(monk([die(1), D(), N(), pick(6, 1), die(4)])).toBeUndefined()
+  })
+  it('外来者：养蜂人、狼孩、乌贼娘、双面人、猫猫合唱团', () => {
+    const bee = (n: number) => run(5, '养蜂人', 1, [mark(3, '养蜂人', '中毒'), ...N1(), pick(5, n)]).beeCure
+    expect(bee(3)).toBe(true)
+    expect(bee(2)).toBeUndefined()
+    expect(run(5, '狼孩', 1, [...N1(), D(), ...exec(1, 2), N(), card(5, '男爵', 2), D()]).wolfTurn).toBe(true)
+    expect(run(5, '狼孩', 1, [...N1(), D(), N(), card(5, '僧侣'), D()]).wolfTurn).toBeUndefined()
+    expect(run(5, '乌贼娘', 1, [...D2(), mark(5, '乌贼娘', '镇民醉酒')]).squidInk).toBe(true)
+    const face = (...sides: string[]) => run(5, '双面人', 1, [...N1(), ...sides.flatMap((x) => [D(), N(), mark(5, x, x)])]).twoFaceTwice
+    expect(face('邪恶', '善良')).toBe(true)
+    expect(face('邪恶')).toBeUndefined()
+    expect(face('善良', '邪恶')).toBeUndefined()
+    expect(run(5, '猫猫合唱团', 1, [...N1(), D(), mark(2, '猫猫合唱团', '嗨起来！')]).choirHigh).toBe(true)
+    expect(run(5, '猫猫合唱团', 1, [...N1(), mark(2, '猫猫合唱团', '喝大了！')]).choirHigh).toBeUndefined()
+  })
+  it('外来者：石像鬼、化妆师、盗血者、雪怪', () => {
+    expect(run(5, '石像鬼', 1, [...N1(), D(), die(4), card(5, '投毒者', 2), N()]).gargoyleSwap).toBe(true)
+    expect(run(5, '石像鬼', 1, [...N1(), D(), die(3), card(5, '投毒者', 2), N()]).gargoyleSwap).toBeUndefined()
+    expect(run(5, '石像鬼', 1, [...N1(), D(), ...exec(1, 4), card(5, '投毒者', 2), N()]).gargoyleSwap).toBeUndefined()
+    expect(run(5, '化妆师', 1, [...N1(), D(), nom(4, 5), vote(4, [4]), N(), card(6, '普卡', 3)]).makeover).toBe(true)
+    expect(run(5, '化妆师', 1, [...N1(), D(), nom(4, 3), vote(4, [4]), N(), card(6, '普卡', 3)]).makeover).toBeUndefined()
+    expect(run(5, '盗血者', 1, [...N1(), D(), ...exec(1, 6), card(5, '小恶魔', 3), N()]).bloodHeir).toBe(true)
+    expect(run(5, '盗血者', 1, [...N1(), D(), ...exec(1, 6), mark(5, '盗血者', '是恶魔')]).bloodHeir).toBe(true)
+    const yeti = (guessed: boolean) => run(5, '雪怪', 1, [...N1(), D(), ...(guessed ? [mark(5, '雪怪', '被猜中')] : []), nom(1, 6), vote(1, [1, 2, 3, 7]), die(5)]).yetiStandIn
+    expect(yeti(true)).toBe(true)
+    expect(yeti(false)).toBeUndefined()
+  })
+  it('双生花、玩偶手上拿着别的牌', () => {
+    // 7、8 号拿着镇民牌，挂着双生花自己的标记
+    const twins = (l: ReturnType<typeof log>[]) => run(1, '送葬者', 0, [mark(1, '双生花', '双生花'), mark(8, '双生花', '双生花'), ...N1(), D(), ...l]).twinSafe
+    expect(twins(exec(1, 3))).toBe(true)
+    expect(twins(exec(2, 8))).toBeUndefined()
+    expect(run(1, '送葬者', 0, [...N1(), D()]).twinSafe).toBeUndefined()
+    const doll = (l: ReturnType<typeof log>[]) => run(1, '送葬者', 0, [mark(1, '玩偶', '初始玩偶'), ...D2(), ...l]).dollPass
+    expect(doll([die(1), mark(3, '玩偶', '新玩偶')])).toBe(true)
+    expect(doll([die(2)])).toBeUndefined()
+    expect(run(2, '送葬者', 0, [mark(1, '玩偶', '初始玩偶'), ...D2(), die(1), mark(3, '玩偶', '新玩偶')]).dollPass).toBeUndefined()
+  })
+  it('爪牙：代号X、克隆、麻风侏儒、黑骑士、巫医、逆蝶、回响', () => {
+    const x = (...seats: number[]) => run(4, '代号X', 2, [...D2(), D(), N(), pick(4, ...seats)]).codeThree
+    expect(x(1, 2, 3)).toBe(true)
+    // 1 号选了两次是死，毒的只有两个
+    expect(x(1, 1, 2, 3)).toBeUndefined()
+    expect(run(4, '代号X', 2, [...D2(), ...[1, 2, 3].map((n) => mark(n, '代号X', '中毒'))]).codeThree).toBe(true)
+    expect(run(4, '代号X', 2, [...D2(), ...[1, 2].map((n) => mark(n, '代号X', '中毒')), D(), N(), mark(3, '代号X', '中毒')]).codeThree).toBeUndefined()
+    expect(run(4, '克隆', 2, [...D2(), pick(4, 3), die(3), card(4, board[2]), D()]).cloneSwap).toBe(true)
+    expect(run(4, '克隆', 2, [...D2(), die(3), card(4, '男爵', 2), D()]).cloneSwap).toBeUndefined()
+    expect(run(4, '麻风侏儒', 2, [...D2(), card(3, '麻风侏儒', 2)]).leperSpread).toBe(true)
+    expect(run(4, '黑骑士', 2, [...D2(), mark(3, '黑骑士', '死亡'), die(3)]).darkKnightGuess).toBe(true)
+    expect(run(4, '黑骑士', 2, [...D2(), die(3)]).darkKnightGuess).toBeUndefined()
+    const slow = (l: ReturnType<typeof log>[]) => run(4, '巫医', 2, [...D2(), mark(3, '巫医', '延迟死亡'), ...l]).voodooDelay
+    expect(slow([D(), N(), die(3)])).toBe(true)
+    expect(slow([die(3)])).toBeUndefined()
+    expect(slow([D(), ...exec(1, 3), N()])).toBeUndefined()
+    const wing = (...seats: number[]) => run(4, '逆蝶', 2, [...N1(), ...seats.flatMap((n) => [mark(n, '逆蝶', '中毒'), D(), N()])]).crosswingThree
+    expect(wing(3, 2, 1)).toBe(true)
+    expect(wing(3, 2, 2)).toBeUndefined()
+    const echo = (...dead: number[]) => run(4, '回响', 2, [...D2(), D(), N(), ...[1, 2, 3].map((n) => pickRole(4, board[n - 1])), ...dead.map(die)]).echoTriple
+    expect(echo(1, 2, 3)).toBe(true)
+    // 有一个是恶魔杀的
+    expect(echo(1, 2, 7)).toBeUndefined()
+  })
+  it('爪牙：百臂巨人、萨满、达摩、骚客', () => {
+    const giant = (who: number, cry = true) => run(4, '百臂巨人', 2, [...N1(), D(), ...exec(1, 4), ...(cry ? [mark(4, '百臂巨人', '复仇')] : []), N(), D(), ...exec(1, who, [4, 5])]).hekatonVote
+    expect(giant(3)).toBe(true)
+    expect(giant(6)).toBeUndefined()
+    expect(giant(3, false)).toBeUndefined()
+    const dance = (l: ReturnType<typeof log>[]) => run(4, '萨满', 2, [...D2(), ...l]).shamanSwap
+    expect(dance([pickRole(4, '僧侣、圣徒、男爵、普卡'), card(3, '僧侣'), card(5, '圣徒', 1)])).toBe(true)
+    expect(dance([mark(4, '萨满', '失去能力'), card(3, '僧侣'), card(5, '圣徒', 1)])).toBe(true)
+    expect(dance([pickRole(4, '僧侣、圣徒、男爵、普卡'), card(3, '僧侣'), card(5, '酒鬼', 1)])).toBeUndefined()
+    expect(dance([card(3, '僧侣'), card(5, '圣徒', 1)])).toBeUndefined()
+    expect(run(4, '达摩', 2, [...N1(), D(), mark(3, '达摩', '死亡'), die(3)]).darumaReply).toBe(true)
+    expect(run(4, '达摩', 2, [...N1(), D(), die(3)]).darumaReply).toBeUndefined()
+    expect(run(4, '骚客', 2, [...N1(), D(), mark(4, '骚客', '失去能力'), die(3)]).versifierExec).toBe(true)
+    expect(run(4, '骚客', 2, [...N1(), D(), die(3)]).versifierExec).toBeUndefined()
+  })
+  it('恶魔：刻耳柏洛斯、塞壬、大巫妖、骷髅王、龙卷、海德拉', () => {
+    expect(run(6, '刻耳柏洛斯', 3, [...D2(), die(1), die(2), die(4)]).cerberusTriple).toBe(true)
+    expect(run(6, '刻耳柏洛斯', 3, [...D2(), die(1), die(2)]).cerberusTriple).toBeUndefined()
+    expect(run(6, '塞壬', 3, [...D2(), pick(6, 4)]).sirenEncore).toBe(true)
+    expect(run(6, '塞壬', 3, [...D2(), mark(6, '塞壬', '谢幕')]).sirenEncore).toBe(true)
+    expect(run(6, '塞壬', 3, [...D2(), pick(6, 3)]).sirenEncore).toBeUndefined()
+    const lich = (...seats: number[]) => run(6, '大巫妖', 3, [...N1(), D(), ...exec(1, 2), N(), pick(6, seats[0]), die(3), D(), N(), pick(6, seats[1])]).lichTwo
+    expect(lich(2, 3)).toBe(true)
+    expect(lich(2, 7)).toBeUndefined()
+    const skull = (...seats: number[]) => run(6, '骷髅王', 3, [...N1(), D(), ...seats.map((n) => mark(n, '骷髅王', '投降'))]).skullSurrender
+    expect(skull(1, 2)).toBe(true)
+    // 5 号是外来者
+    expect(skull(1, 5)).toBeUndefined()
+    const wind = (l: ReturnType<typeof log>[]) => run(6, '龙卷', 3, [...N1(), D(), ...l]).tornadoBack
+    expect(wind([N(), card(6, '男爵', 2), D(), N(), card(6, '龙卷', 3), D()])).toBe(true)
+    expect(wind([N(), card(6, '男爵', 2), D()])).toBeUndefined()
+    const heads = (...seats: number[]) => run(6, '海德拉', 3, [...N1(), D(), ...exec(1, 6), N(), ...seats.map((n) => card(n, '海德拉', 3))]).hydraHeads
+    expect(heads(3, 4)).toBe(true)
+    expect(heads(3)).toBeUndefined()
+  })
+  it('恶魔：恶堕、色孽、奇美拉、米诺陶、劣魔', () => {
+    // 除了 5 号，再把 7 号也换成外来者
+    const fall = (...dead: number[]) => {
+      const cards = board.map((b, i) => ({ name: i === 5 ? '恶堕' : b, team: i === 6 ? 'outsider' : teams[i] }))
+      const roles = cards.map((c) => ({ ...c, evil: c.team === 'minion' || c.team === 'demon' }))
+      return seatPerf({ ...game, playersAssignedCharacters: cards, allLogs: [...cards.map((c, i) => card(i + 1, c.name, T.indexOf(c.team))), ...D2(), ...dead.map(die)] }, 5, roles).fallenTwo
+    }
+    expect(fall(5, 7)).toBe(true)
+    expect(fall(5, 3)).toBeUndefined()
+    const charm = (...seats: number[]) => run(6, '色孽', 3, [...N1(), ...seats.flatMap((n) => [D(), N(), mark(n, '色孽', '魅惑')])]).slaaneshThree
+    expect(charm(1, 2, 3)).toBe(true)
+    expect(charm(1, 2, 2)).toBeUndefined()
+    const mix = (...names: string[]) => run(6, '奇美拉', 3, [...N1(), ...names.flatMap((n) => [D(), N(), pickRole(6, n)])]).chimeraThree
+    expect(mix('普卡', '珀', '小恶魔')).toBe(true)
+    expect(mix('普卡', '珀', '普卡')).toBeUndefined()
+    expect(run(6, '奇美拉', 3, [...N1(), ...['普卡', '珀', '小恶魔'].flatMap((n) => [D(), N(), card(6, n, 3)]), D()]).chimeraThree).toBe(true)
+    const maze = (...out: number[]) => run(6, '米诺陶', 3, [...N1(), ...out.flatMap((n) => [D(), ...exec(1, n), N()])]).minotaurWin
+    expect(maze(4, 6)).toBe(true)
+    expect(maze(6)).toBeUndefined()
+    expect(run(6, '劣魔', 3, [...N1(), D(), nom(1, 6), card(4, '劣魔', 3)]).dretchKin).toBe(true)
+    expect(run(6, '劣魔', 3, [...N1(), D(), nom(1, 6)]).dretchKin).toBeUndefined()
+  })
+  it('别人的同名角色，能力对不上的不算', () => {
+    expect(run(1, '近卫', 0, [...D2(), pick(1, 2, 8), pick(6, 2), D()], '每个夜晚，你会得知一名玩家。').vanguardSave).toBeUndefined()
+    expect(run(6, '塞壬', 3, [...D2(), pick(6, 4)], '每个夜晚*，你要选择一名玩家：他死亡，且你要选择是否永久失去你的下一条能力。').sirenEncore).toBeUndefined()
   })
 })
