@@ -8,6 +8,7 @@
 //   DELETE /admin/plays/<gameId>                     从所有账号里删掉这一局的战绩和复盘
 //   GET    /admin/plays/<gameId>/detail?user=<id>    看某个账号里存的这一局复盘（座位昵称、角色、输赢），核对用
 //   GET    /admin/stats                              用户数、最近 7 天新用户和登录过的人、记了几局
+//   GET    /admin/errors                             网页出错的报告（errors.ts），和站长后台“出错”里的一样；只读，删在站长后台里删
 //   POST   /admin/daily                              马上跑一次定时任务（清口令、重算、备份一批用户），返回做了什么
 //   GET    /admin/backups                            R2 里有哪些天的备份
 //   POST   /admin/restore {user, day}                把一个账号的数据换成那天备份里的（会覆盖现在的，先确认）
@@ -126,6 +127,7 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
   if (parts[1] === 'games' && (method === 'GET' || method === 'POST')) return adminGames(env, parts, url, method === 'POST' ? request : null)
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
   if (parts[1] === 'stats' && method === 'GET') return json({ ...(await accounts.stats()), daily: await accounts.getMeta('dailyProgress') ?? null, backup: !!env.BACKUP, backupUsage: await accounts.getMeta('backupUsage') ?? null })
+  if (parts[1] === 'errors' && parts.length === 2 && method === 'GET') return json(await accounts.clientErrors())
   if (parts[1] === 'users' && parts.length === 2 && method === 'GET') return json((await accounts.allUsers()).map((u) => ({ id: u.id, name: u.name })))
   if (parts[1] === 'users' && parts.length === 3 && method === 'DELETE') {
     const id = decodeURIComponent(parts[2])

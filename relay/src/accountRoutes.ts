@@ -24,7 +24,7 @@
 //   GET/POST /me/favorites {changes: [[编号, 是否收藏]]}  剧本库里收藏的 {ids}，新的在前
 //   POST /me/sync       {games, recaps}             说书人同步存档：返回要上传、下载、删除的
 //   GET/PUT/DELETE /me/games/<id>                   一局存档（PUT 的 body 是 {savedAt, data}，data 是存档 JSON 文本）
-//   GET/PUT /me/recaps/<id>                         一份 AI 复盘（PUT 的 body 是复盘 JSON 文本）
+//   GET/PUT /me/recaps/<id>                         一份 AI 复盘（PUT 的 body 是复盘 JSON 文本）；是自己带的局，玩家战绩里也换上
 //   GET  /me/room                                   我正开着的房间（说书人）{code, gameId, online}，没有是 null
 //   POST /me/room/take  {gameId}                    换到这台设备接着带这个存档的房间：返回新口令，原来那台断开
 //   GET  /me/plays                                  我的战绩
@@ -37,6 +37,7 @@ import type { Env } from './index'
 import { verifyGoogleToken } from './google'
 import type { AccountUser, AchievementNote, PlayRecord, PushSub, SyncRequest } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
+import { spreadOwnRecap } from './recapSpread'
 import { savedWinner, type Accounts } from './accounts'
 import { libraryOf, noteScriptPlayed } from './library'
 import { communityOf } from './community'
@@ -362,7 +363,12 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     if (method === 'PUT') {
       const text = await request.text()
       if (text.length > MAX_BODY) return json({ error: '复盘内容过大' }, 400)
-      return reply(await data.putRecap(id, text))
+      const res = await data.putRecap(id, text)
+      // 他带的局：玩家的战绩里也换上（开了下一局、或者之后才生成的，房间那边收不到）
+      if (!('error' in res)) {
+        try { await spreadOwnRecap(env, user.id, id, text) } catch (e) { console.log('spread recap failed', String(e)) }
+      }
+      return reply(res)
     }
   }
   return json({ error: 'not found' }, 404)

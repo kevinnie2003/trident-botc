@@ -70,8 +70,16 @@ let prefetching = false
 export function prefetchParts() {
   if (prefetching) return
   prefetching = true
+  // 下载下来的页面里还有要提前下载的（复盘页里的结算、结算里的成就）：接着下载，直到没有新的
+  const all = async () => {
+    for (let done = 0; done < ahead.length;) {
+      const next = ahead.slice(done)
+      done = ahead.length
+      await Promise.all(next.map((get) => get()))
+    }
+  }
   const run = () => {
-    void Promise.all(ahead.map((get) => get())).catch(() => { window.setTimeout(() => { prefetching = false; prefetchParts() }, 60_000) })
+    void all().catch(() => { window.setTimeout(() => { prefetching = false; prefetchParts() }, 60_000) })
   }
   window.setTimeout(() => {
     if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 8000 })

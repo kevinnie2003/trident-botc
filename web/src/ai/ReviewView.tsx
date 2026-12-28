@@ -28,7 +28,11 @@ import { fetchIcons, iconIsCached, renderRecapPoster } from './RecapPoster'
 import { normalizeRecap, recapFrom, type RecapData } from './recapData'
 import { recapIconURLs } from './recapSeats'
 import { EndedBadge, ReviewBuilder, ReviewTimeline } from './ReviewTimeline'
+import { lazyPart } from '../ui/lazyPart'
 import { t } from '../i18n'
+
+/** 结束了的局第一页是结算（能存图分享）：刚结束时、说书记录、带过的局里看到的都一样 */
+const HostEndSummary = lazyPart(() => import('../online/HostEndSummary').then((m) => m.HostEndSummary), { ahead: true })
 
 export { ReviewBuilder }
 
@@ -49,7 +53,7 @@ interface ReviewProps {
   autoGenerate?: boolean
   /** AI 复盘有了（生成好了，或者以前就有）：三叉戟联机拿去发给玩家 */
   onRecap?: (recap: RecapData) => void
-  /** 结束游戏后的“结算”（玩家评选 MVP、全场表现、成就统计）：有的话放在第一页 */
+  /** 换掉第一页的结算（站长后台用，结算里的房间是说书人的那个）。不写就是说书人自己的 */
   summary?: (game: GameSaveData) => React.ReactNode
   /**
    * 站长后台打开别人的一局（home/OwnerPage.tsx）：存档和 AI 复盘从这里拿，生成好的复盘只交给 onRecap 传上去，
@@ -66,7 +70,7 @@ export function ReviewView({ open, ...props }: ReviewProps & { open: boolean }) 
   )
 }
 
-function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, source }: ReviewProps) {
+function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary: ownSummary, source }: ReviewProps) {
   const [loaded, setLoaded] = useState(false)
   const [game, setGame] = useState<GameSaveData | null>(null)
   const kinds = useMemo(() => deathKinds(game?.allLogs ?? []), [game])
@@ -82,9 +86,13 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary, s
   const [showSettings, setShowSettings] = useState(false)
   const compact = useCompact()
   /** 手机上时间线和 AI 复盘分两页 */
-  const [tab, setTab] = useState<'summary' | 'timeline' | 'recap' | 'talk' | 'group'>(summary ? 'summary' : autoGenerate ? 'recap' : 'timeline')
+  const [picked, setTab] = useState<'summary' | 'timeline' | 'recap' | 'talk' | 'group' | null>(null)
   /** 宽屏：左边是结算还是时间线（右边是 AI 复盘） */
-  const [left, setLeft] = useState<'summary' | 'timeline' | 'talk' | 'group'>(summary ? 'summary' : 'timeline')
+  const [pickedLeft, setLeft] = useState<'summary' | 'timeline' | 'talk' | 'group' | null>(null)
+  // 结束了的局才有结算，没点过分页时先看结算
+  const summary = !game?.winner ? undefined : ownSummary ?? ((g: GameSaveData) => <HostEndSummary game={g} />)
+  const tab = picked ?? (summary ? 'summary' : autoGenerate ? 'recap' : 'timeline')
+  const left = pickedLeft ?? (summary ? 'summary' : 'timeline')
   const onRecapRef = useRef(onRecap)
   onRecapRef.current = onRecap
   /** 画图是异步的，只认最后一次 */

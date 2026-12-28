@@ -16,8 +16,7 @@ import type { Accounts } from './accounts'
 import type { AccountUser, FinalInfo, HostedGame, PlayRecord, Winner } from '../../web/src/net/protocol'
 import { communityOf } from './community'
 import { libraryOf } from './library'
-import { findPlaysOf } from './admin'
-import { mvpOf } from '../../web/src/net/playMetrics'
+import { spreadRecap } from './recapSpread'
 import { ASR_LIMITS } from './transcribe'
 
 // 网页在 tridentbotc.com，中转在 api.tridentbotc.com：每个返回都要带跨域头，不然浏览器拿不到（测试里不走浏览器，看不出来）
@@ -84,22 +83,7 @@ export async function handleOwner(request: Request, env: Env, parts: string[], u
     if (!(await dataOf(a).getGame(b))) return json({ error: '未找到该局' }, 404)
     const saved = await dataOf(a).putRecap(b, text)
     if ('error' in saved) return json(saved, 400)
-    // 房间还在：和说书人传的一样发给大家、记进战绩
-    const code = (await accounts.hostingNow()).find((h) => h.userId === a)?.room
-    if (code && (await env.ROOM.get(env.ROOM.idFromName(code)).ownerRecap(b, text)) === 'ok') return json({ ok: true, room: code })
-    // 房间没了：直接改记了这一局的人的战绩（复盘和 AI 评的 MVP）
-    let n = 0
-    for (const f of await findPlaysOf(env, b)) {
-      const d = dataOf(f.userId)
-      const raw = await d.playDetail(b)
-      if (!raw) continue
-      const final = { ...(JSON.parse(raw) as FinalInfo), recap }
-      delete final.recapBy
-      const play: PlayRecord = { ...f.play, mvp: mvpOf(recap, f.play.seat) }
-      await d.replacePlay(play, JSON.stringify(final))
-      n++
-    }
-    return json({ ok: true, plays: n })
+    return json({ ok: true, ...(await spreadRecap(env, a, b, text)) })
   }
   if (what === 'plays' && a && method === 'GET') {
     const raw = await dataOf(url.searchParams.get('uid') ?? '').playDetail(a)

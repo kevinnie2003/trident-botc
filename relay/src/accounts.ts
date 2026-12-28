@@ -152,6 +152,10 @@ export class Accounts extends DurableObject<object> {
     // 一局记在了哪些账号上（说书人结算页按局取各座位按现在的规则重算的成就，见 accountRoutes 的 handleEndNotes）。
     // 座位不记在这里，取的时候问那个账号的战绩（管理接口换座位后也对）；战绩删了的取的时候跳过
     sql.exec('CREATE TABLE IF NOT EXISTS play_users (game_id TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY (game_id, user_id))')
+    // 一局是谁带的、在哪个房间：说书人之后（开了下一局、从说书记录里）才生成 AI 复盘，也能记进玩家的战绩（recapSpread.ts）。
+    // game_id 是存档编号，play_id 是战绩里的编号（同一个存档结束两次，第二次的不一样）
+    sql.exec('CREATE TABLE IF NOT EXISTS play_hosts (play_id TEXT PRIMARY KEY, game_id TEXT NOT NULL, user_id TEXT NOT NULL, room TEXT NOT NULL, at INTEGER NOT NULL)')
+    sql.exec('CREATE INDEX IF NOT EXISTS play_hosts_game ON play_hosts(game_id)')
     // 以前试过让玩家手机重算后传上来存着，改成中转自己算了
     sql.exec('DROP TABLE IF EXISTS end_notes')
     // 好友：两个方向各一行。一起玩过一局（说书人和登录了的玩家）自动互相加上；removed 是删掉了的，之后一起玩也不再自动加回来，手动加才恢复
@@ -651,6 +655,17 @@ export class Accounts extends DurableObject<object> {
     for (const r of rows) this.sql.exec('INSERT OR IGNORE INTO play_users (game_id, user_id) VALUES (?, ?)', r.gameId, r.userId)
   }
 
+  /** 记下这一局是谁带的（房间记战绩时）。先记的算数：拿着别人的局编号另开房间结束，不会变成他带的 */
+  async notePlayHost(p: { playId: string; gameId: string; userId: string; room: string }): Promise<void> {
+    this.sql.exec('INSERT INTO play_hosts (play_id, game_id, user_id, room, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(play_id) DO UPDATE SET room = excluded.room, at = excluded.at WHERE user_id = excluded.user_id', p.playId, p.gameId, p.userId, p.room, Date.now())
+  }
+
+  /** 这个账号带的这个存档，最近一次结束记的是哪一局；不是他带的、没记过都是 null */
+  async playHosted(gameId: string, userId: string): Promise<{ playId: string; room: string } | null> {
+    const r = this.sql.exec<{ play_id: string; room: string }>('SELECT play_id, room FROM play_hosts WHERE game_id = ? AND user_id = ? ORDER BY at DESC LIMIT 1', gameId, userId).toArray()[0]
+    return r ? { playId: r.play_id, room: r.room } : null
+  }
+
   /** 这一局记在了哪些账号上（隐藏了战绩、删了账号的不给） */
   async playUsers(gameId: string): Promise<string[]> {
     return this.sql.exec<{ id: string }>('SELECT users.id AS id FROM play_users JOIN users ON users.id = play_users.user_id WHERE play_users.game_id = ? AND users.hide_stats IS NULL', gameId).toArray().map((r) => r.id)
@@ -687,6 +702,7 @@ export class Accounts extends DurableObject<object> {
     const email = this.sql.exec<{ email: string | null }>('SELECT email FROM users WHERE id = ?', id).toArray()[0]?.email
     this.sql.exec('DELETE FROM sessions WHERE user_id = ?', id)
     this.sql.exec('DELETE FROM play_users WHERE user_id = ?', id)
+    this.sql.exec('DELETE FROM play_hosts WHERE user_id = ?', id)
     this.sql.exec('DELETE FROM friends WHERE user_id = ? OR friend_id = ?', id, id)
     this.sql.exec('DELETE FROM presence WHERE user_id = ?', id)
     this.sql.exec('DELETE FROM push_subs WHERE user_id = ?', id)

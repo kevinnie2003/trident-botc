@@ -44,7 +44,8 @@ function EndPoster({ d, icons }: { d: EndPosterData; icons: Record<string, strin
   const others = counts.map((c, i) => ({ c, i })).filter(({ c, i }) => c > 0 && !winners.includes(i)).sort((a, b) => b.c - a.c || a.i - b.i)
   const rows = tallyAchievements(d.achievements ?? [])
   // 日期写这局结束的那天（以前的存档找不到就写今天），后面跟几点到几点、玩了多久
-  const date = new Date(d.endedAt || Date.now()).toLocaleDateString(locale, { year: 'numeric', month: isEnglish ? 'short' : 'long', day: 'numeric' })
+  // 跨过零点的写开始那天，和结算页的“游戏时间”一样
+  const date = new Date(d.startedAt || d.endedAt || Date.now()).toLocaleDateString(locale, { year: 'numeric', month: isEnglish ? 'short' : 'long', day: 'numeric' })
   const span = d.startedAt && d.endedAt && d.endedAt > d.startedAt ? `${clockText(d.startedAt)}–${clockText(d.endedAt)} · ${lengthText(d.endedAt - d.startedAt)}` : ''
   return (
     <div style={{ ...lightVars, width: W, padding: 36, background: BG, color: '#2a1f21', display: 'flex', flexDirection: 'column', gap: 22, boxSizing: 'border-box', fontFamily: 'var(--font-rounded)' }}>

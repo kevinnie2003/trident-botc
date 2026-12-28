@@ -95,8 +95,8 @@ export function OwnerPage({ onBack }: { onBack: () => void }) {
         <Suspense fallback={null}>
           <ReviewView
             open onClose={() => setOpen(null)} gameID={open.gameId} source={{ game: open.game, recap: open.recap }} onRecap={upload(open)}
-            // 结束了的局：和说书人一样的结算页，能替他存图分享
-            summary={open.game.winner ? (g) => <Suspense fallback={null}><HostEndSummary game={g} owner={{ room: open.room }} /></Suspense> : undefined}
+            // 和说书人一样的结算页，能替他存图分享
+            summary={(g) => <Suspense fallback={null}><HostEndSummary game={g} owner={{ room: open.room }} /></Suspense>}
           />
         </Suspense>
       ) : null}

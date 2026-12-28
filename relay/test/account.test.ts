@@ -1252,7 +1252,7 @@ describe('好友', () => {
     expect(await send('late-1')).toBe(400)
   })
 
-  it('网页出错的报告：谁都能发，同样的错只记一行、数次数；只有站长看得到、能删', async () => {
+  it('网页出错的报告：谁都能发，同样的错只记一行、数次数；只有站长和管理口令看得到，站长能删', async () => {
     const owner = await register(uniq('站长'))
     await call('/admin/owners', { token: 'test-admin', body: { id: owner.user.id } })
     const err = { page: '/online/', msg: 'TypeError: x is undefined', stack: 'at f (boot.js:1:2)', ua: 'iPhone', ver: 'v0120' }
@@ -1265,6 +1265,9 @@ describe('好友', () => {
     const mine = list.find((x) => x.msg === err.msg)
     expect(mine?.count).toBe(2)
     expect((await call<{ errors: number; asr: unknown[] }>('/me/owner', { token: owner.token })).body.errors).toBeGreaterThan(0)
+    expect((await call<{ key: string }[]>('/admin/errors', { token: 'test-admin' })).body.some((x) => x.key === mine!.key)).toBe(true)
+    expect((await call('/admin/errors', { token: owner.token })).status).toBe(404)
+    expect((await call('/admin/errors', { token: 'test-admin', method: 'DELETE' })).status).toBe(404)
     await call('/me/owner/errors/' + encodeURIComponent(mine!.key), { token: owner.token, method: 'DELETE' })
     expect((await call<{ msg: string }[]>('/me/owner/errors', { token: owner.token })).body.some((x) => x.msg === err.msg)).toBe(false)
     await call('/admin/owners', { token: 'test-admin', body: { id: owner.user.id, on: false } })
@@ -1338,6 +1341,52 @@ describe('好友', () => {
     expect((await call<FinalInfo>('/me/plays/owner-1', { token: player.token })).body.recap).toMatchObject(recap)
     expect((await call<{ recap: unknown }>('/me/owner/games/' + host.user.id + '/owner-1', { token: owner.token })).body.recap).toMatchObject(recap)
     await call('/admin/owners', { token: 'test-admin', body: { id: owner.user.id, on: false } })
+  })
+
+  it('开了下一局以后才生成的 AI 复盘：同步到说书人账号时，玩家的战绩里也有；别人塞不进来', async () => {
+    const host = await register(uniq('说书人')), player = await register(uniq('玩家')), other = await register(uniq('别人'))
+    const open = async (gameId: string, by: { token: string }) => {
+      const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 2 }) })
+      const { code, hostToken } = (await res.json()) as { code: string; hostToken: string }
+      const h = await connect(code)
+      h.send({ type: 'hello', hostToken })
+      await h.waitFor('host')
+      h.send({ type: 'account', token: by.token, gameId })
+      await until(async () => (await call<{ gameId: string } | null>('/me/room', { token: by.token })).body?.gameId === gameId)
+      return { code, hostToken }
+    }
+    const final = (gameID: string, recap: unknown = null) => ({ winner: 'evil', results: [true, false], recap, endId: 'e1', roles: [{ name: '小恶魔', evil: true }, { name: '洗衣妇', evil: false }], game: { gameID, playName: '连着带', winner: 'evil', endedAt: Date.now(), allLogs: [], playersAssignedCharacters: [{ name: '小恶魔' }, { name: '洗衣妇' }] } })
+    const end = (r: { code: string; hostToken: string }, gameID: string) => exports.default.fetch(`${BASE}/rooms/${r.code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${r.hostToken}` }, body: JSON.stringify(final(gameID)) })
+    const first = await open('after-1', host)
+    const p = await connect(first.code)
+    p.send({ type: 'hello' })
+    p.send({ type: 'claim', seat: 1, name: '小红' })
+    await p.waitFor('seated')
+    p.send({ type: 'account', token: player.token })
+    await p.waitFor('account')
+    expect((await end(first, 'after-1')).status).toBe(200)
+    const mine = async () => (await call<FinalInfo>('/me/plays/after-1', { token: player.token })).body.recap
+    expect(await mine()).toBeNull()
+    // 说书人开了下一局：房间换了
+    await open('after-2', host)
+    const put = (token: string, recap: unknown) => call('/me/recaps/after-1', { method: 'PUT', token, body: JSON.stringify(recap) })
+    const a = { headline: '一', mvpWinPlayer: '1号', mvpLosePlayer: '2号' }
+    expect((await put(host.token, a)).status).toBe(200)
+    expect(await mine()).toEqual(a)
+    // 停在结算页的玩家也收到新的一份
+    expect((await (await exports.default.fetch(`${BASE}/rooms/${first.code}/final`)).json() as FinalInfo).recap).toEqual(a)
+    expect((await call<PlayRecord[]>('/me/plays', { token: player.token })).body.find((x) => x.gameId === 'after-1')?.mvp).toEqual(['lose'])
+    // 不是他带的：拿着局编号传、另开房间结束同一个编号，都改不了别人的战绩
+    expect((await put(other.token, { headline: '假的' })).status).toBe(200)
+    expect(await mine()).toEqual(a)
+    expect((await end(await open('after-1', other), 'after-1')).status).toBe(200)
+    await put(other.token, { headline: '假的' })
+    expect(await mine()).toEqual(a)
+    // 房间没了（一天后）：直接改战绩
+    await runInDurableObject(env.ROOM.get(env.ROOM.idFromName(first.code)), async (o, state) => { await state.storage.deleteAll(); (o as unknown as { data: unknown }).data = null })
+    const b = { headline: '二', mvpWinPlayer: '1号' }
+    await put(host.token, b)
+    expect(await mine()).toEqual(b)
   })
 
   it('说书人换一台设备接着带：同一个账号、同一个存档才能接；原来那台断开、口令作废，玩家还在座位上', async () => {

@@ -323,11 +323,13 @@ interface HistoryLine {
   note: string
   /** 同座位时是谁发的 */
   by?: string
-  /** 他对这一条的回应（选了谁、这次不发动），私信列表里写这个 */
-  answer?: string
 }
 
-/** 和某个座位的全部往来：说书人发给他的、他的回应、他的私信，按时间排 */
+/**
+ * 和某个座位的全部往来：说书人发给他的、他的回应、他的私信，按时间排。
+ * 他选了谁、回了什么单独算一行，排在他点的那一刻：只写在“让他选”底下的话，中间又聊过几句就在上面看不到，
+ * 说书人以为他没选，又问一遍（2026-12-27 愿赌服输第三夜）
+ */
 function historyFor(seat: number, messages: RoomMessage[], whispers: Whisper[]): HistoryLine[] {
   const lines: HistoryLine[] = []
   for (const m of messages) {
@@ -337,11 +339,14 @@ function historyFor(seat: number, messages: RoomMessage[], whispers: Whisper[]):
       : m.kind === 'choose' ? (m.text ? t('让他选 {what}：{text}', { what: chooseWhat(m), text: m.text }) : t('让他选 {what}', { what: chooseWhat(m) }))
       : m.kind === 'grimoire' ? t('发魔典')
       : m.text
-    const status = m.cancelled ? t('已收回') : messageStatus(m)
-    // 同座位时写上是谁回的
-    const note = m.by && !m.cancelled && status ? t('{status} · {name}', { status, name: m.by }) : status
     const answered = !m.cancelled && ((m.kind === 'choose' && !!m.picks) || (m.kind === 'ask' && m.reply !== undefined))
-    lines.push({ at: m.sentAt, phase: m.phase, fromPlayer: false, text, note, answer: !answered ? undefined : m.by ? t('{name}：{text}', { name: m.by, text: status }) : status })
+    const status = m.cancelled ? t('已收回') : answered ? '' : messageStatus(m)
+    // 同座位时写上是谁看的
+    const note = m.by && !m.cancelled && status ? t('{status} · {name}', { status, name: m.by }) : status
+    lines.push({ at: m.sentAt, phase: m.phase, fromPlayer: false, text, note })
+    if (!answered) continue
+    const typed = m.kind === 'ask' || isTextChoose(m)
+    lines.push({ at: Math.max(m.readAt ?? 0, m.sentAt), phase: m.phase, fromPlayer: true, text: m.skipped || (typed && !m.reply) ? t('这次不发动') : typed ? m.reply! : messageStatus(m), note: '', by: m.by })
   }
   for (const w of whispers) {
     if (w.seat !== seat) continue
@@ -450,7 +455,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
                   </span>
                 </span>
                 <span style={{ ...rounded(13, unread ? 800 : 600), opacity: unread ? 0.9 : 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {last ? (last.answer ?? (last.fromPlayer ? (last.by ? t('{name}：{text}', { name: last.by, text: last.text }) : last.text) : t('你：{text}', { text: last.text }))) : taken ? t('还没有往来') : ''}
+                  {last ? (last.fromPlayer ? (last.by ? t('{name}：{text}', { name: last.by, text: last.text }) : last.text) : t('你：{text}', { text: last.text })) : taken ? t('还没有往来') : ''}
                 </span>
               </span>
               {/* 右边：最后一条的时间，底下是未读条数（像微信的聊天列表，2026-12-12 用户要的） */}

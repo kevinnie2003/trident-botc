@@ -106,10 +106,12 @@ export function STChoiceRow<T>({ options, value, onChange }: {
   onChange: (v: T) => void
 }) {
   const compact = useCompact()
+  // 手机上五页（录音、群聊都有的复盘页）按原来的边距会掉一个到第二行，收窄了 360 宽也排得下
+  const tight = compact && options.length > 4
   return (
-    <div style={{ display: 'flex', gap: compact ? 8 : 10, flexWrap: 'wrap' }}>
+    <div style={{ display: 'flex', gap: tight ? 6 : compact ? 8 : 10, flexWrap: 'wrap' }}>
       {options.map(([v, label], i) => (
-        <STChoice key={i} selected={v === value} onClick={() => onChange(v)}>
+        <STChoice key={i} selected={v === value} onClick={() => onChange(v)} style={tight ? { padding: '8px 9px' } : undefined}>
           <span style={rounded(compact ? 16 : 17, 700)}>{label}</span>
         </STChoice>
       ))}

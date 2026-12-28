@@ -605,8 +605,8 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * 站长后台补 AI 复盘（owner.ts）：这一局结束了才收，换掉原来的（说书人或玩家生成的都换），
-   * 和说书人传的一样发给所有人、记进战绩；不写是谁生成的
+   * 说书人存了新的 AI 复盘、站长后台补 AI 复盘（recapSpread.ts）：这一局结束了才收，换掉原来的（说书人或玩家生成的都换），
+   * 和说书人传的一样发给所有人、记进战绩；不写是谁生成的。和现有的一样就不动
    */
   async ownerRecap(gameId: string, body: string): Promise<string> {
     const data = await this.load()
@@ -618,6 +618,7 @@ export class Room extends DurableObject<Env> {
     let recap: unknown
     try { recap = JSON.parse(body) } catch { return '格式不正确' }
     if (!recap || typeof recap !== 'object' || Array.isArray(recap)) return '格式不正确'
+    if (JSON.stringify(final.recap ?? null) === JSON.stringify(recap)) return 'ok'
     if (final.recap) this.dropStaleMvp(data, final.recap, recap)
     const { recapBy: _by, ...rest } = final
     const next: FinalInfo = { ...rest, recap }
@@ -872,6 +873,9 @@ export class Room extends DurableObject<Env> {
     const users = people.flatMap(({ p: s, seat }) => (s.userId && there.has(s.userId) && (only === undefined || seat === only) ? [{ gameId, userId: s.userId }] : []))
     if (users.length) {
       try { await this.accounts.addPlayUsers(users) } catch (e) { console.log('play users failed', String(e)) }
+    }
+    if (data.hostUserId && only === undefined) {
+      try { await this.accounts.notePlayHost({ playId: gameId, gameId: String(game.gameID ?? '').slice(0, 64) || gameId, userId: data.hostUserId, room: data.code }) } catch (e) { console.log('play host failed', String(e)) }
     }
     // 玩完了这份剧本：说书人和登录了的玩家能在剧本库给它打分
     try { await noteScriptPlayed(this.env, final.game, [...new Set([...users.map((u) => u.userId), ...(data.hostUserId ? [data.hostUserId] : [])])]) } catch (e) { console.log('note script failed', String(e)) }

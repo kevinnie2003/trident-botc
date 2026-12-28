@@ -1,5 +1,5 @@
 // 网页出错的报告（web/src/errorReport.ts 发来的）：POST /errors {page, msg, stack, ua, ver}
-// 不用登录（没登录的玩家出错也要知道）；按 IP 限流，字段截短，记在 Accounts 的 client_errors 表，站长后台“出错”里看（owner.ts）
+// 不用登录（没登录的玩家出错也要知道）；按 IP 限流，字段截短，记在 Accounts 的 client_errors 表，站长后台“出错”（owner.ts）和管理接口 /admin/errors 里看
 import type { Env } from './index'
 import type { Accounts } from './accounts'
 

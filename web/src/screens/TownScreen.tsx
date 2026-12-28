@@ -27,11 +27,10 @@ import { resendFinal, sendFinal } from '../online/endGame'
 import { useHost } from '../net/host'
 import { confirmExit, loadArchive, runTown } from '../town/townLife'
 
-// AI 的页面带着很长的提示词，结束游戏后的说书人结算连着战绩、成就的代码：不放进首屏，打开小镇后空闲时再下载
+// AI 的页面带着很长的提示词，复盘页里的说书人结算连着战绩、成就的代码：不放进首屏，打开小镇后空闲时再下载
 const AIAdvisor = lazyPart(() => import('../ai/AIAdvisor').then((m) => m.AIAdvisor), { ahead: true })
 const AIPostDrawSheet = lazyPart(() => import('../ai/AIPostDrawSheet').then((m) => m.AIPostDrawSheet), { ahead: true })
 const ReviewView = lazyPart(() => import('../ai/ReviewView').then((m) => m.ReviewView), { ahead: true })
-const HostEndSummary = lazyPart(() => import('../online/HostEndSummary').then((m) => m.HostEndSummary), { ahead: true })
 
 /** iPad 横屏的状态栏和底部横条留出的位置 */
 const IPAD_SAFE = { top: 32, bottom: 25 }
@@ -105,7 +104,6 @@ function EndReview() {
       autoGenerate
       onClose={() => setGame({ showEndReview: false })}
       onRecap={(recap) => { void sendFinal(recap) }}
-      summary={(g) => <HostEndSummary game={g} />}
     />
   )
 }
