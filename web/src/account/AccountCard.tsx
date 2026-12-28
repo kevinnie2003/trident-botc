@@ -12,7 +12,7 @@ const AvatarLazy = lazyPart<{ avatar?: string; name: string; size: number }>(() 
 })
 
 /** 战绩概况：说书人写带过几局，玩家写打了几局、胜率。没登录、隐藏了战绩、还没取回来是 null */
-function useStatsLine(storyteller: boolean): string | null {
+export function useStatsLine(storyteller: boolean): string | null {
   const user = useAccount((s) => s.user)
   const [sub, setSub] = useState<string | null>(null)
   const showStats = !!user && !user.hideStats

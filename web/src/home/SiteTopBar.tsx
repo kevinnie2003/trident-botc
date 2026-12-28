@@ -1,4 +1,4 @@
-// 主网站电脑上的顶栏：图标和名字、首页／剧本库／角色大全／剧本工坊，右边是账号。剧本工坊那一页（单独的页面）也用它
+// 主网站横着的 iPad 上的顶栏：图标和名字、首页／剧本库／角色大全／剧本工坊，右边是账号。剧本工坊那一页（单独的页面）也用它。电脑大屏是左边的 SideNav
 import { HOME, MAKER } from '../site'
 import { rounded } from '../ui/kit'
 import { APP_ICON } from '../site'
@@ -8,6 +8,8 @@ import { SiteName } from './NightBanner'
 export type Tab = 'home' | 'library' | 'roles' | 'me'
 /** 加了新的网址，vite.config.ts 的 HOME_PAGES 和 public/sw.js 的 PAGES 也要加 */
 export const PATHS: Record<Tab, string> = { home: HOME, library: `${HOME}library/`, roles: `${HOME}roles/`, me: `${HOME}me/` }
+/** 打开“我的”，直接看说书记录 */
+export const RECORDS = `${PATHS.me}?records`
 
 /** 顶栏中间那一排：有 tab 的在主网站里切换，有 href 的是别的页面 */
 const NAV: { id: Tab | 'maker'; href: string; title: string }[] = [

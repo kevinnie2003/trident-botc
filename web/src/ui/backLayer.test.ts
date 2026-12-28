@@ -108,4 +108,17 @@ describe('滑动返回', () => {
     w.win.history.back(); w.settle(); w.win.history.back(); w.settle()
     expect([asked, w.at()]).toEqual([2, '/library/#2'])
   })
+
+  it('按 Esc 一次只关最上面一层，别的网址上的不动，没有就什么都不做', () => {
+    const w = browser('', [HOME]), b = backLayers(w.win), home = layer(b)
+    home.show(); w.settle()
+    w.win.history.pushState(null, '', 'https://x/library/'); b.sync(); w.settle()
+    expect(b.closeTop()).toBe(false)
+    const under = layer(b), top = layer(b)
+    under.show(); top.show(); w.settle()
+    expect(b.closeTop()).toBe(true); w.settle()
+    expect([home.open, under.open, top.open]).toEqual([true, true, false])
+    expect(b.closeTop()).toBe(true); w.settle()
+    expect([home.open, under.open, w.at()]).toEqual([true, false, '/library/#2'])
+  })
 })

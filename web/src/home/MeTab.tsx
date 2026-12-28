@@ -21,6 +21,7 @@ import { useSettings } from '../settings/store'
 import { startAnyTutorial } from '../tutorial/ask'
 import { useBackLayer } from '../ui/backLayer'
 import { useCompact } from '../ui/compact'
+import { useDesktop } from '../ui/desktop'
 import { AccentButton, HomeCard, HomeRow, HomeRows } from '../ui/HomeKit'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
@@ -43,6 +44,7 @@ async function openGame(id: string) {
 /** records：打开就看说书记录（首页的“更多工具”过来的） */
 export function MeTab({ records: startRecords = false, onRecords }: { records?: boolean; onRecords?: () => void }) {
   const compact = useCompact()
+  const desktop = useDesktop()
   const user = useAccount((s) => s.user)
   // 一层盖一层：全部战绩 → 一局；好友 → 好友的成就。下面的藏起来不卸载，返回时停在原来的位置
   const [stats, setStats] = useState(false)
@@ -107,19 +109,19 @@ export function MeTab({ records: startRecords = false, onRecords }: { records?: 
       <ArchiveView open={archive} onClose={closeArchive} onLoad={(id) => { void openGame(id) }} />
       {user && stats ? layer(!!play || !!badges, (<>
         <BackBar title={t('我的战绩')} onBack={() => setStats(false)} />
-        <div className="scroll-hidden" style={{ ...column, flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 30 }}><StatsView onOpen={setPlay} onAchievements={setBadges} /></div>
+        <div className="scroll-hidden scroll-y" style={{ ...column, flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 30 }}><StatsView onOpen={setPlay} onAchievements={setBadges} /></div>
       </>)) : null}
       {user && friend ? layer(!!badges, <FriendPage friend={friend} onBack={() => setFriend(null)} onJoin={joinOnline} onAchievements={setBadges} />) : null}
       {user && badges ? layer(!!play, <AchievementsPage list={badges} onBack={() => setBadges(null)} />) : null}
       {user && play ? layer(false, <PlayDetail open={play} onBack={() => setPlay(null)} />) : null}
       {user && owner && backstage ? layer(false, <Suspense fallback={null}><OwnerPage onBack={() => setBackstage(false)} /></Suspense>) : null}
-      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: covered ? 'none' : 'block', padding: `${compact ? 14 : 32}px ${side}px 30px` }}>
-        {compact || !user ? (
+      <div className="scroll-hidden scroll-y" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: covered ? 'none' : 'block', padding: `${compact ? 14 : 32}px ${side}px 30px` }}>
+        {compact || (!user && !desktop) ? (
           <div style={{ ...column, maxWidth: 560, margin: '0 auto' }}>{account}<NotifyCard />{summary}{friends}{records}<Settings />{foot}</div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 24, alignItems: 'start', maxWidth: 1200, margin: '0 auto' }}>
-            <div style={column}>{account}<NotifyCard />{friends}</div>
-            <div style={column}>{summary}{records}<Settings />{foot}</div>
+            <div style={column}>{account}<NotifyCard />{friends}{user ? null : records}{user ? null : foot}</div>
+            <div style={column}>{summary}{user ? records : null}<Settings />{user ? foot : null}</div>
           </div>
         )}
       </div>

@@ -12,6 +12,7 @@ import { HOME } from '../site'
 import { showAlert } from '../ui/Alert'
 import { useBackLayer } from '../ui/backLayer'
 import { useCompact } from '../ui/compact'
+import { useDesktop } from '../ui/desktop'
 import { rounded } from '../ui/kit'
 import { LoadState } from '../ui/LoadState'
 import { PlainTextArea } from '../ui/PlainTextArea'
@@ -20,6 +21,8 @@ import { t } from '../i18n'
 import { RoleBody, RoleSection } from './RoleBody'
 import { findRole, jinxesOf, listed, loadRoles, loadScripts, roleKey, sameName, searchRoles, useRoles } from './roleData'
 
+/** 电脑大屏上右边那一栏多宽 */
+const ASIDE = 'clamp(400px, 31vw, 540px)'
 /** 一次先列这么多，滑到底再接着列 */
 const PAGE = 60
 const TEAMS = ['townsfolk', 'outsider', 'minion', 'demon', 'traveler', 'fabled'] as const
@@ -45,6 +48,8 @@ function shareRole(role: CatalogRole) {
 /** onScript：打开一份剧本；onScripts：去剧本库搜这个角色 */
 export function RolesView({ onScript, onScripts }: { onScript: (id: string) => void; onScripts: (role: string) => void }) {
   const compact = useCompact()
+  // 电脑大屏：列表一直在左边，点开的角色在右边
+  const desktop = useDesktop()
   const { roles, have, error } = useRoles()
   const [query, setQuery] = useState('')
   const [team, setTeam] = useState('')
@@ -66,7 +71,7 @@ export function RolesView({ onScript, onScripts }: { onScript: (id: string) => v
     const role = findRole(roles, linked)
     if (!role && have !== 'all') return
     setLinked('')
-    if (role) setOpen(role)
+    if (role) setPath([role])
     else { clearLinkedRole(); showAlert({ title: t('没有找到角色“{name}”', { name: linked }), buttons: [{ label: t('好') }] }) }
   }, [linked, have, roles])
 
@@ -78,15 +83,18 @@ export function RolesView({ onScript, onScripts }: { onScript: (id: string) => v
     return asked || set === 'custom' ? list : list.filter(listed)
   }, [roles, query, team, set, asked])
   const change = (fn: () => void) => { fn(); setShown(PAGE); if (scroller.current) scroller.current.scrollTop = 0 }
-  const side = compact ? 16 : 28
+  const side = compact ? 16 : desktop ? 32 : 28
+  // 右边打开以后左边变窄、重新排过，把点的那个滚回看得见的地方
+  const shownKey = open ? roleKey(open) : ''
+  useEffect(() => { if (desktop && shownKey) scroller.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' }) }, [desktop, shownKey])
 
   const chips = (value: string, onChange: (v: string) => void, options: [string, string][], ink?: (v: string) => string) => (
-    <div className="scroll-hidden" style={{ display: 'flex', gap: 6, overflowX: 'auto', flexShrink: 0, padding: `0 ${side}px` }}>
+    <div className="scroll-hidden" style={{ display: 'flex', gap: 6, ...(desktop ? { flexWrap: 'wrap' } : { overflowX: 'auto' }), flexShrink: 0, padding: `0 ${side}px` }}>
       {options.map(([v, label]) => {
         const on = v === value
         return (
           <button key={v || 'all'} aria-pressed={on} onClick={() => change(() => onChange(on ? '' : v))} style={{
-            ...rounded(compact ? 14.5 : 15, on ? 900 : 700), padding: '7px 13px', borderRadius: 999, whiteSpace: 'nowrap', flexShrink: 0,
+            ...rounded(compact || desktop ? 14.5 : 15, on ? 900 : 700), padding: '7px 13px', borderRadius: 999, whiteSpace: 'nowrap', flexShrink: 0,
             background: on ? 'var(--ink)' : 'var(--panel2)', color: on ? 'var(--paper)' : (v && ink?.(v)) || 'var(--ink)',
           }}>{label}</button>
         )
@@ -95,30 +103,30 @@ export function RolesView({ onScript, onScripts }: { onScript: (id: string) => v
   )
 
   return (
-    <>
+    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: desktop ? 'row' : 'column' }}>
       {/* 看一个角色时列表还在，返回时停在原来的位置 */}
-      <div style={{ flex: 1, minHeight: 0, display: open ? 'none' : 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ ...rounded(compact ? 24 : 34, 900), padding: compact ? '15px 16px 2px' : '26px 28px 4px' }}>{t('角色大全')}</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: 48, boxSizing: 'border-box', margin: `0 ${side}px`, padding: '0 14px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: 999, flexShrink: 0 }}>
+      <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: open && !desktop ? 'none' : 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ ...rounded(compact ? 24 : desktop ? 28 : 34, 900), padding: compact ? '15px 16px 2px' : desktop ? '28px 32px 6px' : '26px 28px 4px' }}>{t('角色大全')}</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: desktop ? 44 : 48, boxSizing: 'border-box', margin: `0 ${side}px`, padding: '0 14px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: desktop ? 13 : 999, flexShrink: 0 }}>
           <SFIcon name="magnifyingglass" size={18} weight="bold" />
           <PlainTextArea
             singleLine value={query} onChange={(v) => change(() => setQuery(v))} maxLength={40} enterKeyHint="search"
             onEnter={() => (document.activeElement as HTMLElement | null)?.blur()} placeholder={t('搜角色名或能力')}
-            style={{ ...rounded(17, 700), flex: 1, minWidth: 0 }}
+            style={{ ...rounded(desktop ? 16 : 17, 700), flex: 1, minWidth: 0 }}
           />
           {query ? <button aria-label={t('清空')} onClick={() => change(() => setQuery(''))} style={{ color: 'var(--muted)', padding: 8, marginRight: -8 }}><SFIcon name="xmark" size={16} weight="bold" /></button> : null}
         </div>
         {chips(team, setTeam, [['', t('全部')], ...TEAMS.map((x) => [x, teamTitle(x)] as [string, string])], teamInk)}
         {chips(set, setSet, ROLE_SETS.map((x) => [x, setTitle(x)] as [string, string]))}
         <div
-          ref={scroller}
+          ref={scroller} className="scroll-y"
           onScroll={(e) => { const el = e.currentTarget; if (shown < found.length && el.scrollTop + el.clientHeight > el.scrollHeight - 900) setShown((n) => n + PAGE) }}
           style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: `2px ${side}px 24px` }}
         >
           {error && !have ? <LoadState error={error} onRetry={() => { void loadRoles(everything) }} /> : !have ? <LoadState /> : (
             <>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 330px), 1fr))', gap: compact ? 8 : 12 }}>
-                {found.slice(0, shown).map((r) => <RoleRow key={roleKey(r)} role={r} onClick={() => setOpen(r)} />)}
+              <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${desktop ? 300 : 330}px), 1fr))`, gap: compact ? 8 : 12 }}>
+                {found.slice(0, shown).map((r) => <RoleRow key={roleKey(r)} role={r} on={desktop ? shownKey === roleKey(r) : undefined} onClick={() => (desktop ? setPath([r]) : setOpen(r))} />)}
               </div>
               {everything && have !== 'all' ? <LoadState compact={!!error} error={error} onRetry={() => { void loadRoles(true) }} />
                 : !found.length ? <div style={{ ...rounded(16, 700), color: 'var(--muted)', textAlign: 'center', padding: 40 }}>{t('没有找到')}</div> : null}
@@ -126,14 +134,19 @@ export function RolesView({ onScript, onScripts }: { onScript: (id: string) => v
           )}
         </div>
       </div>
-      {open ? <RolePage key={`${path.length}${roleKey(open)}`} role={open} onBack={close} onRole={setOpen} onScript={onScript} onScripts={onScripts} /> : null}
-    </>
+      {open ? (
+        <div key={`${path.length}${roleKey(open)}`} style={desktop ? { width: ASIDE, flexShrink: 0, minHeight: 0, display: 'flex', flexDirection: 'column', borderLeft: '1px solid var(--line)' } : { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+          <RolePage aside={desktop} role={open} onBack={desktop && path.length < 2 ? undefined : close} onClose={() => { clearLinkedRole(); setPath([]) }} onRole={setOpen} onScript={onScript} onScripts={onScripts} />
+        </div>
+      ) : null}
+    </div>
   )
 }
 
-function RoleRow({ role, onClick }: { role: CatalogRole; onClick: () => void }) {
+/** on：右边正开着这一个 */
+function RoleRow({ role, on, onClick }: { role: CatalogRole; on?: boolean; onClick: () => void }) {
   return (
-    <button onClick={onClick} style={{ display: 'flex', alignItems: 'flex-start', gap: 12, padding: '12px 14px', borderRadius: 16, background: 'var(--paper)', color: 'var(--ink)', textAlign: 'left', minWidth: 0 }}>
+    <button aria-pressed={on} onClick={onClick} style={{ ...(on ? { outline: '2.5px solid var(--ink)', outlineOffset: -1 } : null), display: 'flex', alignItems: 'flex-start', gap: 12, padding: '12px 14px', borderRadius: 16, background: 'var(--paper)', color: 'var(--ink)', textAlign: 'left', minWidth: 0 }}>
       <RoleIcon image={catalogImage(role.image)} name={role.name} team={role.team} size={46} />
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
         <span style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
@@ -146,7 +159,8 @@ function RoleRow({ role, onClick }: { role: CatalogRole; onClick: () => void }) 
   )
 }
 
-function RolePage({ role, onBack, onRole, onScript, onScripts }: { role: CatalogRole; onBack: () => void; onRole: (r: CatalogRole) => void; onScript: (id: string) => void; onScripts: (role: string) => void }) {
+/** aside：电脑大屏，放在列表右边，右上角关掉；从相克里点过来的才有返回 */
+function RolePage({ aside = false, role, onBack, onClose, onRole, onScript, onScripts }: { aside?: boolean; role: CatalogRole; onBack?: () => void; onClose: () => void; onRole: (r: CatalogRole) => void; onScript: (id: string) => void; onScripts: (role: string) => void }) {
   const compact = useCompact()
   const { roles, jinxes, have, scripts, scriptsError } = useRoles()
   useEffect(() => { void loadScripts() }, [])
@@ -157,11 +171,13 @@ function RolePage({ role, onBack, onRole, onScript, onScripts }: { role: Catalog
   const round: React.CSSProperties = { width: 40, height: 40, borderRadius: '50%', background: 'var(--panel2)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: compact ? '10px 14px 8px' : '18px 28px 10px', flexShrink: 0 }}>
-        <button aria-label={t('返回')} onClick={onBack} style={round}><SFIcon name="chevron.left" size={18} weight="bold" /></button>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: compact ? '10px 14px 8px' : aside ? '16px 20px 12px' : '18px 28px 10px', flexShrink: 0 }}>
+        {onBack ? <button aria-label={t('返回')} onClick={onBack} style={round}><SFIcon name="chevron.left" size={18} weight="bold" /></button> : null}
+        {aside ? <span style={{ flex: 1 }} /> : null}
         <button aria-label={t('分享')} onClick={() => shareRole(role)} style={round}><SFIcon name="square.and.arrow.up" size={18} weight="bold" /></button>
+        {aside ? <button aria-label={t('关闭')} onClick={onClose} style={round}><SFIcon name="xmark" size={17} weight="bold" /></button> : null}
       </div>
-      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: compact ? '2px 14px 26px' : '2px 28px 30px' }}>
+      <div className="scroll-hidden scroll-y" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: compact ? '2px 14px 26px' : aside ? '2px 20px 30px' : '2px 28px 30px' }}>
         <div style={{ maxWidth: 680, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
           <RoleBody role={role} onRole={onRole} />
           {/* 传奇角色、旅行者不写在剧本的角色名单里 */}
@@ -171,10 +187,10 @@ function RolePage({ role, onBack, onRole, onScript, onScripts }: { role: Catalog
                 {t('全部 {n} 份', { n: using.length })}<SFIcon name="chevron.right" size={12} weight="bold" />
               </button>
             )}>
-              <div className="scroll-hidden" style={{ display: 'flex', gap: 11, overflowX: 'auto', margin: '0 -16px', padding: '0 16px' }}>
+              <div className="scroll-hidden" style={aside ? { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(84px, 1fr))', gap: '14px 12px' } : { display: 'flex', gap: 11, overflowX: 'auto', margin: '0 -16px', padding: '0 16px' }}>
                 {using.slice(0, 12).map((e) => (
-                  <button key={e.id} onClick={() => onScript(e.id)} style={{ width: 92, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 7, textAlign: 'left', color: 'var(--ink)' }}>
-                    <LibraryCover compact entry={e} style={{ width: 92, height: 92, borderRadius: 16, overflow: 'hidden' }} />
+                  <button key={e.id} onClick={() => onScript(e.id)} style={{ width: aside ? undefined : 92, minWidth: 0, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 7, textAlign: 'left', color: 'var(--ink)' }}>
+                    <LibraryCover compact entry={e} style={{ width: aside ? '100%' : 92, height: aside ? 84 : 92, borderRadius: 16, overflow: 'hidden' }} />
                     <span style={{ ...rounded(13.5, 800), width: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.name}</span>
                   </button>
                 ))}

@@ -201,4 +201,8 @@ export default {
   '拍一张剧本图': 'From a photo of a script',
   '说书记录': 'Games I ran',
   '还没有说书记录': 'No games yet',
+  // 电脑大屏的全站搜索
+  '搜索##导航': 'Search',
+  '搜剧本、作者、角色、能力': 'Search scripts, authors, characters, abilities',
+  '在剧本库查看全部 {n} 份': 'See all {n} in the library',
 } satisfies Record<string, string>

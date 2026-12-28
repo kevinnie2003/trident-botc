@@ -5,21 +5,24 @@ import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
-import { HomeHeader, HomePage } from '../ui/HomeKit'
+import { useDesktop } from '../ui/desktop'
+import { BarButton, HomeHeader, HomePage } from '../ui/HomeKit'
 import { AccountChip } from '../account/AccountCard'
 import { useAccount } from '../net/account'
 import { parseScriptJSON } from '../game/parseScript'
 import { playInGrimoire } from '../game/handoff'
 import { SetGroup, SetRow } from '../settings/SettingsKit'
 import { GRIMOIRE } from '../site'
-import { SiteTopBar } from '../home/SiteTopBar'
+import { PATHS, SiteTopBar } from '../home/SiteTopBar'
+import { SideNav } from '../home/SideNav'
 import { addDraft, flushDrafts, loadDrafts, openDraft, removeDraft, useMaker } from './store'
 import { scriptToDraft } from './convert'
 import type { Draft } from './draft'
 import { DraftEditor } from './DraftEditor'
 
-// 上传到剧本库、账号页点开才下载
+// 上传到剧本库、账号页、全站搜索点开才下载
 const LibraryView = lazy(() => import('../screens/LibraryView').then((m) => ({ default: m.LibraryView })))
+const SearchPalette = lazy(() => import('../home/SearchPalette').then((m) => ({ default: m.SearchPalette })))
 const AccountView = lazy(() => import('../account/AccountView').then((m) => ({ default: m.AccountView })))
 
 const Z = 120
@@ -37,6 +40,8 @@ export function MakerView() {
   const open = drafts.find((d) => d.id === openId)
   const fileInput = useRef<HTMLInputElement>(null)
   const wide = !useCompact()
+  const desktop = useDesktop()
+  const [searching, setSearching] = useState(false)
   const [showAccount, setShowAccount] = useState(false)
   // 点了“上传到剧本库”：盖一层剧本库，关掉回到正在改的这一份
   const [upload, setUpload] = useState<Item[] | null>(null)
@@ -77,18 +82,36 @@ export function MakerView() {
   }
 
   return (
-    <HomePage wide={wide} width={wide ? 720 : undefined} top={wide ? <SiteTopBar current="maker" right={<AccountChip storyteller onOpen={() => setShowAccount(true)} />} /> : undefined}>
-      {wide ? <div style={{ ...rounded(26, 900), padding: '0 2px' }}>{t('剧本工坊')}</div>
+    <HomePage wide={wide} width={desktop ? 1440 : wide ? 720 : undefined} side={desktop ? <SideNav current="maker" onSearch={() => { if (!open && !upload && !showAccount) setSearching(true) }} /> : undefined} top={wide && !desktop ? <SiteTopBar current="maker" right={<AccountChip storyteller onOpen={() => setShowAccount(true)} />} /> : undefined}>
+      {desktop ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ ...rounded(28, 900), flex: 1 }}>{t('剧本工坊')}</div>
+          <BarButton icon="square.and.arrow.down" title={t('导入剧本 JSON')} onClick={() => fileInput.current?.click()} />
+          <BarButton primary icon="plus" title={t('新建剧本')} onClick={() => setOpenId(addDraft())} />
+        </div>
+      ) : wide ? <div style={{ ...rounded(26, 900), padding: '0 2px' }}>{t('剧本工坊')}</div>
         : <HomeHeader title={t('剧本工坊')} right={<AccountChip storyteller onOpen={() => setShowAccount(true)} />} />}
-      <div style={{ ...rounded(14, 600), color: 'var(--muted)', lineHeight: 1.5, padding: '0 4px' }}>
+      <div style={{ ...rounded(14, 600), color: 'var(--muted)', lineHeight: 1.5, padding: desktop ? 0 : '0 4px' }}>
         {t('可从剧本库选取角色或创建原创角色。完成后可直接开局、导出 JSON、生成剧本图或上传至剧本库。')}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+      {desktop ? null : <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
         <BigButton icon="plus" title={t('新建剧本')} onClick={() => setOpenId(addDraft())} />
         <BigButton icon="square.and.arrow.down" title={t('导入剧本 JSON')} onClick={() => fileInput.current?.click()} />
-      </div>
+      </div>}
       <input ref={fileInput} type="file" accept=".json,application/json,text/plain" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f) }} />
-      {loaded && drafts.length ? (
+      {desktop && loaded && drafts.length ? <>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16, paddingTop: 6 }}>
+          {drafts.map((d) => (
+            <button key={d.id} onClick={() => setOpenId(d.id)} style={{ display: 'flex', flexDirection: 'column', gap: 6, minHeight: 116, padding: '16px 18px', borderRadius: 18, background: 'var(--paper)', color: 'var(--ink)', textAlign: 'left' }}>
+              <span style={{ ...rounded(18, 900), lineHeight: 1.3 }}>{d.name.trim() || t('未命名剧本')}</span>
+              <span style={{ ...rounded(13.5, 600), color: 'var(--muted)', lineHeight: 1.4 }}>{draftLine(d)}</span>
+              <span style={{ ...rounded(13, 600), color: 'var(--muted)', marginTop: 'auto' }}>{new Date(d.updatedAt).toLocaleDateString(locale, { month: 'numeric', day: 'numeric' })}</span>
+            </button>
+          ))}
+        </div>
+        <div style={{ ...rounded(13, 600), color: 'var(--muted)' }}>{t('草稿仅保存在当前设备。')}</div>
+      </> : null}
+      {!desktop && loaded && drafts.length ? (
         <SetGroup title={t('我的剧本')} footer={t('草稿仅保存在当前设备。')}>
           {drafts.map((d) => (
             <SetRow key={d.id} title={d.name.trim() || t('未命名剧本')} hint={draftLine(d)} chevron onClick={() => setOpenId(d.id)}
@@ -100,15 +123,20 @@ export function MakerView() {
         <div style={{ ...rounded(14, 600), color: 'var(--muted)', textAlign: 'center', padding: '30px 0' }}>{t('暂无剧本，点击“新建剧本”开始创建。')}</div>
       ) : null}
 
-      <button onClick={() => { location.href = GRIMOIRE }} style={{
+      {desktop ? null : <button onClick={() => { location.href = GRIMOIRE }} style={{
         ...rounded(14, 700), marginTop: 'auto', padding: '10px 0 6px', color: 'var(--muted)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7, flexShrink: 0,
       }}>
         <SFIcon name="rectangle.and.pencil.and.ellipsis" size={17} />{t('打开三叉戟魔典')}
-      </button>
+      </button>}
 
       {open && !upload ? <DraftEditor draft={open} zIndex={Z} onBack={() => setOpenId(null)} onPlay={play} onPublish={publish} /> : null}
       {upload ? <Suspense fallback={null}><LibraryView open upload={upload} onClose={() => setUpload(null)} onUse={play} onLogin={() => setShowAccount(true)} /></Suspense> : null}
+      {searching ? (
+        <Suspense fallback={null}>
+          <SearchPalette onClose={() => setSearching(false)} onScript={(id) => { location.href = `${PATHS.library}?script=${encodeURIComponent(id)}` }} onRole={(name) => { location.href = `${PATHS.roles}?role=${encodeURIComponent(name)}` }} />
+        </Suspense>
+      ) : null}
       {showAccount ? <Suspense fallback={null}><AccountView open onClose={() => { waiting.current = null; setShowAccount(false) }} storyteller /></Suspense> : null}
     </HomePage>
   )

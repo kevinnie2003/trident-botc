@@ -90,6 +90,16 @@ export function TutorialPicker() {
   )
 }
 
+/** 首页（电脑大屏）最下面的一排教程，和弹框里的一样 */
+export function TutorialCards() {
+  const { options } = content('any')
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))`, gap: 16 }}>
+      {options.map((o) => <Choice key={o.title} option={o} row={false} tall />)}
+    </div>
+  )
+}
+
 function Choice({ option: o, row, tall }: { option: Option; row: boolean; tall: boolean }) {
   return (
     <button

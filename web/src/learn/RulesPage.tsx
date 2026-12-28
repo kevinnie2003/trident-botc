@@ -6,6 +6,7 @@ import { t } from '../i18n'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { safeBottom, safeTop } from '../ui/HomeKit'
+import { useDesktop } from '../ui/desktop'
 import { NightSky } from '../home/NightBanner'
 import { chapters, type Chapter } from './chapters'
 import { useRoles } from './roles'
@@ -26,6 +27,8 @@ export function RulesPage({ onClose, overlay = false }: { onClose: () => void; o
   const list = useMemo(() => chapters(), [])
   const roles = useRoles()
   const wide = useWide()
+  // 电脑大屏：左边已经有导航，不用“返回”，目录靠左、正文居中
+  const desktop = useDesktop() && !overlay
   const [open, setOpen] = useState(() => chapterFromHash(list))
   const [read, setRead] = useState(readList)
   const scroller = useRef<HTMLDivElement>(null)
@@ -69,18 +72,18 @@ export function RulesPage({ onClose, overlay = false }: { onClose: () => void; o
       background: 'var(--mainbg)', color: 'var(--ink)', paddingTop: overlay ? safeTop : undefined,
     }}>
       <div style={{ flexShrink: 0, borderBottom: '1px solid var(--line)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: wide ? '14px 28px' : '10px 14px', maxWidth: wide ? 1256 : undefined, margin: '0 auto', boxSizing: 'border-box' }}>
-        <button onClick={chapter && !wide ? () => go('') : close} style={{ ...rounded(15.5, 800), display: 'flex', alignItems: 'center', gap: 3, height: 38, padding: '0 14px 0 9px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: desktop ? '22px 32px 18px' : wide ? '14px 28px' : '10px 14px', maxWidth: wide && !desktop ? 1256 : undefined, margin: '0 auto', boxSizing: 'border-box' }}>
+        {desktop ? null : <button onClick={chapter && !wide ? () => go('') : close} style={{ ...rounded(15.5, 800), display: 'flex', alignItems: 'center', gap: 3, height: 38, padding: '0 14px 0 9px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0 }}>
           <SFIcon name="chevron.left" size={16} weight="bold" />{chapter && !wide ? t('目录') : t('返回')}
-        </button>
-        <div style={{ ...rounded(17, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('血染钟楼新手规则')}</div>
+        </button>}
+        <div style={{ ...rounded(desktop ? 24 : 17, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('血染钟楼新手规则')}</div>
         <span style={{ ...rounded(13, 700), color: 'var(--muted)', flexShrink: 0 }}>{/* 只数那九章，小测验和名词解释不算 */}{t('看过 {n}/{all}', { n: list.filter((c) => c.numbered && read.includes(c.id)).length, all: list.filter((c) => c.numbered).length })}</span>
       </div>
       </div>
       {wide ? (
-        <div style={{ flex: 1, minHeight: 0, display: 'flex', maxWidth: 1256, width: '100%', margin: '0 auto' }}>
-          <div className="scroll-hidden" style={{ width: 300, flexShrink: 0, overflowY: 'auto', padding: '22px 18px 30px 28px' }}>{toc}</div>
-          <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '26px 36px 40px' }}>
+        <div style={{ flex: 1, minHeight: 0, display: 'flex', maxWidth: desktop ? undefined : 1256, width: '100%', margin: '0 auto' }}>
+          <div className="scroll-hidden" style={{ width: desktop ? 304 : 300, flexShrink: 0, overflowY: 'auto', padding: desktop ? '22px 0 30px 32px' : '22px 18px 30px 28px' }}>{toc}</div>
+          <div ref={scroller} className="scroll-hidden scroll-y" style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '26px 36px 40px' }}>
             {body ?? <Cover onStart={() => go(list[0].id)} />}
           </div>
         </div>
@@ -113,7 +116,7 @@ function Toc({ list, read, open, onOpen }: { list: Chapter[]; read: string[]; op
         return (
           <button key={c.id} onClick={() => onOpen(c.id)} aria-current={on ? 'page' : undefined} style={{
             display: 'flex', alignItems: 'center', gap: 12, padding: '11px 14px', textAlign: 'left', color: 'var(--ink)',
-            background: on ? 'var(--panel2)' : 'transparent', boxShadow: i ? 'inset 0 1px 0 var(--line)' : undefined,
+            background: on ? 'var(--panel2)' : 'transparent', boxShadow: i ? 'inset 0 1px 0 var(--line)' : 'none',
           }}>
             <span style={{
               width: 30, height: 30, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', ...rounded(14, 900),

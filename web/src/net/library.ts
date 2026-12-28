@@ -89,7 +89,7 @@ export function cachedShelf(): ShelfCache | null {
 export function rememberShelf(list: LibraryEntry[]): ShelfCache {
   const want = new Set([...recentScripts(), ...favorites()])
   const sorted = sortLibrary(list, 'default')
-  const entries = [...sorted.slice(0, 6), ...sortLibrary(list, 'hot').slice(0, 6), ...list.filter((e) => want.has(e.id))]
+  const entries = [...sorted.slice(0, 8), ...sortLibrary(list, 'hot').slice(0, 8), ...list.filter((e) => want.has(e.id))]
   const cache: ShelfCache = { at: Date.now(), count: list.length, entries: [...new Map(entries.map((e) => [e.id, e])).values()] }
   try { localStorage.setItem(SHELF_CACHE, JSON.stringify(cache)) } catch { /* 存不了就下次再取 */ }
   return cache

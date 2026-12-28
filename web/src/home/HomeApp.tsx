@@ -1,4 +1,5 @@
-// 主网站：首页、剧本（剧本库）、角色（角色大全）、我的。手机上是底部的标签栏；电脑上是顶栏，多了去剧本工坊的链接，“我的”在最右边的账号（没登录是“登录”）里。
+// 主网站：首页、剧本（剧本库）、角色（角色大全）、我的。手机上是底部的标签栏；横着的 iPad 是顶栏，多了去剧本工坊的链接，“我的”在最右边的账号（没登录是“登录”）里；
+// 电脑大屏是左边的导航（SideNav）加全站搜索（SearchPalette）。
 // 每块一个网址（打包时各放一份 index.html，vite.config.ts 的 HOME_PAGES），切换不刷新页面；首页以外的用到时才下载。
 // 全站只有这一个首页：说书人从这里选剧本开局、看说书记录，玩家从这里输房间号；魔典、联机不在局里、房间里就回到这里（launch.ts）
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
@@ -11,14 +12,16 @@ import { accountAvailable, useAccount } from '../net/account'
 import { linkedScript } from '../net/library'
 import { isDarkNow, useSettings } from '../settings/store'
 import { RULES } from '../site'
-import { AlertHost } from '../ui/Alert'
+import { AlertHost, alertShowing } from '../ui/Alert'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { ToastHost } from '../ui/Toasts'
-import { startBackLayers, syncBackLayers, useBackLayer } from '../ui/backLayer'
+import { closeTopLayer, startBackLayers, syncBackLayers, useBackLayer } from '../ui/backLayer'
+import { useDesktop } from '../ui/desktop'
 import { UpdateBanner } from '../ui/UpdateBanner'
 import { t } from '../i18n'
 import { NavLink, SiteTopBar } from './SiteTopBar'
+import { SideNav } from './SideNav'
 import { HomeTab } from './HomeTab'
 import { InstallTip } from './InstallTip'
 import { ImageScript, OwnScripts } from './OwnScripts'
@@ -26,6 +29,7 @@ import { OPEN_IMPORT } from '../ai/openPick'
 import { OPEN_RULES } from '../tutorial/ask'
 import { TutorialPicker } from '../tutorial/TutorialPicker'
 
+const SearchPalette = lazy(() => import('./SearchPalette').then((m) => ({ default: m.SearchPalette })))
 const LibraryContent = lazy(() => import('../screens/LibraryView').then((m) => ({ default: m.LibraryContent })))
 const MeTab = lazy(() => import('./MeTab').then((m) => ({ default: m.MeTab })))
 const RolesView = lazy(() => import('../roles/RolesView').then((m) => ({ default: m.RolesView })))
@@ -55,6 +59,7 @@ startBackLayers()
 
 export function HomeApp() {
   const narrow = useNarrow()
+  const desktop = useDesktop()
   const dark = useSettings(isDarkNow)
   const user = useAccount((s) => s.user)
   const [tab, setTab] = useState(tabNow)
@@ -65,7 +70,9 @@ export function HomeApp() {
   const [rolesRound, setRolesRound] = useState(0)
   const [library, setLibrary] = useState(() => ({ openId: linkedScript(), picking: false, search: false, starting: false, query: '', key: 0 }))
   const [image, setImage] = useState(false)
-  const [records, setRecords] = useState(0)
+  // 从剧本工坊的导航点“说书记录”过来的带着 ?records
+  const [records, setRecords] = useState(() => (new URLSearchParams(location.search).has('records') ? 1 : 0))
+  const [searching, setSearching] = useState(false)
   useBackLayer(image, () => setImage(false))
 
   const [rules, setRules] = useState(rulesNow)
@@ -101,6 +108,25 @@ export function HomeApp() {
     window.addEventListener('popstate', back)
     return () => window.removeEventListener('popstate', back)
   }, [])
+  /** 角色大全，直接看这一个 */
+  const openRole = (name: string) => {
+    history.pushState(null, '', `${PATHS.roles}?role=${encodeURIComponent(name)}`)
+    if (rules) leaveRules()
+    setRolesRound((n) => n + 1)
+    show('roles')
+    syncBackLayers()
+  }
+  const openRecords = () => { setRecords((n) => n + 1); go('me') }
+  useEffect(() => { if (new URLSearchParams(location.search).has('records')) history.replaceState(history.state, '', location.pathname) }, [])
+  // Esc 和滑动返回一样，一次关一层。抢在各个弹框自己的 Esc 前面，不然一下关掉两层；弹着提示时交给提示
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.isComposing || alertShowing()) return
+      if (closeTopLayer()) { e.preventDefault(); e.stopImmediatePropagation() }
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [])
   useEffect(() => {
     window.addEventListener(OPEN_RULES, openRules)
     return () => window.removeEventListener(OPEN_RULES, openRules)
@@ -132,31 +158,39 @@ export function HomeApp() {
 
   return (
     <div style={{
-      position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', background: 'var(--mainbg)', color: 'var(--ink)',
+      position: 'fixed', inset: 0, display: 'flex', flexDirection: desktop ? 'row' : 'column', background: 'var(--mainbg)', color: 'var(--ink)',
       paddingTop: 'env(safe-area-inset-top)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)',
     }}>
-      {narrow ? null : <SiteTopBar current={rules ? null : tab} onGo={go} right={login} />}
-      {page('home', <HomeTab key={tab === 'home' ? round : 'home'} narrow={narrow} right={login} onStart={() => openLibrary('', false, false, true)} onImage={() => setImage(true)} onRecords={() => { setRecords((n) => n + 1); go('me') }} onLibrary={openLibrary} onMe={() => go('me')} />)}
+      {desktop ? <SideNav current={rules ? 'rules' : tab} onGo={go} onRecords={openRecords} onRules={openRules} onSearch={() => setSearching(true)} />
+        : narrow ? null : <SiteTopBar current={rules ? null : tab} onGo={go} right={login} />}
+      <div className={desktop ? 'desk' : undefined} style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+      {page('home', <HomeTab key={tab === 'home' ? round : 'home'} narrow={narrow} right={login} onStart={() => openLibrary('', false, false, true)} onImage={() => setImage(true)} onRecords={openRecords} onLibrary={openLibrary} onMe={() => go('me')} />)}
       {page('library', (
-        <div style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: 1256, margin: '0 auto', display: 'flex', flexDirection: 'column', position: 'relative' }}>
+        <div style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: desktop ? undefined : 1256, margin: '0 auto', display: 'flex', flexDirection: 'column', position: 'relative' }}>
           <LibraryContent
             key={library.key} embedded openId={library.openId} startPicking={library.picking} startQuery={library.query} focusSearch={library.search}
-            title={library.starting ? t('选剧本开局') : undefined} head={<OwnScripts onImage={() => setImage(true)} />}
+            title={library.starting ? t('选剧本开局') : undefined} head={<OwnScripts bar={desktop} onImage={() => setImage(true)} />}
             onClose={() => go('home')} onUse={(items) => { void playInGrimoire(items) }} onLogin={() => go('me')}
           />
         </div>
       ))}
       {page('roles', (
-        <div style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: 1256, margin: '0 auto', display: 'flex', flexDirection: 'column', position: 'relative' }}>
+        <div style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: desktop ? undefined : 1256, margin: '0 auto', display: 'flex', flexDirection: 'column', position: 'relative' }}>
           <RolesView key={rolesRound} onScript={(id) => openLibrary(id)} onScripts={(role) => openLibrary('', false, false, false, role)} />
         </div>
       ))}
       {page('me', <MeTab key={tab === 'me' ? `${round}-${records}` : 'me'} records={records > 0} onRecords={() => setRecords(0)} />)}
-      {narrow ? <TabBar tab={tab} onGo={go} /> : null}
       {rules ? (
         <div style={narrow ? { position: 'fixed', inset: 0, zIndex: 50 } : { flex: 1, minHeight: 0, position: 'relative' }}>
           <Suspense fallback={null}><RulesPage onClose={closeRules} overlay={narrow} /></Suspense>
         </div>
+      ) : null}
+      </div>
+      {narrow ? <TabBar tab={tab} onGo={go} /> : null}
+      {searching ? (
+        <Suspense fallback={null}>
+          <SearchPalette onClose={() => setSearching(false)} onScript={(id) => openLibrary(id)} onRole={openRole} onAllScripts={(q) => openLibrary('', false, false, false, q)} />
+        </Suspense>
       ) : null}
       <ImageScript open={image} onOpen={() => setImage(true)} onClose={() => setImage(false)} onLogin={() => go('me')} />
       <InstallTip auto={tab === 'home'} />

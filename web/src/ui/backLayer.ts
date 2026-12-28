@@ -48,6 +48,12 @@ export function backLayers(win: Win) {
 
   return {
     sync,
+    /** 关最上面那一层，没有就返回 false */
+    closeTop() {
+      const top = stack.filter((l) => l.path === win.location.pathname).pop()
+      top?.close()
+      return !!top
+    },
     add(close: () => void, leave?: () => void, path = win.location.pathname) {
       const layer: Layer = { path, close, leave }
       stack.push(layer)
@@ -61,6 +67,8 @@ let layers: ReturnType<typeof backLayers> | null = null
 export function startBackLayers() { layers ??= backLayers(window) }
 /** 自己换了网址（点标签栏）以后叫一次：那一栏里还开着的层也要能一层层退 */
 export const syncBackLayers = () => layers?.sync()
+/** 电脑上按 Esc：和滑动返回一样只关最上面那一层 */
+export const closeTopLayer = () => layers?.closeTop() ?? false
 
 /**
  * open 时算盖了一层，滑动返回就调用 close。leave：盖上之前收拾下面那一页的网址（比如去掉 ?script=）。

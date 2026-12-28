@@ -47,6 +47,9 @@ export function showAlert(spec: AlertSpec) {
   else useAlerts.setState({ current: item, inputValue: spec.input?.value ?? '' })
 }
 
+/** 现在有没有弹着提示 */
+export const alertShowing = () => !!useAlerts.getState().current
+
 /** 有输入框的提示里，按钮可以用这个读到输入的内容 */
 // 按下按钮时先记下输入的内容，close() 会清空输入框
 let submittedInput = ''

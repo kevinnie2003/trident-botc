@@ -1,0 +1,29 @@
+/* 电脑大屏的外壳（SideNav.tsx）里才有的：鼠标悬停、键盘选中的框、滚动条 */
+/* 只有字的按钮悬停时的浅底要有圆角；列表里一行一行的（带分隔线的）不要 */
+.desk button:not([style*='box-shadow']) { border-radius: 8px; }
+@media (hover: hover) {
+  .desk button:not(:disabled):hover, .desk .desk-link:hover {
+    background-image: linear-gradient(color-mix(in srgb, currentColor 7%, transparent), color-mix(in srgb, currentColor 7%, transparent)) !important;
+  }
+}
+.desk button:focus-visible, .desk a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+/* 手机上藏着的滚动条，用鼠标的要看得见 */
+.desk .scroll-y { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 24%, transparent) transparent; }
+.desk .scroll-y::-webkit-scrollbar { display: block; width: 10px; }
+.desk .scroll-y::-webkit-scrollbar-thumb { border-radius: 5px; border: 2px solid transparent; background: color-mix(in srgb, var(--ink) 24%, transparent) content-box; }
+
+/* 首页的剧本封面：正好两排，窗口宽时一排多放几份 */
+.home-shelf { --cols: 4; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 20px 16px; }
+.home-shelf > :nth-child(n + 9) { display: none !important; }
+@media (min-width: 1400px) {
+  .home-shelf { --cols: 5; }
+  .home-shelf > :nth-child(-n + 10) { display: flex !important; }
+}
+@media (min-width: 1680px) {
+  .home-shelf { --cols: 6; }
+  .home-shelf > :nth-child(-n + 12) { display: flex !important; }
+}
+
+/* 只留一排，放不下的不显示（剧本库的收藏、最近用过） */
+.one-row { display: grid; grid-template-rows: auto; grid-auto-rows: 0; column-gap: 16px; overflow: hidden; }

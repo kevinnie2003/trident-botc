@@ -5,7 +5,7 @@ import { useAccount } from '../net/account'
 import { askLogin } from '../screens/askLogin'
 import { MAKER } from '../site'
 import { showAlert } from '../ui/Alert'
-import { HomeTile } from '../ui/HomeKit'
+import { BarButton, HomeTile } from '../ui/HomeKit'
 import { t } from '../i18n'
 
 const AIScriptImport = lazy(() => import('../ai/AIScriptImport').then((m) => ({ default: m.AIScriptImport })))
@@ -24,14 +24,24 @@ async function readJSON(file: File) {
   else await playInGrimoire(parsed.items)
 }
 
-export function OwnScripts({ onImage }: { onImage: () => void }) {
+/** bar：电脑大屏上放在剧本库标题的右边，一排小按钮（剧本工坊在左边的导航里） */
+export function OwnScripts({ onImage, bar = false }: { onImage: () => void; bar?: boolean }) {
   const file = useRef<HTMLInputElement>(null)
+  const pick = () => { if (file.current) { file.current.value = ''; file.current.click() } }
+  const input = <input ref={file} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void readJSON(f) }} />
+  if (bar) return (
+    <>
+      <BarButton icon="doc" title={t('导入剧本')} onClick={pick} />
+      <BarButton icon="photo" title={t('图片生成')} onClick={onImage} />
+      {input}
+    </>
+  )
   return (
     <div style={{ display: 'flex', gap: 10, marginBottom: 18 }}>
-      <HomeTile icon="doc" title={t('导入剧本')} sub={t('JSON 文件')} onClick={() => { if (file.current) { file.current.value = ''; file.current.click() } }} />
+      <HomeTile icon="doc" title={t('导入剧本')} sub={t('JSON 文件')} onClick={pick} />
       <HomeTile icon="photo" title={t('图片生成')} sub={t('拍一张剧本图')} onClick={onImage} />
       <HomeTile icon="pencil" title={t('剧本工坊')} sub={t('自己做剧本')} onClick={() => { location.href = MAKER }} />
-      <input ref={file} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void readJSON(f) }} />
+      {input}
     </div>
   )
 }

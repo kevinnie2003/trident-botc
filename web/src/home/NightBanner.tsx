@@ -35,12 +35,14 @@ const ROOFS = [
 ] as const
 const H = 190
 
-function Skyline({ height }: { height: number }) {
+/** pan：整排往左挪这么多，钟楼跟着换位置。height 是 auto 时按宽度整幅画，不裁掉塔尖 */
+function Skyline({ height, pan = 0 }: { height: number | 'auto'; pan?: number }) {
   const path = ROOFS.map(([x, w, h, r]) => `M${x} ${H}V${H - h}L${x + w / 2} ${H - h - r}L${x + w} ${H - h}V${H}Z`).join('')
   return (
-    <svg aria-hidden viewBox={`0 0 1200 ${H}`} preserveAspectRatio="xMidYMax slice" style={{ position: 'absolute', left: 0, bottom: -1, width: '100%', height, pointerEvents: 'none' }}>
+    <svg aria-hidden viewBox={`${pan} 0 1200 ${H}`} preserveAspectRatio="xMidYMax slice" style={{ position: 'absolute', left: 0, bottom: -1, width: '100%', height, pointerEvents: 'none' }}>
       <g fill="#05070f">
         <path d={path} />
+        {pan ? <path d={path} transform="translate(1180)" /> : null}
         {/* 钟楼 */}
         <path d={`M664 ${H}V92H660V84H668V60L692 8L716 60V84H724V92H720V${H}Z`} />
         <rect x="691" y="-4" width="2" height="16" />
@@ -55,7 +57,7 @@ function Skyline({ height }: { height: number }) {
 }
 
 /** stars：星星只画在上面这么高的地方，免得落在下面的字上像脏点 */
-export function NightSky({ moon, skyline, stars, children, style }: { moon: React.CSSProperties; skyline: number; stars: string; children: React.ReactNode; style?: React.CSSProperties }) {
+export function NightSky({ moon, skyline, pan, stars, children, style }: { moon: React.CSSProperties; skyline: number | 'auto'; pan?: number; stars: string; children: React.ReactNode; style?: React.CSSProperties }) {
   return (
     <div style={{
       position: 'relative', overflow: 'hidden', isolation: 'isolate', flexShrink: 0, color: '#fff',
@@ -65,7 +67,7 @@ export function NightSky({ moon, skyline, stars, children, style }: { moon: Reac
         {STARS.map((s, i) => <circle key={i} cx={`${s.x}%`} cy={`${s.y}%`} r={s.r} fill="#fff" opacity={s.o} />)}
       </svg>
       <div aria-hidden style={{ position: 'absolute', zIndex: -1, borderRadius: '50%', background: 'radial-gradient(circle at 38% 34%, #fbfaf0, #e6e8ea 55%, #c3cbda)', boxShadow: '0 0 70px 14px rgba(178,200,246,.32)', ...moon }} />
-      <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: -1 }}><Skyline height={skyline} /></div>
+      <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: -1 }}><Skyline height={skyline} pan={pan} /></div>
       {children}
     </div>
   )
@@ -82,7 +84,7 @@ export function NightButton({ children, href, onClick, ghost = false, small = fa
 }
 
 /** 四格房间号：看得见的是四个格子，真正输入的是盖在上面的一个透明的框。没填满时点“进房间”回到框里 */
-export function CodeBoxes({ button, onJoin }: { button: string; onJoin: (code: string) => void }) {
+export function CodeBoxes({ button, onJoin, row = false }: { button: string; onJoin: (code: string) => void; /** 格子和按钮排成一行（电脑大屏） */ row?: boolean }) {
   const ref = useRef<HTMLInputElement>(null)
   const [text, setText] = useState('')
   const [focused, setFocused] = useState(false)
@@ -92,11 +94,11 @@ export function CodeBoxes({ button, onJoin }: { button: string; onJoin: (code: s
   // 拼音键盘上四个字母还没选定（拼字没结束）也能直接点按钮
   const go = () => { if (value.length === CODE_LENGTH) onJoin(value); else ref.current?.focus() }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: `repeat(${CODE_LENGTH}, 1fr)`, gap: 8 }}>
+    <div style={{ display: 'flex', flexDirection: row ? 'row' : 'column', gap: 10 }}>
+      <div style={{ position: 'relative', flex: row ? 1 : undefined, display: 'grid', gridTemplateColumns: `repeat(${CODE_LENGTH}, 1fr)`, gap: row ? 6 : 8 }}>
         {Array.from({ length: CODE_LENGTH }, (_, i) => (
           <span key={i} aria-hidden style={{
-            ...rounded(25, 900), height: 54, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255,255,255,.1)',
+            ...rounded(row ? 22 : 25, 900), height: row ? 48 : 54, borderRadius: row ? 12 : 14, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255,255,255,.1)',
             border: `1px solid ${focused && i === Math.min(value.length, CODE_LENGTH - 1) ? '#fff' : 'rgba(255,255,255,.2)'}`, color: value[i] ? '#fff' : 'rgba(255,255,255,.32)',
           }}>{value[i] ?? (focused ? '' : <span style={{ width: 14, height: 3, borderRadius: 2, background: 'rgba(255,255,255,.22)' }} />)}</span>
         ))}
@@ -111,7 +113,7 @@ export function CodeBoxes({ button, onJoin }: { button: string; onJoin: (code: s
           autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} inputMode="text"
         />
       </div>
-      <NightButton onClick={go}>{button}</NightButton>
+      <NightButton onClick={go} style={row ? { padding: '0 17px' } : undefined}>{button}</NightButton>
     </div>
   )
 }
@@ -132,6 +134,22 @@ export function NightRow({ left, title, sub, button, onClick }: { left?: React.R
 
 export const NightLabel = ({ children }: { children: React.ReactNode }) => <div style={{ ...rounded(13, 600), color: FAINT, paddingBottom: 6 }}>{children}</div>
 export const nightFaint = FAINT
+
+/** 电脑大屏上夜空里的一块：左边名字，右边直接操作，一行放完；有没结束的局、房间时列在下面 */
+export function NightStrip({ title, sub, action, children }: { title: string; sub: string; action: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '16px 18px', borderRadius: 20, background: 'rgba(120,146,206,.16)', border: '1px solid rgba(255,255,255,.16)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={rounded(18, 900)}>{title}</div>
+          <div style={{ ...rounded(13, 500), color: FAINT, marginTop: 3, lineHeight: 1.35, textWrap: 'balance' }}>{sub}</div>
+        </div>
+        <div style={{ width: '57%', flexShrink: 0, display: 'flex', flexDirection: 'column' }}>{action}</div>
+      </div>
+      {children}
+    </div>
+  )
+}
 
 /** 夜空上的一块：说书人、玩家各一块，一样大小、一样分量（2026-12-19 用户要的：以前“打开魔典”比“进房间”不显眼） */
 export function NightCard({ title, sub, right, narrow, children }: { title: string; sub: string; right?: React.ReactNode; narrow: boolean; children: React.ReactNode }) {
