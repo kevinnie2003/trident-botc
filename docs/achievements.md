@@ -2,7 +2,7 @@
 
 这个文件是自动生成的，不要手改。成就都写在 `web/src/account/achievements.ts`，改完在 `web` 目录跑 `npx vitest run -u` 更新这个文件，不更新的话测试（CI）会报错。
 
-一共 368 个成就（分级的算一个），手挑的稀有成就 103 个。
+一共 368 个成就（分级的算一个），手挑的稀有成就 99 个。
 
 - 一次：达成一次就算，进度写在成就上。
 - 多次：能多次达成，徽章上写次数。
@@ -61,7 +61,7 @@
 | 圣歌送别 | 当唱诗男孩，国王在夜里死了 | 多次 |  | Requiem | `choirboy` | GiMusicalNotes |
 | 一曲醉人 | 当吟游诗人，有爪牙被处决了 | 多次 |  | Drinking song | `minstrel` | GiLyre |
 | 祖孙情深 | 当祖母，和孙子同一晚死了 | 多次 |  | Family ties | `grandmother` | GiRockingChair |
-| 偷梁换柱 | 当工程师，恶魔换成了别的恶魔角色 | 多次 | ★ | Switcheroo | `engineer` | GiMonkeyWrench |
+| 偷梁换柱 | 当工程师，恶魔换成了别的恶魔角色 | 多次 |  | Switcheroo | `engineer` | GiMonkeyWrench |
 | 改换门庭 | 当异教领袖，游戏中途换了阵营 | 多次 |  | New congregation | `cultLeader` | GiCultist |
 | 以和为贵 | 当和平主义者，有善良玩家上了处决台却没死 | 多次 | ★ | Peacekeeper | `pacifist` | GiPeaceDove |
 | 福大命大 | 当弄臣，上了处决台却没死 | 多次 |  | Lucky fool | `fool` | GiJesterHat |
@@ -186,7 +186,7 @@
 | 取而代之 | 当入殓师，提名并处决了恶魔，自己变成了恶魔 | 多次 | ★ | Taking their place | `mortician` | GiGraveFlowers |
 | 东窗事发 | 当书生，被恶魔猜中了身份 | 多次 |  | Found out | `pedant` | GiSecretBook |
 | 伴读书童 | 当书童，恶魔盯上了你选的人，当晚你死了 | 多次 |  | Loyal page | `page` | GiNotebook |
-| 千金之躯 | 当大小姐，有两个人替你死了 | 多次 | ★ | Worth two lives | `youngMiss` | GiLargeDress |
+| 千金之躯 | 当大小姐，有两个人替你死了 | 多次 |  | Worth two lives | `youngMiss` | GiLargeDress |
 | 至死不渝 | 当殉情者，你和恋人都死了 | 多次 |  | Till death | `lover` | GiPiercedHeart |
 | 爪牙得胜 | 当爪牙赢一局 | 多次 |  | Minion victory | `minionWin` | GiPoisonBottle |
 | 身不由己 | 当一次提线木偶 | 多次 |  | Pulled strings | `marionette` | GiPuppet |
@@ -322,7 +322,7 @@
 | 火眼金睛 | 投票处决恶魔 5 次 | 分级 2/4 |  | Eagle eye |  | GiAllSeeingEye |
 | 降妖除魔 | 投票处决恶魔 10 次 | 分级 3/4 |  | Exorcist of the town |  | GiWingedSword |
 | 屠魔英雄 | 投票处决恶魔 25 次 | 分级 4/4 | ★ | Demonslayer |  | GiHolyGrail |
-| 大义灭亲 | 自己是邪恶，却投票处决了恶魔 | 多次 | ★ | Betrayal | `betrayal` | GiBackstab |
+| 大义灭亲 | 自己是邪恶，却投票处决了恶魔 | 多次 |  | Betrayal | `betrayal` | GiBackstab |
 | 亡灵之票 | 死了以后用死人票投出了恶魔 | 多次 |  | Ghost vote | `ghostVote` | GiGhostAlly |
 | 关键一票 | 你这一票刚好够处决 | 多次 |  | Deciding vote | `keyVote` | GiKey |
 | 毒奶 | 一局里投了至少 5 次票，一次都没处决成 | 多次 |  | Jinx | `jinx` | GiMilkCarton |
@@ -363,7 +363,7 @@
 | 金蝉脱壳 | 当恶魔被处决了，邪恶还是赢了 | 多次 | ★ | Shed skin | `goldenCicada` | GiBeetleShell |
 | 隐身大师 | 当恶魔赢，整局没被提名过 | 多次 |  | Invisible | `invisible` | GiInvisible |
 | 完美伪装 | 当爪牙赢，整局没被提名过 | 多次 |  | Perfect disguise | `disguise` | GiDominoMask |
-| 命不该绝 | 夜里被恶魔选中，却活过了这一晚 | 多次 | ★ | Not My Time | `dodgedDemon` | GiDodging |
+| 命不该绝 | 夜里被恶魔选中，却活过了这一晚 | 多次 |  | Not My Time | `dodgedDemon` | GiDodging |
 | 九命猫 | 一局里被恶魔选中两次，两次都活了下来 | 多次 | ★ | Nine Lives | `nineLives` | GiCat |
 | 起死回生 | 死了又被救活 | 多次 | ★ | Back from the dead | `revive` | GiSprout |
 | 虽死犹荣 | 自己死了，但阵营赢了，一共 5 次 | 一次 |  | Died for the cause | `martyr` | GiAngelWings |
