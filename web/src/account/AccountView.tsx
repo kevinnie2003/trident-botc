@@ -10,9 +10,8 @@ import { rounded, STChoice, STPageHeader, STRow, STSection } from '../ui/kit'
 import { accountAvailable, changeUsername, deleteAccount, logout, logoutAll, setAvatar, useAccount } from '../net/account'
 import { Avatar, AvatarPicker } from './avatars'
 import { syncNow, uploadOthers, useSync } from '../game/cloudSync'
-import { AchievementsPage, StatsView, type OpenPlay } from './StatsView'
+import { AchievementsPage, StatsView, type OpenAchievements, type OpenPlay } from './StatsView'
 import { YearReviewEntry } from './YearReviewEntry'
-import type { Achievement } from './achievements'
 import { EmailForm, LoginOptions, useEmailOn } from './EmailLogin'
 import { GoogleButton } from './GoogleButton'
 import { PlayDetail } from './PlayDetail'
@@ -62,8 +61,8 @@ function AccountContent({ onClose, storyteller, top, settings, onJoin, inviteCod
   const user = useAccount((s) => s.user)
   // 战绩里点开的一局：盖在账号页上，账号页藏起来但不卸载，返回时还停在原来的位置
   const [openPlay, setOpenPlay] = useState<OpenPlay | null>(null)
-  // 全部成就：也盖在账号页上
-  const [achList, setAchList] = useState<Achievement[] | null>(null)
+  // 全部成就：也盖在账号页上；从成就里点开一局时藏起来，返回还停在原来的位置
+  const [achList, setAchList] = useState<OpenAchievements | null>(null)
   // 点开的好友：也盖在账号页上；好友的全部成就再盖在它上面
   const [friend, setFriend] = useState<FriendInfo | null>(null)
   // 先开的好友在下面，再是他的成就、一局的详情：滑动返回一层层退
@@ -74,7 +73,11 @@ function AccountContent({ onClose, storyteller, top, settings, onJoin, inviteCod
   return (
     <div style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 0' : '28px 28px 0', display: 'flex', flexDirection: 'column', gap: compact ? 12 : 18 }}>
       {openPlay ? <PlayDetail open={openPlay} onBack={() => setOpenPlay(null)} /> : null}
-      {achList && !openPlay ? <AchievementsPage list={achList} onBack={() => setAchList(null)} /> : null}
+      {achList ? (
+        <div style={{ display: openPlay ? 'none' : 'contents' }}>
+          <AchievementsPage open={achList} onBack={() => setAchList(null)} onOpen={setOpenPlay} />
+        </div>
+      ) : null}
       {friend ? (
         <div style={{ display: achList ? 'none' : 'contents' }}>
           <FriendPage friend={friend} onBack={() => setFriend(null)} onJoin={onJoin} onAchievements={setAchList} />
@@ -110,7 +113,7 @@ function AccountContent({ onClose, storyteller, top, settings, onJoin, inviteCod
 function SignedIn({ storyteller, onOpen, onAchievements, onFriend, onJoin, inviteCode }: {
   storyteller: boolean
   onOpen: (o: OpenPlay) => void
-  onAchievements: (list: Achievement[]) => void
+  onAchievements: (a: OpenAchievements) => void
   onFriend: (f: FriendInfo) => void
   onJoin: (code: string) => void
   inviteCode?: string

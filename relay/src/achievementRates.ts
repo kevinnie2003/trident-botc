@@ -1,0 +1,28 @@
+// 每个成就有多少玩家达成了（GET /me/achievement-rates）：把所有有战绩的账号按现在的规则算一遍，只存合计，一小时算一次。
+// 只有人数，不说是谁；隐藏了战绩的人也算在里面
+import type { AchievementRates } from '../../web/src/net/protocol'
+import type { Env } from './index'
+
+const KEEP_MS = 60 * 60 * 1000
+/** 最多算多少个账号：一次调用能叫的 Durable Object 有上限，人再多取这些已经够准 */
+const MAX_USERS = 500
+const META = 'achievementRates'
+
+export async function achievementRates(env: Env, tz: number | null, now = Date.now()): Promise<AchievementRates> {
+  const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
+  const kept = (await accounts.getMeta(META)) as (AchievementRates & { at: number }) | undefined
+  if (kept && now - kept.at < KEEP_MS) return { players: kept.players, done: kept.done }
+  const out: AchievementRates = { players: 0, done: {} }
+  const lists = await Promise.all((await accounts.allUsers()).slice(0, MAX_USERS).map((u) =>
+    env.USERDATA.get(env.USERDATA.idFromName(u.id)).achievementLevels(tz).catch(() => null)))
+  for (const levels of lists) {
+    if (!levels) continue
+    out.players++
+    for (const [id, level] of Object.entries(levels)) {
+      const n = (out.done[id] ??= [])
+      for (let i = 0; i < level; i++) n[i] = (n[i] ?? 0) + 1
+    }
+  }
+  await accounts.setMeta(META, { ...out, at: now })
+  return out
+}

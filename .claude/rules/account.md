@@ -13,6 +13,7 @@ paths:
 - 战绩按结束那一刻的座位记，结束后才坐下的不算。
 - `playMetrics.ts` 加了新的项，把 `PERF_VERSION`、`HOSTED_VERSION` 加一，旧战绩才会重算。
 - `achievements.ts`、`stats.ts` 中转也用，不能引用 React 和界面，算时间用 `localTime`。
+- 成就达成一次就算，不记次数、不重复弹（用户 2026-12-28 定的）。达成百分比按所有有战绩的账号算，只给人数。
 - 改了成就，在 `web` 跑 `npx vitest run -u` 更新 `docs/achievements.md`。分级的一律四级，门槛最多 100。加了角色成就要写进 `badgeLook.ts` 的 `TEAM_IDS`。
 - 头像的编号不能改，只往后加。
 - 年度总结明年要改 `REVIEW_YEAR`、`REVIEW_OPENS` 和 `relay/wrangler.jsonc` 里那条 cron。

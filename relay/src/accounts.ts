@@ -9,7 +9,8 @@ import { planSync } from '../../web/src/net/accountSync'
 import type { AccountUser, AchievementNote, AuthResult, FinalInfo, FriendInfo, FriendRequest, HostedGame, PlayRecord, PushSub, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
 import { HOSTED_VERSION, PERF_VERSION, hostedSummary, mvpOf, realRoles, seatPerf } from '../../web/src/net/playMetrics'
 import { playIcon } from '../../web/src/net/playDetail'
-import { gameAchievements, toNotes, withTimezone } from '../../web/src/account/achievements'
+import { hostedStats, playStats } from '../../web/src/account/stats'
+import { achievements, gameAchievements, toNotes, withTimezone } from '../../web/src/account/achievements'
 
 /** 登录口令多久没用就失效（每次用都会续上） */
 export const SESSION_TTL = 90 * 24 * 60 * 60 * 1000
@@ -50,16 +51,14 @@ const MAX_FAVORITES = 500
 
 export type Result<T> = T | { error: string }
 
-/** 玩家手机上算好的“这局新达成的成就”（房间里结束时发来的）：只留认得的字段，最多 60 个 */
+/** 玩家手机上算好的“这局新达成的成就”（房间里结束时发来的）：只留认得的字段，最多 60 个。旧网页还会发“又达成一次”的（again），不要 */
 export function cleanNotes(raw: unknown): AchievementNote[] {
   if (!Array.isArray(raw)) return []
-  const changes = new Set(['new', 'up', 'again'])
   return raw.slice(0, 60).flatMap((a) => {
     const id = String(a?.id ?? '').slice(0, 40)
     const level = Math.floor(Number(a?.level))
-    if (!id || !(level >= 0 && level < 20) || !changes.has(a?.change)) return []
-    const times = Math.floor(Number(a?.times))
-    return [{ id, level, change: a.change, ...(times > 0 ? { times: Math.min(times, 100_000) } : {}) }]
+    if (!id || !(level >= 0 && level < 20) || (a?.change !== 'new' && a?.change !== 'up')) return []
+    return [{ id, level, change: a.change }]
   })
 }
 
@@ -999,6 +998,21 @@ export class UserData extends DurableObject<object> {
     const plays = await this.plays()
     // 早鸟、夜猫子这类按那桌的本地时间算（tz：说书人设备的时差，分钟）
     return { seat, notes: withTimezone(tz, () => toNotes(gameAchievements(plays, hosted, gameId))) }
+  }
+
+  /** 他的设备的时差（打开成就时带上来）：早鸟、夜猫子按各人自己的本地时间算 */
+  async setTimezone(tz: number): Promise<void> {
+    if (await this.ctx.storage.get<number>('tz') !== tz) await this.ctx.storage.put('tz', tz)
+  }
+
+  /** 达成了的成就各到了第几级（算有多少玩家达成用）；没有战绩、也没带完过局的是 null。tz：不知道他的时差时用的 */
+  async achievementLevels(tz: number | null): Promise<Record<string, number> | null> {
+    const plays = await this.plays()
+    const hosted = (await this.hosted()).filter((g) => !g.hidden)
+    const h = hosted.length ? hostedStats(hosted) : null
+    if (!plays.length && !h?.finished) return null
+    const list = withTimezone(await this.ctx.storage.get<number>('tz') ?? tz, () => achievements(playStats(plays), h, plays))
+    return Object.fromEntries(list.filter((a) => a.done).map((a) => [a.id, a.level]))
   }
 
   /** 存着的战绩原样拿出来（不重算，管理接口用） */

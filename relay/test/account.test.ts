@@ -885,6 +885,43 @@ describe('重算过的“这局新达成的成就”', () => {
   })
 })
 
+describe('成就有多少玩家达成', () => {
+  it('按所有有战绩的账号算，没玩过的不算；只有人数；一小时内用算好的；没登录不给', async () => {
+    const [alice, bob, host, idle] = [await register(uniq('甲')), await register(uniq('乙')), await register(uniq('丙')), await register(uniq('丁'))]
+    type Rates = { players: number; done: Record<string, number[]> }
+    const rates = async (token?: string) => call<Rates>('/me/achievement-rates?tz=480', token ? { token } : {})
+    const play = async (seats: [number, { token: string }][]) => {
+      const { code, hostToken } = (await (await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 2 }) })).json()) as { code: string; hostToken: string }
+      for (const [seat, who] of seats) {
+        const p = await connect(code)
+        p.send({ type: 'hello' })
+        p.send({ type: 'claim', seat, name: `玩家${seat + 1}` })
+        await p.waitFor('seated')
+        p.send({ type: 'account', token: who.token })
+        await p.waitFor('account')
+      }
+      const final = { winner: 'good', results: [true, false], recap: null, game: { gameID: `rates-${crypto.randomUUID()}`, playName: '暗流涌动' }, roles: [{ name: '厨师', evil: false }, { name: '小恶魔', evil: true }] }
+      await exports.default.fetch(`${BASE}/rooms/${code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(final) })
+    }
+    const before = await env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')).allUsers()
+    let others = 0
+    for (const u of before) if (![alice, bob, host, idle].some((x) => x.id === u.id) && await env.USERDATA.get(env.USERDATA.idFromName(u.id)).achievementLevels(null)) others++
+    await play([[0, alice], [1, bob]])
+    await call('/me/games/rh', { method: 'PUT', token: host.token, body: { savedAt: 10, data: JSON.stringify({ gameID: 'rh', playName: '暗流涌动', winner: 'good', playersAssignedCharacters: [{}, {}, {}, {}, {}], allLogs: [{ type: 9 }, { type: 10 }] }) } })
+    expect((await rates()).status).toBe(401)
+    const first = (await rates(idle.token)).body
+    // 玩过的甲、乙和带过的丙；丁什么都没有
+    expect(first.players).toBe(others + 3)
+    expect(first.done.games[0]).toBeGreaterThanOrEqual(2)
+    expect(first.done.wins[0]).toBeGreaterThanOrEqual(1)
+    expect(first.done.wins[0]).toBeLessThan(first.players)
+    expect(first.done.host[0]).toBeGreaterThanOrEqual(1)
+    expect(Object.keys(first).sort()).toEqual(['done', 'players'])
+    await play([[0, idle]])
+    expect((await rates(alice.token)).body).toEqual(first)
+  })
+})
+
 describe('说书人战绩', () => {
   it('同步上来的存档算出摘要；删掉的局不算', async () => {
     const alice = await register()

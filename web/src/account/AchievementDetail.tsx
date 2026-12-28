@@ -1,16 +1,22 @@
-// 点开成就徽章看到的详情卡片：上面一枚大徽章（稀有的外圈是金色、背景带光），名字、说明、状态，
-// 没到顶的有进度条，分级的列出每一级（到了的实心打勾，下一级虚线描黑，后面的淡）。点外面、按 Esc、点“好”关掉
-import { useEffect } from 'react'
+// 点开成就徽章看到的详情卡片：上面一枚大徽章（稀有的外圈是金色、背景带光），名字、说明、状态、百分之几的玩家达成了，
+// 没到顶的有进度条，分级的列出每一级（到了的实心打勾、写哪天到的，下一级虚线描黑，后面的淡）。
+// 知道战绩的（BadgeHistory）下面写哪天达成的、是哪一局，点一下看那一局。点外面、按 Esc、点“好”关掉
+import { useContext, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Star } from 'lucide-react'
 import { rounded } from '../ui/kit'
+import { SFIcon } from '../ui/SFIcon'
 import { useBackLayer } from '../ui/backLayer'
-import { t } from '../i18n'
+import { locale, t } from '../i18n'
 import { badgeFace } from './badgeLook'
 import { isRare, type Achievement, type BadgeInfo, type TierBadge } from './achievements'
 import { BadgeGlyph } from './badgeIcons'
+import { loadRates, useRate } from './achievementRates'
+import { BadgeHistoryContext, HostedText, PlayRow } from './GameRow'
+import { unlocksOf } from './unlocks'
 
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
+const fullDate = (ms: number) => new Date(ms).toLocaleDateString(locale, { year: 'numeric', month: 'numeric', day: 'numeric' })
 
 function RarePill({ text }: { text: string }) {
   return (
@@ -35,8 +41,8 @@ function StatusPill({ done, text }: { done: boolean; text: string }) {
   )
 }
 
-/** 分级成就的一级：左边小徽章（中间连一条线），右边名字、说明，到了的打勾，没到的写要多少 */
-function TierRow({ b, i, a, last, rare }: { b: TierBadge; i: number; a: Achievement; last: boolean; rare: boolean }) {
+/** 分级成就的一级：左边小徽章（中间连一条线），右边名字、说明、多少玩家到了（到了的再写哪天到的），到了的打勾，没到的写要多少 */
+function TierRow({ b, i, a, last, rare, note }: { b: TierBadge; i: number; a: Achievement; last: boolean; rare: boolean; note: string }) {
   const got = i < a.level
   const next = i === a.level
   const icon = b.icon
@@ -67,6 +73,7 @@ function TierRow({ b, i, a, last, rare }: { b: TierBadge; i: number; a: Achievem
             : <span style={{ ...rounded(12.5, 800), color: dim(next ? 60 : 40), flexShrink: 0 }}>{next ? `${a.have}/${b.need}` : b.need}</span>}
         </div>
         <div style={{ ...rounded(12.5, 600), color: dim(got || next ? 60 : 40), lineHeight: 1.35, marginTop: 1 }}>{b.desc()}</div>
+        {note ? <div style={{ ...rounded(12, 700), color: dim(got || next ? 45 : 35), lineHeight: 1.35 }}>{note}</div> : null}
       </div>
     </div>
   )
@@ -85,12 +92,22 @@ export function AchievementDetail({ a, now, tiers, onClose }: {
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
+  useEffect(loadRates, [])
+  const rate = useRate(a.id)
+  // 每一级是哪一局达成的：打开时才找
+  const history = useContext(BadgeHistoryContext)
+  const unlocks = useMemo(() => (history && a.done ? unlocksOf(a.id, a.level, history.plays, history.hosted) : []), [history, a])
+  const unlock = unlocks.at(-1)
+  const openGame = !unlock ? undefined
+    : unlock.play ? (unlock.play.detail && history?.onPlay ? () => history.onPlay!(unlock.play) : undefined)
+      : history?.onHosted ? () => history.onHosted!(unlock.hosted) : undefined
+
   const icon = now.icon
   const tiered = tiers.length > 1
   const rare = isRare(a.id, a.level)
   const full = a.level >= a.levels
   const pct = Math.max(0, Math.min(1, a.need ? a.have / a.need : 0))
-  const status = !a.done ? t('未达成') : a.times && a.times > 1 ? t('已达成 {n} 次', { n: a.times }) : tiered && !full ? t('第 {n}/{all} 级', { n: a.level, all: a.levels }) : t('已达成')
+  const status = !a.done ? t('未达成') : tiered && !full ? t('第 {n}/{all} 级', { n: a.level, all: a.levels }) : t('已达成')
   // 头图的底：稀有的金色光晕，其他的纸色加点点
   const glow = rare && a.done
     ? 'radial-gradient(circle at 50% 62%, color-mix(in srgb, var(--fabled) 70%, transparent) 0, color-mix(in srgb, var(--fabled) 22%, transparent) 46%, transparent 72%)'
@@ -130,12 +147,6 @@ export function AchievementDetail({ a, now, tiers, onClose }: {
                 background: 'var(--fabled)', color: '#000', border: '3px solid var(--paper)', opacity: a.done ? 1 : 0.6,
               }}><Star size={15} strokeWidth={2.5} fill="currentColor" /></span>
             ) : null}
-            {a.times && a.times > 1 ? (
-              <span style={{
-                position: 'absolute', right: -14, bottom: -6, padding: '2px 8px', borderRadius: 999,
-                background: 'var(--paper)', color: 'var(--ink)', border: '1px solid var(--line)', ...rounded(14, 900), lineHeight: 1.2,
-              }}>×{a.times}</span>
-            ) : null}
           </span>
         </div>
 
@@ -147,6 +158,7 @@ export function AchievementDetail({ a, now, tiers, onClose }: {
               {rare ? <RarePill text={t('稀有成就')} /> : null}
             </div>
             {tiered ? null : <div style={{ ...rounded(15.5, 600), color: dim(70), lineHeight: 1.4 }}>{now.desc()}</div>}
+            {!tiered && rate(1, a.done) ? <div style={{ ...rounded(13, 700), color: dim(50) }}>{t('{p} 的玩家已达成', { p: rate(1, a.done) })}</div> : null}
           </div>
 
           {/* 进度条：不分级的、分级还没到顶的 */}
@@ -164,8 +176,21 @@ export function AchievementDetail({ a, now, tiers, onClose }: {
           {tiered ? (
             <div style={{ display: 'flex', flexDirection: 'column', padding: '12px 12px 12px 10px', borderRadius: 16, border: `2.5px solid ${dim(15)}`, background: 'color-mix(in srgb, var(--mainbg) 45%, transparent)' }}>
               {(tiers as readonly TierBadge[]).map((b, i) => (
-                <TierRow key={i} b={b} i={i} a={a} last={i === tiers.length - 1} rare={isRare(a.id, i + 1)} />
+                <TierRow key={i} b={b} i={i} a={a} last={i === tiers.length - 1} rare={isRare(a.id, i + 1)}
+                  note={[rate(i + 1, i < a.level) && t('{p} 的玩家已达成', { p: rate(i + 1, i < a.level) }), unlocks[i] && fullDate(unlocks[i].at)].filter(Boolean).join(' · ')} />
               ))}
+            </div>
+          ) : null}
+
+          {unlock ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ ...rounded(12.5, 800), color: dim(55) }}>{t('{date} 达成', { date: fullDate(unlock.at) })}</div>
+              <button disabled={!openGame} onClick={() => { onClose(); openGame?.() }} style={{
+                display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '9px 12px', borderRadius: 14, background: 'var(--panel2)', color: 'var(--ink)', opacity: 1,
+              }}>
+                {unlock.play ? <PlayRow p={unlock.play} /> : <HostedText g={unlock.hosted} />}
+                {openGame ? <SFIcon name="chevron.right" size={15} weight="bold" color={dim(45)} /> : null}
+              </button>
             </div>
           ) : null}
 

@@ -210,8 +210,13 @@ export interface RecapBy {
 export interface AchievementNote {
   id: string
   level: number
-  change: 'new' | 'up' | 'again'
-  times?: number
+  change: 'new' | 'up'
+}
+
+/** 有战绩的玩家一共几人、每个成就各级有几人达成（分级的 done 里是每一级的人数，没人达成的不写） */
+export interface AchievementRates {
+  players: number
+  done: Record<string, number[]>
 }
 
 /** 旁观的人：说书人和旁观的人都收到这份名单，带在不在线（2026-12-18）；玩家收不到 */

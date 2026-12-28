@@ -2,10 +2,9 @@
 // 改了 achievements.ts 后跑 npx vitest run -u 更新文档（文档和清单对不上时这里会报错）
 import { describe, expect, it } from 'vitest'
 import { loadDictionary, tIn } from '../i18n'
-import { ACHIEVEMENTS, achievementKind, CATEGORIES, type AchievementDef, type BadgeInfo } from './achievements'
+import { ACHIEVEMENTS, CATEGORIES, type AchievementDef, type BadgeInfo } from './achievements'
 
 const tiersOf = (d: AchievementDef) => (Array.isArray(d.badge) ? d.badge : [d.badge as BadgeInfo])
-const KIND = { once: '一次', many: '多次', tier: '分级' } // i18n-ignore 文档里的字
 // 表格里的竖线要转义
 const cell = (s: string) => s.replace(/\|/g, '\\|')
 
@@ -19,18 +18,16 @@ function table(): string {
     `一共 ${ACHIEVEMENTS.length} 个成就（分级的算一个），手挑的稀有成就 ${rare} 个。`, // i18n-ignore
     '',
     '- 一次：达成一次就算，进度写在成就上。', // i18n-ignore
-    '- 多次：能多次达成，徽章上写次数。', // i18n-ignore
     '- 分级：同一个数到了更高的一级就升级换名字，到了最高一级（两级以上的）也算稀有。', // i18n-ignore
     '- 稀有：说书人结算页的“成就统计”里标出来、排在前面。按经验挑的，一个人碰巧才做得到的才算，一桌人一起达成的不算。', // i18n-ignore
   ]
   for (const [cat, title] of Object.entries(CATEGORIES)) {
     out.push('', `## ${title}`, '', '| 名字 | 怎么达成 | 类型 | 稀有 | 英文名 | id | 图标 |', '| --- | --- | --- | --- | --- | --- | --- |') // i18n-ignore
     for (const d of ACHIEVEMENTS.filter((x) => x.cat === cat)) {
-      const kind = achievementKind(d)
       const tiers = tiersOf(d)
       tiers.forEach((b, i) => {
         const name = b.name()
-        const k = kind === 'tier' ? `${KIND.tier} ${i + 1}/${tiers.length}` : KIND[kind]
+        const k = Array.isArray(d.badge) ? `分级 ${i + 1}/${tiers.length}` : '一次' // i18n-ignore
         const r = d.rare || (tiers.length >= 2 && i === tiers.length - 1) ? '★' : ''
         out.push(`| ${cell(name)} | ${cell(b.desc())} | ${k} | ${r} | ${cell(tIn('en', name))} | ${i === 0 ? `\`${d.id}\`` : ''} | ${b.icon} |`)
       })
@@ -52,8 +49,7 @@ describe('成就清单', () => {
       if (Array.isArray(d.badge)) {
         const needs = d.badge.map((b) => b.need)
         expect(needs, d.id).toEqual([...needs].sort((a, b) => a - b))
-        expect(achievementKind(d), d.id).toBe('tier')
-      } else expect(achievementKind(d), d.id).not.toBe('tier')
+      }
       for (const b of tiers) {
         expect(b.name(), d.id).toBeTruthy()
         expect(b.desc(), d.id).toBeTruthy()

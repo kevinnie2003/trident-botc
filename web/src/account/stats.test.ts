@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest'
 import { hostedStats, playStats, winRate } from './stats'
 import { achievements, gameAchievements, hostGameAchievements, isRare } from './achievements'
-import type { PlayRecord } from '../net/protocol'
+import { rateText } from './achievementRates'
+import { unlocksOf } from './unlocks'
+import type { HostedGame, PlayRecord } from '../net/protocol'
 
 const play = (role: string, evil: boolean, win: boolean, playName = '暗流涌动'): PlayRecord => ({
   gameId: `${role}-${Math.random()}`, roomCode: 'ABCD', playName, seat: 0, playerCount: 8, nickname: '我', role, evil, win, winner: win === evil ? 'evil' : 'good', endedAt: 1,
@@ -88,44 +90,60 @@ describe('战绩统计', () => {
     ]
     const list = achievements(playStats(plays), null, plays)
     const get = (id: string) => list.find((a) => a.id === id)
-    expect(get('betrayal')).toMatchObject({ done: true, times: 1 })
+    expect(get('betrayal')).toMatchObject({ done: true, have: 1 })
     expect(get('firstBlood')?.done).toBe(true)
     expect(get('quickWin')?.done).toBe(true)
     expect(get('longGame')?.done).toBe(true)
     expect(get('bigTable')?.done).toBe(true)
     expect(get('nightOwl')).toMatchObject({ done: true, have: 1 })
     expect(get('martyr')).toMatchObject({ done: false, have: 1, need: 5 })
-    expect(get('demonHunter')).toMatchObject({ done: true, level: 1, times: 1 })
+    expect(get('demonHunter')).toMatchObject({ done: true, level: 1, have: 1 })
     expect(get('host')).toMatchObject({ done: false, level: 0, have: 0, need: 1 })
-    // 能多次达成的记次数，没达成的没有次数；进度另算的（最多几人）按最多的算
-    const more = [...plays, { ...plays[0], gameId: 'x' }, { ...plays[2], gameId: 'y', playerCount: 12 }]
-    const again = achievements(playStats(more), null, more)
-    const get2 = (id: string) => again.find((x) => x.id === id)
-    expect(get2('betrayal')?.times).toBe(2)
-    expect(get2('firstBlood')?.times).toBe(2)
-    expect(get2('bigTable')).toMatchObject({ done: true, times: 1, have: 15 })
-    expect(get2('games')?.times).toBeUndefined()
-    expect(get2('host')?.times).toBeUndefined()
-    expect(get2('peerLoseMvp')).toMatchObject({ done: false })
-    expect(get2('peerLoseMvp')?.times).toBeUndefined()
+    // 进度另算的（最多几人）按最多的算
+    const more = [...plays, { ...plays[2], gameId: 'y', playerCount: 12 }]
+    expect(achievements(playStats(more), null, more).find((x) => x.id === 'bigTable')).toMatchObject({ done: true, have: 15 })
     expect(new Set(list.map((x) => x.id)).size).toBe(list.length)
   })
-  it('这一局达成的成就：新达成的、升级的，和能多次达成的又一次', () => {
+  it('这一局达成的成就：新达成的、升级的；以前达成过的不再算', () => {
     const perf = { nominations: 0, nominated: 0, votes: 1, votedOut: 1, votedDemon: 1, days: 3, nights: 3 }
     const old: PlayRecord = { ...play('投毒者', true, false), gameId: 'old', team: 'minion', perf }
     const now: PlayRecord = { ...play('小恶魔', true, true), gameId: 'now', team: 'demon', perf }
     const got = gameAchievements([now, old], [], 'now')
     const of = (id: string) => got.find((a) => a.id === id)
-    // 第一次赢、第一次当恶魔赢：新达成；大义灭亲、小试牛刀以前达成过，这局又一次
+    // 第一次赢、第一次当恶魔赢：新达成；大义灭亲、小试牛刀以前达成过，不再算
     expect(of('wins')).toMatchObject({ change: 'new', level: 1 })
     expect(of('demonWin')).toMatchObject({ change: 'new' })
-    expect(of('betrayal')).toMatchObject({ change: 'again', times: 2 })
-    expect(of('demonHunter')).toMatchObject({ change: 'again', times: 2, level: 1 })
+    expect(of('betrayal')).toBeUndefined()
+    expect(of('demonHunter')).toBeUndefined()
     // 以前就达成、这局没有升级的不算
     expect(of('games')).toBeUndefined()
     expect(of('host')).toBeUndefined()
     // 战绩里还没有这一局（还没记好）：什么都不算
     expect(gameAchievements([old], [], 'now')).toEqual([])
+  })
+  it('成就是哪一局达成的：每一级各是第一次到的那一局；说书人的算带的局', () => {
+    const perf = { nominations: 0, nominated: 0, votes: 1, votedOut: 1, votedDemon: 1, days: 3, nights: 3 }
+    // g0 最新，g11 最旧
+    const plays: PlayRecord[] = Array.from({ length: 12 }, (_, i) => ({ ...play('洗衣妇', false, true), gameId: `g${i}`, perf, endedAt: 1_000_000 - i * 1000 }))
+    const game = (n: number) => unlocksOf('demonHunter', n, plays, []).map((u) => u?.play?.gameId)
+    expect(game(3)).toEqual(['g11', 'g7', 'g2'])
+    // 和那一局结算页弹出来的对得上
+    for (const id of ['games', 'wins', 'streak', 'demonHunter']) {
+      const u = unlocksOf(id, 2, plays, [])
+      expect(gameAchievements(plays, [], u[0]!.play!.gameId).find((a) => a.id === id), id).toMatchObject({ change: 'new' })
+      expect(gameAchievements(plays, [], u[1]!.play!.gameId).find((a) => a.id === id), id).toMatchObject({ change: 'up', level: 2 })
+    }
+    // 还没到的那一级是空的；没有战绩也不出错
+    expect(unlocksOf('games', 3, plays, [])[2]).toBeNull()
+    expect(unlocksOf('games', 1, [], [])).toEqual([null])
+    const ran = [{ id: 'h2', savedAt: 999_000 }, { id: 'h1', savedAt: 500 }].map((g): HostedGame => ({ ...g, playName: '', players: 8, winner: 'good' } as HostedGame))
+    expect(unlocksOf('host', 1, plays, ran)[0]?.hosted?.id).toBe('h1')
+  })
+  it('达成比例：不到 1% 和差一点 100% 的不写成 0%、100%；自己达成了的至少有自己', () => {
+    const rates = { players: 1000, done: { a: [999, 4], b: [1000], c: [123] } }
+    expect([rateText(rates, 'a', 1, false), rateText(rates, 'a', 2, false), rateText(rates, 'b', 1, false), rateText(rates, 'c', 1, true)]).toEqual(['99%', '<1%', '100%', '12%'])
+    expect(rateText(rates, 'none', 1, false)).toBe('0%')
+    expect(rateText({ players: 25, done: {} }, 'none', 1, true)).toBe('4%')
   })
   it('分级成就：到了更高的数就升级', () => {
     const perf = { nominations: 0, nominated: 0, votes: 1, votedOut: 1, votedDemon: 1, days: 3, nights: 3 }
@@ -133,14 +151,14 @@ describe('战绩统计', () => {
     const got = gameAchievements(plays, [], 'g0')
     // 第 10 局：局数从初次登场升到常客，连胜 10 从七连胜升到十连胜，投出恶魔第 10 次从火眼金睛升到降妖除魔
     expect(got.find((a) => a.id === 'games')).toMatchObject({ change: 'up', level: 2, have: 10, need: 50 })
-    expect(got.find((a) => a.id === 'demonHunter')).toMatchObject({ change: 'up', level: 3, levels: 4, times: 10, have: 10, need: 25 })
-    // 第 9 局：还是火眼金睛，只多一次
-    expect(gameAchievements(plays, [], 'g1').find((a) => a.id === 'demonHunter')).toMatchObject({ change: 'again', level: 2, times: 9, have: 9, need: 10 })
+    expect(got.find((a) => a.id === 'demonHunter')).toMatchObject({ change: 'up', level: 3, levels: 4, have: 10, need: 25 })
+    // 第 9 局：还是火眼金睛，不算
+    expect(gameAchievements(plays, [], 'g1').find((a) => a.id === 'demonHunter')).toBeUndefined()
     // 第 5 局：投出恶魔第 5 次，从小试牛刀升到火眼金睛
     const five = plays.slice(5)
-    expect(gameAchievements(five, [], 'g5').find((a) => a.id === 'demonHunter')).toMatchObject({ change: 'up', level: 2, times: 5 })
+    expect(gameAchievements(five, [], 'g5').find((a) => a.id === 'demonHunter')).toMatchObject({ change: 'up', level: 2 })
     // 战绩里点开以前的一局：只看那局和更早的，第 5 局（g5）当时升到火眼金睛，第 1 局（g9）是第一次赢、第一次投出恶魔
-    expect(gameAchievements(plays, [], 'g5').find((a) => a.id === 'demonHunter')).toMatchObject({ change: 'up', level: 2, times: 5 })
+    expect(gameAchievements(plays, [], 'g5').find((a) => a.id === 'demonHunter')).toMatchObject({ change: 'up', level: 2 })
     expect(gameAchievements(plays, [], 'g9').find((a) => a.id === 'wins')).toMatchObject({ change: 'new', level: 1 })
     expect(gameAchievements(plays, [], 'g9').find((a) => a.id === 'demonHunter')).toMatchObject({ change: 'new', level: 1 })
     expect(got.find((a) => a.id === 'streak')).toMatchObject({ change: 'up', level: 4, levels: 4 })
@@ -167,7 +185,7 @@ describe('战绩统计', () => {
     // 恶魔被舞蛇人换走、自己变成善良赢了，不算后继有人
     const charmed: PlayRecord[] = [{ ...play('舞蛇人', false, true), perf: { ...perf, passedDemon: true } }]
     expect(achievements(playStats(charmed), null, charmed).find((a) => a.id === 'heir')?.done).toBe(false)
-    expect(get('keyVote')).toMatchObject({ done: true, times: 2 })
+    expect(get('keyVote')).toMatchObject({ done: true })
     expect(get('marionette')?.done).toBe(false)
     expect(get('redeemed')?.done).toBe(false)
     expect(get('invisible')?.done).toBe(false)
@@ -198,8 +216,8 @@ describe('战绩统计', () => {
     const list = achievements(playStats(plays), h, plays)
     const get = (id: string) => list.find((a) => a.id === id)
     for (const id of ['bystander', 'abstainer', 'swiftJustice', 'calledDemon', 'shapeshifter', 'selfSacrifice', 'hostPraised', 'hostMixed', 'hostFiasco']) expect(get(id)?.done, id).toBe(true)
-    expect(get('swiftJustice')?.times).toBe(1)
-    expect(get('blockSaved')).toMatchObject({ done: true, times: 2 })
+    expect(get('swiftJustice')?.done).toBe(true)
+    expect(get('blockSaved')).toMatchObject({ done: true })
     expect(get('hostLikes')).toMatchObject({ level: 1, levels: 4, have: 11, need: 25 })
     // 不到 3 天的局、说书人没记提名的局不算吃瓜、冷眼旁观
     for (const x of [{ days: 2, nomsTotal: 5 }, { days: 3 }]) {
@@ -265,12 +283,12 @@ describe('战绩统计', () => {
       { ...play('厨师', false, true), peerMvp: true, peerVotes: 5, peerVoters: 6 },
     ]
     const l2 = achievements(playStats(more), null, more)
-    expect(l2.find((a) => a.id === 'loneHero')).toMatchObject({ done: true, times: 1 })
-    expect(l2.find((a) => a.id === 'unanimous')).toMatchObject({ done: true, times: 1 })
+    expect(l2.find((a) => a.id === 'loneHero')).toMatchObject({ done: true })
+    expect(l2.find((a) => a.id === 'unanimous')).toMatchObject({ done: true })
     expect(l2.find((a) => a.id === 'nomExecuted')).toMatchObject({ done: true, have: 10 })
-    expect(get('comeback')?.times).toBe(1)
+    expect(get('comeback')?.done).toBe(true)
     // 每一票都处决了人才算弹无虚发
-    expect(get('sharpshooter')?.times).toBe(1)
+    expect(get('sharpshooter')?.done).toBe(true)
   })
   it('角色专属、提名投票、时长、一起玩的人、说书人（第三批）', () => {
     const perf = { nominations: 1, nominated: 1, votes: 2, votedOut: 1, votedDemon: 0, days: 3, nights: 3 }
@@ -459,16 +477,16 @@ describe('战绩统计', () => {
     expect(s.mvp.win).toBe(1)
     const all = achievements(s, null, plays)
     const get = (id: string) => all.find((a) => a.id === id)
-    expect(get('peerMvp')).toMatchObject({ level: 3, levels: 4, times: 5, need: 10 })
+    expect(get('peerMvp')).toMatchObject({ level: 3, levels: 4, need: 10 })
     // 得票加起来 13 张：小有名气
     expect(get('peerVotes')).toMatchObject({ level: 1, have: 13, need: 25 })
-    expect(get('peerGoodMvp')).toMatchObject({ done: true, times: 5 })
+    expect(get('peerGoodMvp')).toMatchObject({ done: true })
     expect(get('peerBothSides')?.done).toBe(false)
     // p2～p5 连着四局：连着三局的有两段
-    expect(get('peerThree')).toMatchObject({ done: true, times: 2 })
+    expect(get('peerThree')).toMatchObject({ done: true })
     // AI 评的分级，p0 同一局两边都评了
-    expect(get('mvp')).toMatchObject({ level: 1, levels: 4, times: 1, need: 3 })
-    expect(get('doubleMvp')).toMatchObject({ done: true, times: 1 })
+    expect(get('mvp')).toMatchObject({ level: 1, levels: 4, need: 3 })
+    expect(get('doubleMvp')).toMatchObject({ done: true })
     // 最新一局（p0）是第 5 次当选，从人气之星升到众望所归
     expect(gameAchievements(plays, [], 'p0').find((a) => a.id === 'peerMvp')).toMatchObject({ change: 'up', level: 3 })
     expect(gameAchievements(plays, [], 'p1').find((a) => a.id === 'peerMvp')).toBeUndefined()

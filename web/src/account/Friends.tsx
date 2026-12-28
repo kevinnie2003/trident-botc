@@ -9,9 +9,8 @@ import { useCompact } from '../ui/compact'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { LoadState } from '../ui/LoadState'
-import { Section, StatsBody } from './StatsView'
+import { Section, StatsBody, type OpenAchievements } from './StatsView'
 import { Avatar } from './avatars'
-import type { Achievement } from './achievements'
 import { t } from '../i18n'
 
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
@@ -240,7 +239,7 @@ export function FriendPage({ friend, onBack, onJoin, onAchievements }: {
   friend: FriendInfo
   onBack: () => void
   onJoin: (code: string) => void
-  onAchievements: (list: Achievement[]) => void
+  onAchievements: (a: OpenAchievements) => void
 }) {
   const compact = useCompact()
   const [stats, setStats] = useState<FriendStats | null>(null)

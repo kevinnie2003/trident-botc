@@ -24,7 +24,8 @@ export function tallyAchievements(lists: (AchievementNote[] | null)[]): TallyRow
   lists.forEach((list, seat) => {
     for (const n of list ?? []) {
       const b = BADGES[n.id]
-      if (!b) continue
+      // 以前的局里还存着“又达成一次”的（again），现在不算了
+      if (!b || (n.change !== 'new' && n.change !== 'up')) continue
       const levels = Array.isArray(b) ? b.length : 1
       const level = Math.max(1, Math.min(n.level, levels))
       const key = `${n.id}:${level}`

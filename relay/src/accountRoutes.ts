@@ -28,6 +28,7 @@
 //   GET  /me/room                                   我正开着的房间（说书人）{code, gameId, online}，没有是 null
 //   POST /me/room/take  {gameId}                    换到这台设备接着带这个存档的房间：返回新口令，原来那台断开
 //   GET  /me/plays                                  我的战绩
+//   GET  /me/achievement-rates?tz=<分钟>            每个成就有多少玩家达成了 {players, done}（achievementRates.ts）
 //   GET  /me/hosted                                 说书人战绩：同步上来的每一局的摘要
 //   GET  /me/plays/<gameId>                         战绩里一局的复盘（精简过的 FinalInfo）
 //   POST /me/hosted/<id>/hidden     {hidden}        说书人战绩里不计入（或恢复）这一局
@@ -35,6 +36,7 @@
 // /me 开头的都要带请求头 Authorization: Bearer <登录口令>
 import type { Env } from './index'
 import { verifyGoogleToken } from './google'
+import { achievementRates } from './achievementRates'
 import type { AccountUser, AchievementNote, PlayRecord, PushSub, SyncRequest } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
 import { spreadOwnRecap } from './recapSpread'
@@ -66,12 +68,17 @@ async function body<T>(request: Request): Promise<T | null> {
 const bearer = (request: Request) => (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim()
 const validID = (id: string | undefined): id is string => !!id && id.length <= 80 && /^[\w.-]+$/.test(id)
 
+/** 网址里带的时差（分钟，getTimezoneOffset 的值）；没带、不像话的是 null */
+function tzOf(param?: string | null): number | null {
+  const n = Number(param)
+  return param && Number.isFinite(n) && Math.abs(n) <= 14 * 60 ? n : null
+}
+
 /** GET /plays/<gameId>/achievements：说书人结算页取各座位重算过的成就 */
 export async function handleEndNotes(env: Env, gameId: string, tzParam?: string | null): Promise<Response> {
   if (!gameId || gameId.length > 80) return json({ error: '格式不正确' }, 400)
-  // 说书人设备的时差（分钟，getTimezoneOffset 的值）：早鸟、夜猫子按那桌的本地时间算；没带就按 UTC
-  const tzNum = Number(tzParam)
-  const tz = tzParam && Number.isFinite(tzNum) && Math.abs(tzNum) <= 14 * 60 ? tzNum : null
+  // 说书人设备的时差：早鸟、夜猫子按那桌的本地时间算；没带就按 UTC
+  const tz = tzOf(tzParam)
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
   // 加对照表以前记的战绩：第一次用时把所有账号的战绩扫一遍补进去（只补一次）
   if (!(await accounts.playUsersFilled())) {
@@ -320,6 +327,11 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
   }
   if (parts[1] === 'plays' && parts.length === 2 && method === 'GET') return json(await withMateNames(accounts, await data.plays()))
   if (parts[1] === 'hosted' && parts.length === 2 && method === 'GET') return json(await data.hosted())
+  if (parts[1] === 'achievement-rates' && parts.length === 2 && method === 'GET') {
+    const tz = tzOf(new URL(request.url).searchParams.get('tz'))
+    if (tz !== null) await data.setTimezone(tz)
+    return json(await achievementRates(env, tz))
+  }
   if (parts[1] === 'hosted' && parts.length === 4 && parts[3] === 'hidden' && method === 'POST') {
     const id = decodeURIComponent(parts[2])
     const b = await body<{ hidden: boolean }>(request)

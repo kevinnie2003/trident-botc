@@ -1,28 +1,25 @@
 // 账号页里的战绩：总览（胜率圈、连胜、最近十局）、阵营和角色类型、成就、我的表现（提名投票、怎么死的、MVP）、
 // 常玩的角色、常一起玩的人、剧本、说书人战绩、对局列表（存了复盘的能点开）。统计在 stats.ts
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Crown, Eye, EyeOff, Star } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Crown, Eye, EyeOff, Star, Users } from 'lucide-react'
 import type { AchievementNote, HostedGame, PlayRecord } from '../net/protocol'
 import { counted, fetchHosted, fetchPlays, setHideStats, setHostedHidden, useAccount } from '../net/account'
 import { showAlert } from '../ui/Alert'
-import { useBackLayer } from '../ui/backLayer'
-import { CachedImage } from '../ui/CachedImage'
 import { ShareStatsButton } from './ShareStats'
 import { rounded, STChoice } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { LoadState } from '../ui/LoadState'
-import { teamColor, inkOf as colorInk } from '../game/teams'
+import { teamColor } from '../game/teams'
 import { locale, t } from '../i18n'
 import { hostedStats, playStats, TEAMS, winRate, type HostedStats, type MateTally, type PlayStats, type RoleTally, type Tally } from './stats'
 import { AchievementDetail } from './AchievementDetail'
+import { loadRates, useRate } from './achievementRates'
+import { BadgeHistoryContext, HostedText, inkOf, PlayRow, RoleIcon, useHostedReview, type BadgeHistory } from './GameRow'
 import { LazyAvatar } from './LazyAvatar'
 import { badgeFace, rareRing, teamRank } from './badgeLook'
 import { achievements, ACHIEVEMENTS, BADGES, gameAchievements, hostGameAchievements, isRare, toNotes, type Achievement, type BadgeInfo, type Category } from './achievements'
 import { useCompact } from '../ui/compact'
 import { BadgeGlyph } from './badgeIcons'
-
-/** 带过的局点开看这一局的记录：和说书记录里的“复盘”是同一个页面，用到才下载 */
-const ReviewView = lazy(() => import('../ai/ReviewView').then((m) => ({ default: m.ReviewView })))
 
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 const card: React.CSSProperties = {
@@ -31,17 +28,17 @@ const card: React.CSSProperties = {
 }
 const heading: React.CSSProperties = { ...rounded(20, 900) }
 const label: React.CSSProperties = { ...rounded(13, 700), color: dim(60) }
-/** 文字用的阵营色：深色模式下恶魔的底色太暗，字用 demonInk */
-const inkOf = (evil: boolean) => (evil ? 'var(--demonInk)' : 'var(--ink)')
 const TEAM_NAMES: Record<string, string> = {
   townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔', traveler: '旅行者', // i18n-ignore 显示时再 t()
 }
 
 /** 战绩里点开的一局，带上全部战绩（算那一局达成的成就） */
 export interface OpenPlay { play: PlayRecord; plays: PlayRecord[]; hosted: HostedGame[] }
+/** 打开的全部成就，带上算它们的战绩（hosted 不含不计入的）；friend 是好友的，里面的对局不能点开 */
+export interface OpenAchievements { list: Achievement[]; plays: PlayRecord[]; hosted: HostedGame[]; friend?: boolean }
 
 /** 不想看战绩的人可以隐藏（记在账号上）：账号页只留一张“已隐藏”的卡片，结算页不显示这局的成就。战绩照样记，打开就能看 */
-export function StatsView({ onOpen, onAchievements }: { onOpen: (o: OpenPlay) => void; onAchievements: (list: Achievement[]) => void }) {
+export function StatsView({ onOpen, onAchievements }: { onOpen: (o: OpenPlay) => void; onAchievements: (a: OpenAchievements) => void }) {
   const hidden = useAccount((s) => !!s.user?.hideStats)
   return hidden ? <HiddenStats /> : <ShownStats onOpen={onOpen} onAchievements={onAchievements} />
 }
@@ -78,7 +75,7 @@ function HiddenStats() {
   )
 }
 
-function ShownStats({ onOpen, onAchievements }: { onOpen: (o: OpenPlay) => void; onAchievements: (list: Achievement[]) => void }) {
+function ShownStats({ onOpen, onAchievements }: { onOpen: (o: OpenPlay) => void; onAchievements: (a: OpenAchievements) => void }) {
   const [busy, setBusy] = useState(false)
   const hide = (
     <button style={smallPill} disabled={busy} onClick={() => toggleHidden(true, setBusy)}>
@@ -125,7 +122,7 @@ export function StatsBody({ plays, hosted, title, action, empty, onOpen, onAchie
   action?: (s: PlayStats, list: Achievement[]) => React.ReactNode
   empty: React.ReactNode
   onOpen?: (o: OpenPlay) => void
-  onAchievements: (list: Achievement[]) => void
+  onAchievements: (a: OpenAchievements) => void
   friend?: boolean
 }) {
   // 说书人战绩不算设了不计入的局
@@ -133,6 +130,11 @@ export function StatsBody({ plays, hosted, title, action, empty, onOpen, onAchie
   const s = mine.length ? playStats(mine) : null
   const h = ran.length ? hostedStats(ran) : null
   const list = s || h?.finished ? achievements(s ?? playStats([]), h, mine) : []
+  const review = useHostedReview()
+  const history: BadgeHistory = {
+    plays: mine, hosted: ran,
+    ...(onOpen ? { onPlay: (play) => onOpen({ play, plays: mine, hosted: ran }), onHosted: (g) => { void review.open(g) } } : {}),
+  }
   return (
     <>
       {s ? (
@@ -141,14 +143,19 @@ export function StatsBody({ plays, hosted, title, action, empty, onOpen, onAchie
           <Sides s={s} />
         </Section>
       ) : empty}
-      {list.length ? <Badges list={list} onAll={() => onAchievements(list)} /> : null}
+      {list.length ? (
+        <BadgeHistoryContext.Provider value={history}>
+          <Badges list={list} onAll={() => onAchievements({ list, plays: mine, hosted: ran, friend })} />
+        </BadgeHistoryContext.Provider>
+      ) : null}
       {s?.perf.games ? <Perf s={s} /> : null}
       {s ? <Roles roles={s.roles} /> : null}
       {!friend && s?.mates.length ? <Mates mates={s.mates} /> : null}
       {s && s.byScript.length > 1 ? <Scripts s={s} /> : null}
       {h ? <Hosted h={h} /> : null}
-      {!friend && hosted.length ? <HostedGames list={hosted} /> : null}
+      {!friend && hosted.length ? <HostedGames list={hosted} review={review} /> : null}
       {plays.length ? <Games plays={plays} onOpen={onOpen ? (play) => onOpen({ play, plays: mine, hosted: ran }) : undefined} /> : null}
+      {review.node}
     </>
   )
 }
@@ -270,18 +277,6 @@ function Sides({ s }: { s: PlayStats }) {
   )
 }
 
-/** 角色图标：没记图标的（以前的战绩）用名字第一个字 */
-function RoleIcon({ role, size }: { role: Pick<RoleTally, 'role' | 'icon' | 'team' | 'evil'>; size: number }) {
-  if (role.icon) return <CachedImage url={role.icon} size={size} style={{ flexShrink: 0 }} />
-  const ink = colorInk(role.team ? teamColor(role.team) : role.evil ? 'var(--demon)' : 'var(--townsfolk)')
-  return (
-    <span style={{
-      width: size, height: size, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: `color-mix(in srgb, ${ink} 15%, var(--paper))`, color: ink, ...rounded(size * 0.42, 900),
-    }}>{[...role.role][0] ?? '?'}</span>
-  )
-}
-
 function Roles({ roles }: { roles: RoleTally[] }) {
   const [all, setAll] = useState(false)
   const shown = all ? roles : roles.slice(0, 6)
@@ -336,21 +331,7 @@ function Games({ plays, onOpen }: { plays: PlayRecord[]; onOpen?: (p: PlayRecord
         {shown.map((p, i) => {
           const row = (
             <>
-              <RoleIcon role={{ role: p.role || t('未知角色'), icon: p.icon, team: p.team, evil: p.evil }} size={40} />
-              <div style={{ flex: 1, minWidth: 0, lineHeight: 1.3, textAlign: 'left' }}>
-                <div style={{ ...rounded(16, 900), color: inkOf(p.evil), display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
-                  <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.role || t('未知角色')}</span>
-                  {/* 同桌玩家评选的 MVP */}
-                  {p.peerMvp ? <Crown size={15} strokeWidth={2.6} aria-label={t('玩家评选 MVP')} style={{ flexShrink: 0, color: 'var(--ink)' }} /> : null}
-                </div>
-                <div style={{ ...rounded(12, 600), color: dim(60), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {p.playName || t('无名剧本')} · {t('{n} 人', { n: p.playerCount })} · {new Date(p.endedAt).toLocaleDateString(locale, { month: 'numeric', day: 'numeric' })}
-                </div>
-              </div>
-              <span style={{
-                ...rounded(14, 900), minWidth: 34, padding: '3px 8px', borderRadius: 999, textAlign: 'center', flexShrink: 0,
-                background: p.win ? 'var(--ink)' : 'var(--panel2)', color: p.win ? 'var(--paper)' : dim(60), border: `2px solid ${p.win ? 'var(--ink)' : dim(30)}`,
-              }}>{p.win ? t('胜') : t('负')}</span>
+              <PlayRow p={p} />
               {/* 存了复盘的才能点开（以前记的没有），没有的留出同样的位置对齐 */}
               {onOpen ? <span style={{ width: 16, flexShrink: 0, display: 'flex', color: dim(45) }}>{p.detail ? <SFIcon name="chevron.right" size={16} weight="bold" /> : null}</span> : null}
             </>
@@ -377,26 +358,10 @@ function Games({ plays, onOpen }: { plays: PlayRecord[]; onOpen?: (p: PlayRecord
  * 说书人带过的局（同步上来的存档）：每局可以设成不计入说书人战绩，比如别人发来查问题的存档。
  * 默认收起，只写几局；展开后每行一个开关，点这一行看这一局的记录（和说书记录里的“复盘”一样，2026-12-20 用户要的）
  */
-function HostedGames({ list }: { list: HostedGame[] }) {
+function HostedGames({ list, review }: { list: HostedGame[]; review: ReturnType<typeof useHostedReview> }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState('')
-  const [reviewing, setReviewing] = useState('')
-  useBackLayer(!!reviewing, () => setReviewing(''))
-  const [opening, setOpening] = useState('')
-  // 存档在本机（IndexedDB）里才看得了；这台设备还没同步下来的先同步一次
-  const view = async (g: HostedGame) => {
-    setOpening(g.id)
-    try {
-      const { archiveLoad } = await import('../game/persistence')
-      if (!await archiveLoad(g.id).catch(() => null)) {
-        const { syncNow } = await import('../game/cloudSync')
-        await syncNow().catch(() => {})
-      }
-      setReviewing(g.id)
-    } finally {
-      setOpening('')
-    }
-  }
+  const { opening } = review
   const toggle = async (g: HostedGame) => {
     setBusy(g.id)
     try {
@@ -414,16 +379,10 @@ function HostedGames({ list }: { list: HostedGame[] }) {
         {open ? list.map((g, i) => (
           <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: i ? `1.5px solid ${dim(14)}` : 'none', opacity: g.hidden ? 0.55 : 1 }}>
             <button
-              onClick={() => { void view(g) }} disabled={!!opening} aria-label={t('看“{name}”的记录', { name: g.playName || t('无名剧本') })}
+              onClick={() => { void review.open(g) }} disabled={!!opening} aria-label={t('看“{name}”的记录', { name: g.playName || t('无名剧本') })}
               style={{ flex: 1, minWidth: 0, lineHeight: 1.3, display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left', color: 'var(--ink)', opacity: opening === g.id ? 0.5 : 1 }}
             >
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ ...rounded(15.5, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{g.playName || t('无名剧本')}</div>
-              <div style={{ ...rounded(12, 600), color: dim(60) }}>
-                {t('{n} 人', { n: g.players })} · {new Date(g.savedAt).toLocaleDateString(locale, { month: 'numeric', day: 'numeric' })}
-                {g.winner ? ` · ${g.winner === 'good' ? t('善良胜') : t('邪恶胜')}` : ` · ${t('没结束')}`}
-              </div>
-            </div>
+            <HostedText g={g} />
             <SFIcon name="chevron.right" size={14} weight="bold" color={dim(40)} />
             </button>
             <button disabled={busy === g.id} onClick={() => { void toggle(g) }} style={{ ...smallPill, opacity: busy === g.id ? 0.5 : 1 }}>
@@ -435,7 +394,6 @@ function HostedGames({ list }: { list: HostedGame[] }) {
           {open ? t('收起') : hiddenCount ? t('{n} 局，{h} 局不计入', { n: list.length, h: hiddenCount }) : t('{n} 局，点开看记录、设不计入', { n: list.length })}
         </button>
       </div>
-      {reviewing ? <Suspense fallback={null}><ReviewView open onClose={() => setReviewing('')} gameID={reviewing} /></Suspense> : null}
     </Section>
   )
 }
@@ -464,15 +422,18 @@ export const badgeOf = (a: Achievement): { now: BadgeInfo; tiers: readonly Badge
 }
 
 /**
- * 一个成就徽章：达成的实心，没达成的虚线框；能多次达成的右下角写次数；分级的名字下面有几个点表示到了第几级，
- * 后面写到下一级的进度。note 写在名字下面（结算页用，换掉进度）。点一下看详情（AchievementDetail）
+ * 一个成就徽章：达成的实心，没达成的虚线框；分级的名字下面有几个点表示到了第几级，后面写到下一级的进度；
+ * 最下面是百分之几的玩家达成了（分级的看现在这一级）。note 写在名字下面（结算页用，换掉进度）。点一下看详情（AchievementDetail）
  */
-export function Badge({ a, note, count = true }: { a: Achievement; note?: string; count?: boolean }) {
+export function Badge({ a, note }: { a: Achievement; note?: string }) {
   const [open, setOpen] = useState(false)
+  const rateAt = useRate(a.id)
   const b = badgeOf(a)
   if (!b) return null
   const icon = b.now.icon
-  const sub = note ?? (a.level < a.levels ? `${a.have}/${a.need}` : '')
+  // 做到一次就算的没有进度可写
+  const sub = note ?? (a.level < a.levels && a.need > 1 ? `${a.have}/${a.need}` : '')
+  const rate = rateAt(Math.max(1, a.level), a.done)
   const rare = isRare(a.id, a.level)
   const ring = rareRing(a.id, a.level, a.done, 2.5, 2)
   return (
@@ -490,13 +451,6 @@ export function Badge({ a, note, count = true }: { a: Achievement; note?: string
             background: 'var(--fabled)', color: '#000', border: '2px solid var(--paper)', opacity: a.done ? 1 : 0.6,
           }}><Star size={11} strokeWidth={2.5} fill="currentColor" /></span>
         ) : null}
-        {/* 能多次达成的写次数 */}
-        {count && a.times && a.times > 1 ? (
-          <span style={{
-            position: 'absolute', right: -8, bottom: -5, minWidth: 22, padding: '1px 5px', borderRadius: 999,
-            background: 'var(--paper)', color: 'var(--ink)', border: '1px solid var(--line)', ...rounded(11.5, 900), lineHeight: 1.2, textAlign: 'center',
-          }}>×{a.times}</span>
-        ) : null}
       </span>
       {/* 英文名里有长单词（Sharpshooter、Shapeshifter）时字小一点，不然在单词中间断开 */}
       <span style={{ ...rounded(longWord(b.now.name()) ? 10.5 : 12.5, 900), color: a.done ? 'var(--ink)' : dim(50), maxWidth: '100%', textAlign: 'center', lineHeight: 1.15, overflowWrap: 'break-word', textWrap: 'balance' }}>{b.now.name()}</span>
@@ -510,6 +464,11 @@ export function Badge({ a, note, count = true }: { a: Achievement; note?: string
             </span>
           ) : null}
           {sub}
+        </span>
+      ) : null}
+      {rate ? (
+        <span aria-label={t('{p} 的玩家已达成', { p: rate })} style={{ display: 'flex', alignItems: 'center', gap: 3, marginTop: -3, ...rounded(11, 700), color: dim(45) }}>
+          <Users size={11} strokeWidth={2.6} />{rate}
         </span>
       ) : null}
       {open ? <AchievementDetail a={a} now={b.now} tiers={b.tiers} onClose={() => setOpen(false)} /> : null}
@@ -528,6 +487,7 @@ const sortBadges = (list: Achievement[]) => list
 
 /** 账号页里的成就：只放两行，点“全部成就”单独打开一页（成就太多了，放在账号页里一长串） */
 function Badges({ list, onAll }: { list: Achievement[]; onAll: () => void }) {
+  useEffect(loadRates, [])
   const sorted = sortBadges(list)
   const done = sorted.filter((a) => a.done).length
   return (
@@ -564,7 +524,7 @@ const TEAM_PAGES: { rank: number; title: () => string; color?: string }[] = [
 ]
 
 /** 主网站“我的”和首页里的摘要：几局、胜率、全场 MVP、带过几局，和几枚最好的成就。点开是全部战绩、全部成就。inCard：外面已经是一张卡片，标题也在里面 */
-export function StatsSummary({ onOpen, onAchievements, inCard = false }: { onOpen: () => void; onAchievements: (list: Achievement[]) => void; inCard?: boolean }) {
+export function StatsSummary({ onOpen, onAchievements, inCard = false }: { onOpen: () => void; onAchievements: (a: OpenAchievements) => void; inCard?: boolean }) {
   const hidden = useAccount((s) => !!s.user?.hideStats)
   const [data, setData] = useState<{ plays: PlayRecord[]; hosted: HostedGame[] } | null>(null)
   const [error, setError] = useState('')
@@ -609,7 +569,7 @@ export function StatsSummary({ onOpen, onAchievements, inCard = false }: { onOpe
           </> : null}
           {hosted.length ? fact(hosted.length, t('带过的局')) : null}
         </div>
-        <button onClick={() => onAchievements(list)} style={{ display: 'flex', alignItems: 'center', gap: 9, color: 'var(--ink)', minWidth: 0 }}>
+        <button onClick={() => onAchievements({ list, plays, hosted })} style={{ display: 'flex', alignItems: 'center', gap: 9, color: 'var(--ink)', minWidth: 0 }}>
           {/* 放不下的图标换到第二行，被裁掉，不会挤出卡片；四周留 4 给稀有的那一圈 */}
           <span style={{ flex: '1 1 0', minWidth: 0, boxSizing: 'content-box', height: 38, padding: 4, margin: -4, overflow: 'hidden', display: 'flex', flexWrap: 'wrap', gap: 9 }}>
             {done.slice(0, 5).map((a) => {
@@ -635,7 +595,14 @@ export function StatsSummary({ onOpen, onAchievements, inCard = false }: { onOpe
  * 全部成就单独一页（从账号页打开，左上角返回）：按分类分页，阵营和角色再按角色类型分页，每页里达成的在前；
  * 两栏最前面都有“全部”，一页里按分类（角色类型）分段列出。下面可以只看达成的、没达成的、稀有的
  */
-export function AchievementsPage({ list, onBack }: { list: Achievement[]; onBack: () => void }) {
+export function AchievementsPage({ open, onBack, onOpen }: { open: OpenAchievements; onBack: () => void; onOpen: (o: OpenPlay) => void }) {
+  const { list, plays, hosted, friend } = open
+  useEffect(loadRates, [])
+  const review = useHostedReview()
+  const history: BadgeHistory = {
+    plays, hosted,
+    ...(friend ? {} : { onPlay: (play) => onOpen({ play, plays, hosted }), onHosted: (g) => { void review.open(g) } }),
+  }
   const compact = useCompact()
   const [filter, setFilter] = useState<'all' | 'done' | 'todo' | 'rare'>('all')
   const [cat, setCat] = useState<'all' | Category>('all')
@@ -674,7 +641,7 @@ export function AchievementsPage({ list, onBack }: { list: Achievement[]; onBack
   const tally = (l: Achievement[]) => `${l.filter((a) => a.done).length}/${l.length}`
   const row = { display: 'flex', gap: 8, overflowX: 'auto', flexShrink: 0 } as const
   return (
-    <>
+    <BadgeHistoryContext.Provider value={history}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flexShrink: 0 }}>
         <button
           onClick={onBack}
@@ -725,7 +692,8 @@ export function AchievementsPage({ list, onBack }: { list: Achievement[]; onBack
         {/* game-icons.net 的图标是 CC BY 3.0，要署名 */}
         <div style={{ ...rounded(12, 600), color: dim(45), textAlign: 'center', lineHeight: 1.4 }}>{t('成就图标来自 game-icons.net（Lorc、Delapouite 等作者，CC BY 3.0）')}</div>
       </div>
-    </>
+      {review.node}
+    </BadgeHistoryContext.Provider>
   )
 }
 
@@ -920,6 +888,8 @@ export function HostEndAchievements({ game }: { game: HostedGame }) {
 
 /** “这局达成的成就”卡片（结算页、战绩里点开一局）。一个都没有就不显示 */
 export function GameAchievementGrid({ list, title }: { list: ReturnType<typeof gameAchievements>; title?: string }) {
+  const some = list.length > 0
+  useEffect(() => { if (some) loadRates() }, [some])
   // 稀有的排前面
   const shown = list.filter((a) => BADGES[a.id]).map((a, i) => ({ a, i })).sort((x, y) => Number(isRare(y.a.id, y.a.level)) - Number(isRare(x.a.id, x.a.level)) || x.i - y.i).map((x) => x.a)
   if (!shown.length) return null
@@ -927,7 +897,7 @@ export function GameAchievementGrid({ list, title }: { list: ReturnType<typeof g
     <div style={{ ...card, flexShrink: 0, animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)' }}>
       <div style={rounded(17, 900)}>{title ?? t('这局达成的成就')}</div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '12px 4px' }}>
-        {shown.map((a) => <Badge key={a.id} a={a} count={false} note={a.change === 'up' ? t('升级') : a.change === 'again' ? t('第 {n} 次', { n: a.times ?? 1 }) : t('新达成')} />)}
+        {shown.map((a) => <Badge key={a.id} a={a} note={a.change === 'up' ? t('升级') : t('新达成')} />)}
       </div>
     </div>
   )

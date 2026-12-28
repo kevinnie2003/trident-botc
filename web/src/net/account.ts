@@ -4,7 +4,7 @@ import { create } from 'zustand'
 import { relayURL } from './relay'
 import { playerPushEndpoint } from './push'
 import { lang, t } from '../i18n'
-import type { AccountUser, AchievementNote, AuthResult, PlayRecord, FinalInfo, FriendInfo, FriendRequest, FriendStats, HostedGame } from './protocol'
+import type { AccountUser, AchievementNote, AchievementRates, AuthResult, PlayRecord, FinalInfo, FriendInfo, FriendRequest, FriendStats, HostedGame } from './protocol'
 import { HOME } from '../site'
 
 const TOKEN_KEY = 'AccountToken'
@@ -191,6 +191,9 @@ export const fetchPlayDetail = (gameId: string) => accountAPI<FinalInfo>(`/me/pl
 /** 一局里登录了的各座位按现在的规则新达成的成就（中转按他们的战绩现算，不用登录）：座位从 0 开始 */
 // 带上这台设备的时差：早鸟、夜猫子这类按本地时间算（中转在 UTC）
 export const fetchEndNotes = (gameId: string) => accountAPI<{ seats: Record<string, AchievementNote[]> }>(`/plays/${encodeURIComponent(gameId)}/achievements?tz=${new Date().getTimezoneOffset()}`)
+
+/** 每个成就有多少玩家达成了 */
+export const fetchAchievementRates = () => accountAPI<AchievementRates>(`/me/achievement-rates?tz=${new Date().getTimezoneOffset()}`)
 
 /** 打开页面时确认一下登录还有效（换了用户名之类的也跟着更新） */
 export async function refreshAccount() {

@@ -4,9 +4,8 @@ import { DeleteAccount, Profile, StoredNote } from '../account/AccountView'
 import { FriendPage, FriendsSection } from '../account/Friends'
 import { LoginOptions } from '../account/EmailLogin'
 import { PlayDetail } from '../account/PlayDetail'
-import { AchievementsPage, StatsSummary, StatsView, type OpenPlay } from '../account/StatsView'
+import { AchievementsPage, StatsSummary, StatsView, type OpenAchievements, type OpenPlay } from '../account/StatsView'
 import { YearReviewEntry } from '../account/YearReviewEntry'
-import type { Achievement } from '../account/achievements'
 import { lang as uiLang, savedLang, setLang, t, type Lang } from '../i18n'
 import { accountAPI, accountAvailable, accountToken, useAccount } from '../net/account'
 import { askPermission, getSubscription, isIOS, pushState, type PushState } from '../net/push'
@@ -49,7 +48,7 @@ export function MeTab({ records: startRecords = false, onRecords }: { records?: 
   // 一层盖一层：全部战绩 → 一局；好友 → 好友的成就。下面的藏起来不卸载，返回时停在原来的位置
   const [stats, setStats] = useState(false)
   const [play, setPlay] = useState<OpenPlay | null>(null)
-  const [badges, setBadges] = useState<Achievement[] | null>(null)
+  const [badges, setBadges] = useState<OpenAchievements | null>(null)
   const [friend, setFriend] = useState<FriendInfo | null>(null)
   const canInstall = useCanInstall()
   const [archive, setArchive] = useState(startRecords)
@@ -112,7 +111,7 @@ export function MeTab({ records: startRecords = false, onRecords }: { records?: 
         <div className="scroll-hidden scroll-y" style={{ ...column, flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 30 }}><StatsView onOpen={setPlay} onAchievements={setBadges} /></div>
       </>)) : null}
       {user && friend ? layer(!!badges, <FriendPage friend={friend} onBack={() => setFriend(null)} onJoin={joinOnline} onAchievements={setBadges} />) : null}
-      {user && badges ? layer(!!play, <AchievementsPage list={badges} onBack={() => setBadges(null)} />) : null}
+      {user && badges ? layer(!!play, <AchievementsPage open={badges} onBack={() => setBadges(null)} onOpen={setPlay} />) : null}
       {user && play ? layer(false, <PlayDetail open={play} onBack={() => setPlay(null)} />) : null}
       {user && owner && backstage ? layer(false, <Suspense fallback={null}><OwnerPage onBack={() => setBackstage(false)} /></Suspense>) : null}
       <div className="scroll-hidden scroll-y" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: covered ? 'none' : 'block', padding: `${compact ? 14 : 32}px ${side}px 30px` }}>
