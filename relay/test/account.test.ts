@@ -1111,6 +1111,33 @@ describe('同一个存档里接着玩的第二局', () => {
     const raw = await call<{ game: { allLogs: { id: string }[] } }>(`/admin/plays/${gameId}/detail?user=${alice.user.id}&raw=1`, { token: admin })
     expect(raw.body.game.allLogs.map((l) => l.id)).toEqual(['a', 'b', 'c', 'new', 'd'])
   })
+  it('改一个座位的阵营，他的输赢和同桌的战绩一起重算（忘了改阵营的双面人，2026-12-28）', async () => {
+    const [alice, bob] = [await register(uniq('爱丽丝')), await register(uniq('鲍勃'))]
+    const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 3 }) })
+    const { code, hostToken } = (await res.json()) as { code: string; hostToken: string }
+    for (const [seat, who] of [alice, bob].entries()) {
+      const p = await connect(code)
+      p.send({ type: 'hello' })
+      p.send({ type: 'claim', seat, name: who.username })
+      await p.waitFor('seated')
+      p.send({ type: 'account', token: who.token })
+      await p.waitFor('account')
+    }
+    const gameId = `side-${uniq()}`
+    const final = {
+      winner: 'good', results: [true, false, false], recap: null, game: { gameID: gameId, playName: '归乡邀约' },
+      roles: [{ name: '刀客', evil: false, team: 'townsfolk' }, { name: '双面人', evil: true, team: 'outsider' }, { name: '小恶魔', evil: true, team: 'demon' }],
+    }
+    await exports.default.fetch(`${BASE}/rooms/${code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(final) })
+    const mine = async (token: string) => (await call<PlayRecord[]>('/me/plays', { token })).body.find((x) => x.gameId === gameId)!
+    expect(await mine(bob.token)).toMatchObject({ evil: true, win: false })
+    const fixed = await call<{ changed: unknown[] }>(`/admin/plays/${gameId}/roles`, { token: admin, body: { roles: { 1: { name: '双面人', team: 'outsider', evil: false } } } })
+    expect(fixed.body.changed).toHaveLength(2)
+    expect(await mine(bob.token)).toMatchObject({ role: '双面人', evil: false, win: true })
+    expect(await mine(alice.token)).toMatchObject({ role: '刀客', win: true, mates: [{ id: bob.user.id, evil: false }] })
+    const d = await call<{ results: boolean[] }>(`/admin/plays/${gameId}/detail?user=${alice.user.id}`, { token: admin })
+    expect(d.body.results).toEqual([true, true, false])
+  })
 })
 
 describe('登录口令过期、退出所有设备', () => {

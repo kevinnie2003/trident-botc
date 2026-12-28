@@ -765,6 +765,39 @@ describe('拿着镇民牌的双生花（花开两朵，2026-12-13）', () => {
   })
 })
 
+describe('拿着好人牌、挂着“是某某”的恶魔和爪牙（人格游行，2026-12-28）', () => {
+  const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
+  const mark = (seat: number, effect: string, from: string, team: number) => { const e = log(1, seat, [-1], ['x', from]); e.message = effect; e.source = from; e.playerTeams = [0, team]; return e }
+  const evil = (seat: number) => mark(seat, '邪恶', '邪恶', 3), good = (seat: number) => mark(seat, '善良', '善良', 0)
+  const g = (...l: ReturnType<typeof log>[]) => ({ ...game, allLogs: l })
+  // 5号是解离患者（恶魔），6号是被害妄想（爪牙），3号是双面人
+  const deal = [card(3, '双面人', 1), card(5, '巫女'), card(6, '落难少女', 1), mark(5, '是解离患者', '解离患者', 3), mark(6, '是被害妄想', '被害妄想', 2), log(8), log(9), log(10)]
+  it('开局就是邪恶，之后补挂“邪恶”不算中途变成邪恶；挂“善良”才算换了阵营', () => {
+    for (const seat of [5, 6]) {
+      expect(seatPerf(g(...deal, evil(seat)), seat - 1).turned).toBeUndefined()
+      expect(seatPerf(g(...deal, good(seat)), seat - 1).turned).toBe('good')
+    }
+    expect(seatPerf(g(...deal, evil(3)), 2).turned).toBe('evil')
+  })
+  it('邻座是他们，共情者开局两边就都是邪恶', () => {
+    const l = [card(1, '小恶魔', 3), card(2, '共情者'), card(3, '洗衣妇')]
+    expect(seatPerf(g(...l, mark(3, '是提线木偶', '提线木偶', 2), log(8), log(9)), 1).empathFlanked).toBe(true)
+    expect(seatPerf(g(...l, log(8), log(9)), 1).empathFlanked).toBeUndefined()
+  })
+  it('疯子以为自己是恶魔，换了一张恶魔牌也不算当上了恶魔', () => {
+    const l = [card(4, '小恶魔', 3), mark(4, '是疯子', '疯子', 1), log(8), log(9), log(10), log(11), card(4, '涡流', 3), log(10)]
+    const roles = Array.from({ length: 6 }, (_, i) => ({ name: i === 3 ? '疯子' : '洗衣妇', evil: false }))
+    expect(seatPerf(g(...l), 3, roles)).not.toHaveProperty('becameDemon')
+  })
+  it('被队友卖了看投票那时候的阵营：投票时还是邪恶、恶魔死后才变善良的双面人算', () => {
+    const roles = ['a', 'b', '双面人', 'd', '解离患者', '被害妄想'].map((name, i) => ({ name, evil: i >= 4 }))
+    const exec = [log(4, 1, [1, 5]), vote(1, [1, 2, 3, 6]), log(6, 5, [5])]
+    expect(seatPerf(g(...deal, evil(3), ...exec, good(3)), 4, roles).soldOut).toBe(true)
+    expect(seatPerf(g(...deal, ...exec), 4, roles).soldOut).toBeUndefined()
+    expect(seatPerf(g(...deal, evil(3), ...exec, good(3)), 2, roles)).toMatchObject({ turned: 'good', twoFaceTwice: true })
+  })
+})
+
 describe('2026-12-22 检查出来的', () => {
   const card = (seat: number, name: string, team = 0) => { const e = log(0, seat, [], [name]); e.playerTeams = [team]; return e }
   const pick = (seat: number, who: number) => ({ ...log(3, seat, [who]), message: `选了 ${who}号` })

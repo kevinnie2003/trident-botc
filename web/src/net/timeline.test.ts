@@ -103,6 +103,18 @@ describe('结算页时间线', () => {
   })
 })
 
+describe('拿着好人牌的恶魔、爪牙（人格游行，2026-12-28）', () => {
+  const mark = (n: number, effect: string, from: string, team: number) => L(1, n, { message: effect, source: from, playerCharacters: ['', from], playerTeams: [0, team] })
+  it('开局挂着“是解离患者”的从邪恶开始，补挂“邪恶”不写成转为邪恶', () => {
+    const tl = timelineOf({
+      playersAssignedCharacters: [1, 2, 3].map(() => ({ name: '' })),
+      allLogs: [role(1, '巫女', 0), role(2, '洗衣妇', 0), role(3, '落难少女', 1), mark(1, '是解离患者', '解离患者', 3), mark(3, '初始玩偶', '玩偶', 2), L(8), L(9), L(10), mark(1, '邪恶', '邪恶', 3), mark(2, '邪恶', '邪恶', 3)],
+    })
+    expect(tl.start).toEqual(['evil', 'good', 'evil'])
+    expect(tl.phases.flatMap((p) => p.seats.map((s) => s.filter((e) => e.k === 'turned').length))).toEqual([0, 0, 0, 0, 1, 0])
+  })
+})
+
 describe('处决死人、提名贞洁者当场处决（逆流而下那局）', () => {
   const game = {
     playersAssignedCharacters: [1, 2, 3, 4, 5].map(() => ({ name: '' })),

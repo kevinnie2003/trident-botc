@@ -1,8 +1,7 @@
 // 结算页“我的表现 / 全场表现”的时间线：把整局记录按第几夜、第几天摆开，每个座位每个阶段发生了什么。
 // 纯数据，不翻译（显示在 online/PerfCard.tsx）。提名、处决的认法和 playMetrics.ts 的 seatPerf 一样（deathRules.ts 的 executionOf）
 import { STORYTELLER_SEAT, executionOf, exileNeed, isExile, virginAfter, voteCount } from '../game/deathRules'
-import { PSEUDO } from '../game/roleNames'
-import { tidyGame } from '../game/tidyLogs'
+import { secretRole, tidyGame } from '../game/tidyLogs'
 import { alignment, picksOf, rolePicksOf } from './playMetrics'
 import { sentInfo } from './sentInfo'
 import { DEMON, MINION, TRAVELER } from './roleFeats'
@@ -106,12 +105,12 @@ export function timelineOf(game: unknown): Timeline {
   const curCard = new Map<number, string>()
   const side = new Map<number, Side>()
   let start: (Side | undefined)[] | null = null
-  /** 开局前挂着角色自己的同名标记（拿着镇民牌的双生花）：开局时没人拿着这张牌，就按那个角色定阵营（见 playMetrics.ts） */
-  const secret = new Map<number, { name: string; team: number }>(), aligned = new Set<number>()
+  /** 开局前挂着自己真实身份的标记（“是解离患者”、拿着镇民牌的双生花）：按那个角色定阵营（见 playMetrics.ts） */
+  const secret = new Map<number, { name: string; team: number; same: boolean }>(), aligned = new Set<number>()
   const begin = () => {
     if (!start) {
       const held = new Set(curCard.values())
-      for (const [who, r] of secret) if (!held.has(r.name)) side.set(who, r.team === MINION || r.team === DEMON ? 'evil' : 'good')
+      for (const [who, r] of secret) if (!r.same || !held.has(r.name)) side.set(who, r.team === MINION || r.team === DEMON ? 'evil' : 'good')
       start = Array.from({ length: seats }, (_, i) => side.get(i + 1))
     }
     started = true
@@ -195,8 +194,8 @@ export function timelineOf(game: unknown): Timeline {
         const s = alignment(e.message)
         if (!started) {
           if (s) { side.set(who, s); secret.delete(who); aligned.add(who) }
-          const team = nums(e.playerTeams)[1], name = String(e.source ?? '').trim()
-          if (!s && !aligned.has(who) && name && String(e.message ?? '').trim() === name && !PSEUDO.has(name) && team !== undefined && team < TRAVELER) secret.set(who, { name, team })
+          const r = s || aligned.has(who) ? null : secretRole(e)
+          if (r) secret.set(who, r)
           break
         }
         if (s) {

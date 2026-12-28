@@ -276,8 +276,11 @@ export function isMarkerTarget(effect: string): string | null {
 export function markedRoleName(effect: string, from?: string): { name: string; same: boolean } | null {
   const target = isMarkerTarget(effect)
   if (target) return { name: target, same: false }
-  const e = effect.trim()
-  return e && from && e === from.trim() ? { name: e, same: true } : null
+  const e = effect.trim(), who = from?.trim()
+  if (!e || !who) return null
+  // 玩偶的两个标记写着“初始玩偶”“新玩偶”，挂着的人就是玩偶（人格游行，2026-12-28）
+  if (isRoleName(who, '玩偶') && /^(?:初始|新|initial |new )/i.test(e) && e.toLowerCase().endsWith(who.toLowerCase())) return { name: who, same: false } // i18n-ignore
+  return e === who ? { name: e, same: true } : null
 }
 
 /** 魔典自带的“善良”“邪恶”“爪牙”“恶魔”（builtins.ts，来源也写自己）：是标记，不是角色 */

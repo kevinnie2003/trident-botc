@@ -383,7 +383,8 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
   }
 
   // 改某几个座位的真实身份（结束时认错了的，比如拿着镇民牌的双生花，2026-12-13）：{ roles: { "<座位，从 0 开始>": { name, team, icon?, evil? } } }
-  // 每个账号存的复盘都改，坐在这几个座位的人按新身份重算战绩；改生产数据，先问用户
+  // 写了 evil 的，这个座位的输赢也跟着改（结束时忘了改阵营的双面人，2026-12-28）。
+  // 每个账号存的复盘都改，同桌的人投票、提名看的是他的阵营，所以每个人的战绩都重算；改生产数据，先问用户
   if (parts[3] === 'roles' && method === 'POST') {
     const b = (await request.json().catch(() => null)) as { roles?: Record<string, { name?: unknown; team?: unknown; icon?: unknown; evil?: unknown }> } | null
     const n = found[0].play.playerCount
@@ -398,7 +399,7 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
       fix.set(seat, { name, team, ...(icon ? { icon } : {}), ...(typeof v?.evil === 'boolean' ? { evil: v.evil } : {}) })
     }
     if (!fix.size) return json({ error: '要 roles' }, 400)
-    const out: { username: string; seat: number; role: string }[] = []
+    const out: { username: string; seat: number; role: string; win: boolean }[] = []
     for (const f of found) {
       const data = env.USERDATA.get(env.USERDATA.idFromName(f.userId))
       const raw = await data.playDetail(gameId)
@@ -408,9 +409,16 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
         const x = fix.get(i)
         return x ? { ...r, name: x.name, team: x.team, ...(x.icon ? { icon: x.icon } : {}), ...(x.evil !== undefined ? { evil: x.evil } : {}) } : r
       })
-      const play = fix.has(f.play.seat) ? { ...f.play, ...seatFields(final, f.play.seat, f.play.perf?.minutes) } : f.play
+      const { winner } = final
+      if (winner === 'good' || winner === 'evil') {
+        final.results = final.results?.map((r, i) => { const evil = fix.get(i)?.evil; return evil === undefined ? r : evil === (winner === 'evil') })
+      }
+      const play: PlayRecord = {
+        ...f.play, ...seatFields(final, f.play.seat, f.play.perf?.minutes),
+        mates: found.flatMap((o) => (o.userId !== f.userId ? [{ id: o.userId, evil: !!final.roles?.[o.play.seat]?.evil }] : [])),
+      }
       await data.replacePlay(play, JSON.stringify(final))
-      out.push({ username: f.username, seat: play.seat, role: play.role })
+      out.push({ username: f.username, seat: play.seat, role: play.role, win: play.win })
     }
     return json({ changed: out })
   }

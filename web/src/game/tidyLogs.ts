@@ -2,7 +2,7 @@
 // 纯函数，不用翻译、不改传进来的记录；网页和中转（playMetrics.ts、timeline.ts）都用，免得两边认法不一样
 import type { GameLogEntry } from './types'
 import { STORYTELLER_SEAT, isExile, voteCount } from './deathRules'
-import { isRoleName, markedRoleName } from './roleNames'
+import { PSEUDO, isRoleName, markedRoleName, roleKey } from './roleNames'
 import { sideOf, type Side } from './side'
 
 const MINION = 2, DEMON = 3, TRAVELER = 4
@@ -23,6 +23,17 @@ export function dropMisclicks(logs: GameLogEntry[]): GameLogEntry[] {
     else out.push(e)
   }
   return out
+}
+
+/**
+ * 开局前挂的这个标记说的是不是他的真实身份：“是解离患者”“是酒鬼”，或者拿着镇民牌的双生花挂的同名标记（same，有人直接拿着这张牌就不算，调用的地方判断）。
+ * 要是这个角色自己的标记，类型才对得上；魔典自带的“爪牙”“恶魔”不是角色
+ */
+export function secretRole(e: GameLogEntry): { name: string; team: number; same: boolean } | null {
+  const from = String(e.source || e.playerCharacters?.[1] || '').trim(), team = nums(e.playerTeams)[1]
+  const m = e.type === 1 ? markedRoleName(String(e.message ?? ''), from) : null
+  if (!m || team === undefined || team >= TRAVELER || PSEUDO.has(m.name)) return null
+  return roleKey(m.name).toLowerCase() === roleKey(from).toLowerCase() ? { ...m, team } : null
 }
 
 /** 一次发好几个人的记录，里面没写是哪几个座位 */

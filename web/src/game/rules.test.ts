@@ -442,6 +442,10 @@ describe('真实身份（记战绩用）', () => {
     expect(trueRoleName(char('洗衣妇', 'townsfolk'), [makeReminder('双生花', '双生花', 2, true)], all, new Set(['洗衣妇', '双生花']))).toBe('洗衣妇')
     expect(isEvil(char('洗衣妇', 'townsfolk'), [], 'minion')).toBe(true)
   })
+  it('挂着“初始玩偶”“新玩偶”的就是玩偶', () => {
+    const all = new Set([...names, '玩偶'])
+    for (const x of ['初始玩偶', '新玩偶']) expect(trueRoleName(char('洗衣妇', 'townsfolk'), [makeReminder('玩偶', x, 2)], all, new Set(['洗衣妇']))).toBe('玩偶')
+  })
   it('“是恶魔”这类不是角色名的标记不算', () => {
     expect(trueRoleName(char('红唇女郎', 'minion'), [makeReminder('红唇女郎', '是恶魔', 2, true)], names)).toBe('红唇女郎')
   })

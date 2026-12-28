@@ -3,9 +3,9 @@
 import type { GameLogEntry } from '../game/types'
 import { STORYTELLER_SEAT, executionOf, exileNeed, isExile, virginAfter, voteCount } from '../game/deathRules'
 import type { HostedGame, SeatPerf, SeatRole } from './protocol'
-import { PSEUDO, isMarkerTarget, isPseudoRole, isRoleName } from '../game/roleNames'
+import { isMarkerTarget, isPseudoRole, isRoleName } from '../game/roleNames'
 import { sideOf } from '../game/side'
-import { tidyGame } from '../game/tidyLogs'
+import { secretRole, tidyGame } from '../game/tidyLogs'
 import { sentInfo } from './sentInfo'
 import { DEMON, MINION, OUTSIDER, TOWNSFOLK, TRAVELER, fakeF4, featsFor, isF4, SECRET_ROLES, type Feat, type Nomination, type PerfCtx } from './roleFeats'
 
@@ -52,7 +52,7 @@ function dayNight(logs: GameLogEntry[]) {
 /** 玩家在手机上点“这次不发动”时记录里写的（中英文界面各一种） */
 const SKIPPED = /^(这次不发动|Not this time)$/ // i18n-ignore 记录里的数据
 
-export const PERF_VERSION = 18
+export const PERF_VERSION = 19
 /** 说书人带局摘要的版本，同上（accounts.ts 的 hosted） */
 export const HOSTED_VERSION = 8
 
@@ -160,7 +160,7 @@ export function seatPerf(game: unknown, seat: number, sent?: SeatRole[]): SeatPe
     return out
   }
   /** 我现在拿的牌、开局拿的牌（记录里的“获得角色”）；角色表里我现在这张牌的那一行 */
-  let myCard = '', myStart = ''
+  let myCard = '', myStart = '', myStartTeam: number | undefined
   /** 这个阶段开始时我拿的牌、我现在这张牌的角色类型 */
   let myPhaseCard = '', myTeam: number | undefined
   const mine = () => featsFor(myCard, abilities.get(myCard))
@@ -180,8 +180,16 @@ export function seatPerf(game: unknown, seat: number, sent?: SeatRole[]): SeatPe
   const travelerAligned = new Set<number>()
   /** 开局前挂在我身上的“善良”“邪恶”（比如善良的爪牙）：开局时我是哪边 */
   let setupSide: 'good' | 'evil' | null = null
-  /** 开局前挂在我身上、和角色同名的那个角色自己的标记（拿着镇民牌的双生花）：那个角色和它的类型，开局时没人拿着这张牌才算我的真实身份 */
-  let secretRole: { name: string; team: number } | null = null
+  /** 开局前挂着自己真实身份标记的人（“是解离患者”“是酒鬼”、拿着镇民牌的双生花）：真实身份和它的类型，手上那张牌不算 */
+  const secrets = new Map<number, { name: string; team: number; same: boolean }>()
+  /** 开局后每个座位最近一次挂上的阵营标记；整局里挂过的座位 */
+  const sides = new Map<number, 'good' | 'evil'>(), sided = new Set(logs.slice(Math.max(0, logs.findIndex((e) => e.type === 8 || e.type === 9))).flatMap((e) => (e.type === 1 && alignment(e.message) ? [e.messager] : [])))
+  /** 这个座位那时候是不是邪恶：中途换过阵营的看当时，没换过的看结束时 */
+  const evilThen = (n: number) => {
+    if (!sided.has(n)) return c.evilOf(n)
+    const team = startTeams.get(n)
+    return sides.has(n) ? sides.get(n) === 'evil' : team === undefined ? c.evilOf(n) : team === MINION || team === DEMON
+  }
   /** 我现在是哪边（开局时按牌和开局前的标记定，之后跟着阵营标记变）：挂上和现在一样的标记不算换阵营，比如被麻脸巫婆变成爪牙、挂“善良”保持阵营 */
   let mySide: 'good' | 'evil' | null = null
 
@@ -201,11 +209,10 @@ export function seatPerf(game: unknown, seat: number, sent?: SeatRole[]): SeatPe
 
   /** 开始游戏那一刻定下我是哪边 */
   const startSide = () => {
-    if (started || mySide) return
-    if (!setupSide && secretRole && ![...startCards.values()].includes(secretRole.name)) {
-      startTeams.set(me, secretRole.team)
-      setupSide = secretRole.team === MINION || secretRole.team === DEMON ? 'evil' : 'good'
-    }
+    if (started) return
+    const held = new Set(startCards.values())
+    for (const [who, r] of secrets) if (!r.same || !held.has(r.name)) startTeams.set(who, r.team)
+    if (mySide) return
     const team = startTeams.get(me)
     mySide = setupSide ?? (team === undefined ? null : team === MINION || team === DEMON ? 'evil' : 'good')
   }
@@ -216,8 +223,12 @@ export function seatPerf(game: unknown, seat: number, sent?: SeatRole[]): SeatPe
     myPhaseCard = myCard
     c.past.push({ card: myCard, team: myTeam })
     bump('roleChanges')
-    if (myTeam === DEMON && startTeams.get(me) !== DEMON) p.becameDemon = true
-    if (myTeam === DEMON && startTeams.get(me) === OUTSIDER) p.possessed = true
+    // 疯子换了一张恶魔牌还是疯子，不算当上了恶魔
+    const still = secrets.get(me)?.name
+    if (myTeam === DEMON && startTeams.get(me) !== DEMON && (!still || still !== c.roleOf(me))) {
+      p.becameDemon = true
+      if (startTeams.get(me) === OUTSIDER) p.possessed = true
+    }
     // 恶魔被舞蛇人换走了
     if (startTeams.get(me) === DEMON && isRoleName(myCard, '舞蛇人')) p.charmedAway = true // i18n-ignore
     give(featsFor(myStart, abilities.get(myStart))?.myGain?.(c, myCard, myTeam))
@@ -289,7 +300,7 @@ export function seatPerf(game: unknown, seat: number, sent?: SeatRole[]): SeatPe
         const prevCard = c.cardOf(who), prevTeam = curTeams.get(who) ?? (c.isDemon(who) ? DEMON : undefined)
         if (card) { curCards.set(who, card); curTeams.set(who, team) }
         if (card && isRoleName(card, '无神论者')) atheistSeen = true // i18n-ignore
-        if (!started) { startTeams.set(who, team); startCards.set(who, card); if (who === me) myStart = myPhaseCard = card; break }
+        if (!started) { startTeams.set(who, team); startCards.set(who, card); if (who === me) { myStart = myPhaseCard = card; myStartTeam = team } break }
         // 我的在阶段结束时算（closePhase）
         if (who !== me) {
           if (team === DEMON) c.othersBecameDemon = true
@@ -302,15 +313,16 @@ export function seatPerf(game: unknown, seat: number, sent?: SeatRole[]): SeatPe
         if (!started && e.messager === me) {
           const aligned = alignment(e.message)
           setupSide = aligned ?? setupSide
-          const team = nums(e.playerTeams)[1], name = String(e.source ?? '').trim()
-          if (!aligned && name && String(e.message ?? '').trim() === name && !PSEUDO.has(name) && team !== undefined && team < TRAVELER) secretRole = { name, team }
         }
+        const secret = started ? null : secretRole(e)
+        if (secret) secrets.set(e.messager, secret)
         let side = started ? alignment(e.message) : null
         // 旅行者头一次挂上阵营标记是入场时定阵营
         if (side && (curTeams.get(e.messager) === TRAVELER || teamOf(e.messager) === 'traveler') && !travelerAligned.has(e.messager)) {
           travelerAligned.add(e.messager)
           side = null
         }
+        if (side) sides.set(e.messager, side)
         if (side && e.messager === me) {
           if (side !== mySide) { p.turned = side; c.turns += 1 }
           mySide = side
@@ -426,7 +438,7 @@ export function seatPerf(game: unknown, seat: number, sent?: SeatRole[]): SeatPe
           if (who !== me && hit.by === me && c.isDemon(who) && seats - c.dead.size <= 4) bump('clutchDemon')
           if (who === me && c.evilOf(me) === false && hit.voters.filter((v) => c.evilOf(v) === false).length * 2 > hit.voters.length) p.executedByTeam = true
           // 被队友卖了：我是邪恶，投票处决我的人里至少 2 个邪恶队友
-          if (who === me && c.evilOf(me) === true && hit.voters.filter((v) => v !== me && c.evilOf(v) === true).length >= 2) p.soldOut = true
+          if (who === me && c.evilOf(me) === true && hit.voters.filter((v) => v !== me && evilThen(v) === true).length >= 2) p.soldOut = true
           if (who === me) {
             // 全票：所有人都投了，包括你自己，死了的也交了死人票
             if (seats >= 5 && Array.from({ length: seats }, (_, i) => i + 1).every((n) => hit.voters.includes(n))) p.unanimousOut = true
@@ -503,7 +515,7 @@ export function seatPerf(game: unknown, seat: number, sent?: SeatRole[]): SeatPe
   // 拿着 F4 的牌，其实是酒鬼
   if (roles?.[seat]?.name && isRoleName(roles[seat].name, '酒鬼') && isF4(myStart) && !fakeF4(myStart, abilities.get(myStart))) p.f4Drunk = true // i18n-ignore
   // 悟道者拿着外来者的牌、挂“是悟道者”，被邪恶玩家的能力影响后变成镇民
-  if (startTeams.get(me) === OUTSIDER && myTeam === TOWNSFOLK && p.roleChanges && c.marks.some((m) => m.who === me && isRoleName(isMarkerTarget(m.effect) ?? '', '悟道者'))) p.enlightened = true // i18n-ignore
+  if (myStartTeam === OUTSIDER && myTeam === TOWNSFOLK && p.roleChanges && c.marks.some((m) => m.who === me && isRoleName(isMarkerTarget(m.effect) ?? '', '悟道者'))) p.enlightened = true // i18n-ignore
   if (roles?.[seat]?.name && fakeF4(roles[seat].name, abilities.get(roles[seat].name))) p.notF4 = true
   give(mine()?.end?.(c))
   give(featsFor(myStart, abilities.get(myStart))?.startEnd?.(c))
