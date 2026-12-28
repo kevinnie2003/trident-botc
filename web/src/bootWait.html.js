@@ -19,4 +19,8 @@
   setTimeout(show, 12000)
   // 入口的程序文件直接失败了就不用等
   window.addEventListener('error', function (e) { if (e.target && e.target.tagName === 'SCRIPT') show() }, true)
+  // 入口后面的 boot.tsx 刷新过一次还是下载失败（errorReport.ts），也不用等
+  window.addEventListener('unhandledrejection', function (e) {
+    if (/dynamically imported module|Importing a module script failed/i.test(String(e.reason && e.reason.message))) show()
+  })
 })()

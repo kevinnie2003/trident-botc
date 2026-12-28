@@ -17,7 +17,7 @@ import { LoadState } from '../ui/LoadState'
 import { SFIcon } from '../ui/SFIcon'
 import { isEnglish, t } from '../i18n'
 import { joinOnline, openGame, resumeGame } from './launch'
-import { CodeBoxes, NightButton, NightCard, NightLabel, NightRow, NightSky, NightStrip, nightFaint, SiteName, TITLE } from './NightBanner'
+import { CodeBoxes, NightButton, NightCard, NightLabel, NightRow, NightSky, NightStrip, nightFaint, SiteName, TITLE } from './nightParts'
 import { TutorialCards } from '../tutorial/TutorialPicker'
 import { useDesktop } from '../ui/desktop'
 

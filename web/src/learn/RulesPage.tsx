@@ -7,7 +7,7 @@ import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { safeBottom, safeTop } from '../ui/HomeKit'
 import { useDesktop } from '../ui/desktop'
-import { NightSky } from '../home/NightBanner'
+import { NightSky } from '../home/nightParts'
 import { chapters, type Chapter } from './chapters'
 import { useRoles } from './roles'
 

@@ -3,7 +3,7 @@ import { HOME, MAKER } from '../site'
 import { rounded } from '../ui/kit'
 import { APP_ICON } from '../site'
 import { t } from '../i18n'
-import { SiteName } from './NightBanner'
+import { SiteName } from './nightParts'
 
 export type Tab = 'home' | 'library' | 'roles' | 'me'
 /** 加了新的网址，vite.config.ts 的 HOME_PAGES 和 public/sw.js 的 PAGES 也要加 */

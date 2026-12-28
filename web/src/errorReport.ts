@@ -8,7 +8,7 @@ const sent = new Set<string>()
 // 浏览器、插件自己的，和我们的代码无关
 const IGNORE = /ResizeObserver loop|^Script error\.?$|Non-Error promise rejection|AbortError|The user aborted|cancelled|取消/i // i18n-ignore 比较浏览器给的文字
 // 断网、网络一时不通：fetch 失败的原话（Safari、Chrome、Firefox），不是程序的错
-const OFFLINE = /^TypeError: (Load failed|Failed to fetch|NetworkError when attempting to fetch resource\.?|cancelled|网络连接已中断。?)$/ // i18n-ignore 比较浏览器给的文字
+const OFFLINE = /^TypeError: (Load failed|Failed to fetch|NetworkError when attempting to fetch resource\.?|cancelled|网络连接已中断。?)$|^NetworkError: A network error occurred\.$/ // i18n-ignore 比较浏览器给的文字
 
 const clean = (s: string, n: number) => s.replace(/https?:\/\/[^\s)]+/g, (u) => u.replace(/[?#].*$/, '')).slice(0, n)
 
@@ -65,7 +65,11 @@ export function installErrorReport() {
   window.addEventListener('vite:preloadError', (e) => {
     if (quiet > 0 && !opening) return
     const last = Number(sessionStorage.getItem('PreloadReload') ?? 0)
-    if (Date.now() - last < 10_000) return
+    if (Date.now() - last < 10_000) {
+      // 只是一份样式下载不下来（广告拦截、公司网络会挡掉某个文件，刷新多少次都一样）：不带它接着打开，难看一点也比进不去好
+      if (/Unable to preload CSS/i.test(e.payload.message)) { e.preventDefault(); reportError(e.payload) }
+      return
+    }
     sessionStorage.setItem('PreloadReload', String(Date.now()))
     e.preventDefault()
     location.reload()

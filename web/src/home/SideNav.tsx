@@ -7,7 +7,7 @@ import { APP_ICON, MAKER, RULES } from '../site'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { t } from '../i18n'
-import { SiteName } from './NightBanner'
+import { SiteName } from './nightParts'
 import { PATHS, RECORDS, type Tab } from './SiteTopBar'
 import './desktop.css'
 

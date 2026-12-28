@@ -1,7 +1,7 @@
 // 用麦克风分段录音（说书人录公聊 online/recorder.ts、玩家录私聊 player/talkRecorder.ts 共用）：
 // 半分钟左右一段，在说话停顿的地方断开（speech.ts 的 pauseFinder），一句话不切成两半；先开下一段再停这一段，中间不漏。每一段都交出来，不看声音大小（2026-12-23 用户定的：没人说话他不会录；以前离得远的人整段被当成太安静扔掉）。
 // 交出来的一律是 16k WAV（2026-12-22）：浏览器自己录的 webm、mp4 OpenAI 常说文件坏了，一段都转不出来。声音直接从麦克风记一份（tap），
-// 记不全的（锁过屏、系统打断）再从浏览器录的那份解码；都不行才交浏览器录的原样。小声的先放大（speech.ts）。
+// 记不全的（锁过屏、系统打断）再从浏览器录的那份解码，解不开就用记到的那部分；都没有才交浏览器录的原样。小声的先放大（speech.ts）。
 // 录着时屏幕常亮；锁屏、切到别的 app 回来，麦克风被系统收回了就重新拿，接着录。
 import { levelSpeech, pauseFinder, RATE, wavOf } from './speech'
 
@@ -247,7 +247,8 @@ async function readable(heard: Heard, blob: Blob, seconds: number): Promise<Blob
   }
   if (had && seconds - had <= Math.max(0.5, seconds * 0.04)) pcm = await tapped()
   if (!pcm && blob.size) pcm = await decode(blob).catch(() => null)
-  if (!pcm && had >= seconds * 0.8) pcm = await tapped()
+  // 浏览器都解不开的，交上去 OpenAI 也说文件坏了，整段就没了（2026-12-27 人格游行丢了一段）：直接记的只有一部分也比没有强
+  if (!pcm && had >= 2) pcm = await tapped()
   if (!pcm) return blob.size ? blob : null
   return wavOf(levelSpeech(pcm))
 }

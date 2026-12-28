@@ -111,7 +111,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary: o
     return () => URL.revokeObjectURL(url)
   }, [poster])
 
-  /** 先用已经下载好的图标马上画出来，再花几秒补下载缺的图标，补到了就重画。画好的图存起来 */
+  /** 先用已经下载好的图标马上画出来，再花几秒补下载缺的图标，补到了就重画。画好的图存起来（没存上也不要紧，下次打开再画） */
   const renderPoster = async (g: GameSaveData | null, r: RecapData | null) => {
     const token = ++renderToken.current
     if (!g || !r) { setPoster(null); return }
@@ -121,7 +121,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary: o
     if (token !== renderToken.current || !alive.current) return
     setPoster(first)
     if (missing.length === 0) {
-      if (first && !source) void recapPosterSave(gameID, first)
+      if (first && !source) void recapPosterSave(gameID, first).catch(() => {})
       return
     }
     // 有的图标站很慢、连不上或者不允许跨域，最多等 8 秒
@@ -131,7 +131,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary: o
     if (token !== renderToken.current) return
     if (alive.current) setPoster(image)
     // 图标都齐了才存，缺图标的下次打开再补画（文字内容来自存好的复盘，不会变）
-    if (image && !source && missing.every(iconIsCached)) void recapPosterSave(gameID, image)
+    if (image && !source && missing.every(iconIsCached)) void recapPosterSave(gameID, image).catch(() => {})
   }
 
   useEffect(() => {
