@@ -103,11 +103,14 @@ async function page(event, req) {
   }
 }
 
+/** 发新版的那几秒，有的文件会回“不存在”，浏览器以前会把它存下来、之后一直失败（2026-12-28）：跳过浏览器自己的缓存再取一次 */
+const fetchFile = (req) => fetch(req).then((res) => (res.status === 404 ? fetch(req, { cache: 'reload' }) : res))
+
 /** 程序文件：存过就直接用（不带哈希的图标、manifest 同时在后台更新） */
 async function file(req, url) {
   const cache = await caches.open(SHELL_CACHE)
   const cached = await cache.match(req, MATCH)
-  const update = () => fetch(req).then((res) => {
+  const update = () => fetchFile(req).then((res) => {
     if (res.ok && res.type === 'basic') cache.put(req, res.clone()).catch(() => {})
     return res
   })

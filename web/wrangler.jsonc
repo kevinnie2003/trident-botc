@@ -1,8 +1,9 @@
-// 新网站 tridentbotc.com：Cloudflare Workers 静态资源，没有代码，只把 dist/（npm run build）放上去，访问不限次数、不收费。
+// 新网站 tridentbotc.com：Cloudflare Workers 静态资源，把 dist/（npm run build）放上去，访问不限次数、不收费；只有找不到的文件才跑 missing.js。
 // 推到 main 后由 .github/workflows/deploy.yml 部署；www 跳到这里，在 www/wrangler.jsonc
 {
   "$schema": "../relay/node_modules/wrangler/config-schema.json",
   "name": "trident-web",
+  "main": "missing.js",
   "compatibility_date": "2026-11-01",
   "assets": { "directory": "./dist" },
   "routes": [{ "pattern": "tridentbotc.com", "custom_domain": true }],
