@@ -109,10 +109,11 @@ function SeatChip({ i, s, selected, onClick }: { i: number; s: MvpSeat; selected
 function Result({ mvp, seats, me }: { mvp: MvpInfo; seats: MvpSeat[]; me: number }) {
   const winners = mvp.winners ?? []
   const counts = mvp.counts ?? []
-  if (!winners.length) return <div style={{ ...rounded(15), color: dim(60) }}>{t('没有人投票')}</div>
+  if (!counts.some((c) => c > 0)) return <div style={{ ...rounded(15), color: dim(60) }}>{t('没有人投票')}</div>
   const others = counts.map((c, i) => ({ c, i })).filter(({ c, i }) => c > 0 && !winners.includes(i)).sort((a, b) => b.c - a.c)
   return (
     <>
+      {winners.length ? null : <div style={rounded(16, 800)}>{t('没有人得到 2 票，本局没有 MVP')}</div>}
       {winners.map((i) => (
         <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
           {seats[i]?.role?.icon ? <CachedImage url={seats[i].role!.icon!} size={52} /> : null}

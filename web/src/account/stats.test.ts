@@ -164,11 +164,11 @@ describe('战绩统计', () => {
     expect(got.find((a) => a.id === 'streak')).toMatchObject({ change: 'up', level: 4, levels: 4 })
   })
   it('新成就：角色、换角色换阵营、表现、一起玩的人、说书人', () => {
-    const perf = { nominations: 0, nominated: 0, votes: 1, votedOut: 1, votedDemon: 0, days: 3, nights: 3 }
+    const perf = { nominations: 0, nominated: 0, votes: 1, votedOut: 1, votedDemon: 0, days: 3, nights: 3, nomsTotal: 4 }
     const day = new Date(2026, 10, 20, 20).getTime()
     const plays: PlayRecord[] = [
       // 拿着镇民牌的酒鬼，被提名 4 次，活到最后 3 人赢了，死人票投出恶魔
-      { ...play('酒鬼', false, true), team: 'outsider', endedAt: day, perf: { ...perf, nominated: 4, aliveEnd: 3, deadVoteDemon: 1, keyVote: 2 } },
+      { ...play('酒鬼', false, true), team: 'outsider', endedAt: day, perf: { ...perf, nominated: 4, aliveEnd: 3, deadVoteDemon: 1 } },
       // 当恶魔被处决了还赢了；换过两次角色、变成邪恶
       { ...play('小恶魔', true, true), team: 'demon', endedAt: day + 1000, perf: { ...perf, nominated: 1, death: 'executed', deathDay: 2, roleChanges: 2, turned: 'evil', becameDemon: true } },
       // 当爪牙赢，没人提名过
@@ -182,10 +182,12 @@ describe('战绩统计', () => {
     for (const id of ['drunk', 'lunatic', 'target', 'finalThree', 'ghostVote', 'goldenCicada', 'thrice', 'reborn', 'crowned', 'fallen', 'turncoat', 'disguise', 'heir', 'revive', 'marathonDay', 'hostClose']) {
       expect(get(id)?.done, id).toBe(true)
     }
+    // 说书人一次提名都没记的局：看不出有没有被提名过
+    const blank: PlayRecord[] = [{ ...play('Poisoner', true, true), team: 'minion', perf: { ...perf, nomsTotal: undefined } }]
+    expect(achievements(playStats(blank), null, blank).find((a) => a.id === 'disguise')?.done).toBe(false)
     // 恶魔被舞蛇人换走、自己变成善良赢了，不算后继有人
     const charmed: PlayRecord[] = [{ ...play('舞蛇人', false, true), perf: { ...perf, passedDemon: true } }]
     expect(achievements(playStats(charmed), null, charmed).find((a) => a.id === 'heir')?.done).toBe(false)
-    expect(get('keyVote')).toMatchObject({ done: true })
     expect(get('marionette')?.done).toBe(false)
     expect(get('redeemed')?.done).toBe(false)
     expect(get('invisible')?.done).toBe(false)

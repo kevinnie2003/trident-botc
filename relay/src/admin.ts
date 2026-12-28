@@ -41,6 +41,7 @@ import { libraryOf } from './library'
 import type { FinalInfo, PlayRecord } from '../../web/src/net/protocol'
 import { playIcon, slimFinal } from '../../web/src/net/playDetail'
 import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
+import { mvpWinners } from '../../web/src/net/mvpVotes'
 
 const headers = { 'Content-Type': 'application/json' }
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers })
@@ -113,10 +114,8 @@ export function reseatPlay(play: PlayRecord, final: FinalInfo, map: Record<numbe
     for (const [from, to] of Object.entries(map)) if (list[Number(from)] !== undefined && to < out.length) out[to] = list[Number(from)]
     return out
   }
-  const mvp = final.mvp ? {
-    counts: move(final.mvp.counts, 0) ?? [],
-    winners: final.mvp.winners.flatMap((w) => (map[w] !== undefined ? [map[w]] : [])),
-  } : undefined
+  const votes = final.mvp ? move(final.mvp.counts, 0) ?? [] : []
+  const mvp = final.mvp ? { counts: votes, winners: mvpWinners(votes) } : undefined
   return { play: next, final: { ...final, names: move(final.names, ''), ...(mvp ? { mvp } : {}) } }
 }
 
@@ -322,7 +321,7 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
         gameId, roomCode: t.roomCode, playName: t.playName, playerCount: t.playerCount, winner: t.winner, endedAt: t.endedAt,
         nickname: String(final.names?.[seat] ?? ''),
         ...seatFields(final, seat),
-        ...(mvp ? { peerMvp: mvp.winners.includes(seat), peerVoters: mvp.counts.reduce((a, c) => a + c, 0) } : {}),
+        ...(mvp ? { peerMvp: mvpWinners(mvp.counts).includes(seat), peerVoters: mvp.counts.reduce((a, c) => a + c, 0) } : {}),
         ...(mvp?.counts[seat] ? { peerVotes: mvp.counts[seat] } : {}),
         mates: [...seatOf].flatMap(([o, s]) => (o !== id ? [{ id: o, evil: !!final.roles?.[s]?.evil }] : [])),
       }

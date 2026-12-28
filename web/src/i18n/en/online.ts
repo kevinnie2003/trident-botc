@@ -319,6 +319,7 @@ export default {
   '公布结果': 'Reveal results',
   '没有人评价': 'Nobody rated',
   '没有人投票': 'Nobody voted',
+  '没有人得到 2 票，本局没有 MVP': 'No one got 2 votes, so there is no MVP this game',
   '{n} 票': '{n:vote|votes}',
   '并列': 'Tied',
   '你是本局 MVP！': "You're the MVP!",

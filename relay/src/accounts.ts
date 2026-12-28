@@ -8,6 +8,7 @@ import { yearPushMessage } from './yearPush'
 import { planSync } from '../../web/src/net/accountSync'
 import type { AccountUser, AchievementNote, AuthResult, FinalInfo, FriendInfo, FriendRequest, HostedGame, PlayRecord, PushSub, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
 import { HOSTED_VERSION, PERF_VERSION, hostedSummary, mvpOf, realRoles, seatPerf } from '../../web/src/net/playMetrics'
+import { mvpWinners } from '../../web/src/net/mvpVotes'
 import { playIcon } from '../../web/src/net/playDetail'
 import { hostedStats, playStats } from '../../web/src/account/stats'
 import { achievements, gameAchievements, toNotes, withTimezone } from '../../web/src/account/achievements'
@@ -945,8 +946,11 @@ export class UserData extends DurableObject<object> {
             p = { ...p, perf, mvp: mvpOf(final.recap, p.seat) }
             // 玩家评选 MVP 一共几个人投（复盘里存了票数的才有）
             const counts = (final as { mvp?: { counts?: unknown } }).mvp?.counts
-            if (p.peerMvp !== undefined && p.peerVoters === undefined && Array.isArray(counts)) {
-              p.peerVoters = counts.reduce((a: number, b) => a + (typeof b === 'number' ? b : 0), 0)
+            if (p.peerMvp !== undefined && Array.isArray(counts)) {
+              const votes = counts.map((x) => (typeof x === 'number' ? x : 0))
+              p.peerVoters ??= votes.reduce((a, b) => a + b, 0)
+              // 以前 1 票也能当选
+              p.peerMvp = mvpWinners(votes).includes(p.seat)
             }
             this.sql.exec('UPDATE plays SET json = ? WHERE game_id = ?', JSON.stringify(p), p.gameId)
           }

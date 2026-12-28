@@ -300,7 +300,7 @@ describe('MVP 评选', () => {
     expect(host.room()?.ended?.mvp?.counts).toEqual([0, 2, 2, 0])
   })
 
-  it('说书人不能投，可以提前公布；没人投就没有 MVP；投完自己离座的照样算，被移出的不算', async () => {
+  it('说书人不能投，可以提前公布；没人投、最多的只有 1 票就没有 MVP；投完自己离座的照样算，被移出的不算', async () => {
     const { code, hostToken, host, players } = await openRoom(3)
     await endGame(code, hostToken, 3)
     await host.waitFor('room', (m) => !!m.room.ended)
@@ -321,7 +321,7 @@ describe('MVP 评选', () => {
     expect(host.room()?.ended?.mvp?.winners).toBeUndefined()
     host.send({ type: 'mvpReveal' })
     const r = await host.waitFor('room', (m) => !!m.room.ended?.mvp?.winners)
-    expect(r.room.ended?.mvp).toMatchObject({ voted: 1, counts: [1, 0, 0], winners: [0] })
+    expect(r.room.ended?.mvp).toMatchObject({ voted: 1, counts: [1, 0, 0], winners: [] })
 
     const empty = await openRoom(2)
     await endGame(empty.code, empty.hostToken, 2)
@@ -386,8 +386,8 @@ describe('MVP 评选', () => {
     expect((await again.waitFor('mvpPick')).seat).toBe(1)
     const since = host.log.length
     host.send({ type: 'reset' })
-    // 没公布的评选先公布：0 号投的 1 号当选
-    expect((await host.waitFor('room', (m) => !!m.room.ended?.mvp?.winners, since)).room.ended?.mvp?.winners).toEqual([1])
+    // 没公布的评选先公布：0 号投了 1 号，只有 1 票不算当选
+    expect((await host.waitFor('room', (m) => !!m.room.ended?.mvp?.winners, since)).room.ended?.mvp).toMatchObject({ counts: [0, 1], winners: [] })
     // 大家都被请下座位，重新选
     expect((await again.waitFor('kicked')).reason).toBe('reset')
     expect((await players[1].waitFor('kicked')).reason).toBe('reset')
@@ -658,7 +658,7 @@ describe('结束 1 小时后自动公布', () => {
 
     await pass(code)
     const r = await players[2].waitFor('room', (m) => !!m.room.ended?.mvp?.winners)
-    expect(r.room.ended).toMatchObject({ mvp: { voted: 1, winners: [1] }, ratingClosed: true, rating: { up: 1, down: 0 } })
+    expect(r.room.ended).toMatchObject({ mvp: { voted: 1, counts: [0, 1, 0], winners: [] }, ratingClosed: true, rating: { up: 1, down: 0 } })
     expect(await alarmIn(code)).toBeGreaterThan(23 * 60)
   })
 

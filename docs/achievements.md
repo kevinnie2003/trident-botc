@@ -2,7 +2,7 @@
 
 这个文件是自动生成的，不要手改。成就都写在 `web/src/account/achievements.ts`，改完在 `web` 目录跑 `npx vitest run -u` 更新这个文件，不更新的话测试（CI）会报错。
 
-一共 368 个成就（分级的算一个），手挑的稀有成就 99 个。
+一共 367 个成就（分级的算一个），手挑的稀有成就 99 个。
 
 - 一次：达成一次就算，进度写在成就上。
 - 分级：同一个数到了更高的一级就升级换名字，到了最高一级（两级以上的）也算稀有。
@@ -323,7 +323,6 @@
 | 屠魔英雄 | 投票处决恶魔 25 次 | 分级 4/4 | ★ | Demonslayer |  | GiHolyGrail |
 | 大义灭亲 | 自己是邪恶，却投票处决了恶魔 | 一次 |  | Betrayal | `betrayal` | GiBackstab |
 | 亡灵之票 | 死了以后用死人票投出了恶魔 | 一次 |  | Ghost vote | `ghostVote` | GiGhostAlly |
-| 关键一票 | 你这一票刚好够处决 | 一次 |  | Deciding vote | `keyVote` | GiKey |
 | 毒奶 | 一局里投了至少 5 次票，一次都没处决成 | 一次 |  | Jinx | `jinx` | GiMilkCarton |
 | 死后复仇 | 你因为他的提名被处决，死后又用死人票处决了他 | 一次 | ★ | Revenge from the Grave | `deadRevenge` | GiDrippingBlade |
 | 弹无虚发 | 一局里投了至少 3 次票，每一票都处决了人 | 一次 |  | Sharpshooter | `sharpshooter` | GiBullseye |

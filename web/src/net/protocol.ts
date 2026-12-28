@@ -384,7 +384,7 @@ export interface PlayRecord {
   perf?: SeatPerf
   /** AI 复盘里当了 MVP：win 胜方、lose 败方、mvp 旧版的 MVP */
   mvp?: ('win' | 'lose' | 'mvp')[]
-  /** 玩家评选：当选了全场 MVP（平票并列也算），没当选是 false；得了几票。评选公布了才有 */
+  /** 玩家评选：当选了全场 MVP（谁当选见 mvpVotes.ts），没当选是 false；得了几票。评选公布了才有 */
   peerMvp?: boolean
   peerVotes?: number
   /** 这局一共几个人投了 MVP（以前记的没有，存了复盘的读战绩时补上） */
@@ -424,8 +424,6 @@ export interface SeatPerf {
   deadVoteDemon?: number
   /** 投票处决了自己几次 */
   selfVote?: number
-  /** 自己这一票刚好够处决人（票数正好是活人的一半）几次 */
-  keyVote?: number
   /** 游戏结束时还活着几个人 */
   aliveEnd?: number
   /** 游戏中途换了几次角色；换成了恶魔 */

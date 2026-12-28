@@ -22,6 +22,7 @@ import { withoutGroups } from '../../web/src/game/groupChat'
 import { MAX_ICONS, MAX_ICONS_TEXT, type IconMap } from '../../web/src/net/icons'
 import { playIcon, slimFinal } from '../../web/src/net/playDetail'
 import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
+import { mvpWinners } from '../../web/src/net/mvpVotes'
 
 export { Accounts, Community, Library, UserData }
 
@@ -831,7 +832,8 @@ export class Room extends DurableObject<Env> {
     // 复盘也精简一份存到玩家账号里：房间一天后就删了，战绩里还能点开看（画出来和结算页一样）
     // 玩家评选 MVP 的结果（公布了才有，公布时会再记一遍）和座位昵称也存进去，战绩里点开一局能看到谁当选
     // 没人投票的（到点自动公布的）不记：不然大家都记成“没当选”，拉低 MVP 率
-    const mvpResult = data.mvp?.result?.winners.length ? data.mvp.result : undefined
+    const counted = data.mvp?.result?.counts
+    const mvpResult = counted?.some((c) => c > 0) ? { counts: counted, winners: mvpWinners(counted) } : undefined
     // 按结束时的座位名单记（以前的房间没有名单，按现在的座位）
     const seats = data.endSeats?.seats ?? data.seats
     const names = seats.map((s) => (s.token !== null ? seatNameOf(s) ?? '' : ''))
@@ -1080,7 +1082,7 @@ export class Room extends DurableObject<Env> {
     // 还坐着的人，加上投完走了的
     const seated = new Set(this.seatedPlayers(data).map((s) => s.token!))
     const total = seated.size + this.voters(data).filter((t) => !seated.has(t) && data.mvp?.votes[t] !== undefined).length
-    if (result) return { voted: result.counts.reduce((a, b) => a + b, 0), total, counts: result.counts, winners: result.winners }
+    if (result) return { voted: result.counts.reduce((a, b) => a + b, 0), total, counts: result.counts, winners: mvpWinners(result.counts) }
     return { voted: this.mvpVotes(data).length, total }
   }
 
@@ -1096,13 +1098,11 @@ export class Room extends DurableObject<Env> {
     else await this.revealMvp(data, false)
   }
 
-  /** 公布 MVP：数票，票最多的当选（平票并列），然后记进登录了的玩家的战绩 */
+  /** 公布 MVP：数票（谁当选见 mvpWinners），然后记进登录了的玩家的战绩 */
   private async revealMvp(data: RoomData, active = true) {
     const counts = (data.endSeats?.seats ?? data.seats).map(() => 0)
     for (const v of this.mvpVotes(data)) if (v >= 0 && v < counts.length) counts[v] += 1
-    const top = Math.max(0, ...counts)
-    const winners = top > 0 ? counts.flatMap((c, i) => (c === top ? [i] : [])) : []
-    data.mvp = { votes: data.mvp?.votes ?? {}, result: { counts, winners } }
+    data.mvp = { votes: data.mvp?.votes ?? {}, result: { counts, winners: mvpWinners(counts) } }
     data.mvpDetail = true
     await this.save(active)
     this.broadcastRoom(data)

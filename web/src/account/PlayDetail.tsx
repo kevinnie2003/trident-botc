@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Crown } from 'lucide-react'
 import type { FinalInfo, PlayRecord } from '../net/protocol'
 import { fetchPlayDetail, useAccount } from '../net/account'
+import { mvpWinners } from '../net/mvpVotes'
 import { FinalReview } from '../ai/FinalReview'
 import { PerfCard } from '../online/PerfCard'
 import { MvpCard } from '../online/MvpCard'
@@ -85,7 +86,7 @@ function PlayMvp({ play, final }: { play: PlayRecord; final: FinalInfo | null })
     const total = mvp.counts.reduce((a, b) => a + b, 0)
     return (
       <MvpCard
-        mvp={{ voted: total, total, counts: mvp.counts, winners: mvp.winners }}
+        mvp={{ voted: total, total, counts: mvp.counts, winners: mvpWinners(mvp.counts) }}
         seats={mvp.counts.map((_, i) => ({ nick: final?.names?.[i] ?? '', role: final?.roles?.[i] }))}
         me={play.seat}
       />

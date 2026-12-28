@@ -168,8 +168,6 @@ export default {
   '游戏中途换了阵营，还赢了': 'Switch teams mid-game and win',
   '亡灵之票': 'Ghost vote',
   '死了以后用死人票投出了恶魔': 'Use your ghost vote to execute the Demon',
-  '关键一票': 'Deciding vote',
-  '你这一票刚好够处决': 'Cast the vote that was just enough to execute',
   '自投罗网': 'Own goal',
   '投票处决了自己': 'Vote for your own execution',
   '众矢之的': 'Prime suspect',

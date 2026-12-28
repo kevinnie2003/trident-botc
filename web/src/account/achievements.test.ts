@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadDictionary, tIn } from '../i18n'
 import { ACHIEVEMENTS, CATEGORIES, type AchievementDef, type BadgeInfo } from './achievements'
+import { TEAM_IDS, teamRank } from './badgeLook'
 
 const tiersOf = (d: AchievementDef) => (Array.isArray(d.badge) ? d.badge : [d.badge as BadgeInfo])
 // 表格里的竖线要转义
@@ -57,6 +58,13 @@ describe('成就清单', () => {
         expect(tIn('en', b.desc()), d.id).not.toBe(b.desc())
       }
     }
+  })
+  it('角色成就都分到了镇民、外来者、爪牙、恶魔、旅行者，没有漏的、重复的、写错的', () => {
+    // 和哪类角色都无关的，放在“综合”
+    const general = ['allTeams', 'roles20', 'mainRole', 'sameRole', 'scripts', 'oneScript']
+    expect(ACHIEVEMENTS.filter((d) => d.cat === 'roles' && teamRank(d.id) < 0).map((d) => d.id).filter((id) => !general.includes(id))).toEqual([])
+    const ids = Object.values(TEAM_IDS).flatMap((x) => x.split(' ')), known = new Set(ACHIEVEMENTS.map((d) => d.id))
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i || !known.has(id))).toEqual([])
   })
   it('成就一览 docs/achievements.md 和清单一致', async () => {
     await loadDictionary(true)

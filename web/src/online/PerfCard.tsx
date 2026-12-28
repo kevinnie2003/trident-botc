@@ -6,6 +6,7 @@
 import { Fragment, useMemo, useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
 import { seatPerf } from '../net/playMetrics'
+import { mvpWinners } from '../net/mvpVotes'
 import { gameTimeline, lastDeath, timelineOf, type DeathHow, type Phase, type SeatEvent } from '../net/timeline'
 import type { FinalInfo, SeatPerf, SeatRole } from '../net/protocol'
 import { isEvilTeam, teamColor, teamIdColor } from '../game/teams'
@@ -54,7 +55,6 @@ function highlights(p: SeatPerf, mvp: boolean): string[] {
     mvp ? 'MVP' : '',
     p.calledDemon ? t('提名的恶魔被处决') : '',
     p.votedDemon ? (p.votedDemon > 1 ? t('投出恶魔 {n} 次', { n: p.votedDemon }) : t('投出恶魔')) : '',
-    p.keyVote ? t('关键一票') : '',
     p.selfVote ? t('投了自己') : '',
     p.blockSaved ? t('上台没死') : '',
     p.revived ? t('被救活') : '',
@@ -325,7 +325,7 @@ export function EveryoneTable({ final, me, names, still }: { final: FinalInfo; m
   }
   const deaths = perfs.map((p, i) => deathOf(p, tl, i))
   const evilOf = (i: number) => final.roles?.[i]?.evil ?? isEvilTeam(cards[i]?.team ?? '')
-  const mvps = new Set(final.mvp?.winners ?? [])
+  const mvps = new Set(mvpWinners(final.mvp?.counts ?? []))
   const refOf = whoOf(final)
 
   /** 每个人每个阶段开始时活没活着、是哪边：开局按开局的牌和阵营标记，之后跟着换阵营、换角色变 */

@@ -190,7 +190,6 @@ export type BadgeIconName =
   | 'GiJesterHat'
   | 'GiJuggler'
   | 'GiKatana'
-  | 'GiKey'
   | 'GiKneeling'
   | 'GiKnightBanner'
   | 'GiLadybug'

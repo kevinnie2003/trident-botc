@@ -3,8 +3,10 @@
 // 剧本名、各座位的角色和死活、整局记录、AI 复盘。剧本全部角色的能力、提示标记这些不留，画出来和结算页一模一样。
 // 测试在 relay/test/account.test.ts
 import type { FinalInfo, TalkLine } from './protocol'
+import { mvpWinners } from './mvpVotes'
 import { realRoles } from './playMetrics'
 import { needsAbility } from './roleFeats'
+import { keepsAbility } from '../game/tidyLogs'
 
 /** 战绩里记的角色图标：网址，或者剧本里直接嵌着的小图（1 万字以内；再大的不记，战绩列表一次全下载会很慢） */
 export function playIcon(v: unknown): string | undefined {
@@ -19,12 +21,12 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
 
 const nums = (v: unknown): number[] => list(v).map((n) => (typeof n === 'number' && Number.isFinite(n) ? n : 0))
 
-/** 角色只留名字、阵营、图标（时间线和长图上显示的），有同名不同能力的留着能力（重算成就时认） */
+/** 角色只留名字、阵营、图标（时间线和长图上显示的），有同名不同能力的、能让人活过来的、开局就是邪恶的留着能力（重算成就时认） */
 function slimCharacter(v: unknown) {
   const c = obj(v)
   return {
     id: c.id ?? '', name: c.name ?? '', team: c.team ?? '', imageURL: c.imageURL ?? '',
-    ...(typeof c.name === 'string' && typeof c.ability === 'string' && needsAbility(c.name) ? { ability: c.ability.slice(0, 300) } : {}),
+    ...(typeof c.name === 'string' && typeof c.ability === 'string' && (needsAbility(c.name) || keepsAbility(c.ability)) ? { ability: c.ability.slice(0, 300) } : {}),
   }
 }
 
@@ -74,7 +76,7 @@ export function slimFinal(final: FinalInfo): FinalInfo {
     roles: realRoles(final.game, final.roles),
     recap: final.recap ?? null,
     // 玩家评选 MVP、座位昵称（战绩里点开一局显示谁当选）
-    ...(final.mvp ? { mvp: { counts: nums(final.mvp.counts), winners: nums(final.mvp.winners) } } : {}),
+    ...(final.mvp ? { mvp: { counts: nums(final.mvp.counts), winners: mvpWinners(nums(final.mvp.counts)) } } : {}),
     ...(final.names ? { names: list(final.names).map((n) => String(n ?? '').slice(0, 40)) } : {}),
     // 录下来转成的文字（公聊、私聊）：战绩里点开一局的“录音”分页
     ...(final.talk?.length ? { talk: slimTalk(final.talk) } : {}),

@@ -113,6 +113,8 @@ const daysAlive = (f: NonNullable<PlayRecord['perf']>): number => (!f.death ? f.
 
 /** 打到了第 3 天、说书人记了提名的局：有的局说书人不记提名，不能算成一整局没人提名、没投票 */
 const recorded = (f: NonNullable<PlayRecord['perf']>): boolean => f.days >= 3 && (f.nomsTotal ?? 0) > 0
+/** 整局没被提名过。说书人一次提名都没记的局看不出来，不算 */
+const neverNominated = (f: NonNullable<PlayRecord['perf']>): boolean => f.nominated === 0 && (f.nomsTotal ?? 0) > 0
 /** 持久战：打到第几天 */
 const LONG_PLAY = 7
 
@@ -456,7 +458,6 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   },
   { id: 'betrayal', cat: 'play', badge: B('GiBackstab', () => t('大义灭亲'), () => t('自己是邪恶，却投票处决了恶魔')), calc: (c) => c.once(c.perf((f, p) => p.evil && f.votedDemon > 0)) },
   { id: 'ghostVote', cat: 'play', badge: B('GiGhostAlly', () => t('亡灵之票'), () => t('死了以后用死人票投出了恶魔')), calc: (c) => c.once(c.sum((f) => f.deadVoteDemon ?? 0)) },
-  { id: 'keyVote', cat: 'play', badge: B('GiKey', () => t('关键一票'), () => t('你这一票刚好够处决')), calc: (c) => c.once(c.sum((f) => f.keyVote ?? 0)) },
   { id: 'jinx', cat: 'play', badge: B('GiMilkCarton', () => t('毒奶'), () => t('一局里投了至少 5 次票，一次都没处决成')), calc: (c) => c.once(c.perf((f) => f.votes >= 5 && f.votedOut === 0)) },
   { id: 'deadRevenge', cat: 'play', rare: true, badge: B('GiDrippingBlade', () => t('死后复仇'), () => t('你因为他的提名被处决，死后又用死人票处决了他')), calc: (c) => c.once(c.perf((f) => !!f.deadRevenge)) },
   { id: 'sharpshooter', cat: 'play', badge: B('GiBullseye', () => t('弹无虚发'), () => t('一局里投了至少 3 次票，每一票都处决了人')), calc: (c) => c.once(c.perf((f) => f.votes >= 3 && f.votedOut >= f.votes)) },
@@ -493,8 +494,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'firstBlood', cat: 'play', badge: B('GiBattleAxe', () => t('第一刀'), () => t('第一天就被处决')), calc: (c) => c.once(c.perf((f) => f.death === 'executed' && f.deathDay === 1)) },
   { id: 'demonDown1', cat: 'play', rare: true, badge: B('GiBrokenSkull', () => t('出师未捷'), () => t('当恶魔第一天就被处决')), calc: (c) => c.once(c.perf((f, p) => p.team === 'demon' && p.evil && f.death === 'executed' && f.deathDay === 1)) },
   { id: 'goldenCicada', cat: 'play', rare: true, badge: B('GiBeetleShell', () => t('金蝉脱壳'), () => t('当恶魔被处决了，邪恶还是赢了')), calc: (c) => c.once(c.perf((f, p) => p.team === 'demon' && f.death === 'executed' && p.win)) },
-  { id: 'invisible', cat: 'play', badge: B('GiInvisible', () => t('隐身大师'), () => t('当恶魔赢，整局没被提名过')), calc: (c) => c.once(c.perf((f, p) => p.team === 'demon' && p.win && f.nominated === 0)) },
-  { id: 'disguise', cat: 'play', badge: B('GiDominoMask', () => t('完美伪装'), () => t('当爪牙赢，整局没被提名过')), calc: (c) => c.once(c.perf((f, p) => p.team === 'minion' && p.win && f.nominated === 0)) },
+  { id: 'invisible', cat: 'play', badge: B('GiInvisible', () => t('隐身大师'), () => t('当恶魔赢，整局没被提名过')), calc: (c) => c.once(c.perf((f, p) => p.team === 'demon' && p.win && neverNominated(f))) },
+  { id: 'disguise', cat: 'play', badge: B('GiDominoMask', () => t('完美伪装'), () => t('当爪牙赢，整局没被提名过')), calc: (c) => c.once(c.perf((f, p) => p.team === 'minion' && p.win && neverNominated(f))) },
   { id: 'dodgedDemon', cat: 'play', badge: B('GiDodging', () => t('命不该绝'), () => t('夜里被恶魔选中，却活过了这一晚')), calc: (c) => c.once(c.perf((f) => (f.dodgedDemon ?? 0) > 0)) },
   { id: 'nineLives', cat: 'play', rare: true, badge: B('GiCat', () => t('九命猫'), () => t('一局里被恶魔选中两次，两次都活了下来')), calc: (c) => c.once(c.perf((f) => (f.dodgedDemon ?? 0) >= 2)) },
   { id: 'revive', cat: 'play', rare: true, badge: B('GiSprout', () => t('起死回生'), () => t('死了又被救活')), calc: (c) => c.once(c.perf((f) => (f.revived ?? 0) > 0)) },

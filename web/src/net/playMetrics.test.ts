@@ -546,14 +546,14 @@ describe('个人表现', () => {
     expect(seatPerf(monsta(6), 0, evil).monstaAll).toBeUndefined()
     expect(seatPerf(monsta(4), 3, evil).monstaAll).toBeUndefined()
   })
-  it('死人票、刚好够票', () => {
+  it('死人票、投票处决自己', () => {
     const roles = board.map((name, i) => ({ name, evil: i === 3 || i === 5, team: teams[i] }))
     // 1号第二夜死了，第三天用死人票投出了小恶魔
     expect(seatPerf(game, 0, roles)).toMatchObject({ deadVotes: 1, deadVoteDemon: 1 })
-    // 4 个人活着，2 票刚好够：投票的人都算关键一票；8号投自己
+    // 4 个人活着，2 票过半，4号投了自己
     const g = { ...game, playersAssignedCharacters: game.playersAssignedCharacters.slice(0, 4), allLogs: [log(9), log(10), log(4, 1, [1, 4]), log(5, 1, [3, 4], ['共情者', '投毒者']), log(6, 4, [4])] }
-    expect(seatPerf(g, 2)).toMatchObject({ keyVote: 1 })
-    expect(seatPerf(g, 3)).toMatchObject({ keyVote: 1, selfVote: 1, death: 'executed' })
+    expect(seatPerf(g, 2)).toMatchObject({ votedOut: 1 })
+    expect(seatPerf(g, 3)).toMatchObject({ selfVote: 1, death: 'executed' })
   })
   it('游戏中途换角色、换阵营、恶魔换人、被救活', () => {
     const start = [log(0, 1, [], ['小恶魔']), log(0, 2, [], ['红唇女郎']), log(0, 3, [], ['洗衣妇'])]
@@ -825,9 +825,9 @@ describe('2026-12-22 检查出来的', () => {
     expect(seatPerf(g(l, cards), 4).dodgedDemon).toBeUndefined()
   })
   it('票数按投票时活着几个算：后来加进来的旅行者不算在里面', () => {
-    // 8 个座位里 8 号是第二天才加的旅行者；第一天 7 人，4 票过半
-    const l = [...deal.slice(0, 7), log(8), log(9), log(10), log(4, 2, [2, 5]), { ...vote(2, [1, 2, 3]), alive: 6, players: 7 }, log(6, 5, [5]), log(11), log(7, 8), card(8, '枪手', 4)]
-    expect(seatPerf(g(l), 0).keyVote).toBe(1)
+    // 8 个座位里 8 号是第二天才加的旅行者；第一天 6 人活着，3 票过半，5号得 2 票只差一票
+    const l = [...deal.slice(0, 7), log(8), log(9), log(10), log(4, 2, [2, 5]), { ...vote(2, [1, 2]), alive: 6, players: 7 }, log(11), log(7, 8), card(8, '枪手', 4)]
+    expect(seatPerf(g(l), 4).oneShort).toBe(1)
   })
   it('公主：处决后的那一晚，天亮后才点死的也算死了人', () => {
     const start = [card(1, '公主'), ...deal.slice(1)]

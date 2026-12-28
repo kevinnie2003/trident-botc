@@ -14,7 +14,7 @@ const told = (who: number, text: string, sentKind = 'text') => L(3, 21, { messag
 const over = (side: string) => L(3, 21, { message: `游戏结束：${side}阵营胜利` })
 const TEAM = ['townsfolk', 'outsider', 'minion', 'demon', 'traveler']
 /** 1号镇民、2号外来者、3号爪牙、4号恶魔、5号镇民 */
-const start = () => [role(1, '洗衣妇', 0), role(2, '兰斯洛特', 1), role(3, '梅林', 2), role(4, '亚瑟', 3), role(5, '刺客', 0), L(8)]
+const start = () => [role(1, '洗衣妇', 0), role(2, '政客', 1), role(3, '梅林', 2), role(4, '亚瑟', 3), role(5, '刺客', 0), L(8)]
 const game = (logs: ReturnType<typeof L>[], extra: Record<string, unknown> = {}) => ({
   playersAssignedCharacters: [0, 1, 2, 3, 0].map((t) => ({ name: '', team: TEAM[t] })), allLogs: [...start(), ...logs], ...extra,
 })
@@ -72,6 +72,45 @@ describe('点错死亡又点复活', () => {
     expect(seatPerf(game([L(9), L(6, 1), L(10), L(11), L(12, 1)]), 0).revived).toBe(1)
     expect(seatPerf(game([L(9), L(10), role(5, '教授', 0), L(11), L(6, 1), L(12, 1)]), 0).revived).toBe(1)
   })
+})
+
+describe('当晚死了又点回来', () => {
+  const pick = (who: number, ...seats: number[]) => L(3, who, { message: `选了 ${seats.map((x) => `${x}号`).join('、')}`, playerNumbers: seats })
+  const say = (who: number, text: string) => L(3, who, { message: `私信：${text}` })
+  const night = (...l: ReturnType<typeof L>[]) => game([L(9), L(10), L(11), ...l, L(10)])
+  it('女武神替死：另外两个没死过，恶魔选中的那个算逃过一刀', () => {
+    const g = night(pick(4, 1), L(6, 1), mark(3, '死亡', '夜叉'), L(6, 3), L(12, 3), L(12, 1), L(6, 2))
+    expect(seatPerf(g, 0)).toMatchObject({ dodgedDemon: 1 })
+    expect(seatPerf(g, 0).revived).toBeUndefined()
+    expect(tidyGame(g).logs.filter((e) => e.type === 6).map((e) => e.messager)).toEqual([2])
+  })
+  it('恶魔改刀：原来选的没死过，也不算逃过一刀', () => {
+    const g = night(pick(4, 1), L(6, 1), say(4, '可以改人吗'), L(12, 1), say(4, '2号'), L(6, 2))
+    expect(seatPerf(g, 0).revived).toBeUndefined()
+    expect(seatPerf(g, 0).dodgedDemon).toBeUndefined()
+    expect(seatPerf(night(pick(4, 1), pick(4, 2), L(6, 2)), 0).dodgedDemon).toBeUndefined()
+    // 说的是别的事，还算
+    expect(seatPerf(night(pick(4, 1), say(4, '2'), L(6, 2)), 0).dodgedDemon).toBe(1)
+  })
+  it('有能让人活过来的角色在场就不动', () => {
+    const l = [pick(4, 1), L(6, 1), L(6, 2), L(12, 1)]
+    const cards = (ability: string) => ({ playersAssignedCharacters: ['洗衣妇', '政客', '梅林', '亚瑟', '刺客'].map((name, i) => ({ name, team: TEAM[[0, 1, 2, 3, 0][i]], ability: i === 2 ? ability : '' })) })
+    expect(seatPerf({ ...night(...l), ...cards('每个夜晚*，你可以选择一名死亡玩家：他复活。') }, 0).revived).toBe(1)
+    expect(seatPerf({ ...night(...l), ...cards('每个夜晚，你要选择一名玩家：他中毒。') }, 0).revived).toBeUndefined()
+  })
+  it('解离患者选几个人只死一个，没死的不算逃过一刀', () => {
+    const g = { ...night(pick(4, 1, 2), L(6, 2)), playersAssignedCharacters: ['洗衣妇', '政客', '梅林', '亚瑟', '刺客'].map((name, i) => ({ name, team: TEAM[[0, 1, 2, 3, 0][i]] })) }
+    const roles = (demon: string) => ['洗衣妇', '政客', '梅林', demon, '刺客'].map((name, i) => ({ name, team: TEAM[[0, 1, 2, 3, 0][i]], evil: i === 2 || i === 3 }))
+    expect(seatPerf(g, 0, roles('亚瑟')).dodgedDemon).toBe(1)
+    expect(seatPerf(g, 0, roles('解离患者')).dodgedDemon).toBeUndefined()
+  })
+})
+
+it('开局就是邪恶的外来者（兰斯洛特）：结算前挂“邪恶”不算换阵营，变成善良才算', () => {
+  const lancelot = (...l: ReturnType<typeof L>[]) => ({ ...game([]), allLogs: [role(2, '兰斯洛特', 1), role(4, '亚瑟', 3), L(8), L(9), L(10), ...l] })
+  expect(seatPerf(lancelot(mark(2, '邪恶'), over('邪恶')), 1).turned).toBeUndefined()
+  expect(evs(lancelot(mark(2, '邪恶')), 2).some((e) => e.k === 'turned')).toBe(false)
+  expect(seatPerf(lancelot(L(11), mark(2, '善良'), L(10)), 1).turned).toBe('good')
 })
 
 it('结束游戏前才挂的“邪恶”照样算换了阵营（比如政客最后变邪恶赢了）', () => {

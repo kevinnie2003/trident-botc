@@ -21,6 +21,7 @@ import { showAlert } from '../ui/Alert'
 import { lazyPart } from '../ui/lazyPart'
 import { t } from '../i18n'
 import { hostedSummary } from '../net/playMetrics'
+import { mvpWinners } from '../net/mvpVotes'
 import { gameEndedAt, gameStartedAt, saveGame } from '../game/persistence'
 import { clockText, dayText, lengthParts, sameDay } from './gameTime'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
@@ -64,7 +65,7 @@ export function HostEndSummary({ game, owner }: { game: GameSaveData; owner?: { 
   const savedMvp = useMemo<MvpInfo | undefined>(() => {
     if (!saved?.mvp) return undefined
     const total = saved.mvp.counts.reduce((a, b) => a + b, 0)
-    return { voted: total, total, counts: saved.mvp.counts, winners: saved.mvp.winners }
+    return { voted: total, total, counts: saved.mvp.counts, winners: mvpWinners(saved.mvp.counts) }
   }, [saved])
   const mvp = ended?.mvp?.winners ? ended.mvp : savedMvp
   const rating = ended?.rating && ended.rating.up + ended.rating.down > 0 ? ended.rating : saved?.rating

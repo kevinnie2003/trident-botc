@@ -25,6 +25,37 @@ export function dropMisclicks(logs: GameLogEntry[]): GameLogEntry[] {
   return out
 }
 
+/** 能让人活过来的能力：有这种角色在场，当晚死了又活的可能是真的 */
+const REVIVES = /复活|起死回生|重生|反刍|resurrect|regurgitat|come(?:s)? back to life/i // i18n-ignore 匹配能力文字
+/** 不是爪牙、恶魔，开局就是邪恶的角色。存档里没留能力的按名字认 */
+const BORN_EVIL = /^你是邪恶/ // i18n-ignore 同上
+export const bornEvil = (name: string, ability?: string): boolean =>
+  (ability ? BORN_EVIL.test(ability) : ['兰斯洛特', '破誓者'].some((r) => isRoleName(name, r))) // i18n-ignore 角色名
+/** 战绩的复盘里要留着的能力（整理记录时要认） */
+export const keepsAbility = (ability: string): boolean => REVIVES.test(ability) || BORN_EVIL.test(ability)
+
+/**
+ * 同一个夜晚（白天）里死了又活：说书人先点了死亡，后来恶魔改刀、女武神替死、发现他死不了，才点回来的，当没死过。
+ * 局里有能让人活过来的角色时分不清，不动
+ */
+function dropUndoneDeaths(logs: GameLogEntry[], game: Record<string, unknown>): GameLogEntry[] {
+  if (logs.some((e) => e.type === 0 && ['教授', '沙巴洛斯'].some((r) => isRoleName(cardOf(e), r)))) return logs // i18n-ignore 角色名
+  const abilities = ['playersAssignedCharacters', 'playableCharacters', 'characters', 'travelers'].flatMap((k) => (Array.isArray(game[k]) ? game[k] as ({ name?: unknown; ability?: unknown } | null)[] : []))
+  const held = new Set(logs.flatMap((e) => (e.type === 0 ? [cardOf(e)] : [])))
+  if (abilities.some((c) => held.has(String(c?.name ?? '')) && REVIVES.test(String(c?.ability ?? '')))) return logs
+  const out: (GameLogEntry | null)[] = []
+  /** 这个阶段里谁死了：他的死亡在 out 里的位置 */
+  const died = new Map<number, number>()
+  for (const e of logs) {
+    if (isPhase(e.type)) died.clear()
+    const at = died.get(e.messager)
+    if (e.type === 12 && at !== undefined) { out[at] = null; died.delete(e.messager); continue }
+    if (e.type === 6) died.set(e.messager, out.length)
+    out.push(e)
+  }
+  return out.filter((e): e is GameLogEntry => !!e)
+}
+
 /**
  * 开局前挂的这个标记说的是不是他的真实身份：“是解离患者”“是酒鬼”，或者拿着镇民牌的双生花挂的同名标记（same，有人直接拿着这张牌就不算，调用的地方判断）。
  * 要是这个角色自己的标记，类型才对得上；魔典自带的“爪牙”“恶魔”不是角色
@@ -117,7 +148,7 @@ function undoSideTags(logs: GameLogEntry[]): GameLogEntry[] {
   for (const e of logs) {
     const who = e.messager, effect = String(e.message ?? '')
     if (e.type === 8 || isPhase(e.type)) { started = true; phase += isPhase(e.type) ? 1 : 0 }
-    if (e.type === 0) { const t = nums(e.playerTeams)[0]; if (t !== undefined) cards.set(who, t) }
+    if (e.type === 0) { const t = nums(e.playerTeams)[0]; if (t !== undefined) cards.set(who, bornEvil(cardOf(e)) ? MINION : t) }
     if (e.type === 1) {
       const side = sideOf(effect), from = String(e.playerCharacters?.[1] ?? e.source ?? '')
       const role = started ? null : markedRoleName(effect, from)
@@ -200,10 +231,10 @@ function finalExecution(logs: GameLogEntry[], winner: unknown, seats: number, de
 
 /** 整理好的记录，和结束时每个座位的死活（补上了最后一次处决的；存档里没写就是 undefined） */
 export function tidyGame(game: unknown): { logs: GameLogEntry[]; alive: boolean[] | undefined } {
-  const g = (game && typeof game === 'object' ? game : {}) as { allLogs?: unknown; winner?: unknown; playersAssignedCharacters?: unknown; playersIsAlive?: unknown }
+  const g = (game && typeof game === 'object' ? game : {}) as Record<string, unknown> & { allLogs?: unknown; winner?: unknown; playersAssignedCharacters?: unknown; playersIsAlive?: unknown }
   const raw = (Array.isArray(g.allLogs) ? g.allLogs : []).filter((e): e is GameLogEntry => !!e && typeof e === 'object' && typeof (e as GameLogEntry).type === 'number')
   const cards = (Array.isArray(g.playersAssignedCharacters) ? g.playersAssignedCharacters : []) as ({ team?: unknown } | null)[]
-  const done = finalExecution(undoSideTags(dropUnsentRoles(dropMisclicks(raw))), g.winner, cards.length, (n) => cards[n - 1]?.team === 'demon')
+  const done = finalExecution(undoSideTags(dropUnsentRoles(dropUndoneDeaths(dropMisclicks(raw), g))), g.winner, cards.length, (n) => cards[n - 1]?.team === 'demon')
   const alive = Array.isArray(g.playersIsAlive) && g.playersIsAlive.length ? g.playersIsAlive.map((a, i) => a === true && i !== done.executed - 1) : undefined
   return { logs: done.logs, alive }
 }

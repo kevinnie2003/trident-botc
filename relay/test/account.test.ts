@@ -544,11 +544,13 @@ describe('玩家战绩', () => {
     for (let i = 0; i < 100 && (accounts(ps[0]) < 2 || accounts(ps[1]) < 2); i++) await new Promise((r) => setTimeout(r, 20))
     // 换了座位还是打了这局的人，投的 MVP 照样算（2026-12-22，以前不算）
     ps[0].send({ type: 'mvpVote', seat: 1 })
+    ps[1].send({ type: 'mvpVote', seat: 1 })
     await ps[0].waitFor('mvpPick', (m) => m.seat === 1)
+    await ps[1].waitFor('mvpPick', (m) => m.seat === 1)
     await post()
     st.send({ type: 'mvpReveal' })
     await st.waitFor('room', (m) => !!m.room.ended?.mvp?.winners)
-    expect((await st.waitFor('room', (m) => !!m.room.ended?.mvp?.winners)).room.ended?.mvp?.voted).toBe(1)
+    expect((await st.waitFor('room', (m) => !!m.room.ended?.mvp?.winners)).room.ended?.mvp?.voted).toBe(2)
     for (let seat = 0; seat < 3; seat++) {
       let plays: PlayRecord[] = []
       for (let i = 0; i < 50 && plays[0]?.peerMvp === undefined; i++) {
@@ -789,6 +791,17 @@ describe('玩家战绩', () => {
     // 战绩的时间不变（还是当时结束的时间）
     const after = (await call<PlayRecord[]>('/me/plays', { token: alice.token })).body
     expect(after[0].endedAt).toBe(a[0].endedAt)
+
+    // 以前各 1 票并列也记成当选的：读的时候按票数改过来，票数不动
+    await runInDurableObject(env.USERDATA.get(env.USERDATA.idFromName(alice.user.id)), async (_, state) => {
+      const old = { ...after[0], detail: undefined, peerMvp: true, peerVotes: 1, perf: { ...after[0].perf, v: PERF_VERSION - 1 } }
+      state.storage.sql.exec('UPDATE plays SET json = ?', JSON.stringify(old))
+      const final = JSON.stringify({ ...back, mvp: { counts: [1, 1, 1], winners: [0, 1, 2] } })
+      const gz = await new Response(new Blob([final]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()
+      state.storage.sql.exec('UPDATE play_details SET data = ?', gz)
+    })
+    const fixed = (await call<PlayRecord[]>('/me/plays', { token: alice.token })).body
+    expect(fixed[0]).toMatchObject({ peerMvp: false, peerVotes: 1, perf: { v: PERF_VERSION } })
   })
 
   it('记下个人表现和 AI 复盘里的 MVP', async () => {
@@ -814,14 +827,14 @@ describe('玩家战绩', () => {
     expect(plays[0].perf).toMatchObject({ nominations: 1, votes: 1, votedOut: 1, votedDemon: 1, days: 1, nights: 1 })
     expect(plays[0].perf?.death).toBeUndefined()
     expect(plays[0].mvp).toEqual(['win'])
-    // 2 个人 1 个活着，1 票刚好够：关键一票；游戏结束时活着 1 个
-    expect(plays[0].perf).toMatchObject({ keyVote: 1, aliveEnd: 1, v: PERF_VERSION })
+    // 游戏结束时活着 1 个
+    expect(plays[0].perf).toMatchObject({ aliveEnd: 1, v: PERF_VERSION })
     // 旧版本算的表现（没有 v）：读的时候从存下的复盘重算
     await runInDurableObject(env.USERDATA.get(env.USERDATA.idFromName(alice.user.id)), (_, state) => {
       state.storage.sql.exec('UPDATE plays SET json = ?', JSON.stringify({ ...plays[0], detail: undefined, perf: { nominations: 0, nominated: 0, votes: 0, votedOut: 0, votedDemon: 0, days: 0, nights: 0, minutes: 42 } }))
     })
     const again = (await call<PlayRecord[]>('/me/plays', { token: alice.token })).body
-    expect(again[0].perf).toMatchObject({ nominations: 1, keyVote: 1, aliveEnd: 1, v: PERF_VERSION })
+    expect(again[0].perf).toMatchObject({ nominations: 1, aliveEnd: 1, v: PERF_VERSION })
     // 精简过的复盘没有时间戳：时长用以前记的
     expect(again[0].perf?.minutes).toBe(42)
   })
