@@ -108,6 +108,8 @@ export default defineConfig({
   define: { 'import.meta.env.VITE_BUILD_ID': JSON.stringify(BUILD_ID) },
   build: {
     rolldownOptions: {
+      // 名字和哈希中间用点，不用默认的横线：2026-12-28 以前“文件不存在”也让浏览器存一年，有的手机存下了坏的，换了名字才会重新下载
+      output: { entryFileNames: 'assets/[name].[hash].js', chunkFileNames: 'assets/[name].[hash].js', assetFileNames: 'assets/[name].[hash][extname]' },
       input: Object.fromEntries(['index.html', 'grimoire/index.html', 'online/index.html', 'maker/index.html'].map((p) => [p.split('/')[0].replace('.html', ''), resolve(import.meta.dirname, p)])),
     },
   },
