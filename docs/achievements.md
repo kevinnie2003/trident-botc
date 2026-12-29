@@ -2,7 +2,7 @@
 
 这个文件是自动生成的，不要手改。成就都写在 `web/src/account/achievements.ts`，改完在 `web` 目录跑 `npx vitest run -u` 更新这个文件，不更新的话测试（CI）会报错。
 
-一共 367 个成就（分级的算一个），手挑的稀有成就 99 个。
+一共 379 个成就（分级的算一个），手挑的稀有成就 101 个。
 
 - 一次：达成一次就算，进度写在成就上。
 - 分级：同一个数到了更高的一级就升级换名字，到了最高一级（两级以上的）也算稀有。
@@ -435,15 +435,27 @@
 | 说书宗师 | 带完 50 局 | 分级 3/4 |  | Grandmaster Storyteller |  | GiWizardStaff |
 | 传奇说书人 | 带完 100 局 | 分级 4/4 | ★ | Legendary Storyteller |  | GiCastle |
 | 大场面 | 带一局 15 人以上的大局 | 一次 |  | Big stage | `hostBig` | GiTheater |
+| 麻雀虽小 | 带一局 5、6 人的小局 | 一次 |  | Small but mighty | `hostSmall` | GiSparrow |
 | 漫漫长夜 | 带的一局打到了第 6 天 | 一次 |  | Long night | `hostLong` | GiNightSleep |
 | 势均力敌 | 带的一局打到只剩 3 人才分胜负 | 一次 |  | Down to the wire | `hostClose` | GiScales |
 | 平衡大师 | 带的局里善良、邪恶各赢 5 局 | 一次 |  | Balanced | `hostBalance` | GiLifeInTheBalance |
+| 天佑小镇 | 带的局里善良连赢 5 局 | 一次 |  | Blessed town | `hostGoodRun` | GiHeavenGate |
+| 长夜将至 | 带的局里邪恶连赢 5 局 | 一次 |  | Nightfall | `hostEvilRun` | GiEvilWings |
 | 熬鹰 | 带的一局打了至少 3 小时 | 一次 |  | Marathon session | `hostEpic` | GiEagleHead |
+| 茶还没凉 | 带的一局 30 分钟内就打完了 | 一次 |  | Tea's still hot | `hostQuick` | GiTeapot |
 | 血流成河 | 带的一局有一晚死了至少 4 个人 | 一次 |  | Bloodbath | `hostBlood` | GiBlood |
 | 平安无事 | 带的一局有至少两个平安夜 | 一次 |  | All is well | `hostCalm` | GiNightSky |
+| 岁月静好 | 带的一局结束时所有人都活着 | 一次 |  | A quiet life | `hostPeace` | GiVillage |
+| 群情激愤 | 带的一局至少有 20 次提名 | 一次 |  | Uproar | `hostNoms` | GiPublicSpeaker |
 | 百变魔典 | 带的一局至少有 5 个人中途换了角色 | 一次 |  | Ever-changing Grimoire | `hostSwaps` | GiChameleonGlyph |
 | 本命剧本 | 同一个剧本带 20 次 | 一次 |  | Signature script | `hostMainScript` | GiBlackBook |
 | 百宝箱 | 带完 5 个不同的剧本 | 一次 |  | Treasure chest | `hostScripts` | GiOpenTreasureChest |
+| 众生相 | 带的局里一共出场过 100 种角色 | 一次 |  | All walks of life | `hostCast` | GiHutsVillage |
+| 群魔乱舞 | 带的局里一共出场过 10 种恶魔 | 一次 |  | Pandemonium | `hostDemons` | GiThunderSkull |
+| 掌灯人 | 一共说书 10 小时 | 分级 1/4 |  | Lamp bearer | `hostHours` | GiCandleHolder |
+| 守钟人 | 一共说书 25 小时 | 分级 2/4 |  | Bell warden |  | GiCandles |
+| 钟楼看守 | 一共说书 50 小时 | 分级 3/4 |  | Belfry keeper |  | GiTorch |
+| 永夜守望 | 一共说书 100 小时 | 分级 4/4 | ★ | Eternal vigil |  | GiFallingStar |
 | 小有口碑 | 带的局一共收到玩家 10 个赞 | 分级 1/4 |  | Well liked | `hostLikes` | GiCheerful |
 | 有口皆碑 | 带的局一共收到玩家 25 个赞 | 分级 2/4 |  | Universally praised |  | GiStarMedal |
 | 金牌说书人 | 带的局一共收到玩家 50 个赞 | 分级 3/4 |  | Gold Storyteller |  | GiDiamondTrophy |
@@ -452,4 +464,7 @@
 | 众星捧月 | 带的一局全桌都点了赞（至少 5 人） | 一次 | ★ | Standing ovation | `hostAllLikes` | GiStarFormation |
 | 众口难调 | 带的一局赞和踩都至少有 2 个 | 一次 |  | Can’t please everyone | `hostMixed` | GiConversation |
 | 无辜的上帝 | 带的一局没有无神论者，你被处决了，邪恶赢了 | 一次 | ★ | Innocent God | `innocentGod` | GiAngelOutfit |
+| 诸神黄昏 | 带的一局有无神论者，你被处决了，善良赢了 | 一次 | ★ | Twilight of the gods | `hostAtheist` | GiSunset |
+| 兴风作浪 | 带的一局有海之子，你帮他赢了 | 一次 | ★ | Making waves | `hostSea` | GiBigWave |
+| 亲自下场 | 带的一局瘟疫医生死了，你获得爪牙能力，邪恶赢了 | 一次 |  | Stepping in | `hostPlague` | GiTheaterCurtains |
 | 失败的上帝 | 带的一局挂上了传奇角色“失败的上帝” | 一次 | ★ | Deus ex Fiasco | `hostFiasco` | GiThunderStruck |

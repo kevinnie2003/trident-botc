@@ -943,6 +943,17 @@ export interface HostedGame {
   bloodiest?: number
   /** 几个人中途换过角色（旅行者入场不算） */
   swapped?: number
+  /** 一共提名了几次（流放不算） */
+  noms?: number
+  /** 结束了的局：结束时在场的角色、其中的恶魔（不重复，官方角色统一成中文名） */
+  cast?: string[]
+  demons?: string[]
+  /** 海之子赢了（说书人有爪牙能力，要帮他赢） */
+  seaWin?: boolean
+  /** 有无神论者，说书人被处决，善良赢了 */
+  atheistWin?: boolean
+  /** 瘟疫医生死了（说书人获得爪牙能力），邪恶赢了 */
+  plagueWin?: boolean
   /** 算法的版本（HOSTED_VERSION）：旧的读的时候重算 */
   v?: number
 }

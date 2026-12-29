@@ -2,7 +2,7 @@
 // 规则的约定写在仓库的 .claude/rules/game.md
 import type { Character, GameSaveData, Reminder } from './types'
 import { normalizeRoleId } from './officialRoles'
-import { t } from '../i18n'
+import { t } from '../i18n/core' // 中转也用这个文件，不能带上界面的 i18n
 import { isMarkerTarget, isPseudoRole, isRoleName, markedRoleName, namesOf, ROLES } from './roleNames'
 import { saysSide, type Side } from './side'
 export { isMarkerTarget, isRoleName } from './roleNames'

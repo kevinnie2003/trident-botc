@@ -604,7 +604,7 @@ describe('AI 复盘的 MVP', () => {
 
 describe('说书人带的局', () => {
   it('人数、胜方、几天几夜、多少分钟', () => {
-    expect(hostedSummary('g1', 5, game)).toEqual({ id: 'g1', savedAt: 5, playName: '暗流涌动', players: 8, winner: 'good', days: 3, nights: 3, minutes: 16, bloodiest: 1, v: HOSTED_VERSION })
+    expect(hostedSummary('g1', 5, game)).toEqual({ id: 'g1', savedAt: 5, playName: '暗流涌动', players: 8, winner: 'good', days: 3, nights: 3, minutes: 16, bloodiest: 1, noms: 3, cast: board, demons: ['小恶魔'], v: HOSTED_VERSION })
     expect(hostedSummary('g4', 5, { ...game, playersIsAlive: [false, true, false, true, false, false, true, false] })?.aliveEnd).toBe(3)
     expect(hostedSummary('g2', 5, { ...game, winner: '' })?.winner).toBeUndefined()
     // 结束了的按结束的时刻记，没结束的照旧用保存时间
@@ -624,6 +624,29 @@ describe('说书人带的局', () => {
     expect(hostedSummary('g5', 5, { ...game, winner: 'good', allLogs: god })?.innocentGod).toBeUndefined()
     const atheist = log(0, 3, [], ['无神论者']); atheist.playerTeams = [0]
     expect(hostedSummary('g5', 5, { ...game, winner: 'evil', allLogs: [atheist, ...god] })?.innocentGod).toBeUndefined()
+  })
+  it('出场的角色和恶魔、几次提名；海之子、无神论者、瘟疫医生的结果', () => {
+    const sum = (o: object) => hostedSummary('g', 5, { ...game, ...o })
+    const seat = (i: number, name: string, team: string) => game.playersAssignedCharacters.map((c, k) => (k === i ? { ...c, name, team } : c))
+    // 流放不算提名；没结束的局不记角色
+    expect(sum({ allLogs: [log(8), log(9), log(10), log(4, 1, [1, 2]), Object.assign(log(4, 1, [1, 3]), { exile: true })] })?.noms).toBe(1)
+    expect(sum({ winner: '' })?.cast).toBeUndefined()
+    // 英文剧本的角色名和中文的算同一个
+    expect(sum({ playersAssignedCharacters: seat(5, 'Imp', 'demon') })?.demons).toEqual(['小恶魔'])
+    // 海之子赢了才算
+    const sea = seat(5, '海之子', 'demon')
+    expect(sum({ playersAssignedCharacters: sea, winner: 'evil' })?.seaWin).toBe(true)
+    expect(sum({ playersAssignedCharacters: sea, winner: 'good' })?.seaWin).toBeUndefined()
+    // 说书人票数过半被处决，有无神论者，善良赢了
+    const card = log(0, 3, [], ['无神论者']); card.playerTeams = [0]
+    const god = [card, log(8), log(9), log(10), log(4, 1, [1]), vote(1, [1, 2, 3, 4, 5]), log(11)]
+    const atheist = { playersAssignedCharacters: seat(2, '无神论者', 'townsfolk'), allLogs: god }
+    expect(sum({ ...atheist, winner: 'good' })?.atheistWin).toBe(true)
+    expect(sum({ ...atheist, winner: 'evil' })?.atheistWin).toBeUndefined()
+    // 瘟疫医生死了，邪恶赢了
+    const plague = { playersAssignedCharacters: seat(4, '瘟疫医生', 'outsider'), winner: 'evil' }
+    expect(sum({ ...plague, playersIsAlive: board.map((_, i) => i !== 4) })?.plagueWin).toBe(true)
+    expect(sum({ ...plague, playersIsAlive: board.map(() => true) })?.plagueWin).toBeUndefined()
   })
   it('玩家的赞、踩，挂了失败的上帝', () => {
     expect(hostedSummary('g5', 5, { ...game, endSummary: { rating: { up: 4, down: 1 } } })).toMatchObject({ up: 4, down: 1 })

@@ -70,7 +70,7 @@ describe('战绩统计', () => {
       { id: '2', savedAt: 2, playName: '暗流涌动', players: 10, winner: 'evil', days: 4, nights: 4 },
       { id: '3', savedAt: 3, playName: '黯月初升', players: 12, days: 1, nights: 1 },
     ])
-    expect(h).toEqual({ games: 3, finished: 2, goodWins: 1, evilWins: 1, avgPlayers: 9, avgDays: 3.5, avgMinutes: 80, totalMinutes: 80, scripts: [{ name: '暗流涌动', games: 2 }], maxPlayers: 10, bigGames: 0, closeGames: 0, likes: 0, dislikes: 0, praised: 0, mixed: 0, fiasco: 0, innocentGod: 0, maxDays: 4, longGames: 0, allLikes: 0, epicGames: 0, calmGames: 0, swapGames: 0, bloodGames: 0 })
+    expect(h).toEqual({ games: 3, finished: 2, goodWins: 1, evilWins: 1, avgPlayers: 9, avgDays: 3.5, avgMinutes: 80, totalMinutes: 80, scripts: [{ name: '暗流涌动', games: 2 }], maxPlayers: 10, bigGames: 0, closeGames: 0, likes: 0, dislikes: 0, praised: 0, mixed: 0, fiasco: 0, innocentGod: 0, maxDays: 4, longGames: 0, allLikes: 0, epicGames: 0, calmGames: 0, swapGames: 0, bloodGames: 0, smallGames: 0, quickGames: 0, peaceGames: 0, nomGames: 0, cast: 0, demons: 0, seaWins: 0, atheistWins: 0, plagueWins: 0, goodRun: 1, evilRun: 1 })
   })
   it('成就：达成的、没达成的进度', () => {
     const s = playStats([{ ...play('小恶魔', true, true), team: 'demon' }, play('厨师', false, false)])
@@ -120,6 +120,23 @@ describe('战绩统计', () => {
     expect(of('host')).toBeUndefined()
     // 战绩里还没有这一局（还没记好）：什么都不算
     expect(gameAchievements([old], [], 'now')).toEqual([])
+  })
+  it('说书人的成就：小局、快局、连赢、出场的角色和恶魔、说书多少小时', () => {
+    const ran = (n: number, o: Partial<HostedGame>[]): HostedGame[] => o.map((x, i) => ({ id: `r${n}${i}`, savedAt: 1000 - i, playName: '', players: 8, winner: 'evil', days: 3, nights: 3, ...x } as HostedGame))
+    const done = (list: HostedGame[]) => achievements(playStats([]), hostedStats(list)).filter((a) => a.done).map((a) => a.id)
+    expect(done(ran(1, [{ players: 6, minutes: 30, aliveEnd: 6, noms: 20 }]))).toEqual(expect.arrayContaining(['hostSmall', 'hostQuick', 'hostPeace', 'hostNoms']))
+    const usual = done(ran(2, [{ players: 7, minutes: 31, aliveEnd: 6, noms: 19 }]))
+    for (const id of ['hostSmall', 'hostQuick', 'hostPeace', 'hostNoms', 'hostSea', 'hostAtheist', 'hostPlague']) expect(usual).not.toContain(id)
+    // 没记时长的不算打得快；中间善良赢了一局就断了
+    expect(done(ran(3, [{}, {}, { winner: 'good' }, {}, {}, {}]))).not.toEqual(expect.arrayContaining(['hostQuick']))
+    expect(done(ran(4, [{}, {}, { winner: 'good' }, {}, {}, {}]))).not.toContain('hostEvilRun')
+    expect(done(ran(5, [{}, {}, {}, {}, {}]))).toContain('hostEvilRun')
+    // 同一个角色在几局里出场只算一种
+    const cast = (k: number) => Array.from({ length: 10 }, (_, i) => `角色${k * 10 + i}`)
+    const many = ran(6, Array.from({ length: 10 }, (_, k) => ({ cast: cast(k), demons: [`恶魔${k}`], minutes: 60 })))
+    expect(done(many)).toEqual(expect.arrayContaining(['hostCast', 'hostDemons', 'hostHours']))
+    expect(done([...many.slice(0, 9), { ...many[0], id: 'again' }])).not.toEqual(expect.arrayContaining(['hostCast']))
+    expect(done(ran(7, [{ seaWin: true, atheistWin: true, plagueWin: true }]))).toEqual(expect.arrayContaining(['hostSea', 'hostAtheist', 'hostPlague']))
   })
   it('成就是哪一局达成的：每一级各是第一次到的那一局；说书人的算带的局', () => {
     const perf = { nominations: 0, nominated: 0, votes: 1, votedOut: 1, votedDemon: 1, days: 3, nights: 3 }

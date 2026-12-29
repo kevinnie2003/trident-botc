@@ -580,15 +580,31 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
     ],
   },
   { id: 'hostBig', cat: 'host', badge: B('GiTheater', () => t('大场面'), () => t('带一局 15 人以上的大局')), calc: (c) => c.once(c.h?.maxPlayers ?? 0, BIG_TABLE) },
+  { id: 'hostSmall', cat: 'host', badge: B('GiSparrow', () => t('麻雀虽小'), () => t('带一局 5、6 人的小局')), calc: (c) => c.once(c.h?.smallGames ?? 0) },
   { id: 'hostLong', cat: 'host', badge: B('GiNightSleep', () => t('漫漫长夜'), () => t('带的一局打到了第 6 天')), calc: (c) => c.once(c.h?.maxDays ?? 0, LONG) },
   { id: 'hostClose', cat: 'host', badge: B('GiScales', () => t('势均力敌'), () => t('带的一局打到只剩 3 人才分胜负')), calc: (c) => c.once(c.h?.closeGames ?? 0) },
   { id: 'hostBalance', cat: 'host', badge: B('GiLifeInTheBalance', () => t('平衡大师'), () => t('带的局里善良、邪恶各赢 5 局')), calc: (c) => c.once(Math.min(c.h?.goodWins ?? 0, c.h?.evilWins ?? 0), 5) },
+  { id: 'hostGoodRun', cat: 'host', badge: B('GiHeavenGate', () => t('天佑小镇'), () => t('带的局里善良连赢 5 局')), calc: (c) => c.once(c.h?.goodRun ?? 0, 5) },
+  { id: 'hostEvilRun', cat: 'host', badge: B('GiEvilWings', () => t('长夜将至'), () => t('带的局里邪恶连赢 5 局')), calc: (c) => c.once(c.h?.evilRun ?? 0, 5) },
   { id: 'hostEpic', cat: 'host', badge: B('GiEagleHead', () => t('熬鹰'), () => t('带的一局打了至少 3 小时')), calc: (c) => c.once(c.h?.epicGames ?? 0) },
+  { id: 'hostQuick', cat: 'host', badge: B('GiTeapot', () => t('茶还没凉'), () => t('带的一局 30 分钟内就打完了')), calc: (c) => c.once(c.h?.quickGames ?? 0) },
   { id: 'hostBlood', cat: 'host', badge: B('GiBlood', () => t('血流成河'), () => t('带的一局有一晚死了至少 4 个人')), calc: (c) => c.once(c.h?.bloodGames ?? 0) },
   { id: 'hostCalm', cat: 'host', badge: B('GiNightSky', () => t('平安无事'), () => t('带的一局有至少两个平安夜')), calc: (c) => c.once(c.h?.calmGames ?? 0) },
+  { id: 'hostPeace', cat: 'host', badge: B('GiVillage', () => t('岁月静好'), () => t('带的一局结束时所有人都活着')), calc: (c) => c.once(c.h?.peaceGames ?? 0) },
+  { id: 'hostNoms', cat: 'host', badge: B('GiPublicSpeaker', () => t('群情激愤'), () => t('带的一局至少有 20 次提名')), calc: (c) => c.once(c.h?.nomGames ?? 0) },
   { id: 'hostSwaps', cat: 'host', badge: B('GiChameleonGlyph', () => t('百变魔典'), () => t('带的一局至少有 5 个人中途换了角色')), calc: (c) => c.once(c.h?.swapGames ?? 0) },
   { id: 'hostMainScript', cat: 'host', badge: B('GiBlackBook', () => t('本命剧本'), () => t('同一个剧本带 20 次')), calc: (c) => c.once(c.maxOf((c.h?.scripts ?? []).map((x) => x.games)), 20) },
   { id: 'hostScripts', cat: 'host', badge: B('GiOpenTreasureChest', () => t('百宝箱'), () => t('带完 5 个不同的剧本')), calc: (c) => c.once(c.h?.scripts.length ?? 0, 5) },
+  { id: 'hostCast', cat: 'host', badge: B('GiHutsVillage', () => t('众生相'), () => t('带的局里一共出场过 100 种角色')), calc: (c) => c.once(c.h?.cast ?? 0, 100) },
+  { id: 'hostDemons', cat: 'host', badge: B('GiThunderSkull', () => t('群魔乱舞'), () => t('带的局里一共出场过 10 种恶魔')), calc: (c) => c.once(c.h?.demons ?? 0, 10) },
+  {
+    id: 'hostHours', cat: 'host', calc: (c) => c.tier(Math.floor((c.h?.totalMinutes ?? 0) / 60)), badge: [
+      T(10, 'GiCandleHolder', () => t('掌灯人'), () => t('一共说书 10 小时')),
+      T(25, 'GiCandles', () => t('守钟人'), () => t('一共说书 25 小时')),
+      T(50, 'GiTorch', () => t('钟楼看守'), () => t('一共说书 50 小时')),
+      T(100, 'GiFallingStar', () => t('永夜守望'), () => t('一共说书 100 小时')),
+    ],
+  },
   {
     id: 'hostLikes', cat: 'host', calc: (c) => c.tier(c.h?.likes ?? 0), badge: [
       T(10, 'GiCheerful', () => t('小有口碑'), () => t('带的局一共收到玩家 10 个赞')),
@@ -601,6 +617,9 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'hostAllLikes', cat: 'host', rare: true, badge: B('GiStarFormation', () => t('众星捧月'), () => t('带的一局全桌都点了赞（至少 5 人）')), calc: (c) => c.once(c.h?.allLikes ?? 0) },
   { id: 'hostMixed', cat: 'host', badge: B('GiConversation', () => t('众口难调'), () => t('带的一局赞和踩都至少有 2 个')), calc: (c) => c.once(c.h?.mixed ?? 0) },
   { id: 'innocentGod', cat: 'host', rare: true, badge: B('GiAngelOutfit', () => t('无辜的上帝'), () => t('带的一局没有无神论者，你被处决了，邪恶赢了')), calc: (c) => c.once(c.h?.innocentGod ?? 0) },
+  { id: 'hostAtheist', cat: 'host', rare: true, badge: B('GiSunset', () => t('诸神黄昏'), () => t('带的一局有无神论者，你被处决了，善良赢了')), calc: (c) => c.once(c.h?.atheistWins ?? 0) },
+  { id: 'hostSea', cat: 'host', rare: true, badge: B('GiBigWave', () => t('兴风作浪'), () => t('带的一局有海之子，你帮他赢了')), calc: (c) => c.once(c.h?.seaWins ?? 0) },
+  { id: 'hostPlague', cat: 'host', badge: B('GiTheaterCurtains', () => t('亲自下场'), () => t('带的一局瘟疫医生死了，你获得爪牙能力，邪恶赢了')), calc: (c) => c.once(c.h?.plagueWins ?? 0) },
   { id: 'hostFiasco', cat: 'host', rare: true, badge: B('GiThunderStruck', () => t('失败的上帝'), () => t('带的一局挂上了传奇角色“失败的上帝”')), calc: (c) => c.once(c.h?.fiasco ?? 0) },
 ]
 

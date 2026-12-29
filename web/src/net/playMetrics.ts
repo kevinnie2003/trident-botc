@@ -3,7 +3,8 @@
 import type { GameLogEntry } from '../game/types'
 import { STORYTELLER_SEAT, executionOf, exileNeed, isExile, virginAfter, voteCount } from '../game/deathRules'
 import type { HostedGame, SeatPerf, SeatRole } from './protocol'
-import { isMarkerTarget, isPseudoRole, isRoleName } from '../game/roleNames'
+import { isMarkerTarget, isPseudoRole, isRoleName, roleKey } from '../game/roleNames'
+import { rolesOf } from '../game/seatRoles'
 import { sideOf } from '../game/side'
 import { bornEvil, secretRole, tidyGame } from '../game/tidyLogs'
 import { sentInfo } from './sentInfo'
@@ -54,7 +55,7 @@ const SKIPPED = /^(这次不发动|Not this time)$/ // i18n-ignore 记录里的�
 
 export const PERF_VERSION = 21
 /** 说书人带局摘要的版本，同上（accounts.ts 的 hosted） */
-export const HOSTED_VERSION = 10
+export const HOSTED_VERSION = 11
 
 /** 挂上的标记把人定成哪边：“善良”“变成邪恶”这类（和魔典判胜负用同一套认法，game/side.ts） */
 export const alignment = sideOf
@@ -593,8 +594,8 @@ const isFiasco = (c: unknown) => {
   return name === '失败的上帝' || /^deuss*exs*fiasco$/i.test(name) || id === 'deusexfiasco' // i18n-ignore
 }
 
-/** 几个平安夜、几个人中途换过角色（说书人的成就用） */
-function nightsAndSwaps(game: unknown): { calmNights?: number; swapped?: number; bloodiest?: number } {
+/** 几个平安夜、几个人中途换过角色、几次提名（说书人的成就用） */
+function nightsAndSwaps(game: unknown): Pick<HostedGame, 'calmNights' | 'swapped' | 'bloodiest' | 'noms'> {
   const { logs } = tidyGame(game)
   let started = false, night = 0, quiet = false, dawn = false, calm = 0
   /** 这一晚死了几个（天亮后第一次提名前不是提名当场死的也算），最多的一晚 */
@@ -623,7 +624,8 @@ function nightsAndSwaps(game: unknown): { calmNights?: number; swapped?: number;
     }
   }
   close()
-  return { ...(calm ? { calmNights: calm } : {}), ...(swapped.size ? { swapped: swapped.size } : {}), ...(bloodiest ? { bloodiest } : {}) }
+  const noms = logs.filter((e) => e.type === 4 && !isExile(e)).length
+  return { ...(calm ? { calmNights: calm } : {}), ...(swapped.size ? { swapped: swapped.size } : {}), ...(bloodiest ? { bloodiest } : {}), ...(noms ? { noms } : {}) }
 }
 
 /** 白天第一次提名前记下的死亡，其实是提名当场死的（贞洁者、女巫、魔像）：死亡记在那次提名前面 */
@@ -632,6 +634,29 @@ function nominatedDeath(logs: GameLogEntry[], i: number): boolean {
   if (virginAfter(logs, i, who)) return true
   const next = logs.slice(i + 1).find((x) => x.type === 4 || x.type === 6 || x.type === 10 || x.type === 11 || x.type === 12)
   return next?.type === 4 && !isExile(next) && nums(next.playerNumbers).slice(0, 2).includes(who)
+}
+
+/** 结束时在场的角色，和说书人自己也下场的几个角色（海之子、无神论者、瘟疫医生）的结果 */
+function castResults(game: Obj, winner: 'good' | 'evil'): Pick<HostedGame, 'cast' | 'demons' | 'seaWin' | 'atheistWin' | 'plagueWin'> {
+  const list = (k: string) => (Array.isArray(game[k]) ? game[k] : [])
+  let seats: SeatRole[]
+  try {
+    seats = rolesOf({
+      playableCharacters: list('playableCharacters'), travelers: list('travelers'), characters: list('characters'),
+      playersAssignedCharacters: list('playersAssignedCharacters'), playersStates: list('playersStates'),
+    }).filter((r) => r.name && !isPseudoRole(r.name))
+  } catch { return {} } // 存档坏了
+  const names = (l: SeatRole[]) => [...new Set(l.map((r) => roleKey(r.name)))]
+  const cast = names(seats), demons = names(seats.filter((r) => r.team === 'demon'))
+  const dead = (name: string) => list('playersAssignedCharacters').some((c, i) => isRoleName(String(obj(c).name ?? ''), name) && list('playersIsAlive')[i] === false)
+  const sea = seats.some((r) => isRoleName(r.name, '海之子') && r.evil === (winner === 'evil')) // i18n-ignore 角色名
+  const atheist = winner === 'good' ? list('playersAssignedCharacters').findIndex((c) => isRoleName(String(obj(c).name ?? ''), '无神论者')) : -1 // i18n-ignore 角色名
+  const plague = winner === 'evil' && dead('瘟疫医生') // i18n-ignore 角色名
+  return {
+    ...(cast.length ? { cast } : {}), ...(demons.length ? { demons } : {}), ...(sea ? { seaWin: true } : {}),
+    // 判断和玩家的“推翻神权”共用
+    ...(atheist >= 0 && seatPerf(game, atheist).atheistExec ? { atheistWin: true } : {}), ...(plague ? { plagueWin: true } : {}),
+  }
 }
 
 /** 说书人带的一局的摘要：存档同步上来时算好存下，账号页的“说书人战绩”用 */
@@ -651,6 +676,7 @@ export function hostedSummary(id: string, savedAt: number, game: unknown): Hoste
     ...nightsAndSwaps(g),
     // 没有无神论者的局，说书人被处决了，邪恶赢了（判断和玩家战绩里的 godExec 共用）
     ...(winner === 'evil' && seatPerf(game, 0).godExec ? { innocentGod: true } : {}),
+    ...(winner ? castResults(g, winner) : {}),
     v: HOSTED_VERSION,
   }
 }

@@ -179,6 +179,21 @@ export interface HostedStats {
   swapGames: number
   /** 有一晚死了至少 4 个人的局数 */
   bloodGames: number
+  /** 6 人以下、30 分钟内打完、结束时所有人都活着、至少 20 次提名的局数 */
+  smallGames: number
+  quickGames: number
+  peaceGames: number
+  nomGames: number
+  /** 一共出场过几种角色、几种恶魔 */
+  cast: number
+  demons: number
+  /** 海之子赢了、无神论者的局说书人被处决善良赢了、瘟疫医生死了邪恶赢了的局数 */
+  seaWins: number
+  atheistWins: number
+  plagueWins: number
+  /** 善良、邪恶最多连赢几局 */
+  goodRun: number
+  evilRun: number
 }
 
 export function hostedStats(list: HostedGame[]): HostedStats {
@@ -206,9 +221,27 @@ export function hostedStats(list: HostedGame[]): HostedStats {
     epicGames: done.filter((g) => (g.minutes ?? 0) >= EPIC_MINUTES).length,
     calmGames: done.filter((g) => (g.calmNights ?? 0) >= 2).length, swapGames: done.filter((g) => (g.swapped ?? 0) >= 5).length,
     bloodGames: done.filter((g) => (g.bloodiest ?? 0) >= 4).length,
+    smallGames: done.filter((g) => g.players <= SMALL_TABLE).length,
+    quickGames: timed.filter((g) => (g.minutes ?? 0) <= QUICK_MINUTES).length,
+    peaceGames: done.filter((g) => (g.aliveEnd ?? 0) >= g.players).length,
+    nomGames: done.filter((g) => (g.noms ?? 0) >= MANY_NOMS).length,
+    cast: new Set(done.flatMap((g) => g.cast ?? [])).size, demons: new Set(done.flatMap((g) => g.demons ?? [])).size,
+    seaWins: done.filter((g) => g.seaWin).length, atheistWins: done.filter((g) => g.atheistWin).length, plagueWins: done.filter((g) => g.plagueWin).length,
+    goodRun: longestRun(done, 'good'), evilRun: longestRun(done, 'evil'),
   }
 }
 
+/** 按结束的先后，同一边最多连赢几局 */
+function longestRun(done: HostedGame[], side: 'good' | 'evil'): number {
+  let run = 0, best = 0
+  for (const g of [...done].sort((a, b) => a.savedAt - b.savedAt)) { run = g.winner === side ? run + 1 : 0; best = Math.max(best, run) }
+  return best
+}
+
+/** 多少人以下算小局（成就“麻雀虽小”）、多少分钟内打完算快（“茶还没凉”）、多少次提名算多（“群情激愤”） */
+const SMALL_TABLE = 6
+const QUICK_MINUTES = 30
+const MANY_NOMS = 20
 /** 多少人算大局（成就“座无虚席”“大场面”） */
 export const BIG_TABLE = 15
 /** 只剩几个人算决战（成就“最后三人”“势均力敌”） */
