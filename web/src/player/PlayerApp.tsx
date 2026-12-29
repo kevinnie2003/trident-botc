@@ -177,9 +177,12 @@ function SeatScreen() {
   return (
     <div className="dot-bg" style={{ ...page, gap: 16 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <div style={{ flex: 1 }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
           <div style={rounded(22, 900)}>{t('房间 {code}', { code })}</div>
-          <StatusDot />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {room?.host ? <span style={{ ...rounded(14, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('说书人 {name}', { name: room.host.name })}</span> : null}
+            <StatusDot />
+          </div>
         </div>
         <button onClick={() => leaveRoom()} style={{ ...rounded(15, 800), padding: '8px 14px', borderRadius: 999, border: '1px solid var(--line)' }}>{t('退出房间')}</button>
       </div>

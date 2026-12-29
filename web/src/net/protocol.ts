@@ -1012,6 +1012,8 @@ export interface RoomInfo {
   phase: string
   night: boolean
   hostOnline: boolean
+  /** 说书人的用户名、头像：登录了账号才有，玩家和旁观的人都看得到（2026-12-29 用户要的） */
+  host?: { name: string; avatar?: string }
   /** 谁活着、谁还有死人票（公开信息，说书人那边同步过来） */
   alive?: boolean[]
   deadVote?: boolean[]

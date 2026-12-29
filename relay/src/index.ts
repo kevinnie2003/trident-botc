@@ -380,6 +380,8 @@ interface RoomData {
   hostToken: string
   /** 说书人登录了账号：结束一局时和登录了的玩家互相加好友，好友列表里写他在这个房间 */
   hostUserId?: string
+  /** 说书人的用户名、头像：玩家和旁观的人看得到是谁在说书。还没取名字的（邮箱刚注册，默认叫“玩家”）不记 */
+  host?: { name: string; avatar?: string }
   /** 说书人带的是哪个存档、以前的口令（换了设备接着带，旧设备连上来要告诉它） */
   hostGameId?: string
   /** 沿用房间开过新的一局（新网页带着 gameId 清的）：以后说书人连上必须带 gameId，旧版网页的上一局页面也连不上 */
@@ -969,6 +971,7 @@ export class Room extends DurableObject<Env> {
       timer: data.timer ?? null,
       serverTime: Date.now(),
       hostOnline,
+      ...(data.host ? { host: data.host } : {}),
       seats: data.seats.map((s, i) => {
         const ps = peopleOf(s)
         const avatar = ps.find((p) => p.avatar)?.avatar
@@ -2065,8 +2068,12 @@ export class Room extends DurableObject<Env> {
           const prev = data.hostUserId
           if (user) data.hostUserId = user.id
           else delete data.hostUserId
+          const shown = JSON.stringify(data.host)
+          if (user && user.username !== '玩家') data.host = { name: user.username, ...(user.avatar ? { avatar: user.avatar } : {}) }
+          else delete data.host
           if (typeof msg.gameId === 'string' && msg.gameId) data.hostGameId = msg.gameId.slice(0, 80)
           await this.save(false)
+          if (shown !== JSON.stringify(data.host)) this.broadcastRoom(data)
           if (prev && prev !== user?.id) await this.presence(prev, data.code, 'noHost')
           await this.presence(user?.id, data.code, 'host')
           return

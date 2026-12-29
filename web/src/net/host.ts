@@ -126,14 +126,17 @@ function writeSaved(v: Saved | null) {
 /** 连中转的 RoomSocket，或者新手教程里本机模拟的 DemoSocket */
 let socket: Pick<RoomSocket, 'send' | 'stop'> & { expectReply?: RoomSocket['expectReply'] } | null = null
 
-/** 说书人登录了账号就告诉房间：一局结束时和登录了的玩家互相加好友，好友列表里能看到他开着这个房间、直接进来 */
+/** 说书人登录了账号就告诉房间：一局结束时和登录了的玩家互相加好友，好友列表里能看到他开着这个房间、直接进来；玩家和旁观的人看得到他的用户名、头像 */
 let sentHostToken = ''
+let sentHostLook = ''
+const hostLook = () => { const u = useAccount.getState().user; return `${u?.username ?? ''} ${u?.avatar ?? ''}` }
 function sendHostAccount() {
   const token = accountToken()
   if (!token && !sentHostToken) return
-  if (socket?.send({ type: 'account', token: token || null, gameId: game().gameID })) sentHostToken = token
+  if (socket?.send({ type: 'account', token: token || null, gameId: game().gameID })) { sentHostToken = token; sentHostLook = hostLook() }
 }
-useAccount.subscribe((s) => { if (s.token !== sentHostToken) sendHostAccount() })
+// 改了用户名、换了头像也再发一次，中转按账号取
+useAccount.subscribe((s) => { if (s.token !== sentHostToken || (s.token && hostLook() !== sentHostLook)) sendHostAccount() })
 let unsubGame: (() => void) | null = null
 /** 第一次收到消息列表时不记日志（那些是以前的） */
 let primed = false

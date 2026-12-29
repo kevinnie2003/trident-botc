@@ -421,6 +421,30 @@ async function connect(code: string) {
 }
 
 describe('玩家战绩', () => {
+  it('玩家和旁观的人看得到说书人的用户名、头像；没登录、退出登录就没有', async () => {
+    const host = await register(uniq('说书的'))
+    const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 2 }) })
+    const { code, hostToken } = (await res.json()) as { code: string; hostToken: string }
+    const h = await connect(code)
+    h.send({ type: 'hello', hostToken })
+    const p = await connect(code)
+    p.send({ type: 'hello' })
+    expect((await p.waitFor('room')).room.host).toBeUndefined()
+    h.send({ type: 'account', token: host.token, gameId: 'who-1' })
+    expect((await p.waitFor('room', (m) => !!m.room.host)).room.host).toEqual({ name: host.username })
+    // 换了头像再发一次
+    await call('/me/prefs', { token: host.token, body: { avatar: 'owl' } })
+    h.send({ type: 'account', token: host.token, gameId: 'who-1' })
+    expect((await p.waitFor('room', (m) => !!m.room.host?.avatar)).room.host).toEqual({ name: host.username, avatar: 'owl' })
+    // 后来才进来旁观的也看得到
+    const w = await connect(code)
+    w.send({ type: 'hello' })
+    w.send({ type: 'watch', name: '路人' })
+    expect((await w.waitFor('room', (m) => !!m.room.spectators?.length)).room.host?.name).toBe(host.username)
+    h.send({ type: 'account', token: null })
+    await p.waitFor('room', (m) => !m.room.host)
+  })
+
   it('登录的玩家结束游戏后记下角色、阵营、输赢；没登录的不记；同一局再传不重复', async () => {
     const alice = await register(uniq('爱丽丝'))
     const bob = await register(uniq('鲍勃'))

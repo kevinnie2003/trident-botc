@@ -165,6 +165,14 @@ export function PlayersList() {
       </div>
       {/* 一人一矮行、不加框，十二三个人一屏看得全（2026-12-23 用户要的，以前一人一个粗框，只看得到九个） */}
       <div className="scroll-hidden" style={{ flex: '0 1 auto', minHeight: 0, overflowY: 'auto', background: 'var(--paper)', borderRadius: 16 }}>
+        {/* 最上面一行是说书人（登录了账号才知道是谁） */}
+        {room?.host ? (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 43, padding: '5px 14px 5px 10px' }}>
+            <LazyAvatar avatar={room.host.avatar} name={room.host.name} size={32} />
+            <span style={{ ...rounded(16.5, 800), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{room.host.name}</span>
+            <span style={{ ...rounded(13.5, 700), flexShrink: 0, color: 'var(--muted)' }}>{t('说书人')}</span>
+          </div>
+        ) : null}
         {seats.map((s, i) => {
           const dead = room?.alive?.[i] === false
           const vote = room?.deadVote?.[i] !== false
@@ -172,7 +180,7 @@ export function PlayersList() {
           return (
             <div key={i} style={{
               display: 'flex', alignItems: 'center', gap: 10, minHeight: 43, padding: '5px 14px 5px 10px',
-              borderTop: i ? '1px solid var(--line)' : undefined,
+              borderTop: i || room?.host ? '1px solid var(--line)' : undefined,
             }}>
               {/* 没人坐的座位（没人用手机）：号码空心虚线圈，名字处淡淡写“空座位”，和真的昵称分开 */}
               <span style={{

@@ -169,28 +169,33 @@ export function WatchChatButton({ onClick }: { onClick: () => void }) {
 }
 /**
  * 观众名单：谁在旁观、在不在线（2026-12-18 用户要的）。在线的排前面，不在线的变淡。
- * 旁观页顶上是能左右滑的一行，点开聊天，只有自己一个人时不显示；聊天页里换行列出全部
+ * 旁观页顶上是能左右滑的一行，点开聊天，只有自己一个人、又不知道说书人是谁时不显示；聊天页里换行列出全部。
+ * 说书人排在最前面，不然旁观的人不知道是谁在说书（2026-12-29 用户要的）
  */
 export function Watchers({ onClick }: { onClick?: () => void }) {
   const me = usePlayer((s) => s.watchId)
   const all = usePlayer((s) => s.room?.spectators)
-  if (!all || (onClick && all.length < 2)) return null
+  const host = usePlayer((s) => s.room?.host)
+  const hostOnline = usePlayer((s) => !!s.room?.hostOnline)
+  if (!all || (onClick && all.length < 2 && !host)) return null
   // sort 是稳定的：同样在线的照进来的先后
   const list = [...all].sort((a, b) => Number(!!b.online) - Number(!!a.online))
+  const chip = (key: string, name: string, online?: boolean) => (
+    <span key={key} title={online ? t('在线') : t('不在线')} style={{
+      ...rounded(13, 800), display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 999, background: 'var(--paper)', flexShrink: 0, maxWidth: key === 'host' ? 250 : 180,
+      color: online ? 'var(--ink)' : 'color-mix(in srgb, var(--ink) 50%, transparent)',
+    }}>
+      <span style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, boxSizing: 'border-box', ...(online ? { background: '#34c759' } : { border: '1.5px solid currentColor' }) }} />
+      <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name}</span>
+    </span>
+  )
   const chips = (
     <>
+      {host ? chip('host', t('说书人 {name}', { name: host.name }), hostOnline) : null}
       <span style={{ ...rounded(13, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)', flexShrink: 0 }}>{t('旁观 {n}/{all} 在线', { n: list.filter((x) => x.online).length, all: list.length })}</span>
       {list.map((x) => {
         const name = x.name || t('旁观的人')
-        return (
-          <span key={x.id} title={x.online ? t('在线') : t('不在线')} style={{
-            ...rounded(13, 800), display: 'inline-flex', alignItems: 'center', gap: 5, padding: '4px 10px', borderRadius: 999, background: 'var(--paper)', flexShrink: 0, maxWidth: 180,
-            color: x.online ? 'var(--ink)' : 'color-mix(in srgb, var(--ink) 50%, transparent)',
-          }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', flexShrink: 0, boxSizing: 'border-box', ...(x.online ? { background: '#34c759' } : { border: '1.5px solid currentColor' }) }} />
-            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{x.id === me ? t('{name}（我）', { name }) : name}</span>
-          </span>
-        )
+        return chip(x.id, x.id === me ? t('{name}（我）', { name }) : name, x.online)
       })}
     </>
   )
@@ -216,7 +221,8 @@ export function WatchChatPage({ onClose }: { onClose: () => void }) {
     const el = scroller.current
     if (el) el.scrollTop = el.scrollHeight
   }, [code, last, sending.length])
-  const who = (m: WatchMessage) => (m.from === 'host' ? t('说书人') : m.name || t('旁观的人'))
+  const host = usePlayer((s) => s.room?.host?.name)
+  const who = (m: WatchMessage) => (m.from === 'host' ? (host ? t('说书人 {name}', { name: host }) : t('说书人')) : m.name || t('旁观的人'))
   const stamps = chatStamps(chat.map((m) => m.at))
   const send = () => {
     const body = text.trim()

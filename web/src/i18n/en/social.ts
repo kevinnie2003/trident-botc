@@ -65,6 +65,8 @@ export default {
   '暂无记录': 'No records yet',
   // 玩家给说书人点赞点踩
   "给说书人点赞或点踩": "Like or dislike the storyteller",
+  "给说书人 {name} 点赞或点踩": "Like or dislike the storyteller, {name}",
+  "说书人 {name}": "Storyteller {name}",
   '赞': 'Up',
   '踩': 'Down',
   '点赞': 'Thumbs up',

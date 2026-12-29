@@ -114,6 +114,7 @@ function RateHost() {
   const pick = usePlayer((s) => s.ratePick)
   const closed = usePlayer((s) => !!s.room?.ended?.ratingClosed)
   const rating = usePlayer((s) => (s.room?.ended?.ratingClosed ? s.room.ended.rating : undefined))
+  const host = usePlayer((s) => s.room?.host?.name)
   const [draft, setDraft] = useState<boolean | null>(null)
   const done = pick !== null
   const button = (up: boolean) => {
@@ -136,7 +137,7 @@ function RateHost() {
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18, border: '1px solid var(--line)', background: 'var(--paper)', flexShrink: 0 }}>
-      <div style={rounded(18, 900)}>{t('给说书人点赞或点踩')}</div>
+      <div style={rounded(18, 900)}>{host ? t('给说书人 {name} 点赞或点踩', { name: host }) : t('给说书人点赞或点踩')}</div>
       {closed ? (done ? <div style={{ ...rounded(14, 700), opacity: 0.7, marginTop: -4 }}>{pick ? t('你匿名给说书人点了赞') : t('你匿名给说书人点了踩')}</div> : null)
         : done ? <div style={{ ...rounded(14, 700), opacity: 0.7, marginTop: -4 }}>{pick ? t('你匿名给说书人点了赞') : t('你匿名给说书人点了踩')}</div>
         : <div style={{ ...rounded(14, 700), opacity: 0.65, marginTop: -4 }}>{t('匿名的，确认后不能再改')}</div>}
