@@ -12,7 +12,7 @@ import { useCompact } from '../ui/compact'
 import { showAlert } from '../ui/Alert'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { infoMessages, lastMessageFor, lastPicks, messageStatus, openWhisper, sendChoose, sendGrimoire, sendTexts, useHost, type ChooseOptions, type InfoKind } from '../net/host'
-import { ANY_COUNT, CHOOSE_TEAMS, abilityMarks, chooseTeamLabel, chooseWhat, guessMarks } from '../net/choose'
+import { ANY_COUNT, CHOOSE_TEAMS, chooseTeamLabel, chooseWhat, pickMarks } from '../net/choose'
 import { guessChoose } from '../net/guessChoose'
 import { addSeatReminder, staleSeats, takeSeatReminder } from '../overlays/TagPicker'
 import { isGrimoireViewer } from '../net/grimoire'
@@ -191,11 +191,11 @@ function MarkButtons({ seat, info, picks }: { seat: number; info: OrderInfo; pic
   const characters = useGame((s) => s.characters)
   const role = useGame((s) => s.playersAssignedCharacters[seat])
   const name = info.characterName
-  const own = reminders.filter((r) => r.from === name && !r.isGlobal)
+  const all = reminders.filter((r) => r.from === name)
+  const own = all.filter((r) => !r.isGlobal)
   const card = role?.name === name ? role : characters.find((c) => c.name === name)
-  const guessed = guessMarks({ id: role?.id, name }, info.reminder, own.map((r) => r.effect), firstNight)
-  // 剧本没写这个标记（很多中文自制剧本的角色不带标记）、提示里也没写：从能力原文认，标记现做一个
-  const marks = guessed.length ? guessed : abilityMarks(card?.ability ?? '', firstNight).map((effect) => ({ effect, pick: undefined, one: false }))
+  // 剧本没给这个角色写标记（很多中文自制剧本不带）：按能力现做一个
+  const { marks, made } = pickMarks({ id: role?.id, name, ability: card?.ability }, info.reminder, all.map((r) => r.effect), firstNight)
   const has = (p: number, effect: string) => !!states[p]?.some((r) => r.from === name && r.effect === effect)
   const label = (list: number[]) => list.map((n) => t('{n}号', { n: n + 1 })).join(t('、'))
   // 这个角色的标记还留在以前选的人身上（投毒者换了人）：给一个按钮拿掉
@@ -209,7 +209,7 @@ function MarkButtons({ seat, info, picks }: { seat: number; info: OrderInfo; pic
   })
   const add = marks.flatMap(({ effect, pick, one }) => {
     const reminder = own.find((r) => r.effect === effect)
-      ?? (guessed.length ? undefined : { from: name, effect, team: card ? team2Int(card.team) : 3, isGlobal: false, playerId: seat, isReversed: false })
+      ?? (!made ? undefined : { from: name, effect, team: card ? team2Int(card.team) : 3, isGlobal: false, playerId: seat, isReversed: false })
     if (!reminder) return []
     const button = (targets: number[]) => (
       <button

@@ -3,6 +3,8 @@ import { createContext, useContext, useMemo } from 'react'
 import type { GameLogEntry } from '../game/types'
 import { deathKinds, isExile, voteCount, STORYTELLER_SEAT, type DeathKind } from '../game/deaths'
 import { teamIdInk } from '../game/teams'
+import { isAnswer, isPrompt } from '../game/logSeat'
+import { abilitiesOf, repicked } from '../game/tidyLogs'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
 
@@ -78,23 +80,88 @@ function Tag({ effect, team, from, seat }: { effect: string; team: number; from:
   )
 }
 
-/** 阶段的标题：两边一条细线，中间写第几夜、第几天 */
-function PhaseHead({ text }: { text: string }) {
+/** 投了票的座位；加票、减票（一票一条）合成“+3”“−1”，票数是加减后的 */
+function Voters({ entry }: { entry: GameLogEntry }) {
+  const nums = entry.playerNumbers ?? [], chars = entry.playerCharacters ?? [], teams = entry.playerTeams ?? []
+  const extra = (mark: string) => nums.filter((n, i) => n >= STORYTELLER_SEAT && chars[i] === mark).length
+  const plus = extra('正'), minus = extra('负') // i18n-ignore 票的标记是数据
+  const own = nums.flatMap((n, i) => (n >= STORYTELLER_SEAT && (chars[i] === '正' || chars[i] === '负') ? [] : [i])) // i18n-ignore 同上
+  if (!nums.length) return null
+  return (
+    <span style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+      {own.map((i) => <Num key={i} n={nums[i]} team={teams[i] ?? 5} />)}
+      {plus ? <Num n={STORYTELLER_SEAT} team={5} label={`+${plus}`} /> : null}
+      {minus ? <Num n={STORYTELLER_SEAT} team={5} label={`−${minus}`} /> : null}
+    </span>
+  )
+}
+
+/** 一次提名合成一张卡片：谁提名谁、几票、谁投了、有没有因此被处决（流放）。私信再多也一眼找得到 */
+function Nomination({ entry, vote, result }: { entry: GameLogEntry; vote?: GameLogEntry; result?: DeathKind }) {
+  const z = useSize()
+  const teams = entry.playerTeams ?? [], team1 = teams[1] ?? 5
+  return (
+    <div style={{
+      ...rounded(z.font, 600), color: 'var(--ink)', display: 'flex', flexDirection: 'column', gap: 8, width: '100%', boxSizing: 'border-box',
+      margin: '4px 0', padding: '10px 12px', borderRadius: 14, background: 'var(--paper)',
+    }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+        <span style={{ flex: 1, minWidth: 0, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 7px' }}>
+          <Who num={entry.messager} name={entry.characterName} team={teams[0] ?? 5} />
+          {/* 被提名的是旅行者（包括挂“是学徒”这类标记的）就是要流放他 */}
+          {strong(isExile(entry) ? t('要流放') : t('提名了'))}
+          {/* 阵营 5 是说书人（无神论者这类局里被提名） */}
+          <Who num={team1 !== 5 ? (entry.playerNumbers ?? [])[1] ?? 0 : undefined} name={(entry.playerCharacters ?? [])[1] ?? ''} team={team1} />
+        </span>
+        {vote ? <span style={{ ...rounded(z.head, 900), whiteSpace: 'nowrap' }}>{t('{n}票', { n: voteCount(vote) })}</span> : null}
+      </div>
+      {vote?.playerNumbers?.length || result ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+          <span style={{ flex: 1, minWidth: 0 }}>{vote ? <Voters entry={vote} /> : null}</span>
+          {result ? <span style={{ whiteSpace: 'nowrap' }}>{strong(t(result), RED)}</span> : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+/** 每次处决、流放是哪次提名来的（提名的下标 → 被处决还是被流放、死亡那条的下标）：当天提名他的里面票最多的那次 */
+function nominationResults(logs: GameLogEntry[], kinds: Map<string, DeathKind>): Map<number, { kind: DeathKind; death: number }> {
+  const out = new Map<number, { kind: DeathKind; death: number }>()
+  logs.forEach((e, i) => {
+    const kind = e.type === 6 ? kinds.get(e.id) : undefined
+    if (!kind) return
+    let best = -1, most = -1
+    for (let k = i - 1; k >= 0 && logs[k].type !== 10; k--) {
+      if (logs[k].type !== 4 || (logs[k].playerNumbers ?? [])[1] !== e.messager) continue
+      const votes = logs[k + 1]?.type === 5 ? voteCount(logs[k + 1]) : 0
+      if (votes > most) { best = k; most = votes }
+    }
+    if (best >= 0) out.set(best, { kind, death: i })
+  })
+  return out
+}
+
+/** 阶段的标题：两边一条细线，中间写第几夜、第几天。往上翻时停在最上面，看得出翻到了哪一天 */
+function PhaseHead({ text, sticky }: { text: string; sticky?: boolean }) {
   const z = useSize()
   const line = <span style={{ flex: 1, height: 1, background: 'var(--line)' }} />
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '16px 0 6px', width: '100%' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: sticky ? '12px 0 8px' : '16px 0 6px', width: '100%', background: sticky ? 'var(--mainbg)' : undefined }}>
       {line}<span style={rounded(z.head, 900)}>{text}</span>{line}
     </div>
   )
 }
 
-function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
+function Entry({ entry, index, allLogs, playerCount, fixed, sticky, deathKind, old }: {
   entry: GameLogEntry
   index: number
   allLogs: GameLogEntry[]
   playerCount: number
   fixed: boolean
+  sticky?: boolean
+  /** 同一晚后来改选了，这次不算 */
+  old?: boolean
   /** 死亡记录：白天被处决、被流放的写出来，其他写“死亡” */
   deathKind?: DeathKind
 }) {
@@ -124,39 +191,23 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
     case 3: {
       // 座位号从 1 开始（说书人是 21），最后一个座位也是玩家。以前存长图时写成了 <，最后一个座位的话会显示成说书人说的
       const isPlayer = entry.messager >= 1 && entry.messager <= playerCount
-      const bubble = <span style={{ minWidth: 0, padding: '5px 11px', borderRadius: 12, background: 'var(--paper)' }}>{entry.message}</span>
-      return isPlayer
-        ? <Line><Who num={entry.messager} name={char0} team={team0} />{bubble}</Line>
-        : <Line right>{bubble}<Num n={21} team={5} /></Line>
-    }
-    case 4:
-      return (
-        <Line gap>
-          <Who num={entry.messager} name={entry.characterName} team={team0} />
-          {/* 被提名的是旅行者（包括挂“是学徒”这类标记的）就是要流放他 */}
-          {strong(isExile(entry) ? t('要流放') : t('提名了'))}
-          {/* 阵营 5 是说书人（无神论者这类局里被提名） */}
-          <Who num={team1 !== 5 ? nums[1] ?? 0 : undefined} name={char1} team={team1} />
-        </Line>
-      )
-    case 5: {
-      // 谁投了票只写座位号，角色在上面都有；加票、减票（一票一条）合成“+3”“−1”，票数是加减后的
-      const extra = (mark: string) => nums.filter((n, i) => n >= STORYTELLER_SEAT && chars[i] === mark).length
-      const plus = extra('正'), minus = extra('负') // i18n-ignore 票的标记是数据
-      const own = nums.flatMap((n, i) => (n >= STORYTELLER_SEAT && (chars[i] === '正' || chars[i] === '负') ? [] : [i])) // i18n-ignore 同上
+      // 说书人让他选、发角色这类操作写淡；玩家选了谁加粗，后来改选了的划掉；玩家的私信是普通的字，说书人发的信息放在底色里
+      if (!isPlayer) {
+        if (isPrompt(entry)) return <Line right><span style={{ color: ink(50) }}>{entry.message}</span></Line>
+        return <Line right><span style={{ minWidth: 0, padding: '5px 11px', borderRadius: 12, background: 'var(--paper)' }}>{entry.message}</span><Num n={21} team={5} /></Line>
+      }
       return (
         <Line>
-          {strong(t('{n}票', { n: voteCount(entry) }))}
-          {nums.length ? (
-            <span style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-              {own.map((i) => <Num key={i} n={nums[i]} team={teams[i] ?? 5} />)}
-              {plus ? <Num n={STORYTELLER_SEAT} team={5} label={`+${plus}`} /> : null}
-              {minus ? <Num n={STORYTELLER_SEAT} team={5} label={`−${minus}`} /> : null}
-            </span>
-          ) : null}
+          <Who num={entry.messager} name={char0} team={team0} />
+          {!isAnswer(entry) ? <span style={{ minWidth: 0, color: ink(75) }}>{entry.message}</span>
+            : old ? <><span style={{ minWidth: 0, color: ink(45), textDecoration: 'line-through' }}>{entry.message}</span><span style={{ color: ink(60) }}>{t('已改选')}</span></>
+              : strong(entry.message)}
         </Line>
       )
     }
+    // 提名和紧跟着的投票合成一张卡片（ConversationLogView）；单独一条投票是存长图时正好分在两张里
+    case 5:
+      return <Line>{strong(t('{n}票', { n: voteCount(entry) }))}<Voters entry={entry} /></Line>
     case 6:
     case 12:
       return (
@@ -168,13 +219,13 @@ function Entry({ entry, index, allLogs, playerCount, fixed, deathKind }: {
     case 7:
       return <Line><Num n={nums[0] ?? 0} team={5} /><span>{t('进入游戏')}</span></Line>
     case 8:
-      return <PhaseHead text={t('游戏开始')} />
+      return <PhaseHead text={t('游戏开始')} sticky={sticky} />
     case 9:
-      return <PhaseHead text={t('第{n}夜', { n: 1 })} />
+      return <PhaseHead text={t('第{n}夜', { n: 1 })} sticky={sticky} />
     case 10:
     case 11: {
       const n = allLogs.slice(0, index + 1).filter((l) => l.type === entry.type).length
-      return <PhaseHead text={entry.type === 10 ? t('第{n}天', { n }) : t('第{n}夜', { n: n + 1 })} />
+      return <PhaseHead text={entry.type === 10 ? t('第{n}天', { n }) : t('第{n}夜', { n: n + 1 })} sticky={sticky} />
     }
     case 13:
       return <Line><span>{t('恶魔得知伪装')}</span><Who name={char0} team={team0} /></Line>
@@ -220,8 +271,10 @@ function Together({ entries, title }: { entries: GameLogEntry[]; title: string }
   )
 }
 
-export function ConversationLogView({ allLogs, playerCount, start = 0, end, fixed = false, compact = false, only }: {
+export function ConversationLogView({ allLogs, characters, playerCount, start = 0, end, fixed = false, compact = false, sticky = false, only }: {
   allLogs: GameLogEntry[]
+  /** 剧本的角色：看能力，认得出哪次选择后来改了。没有就不划掉 */
+  characters?: unknown[]
   /** 只显示这些下标的记录（只看一个座位时，game/logSeat.ts 的 logsOfSeat） */
   only?: Set<number>
   playerCount: number
@@ -230,9 +283,14 @@ export function ConversationLogView({ allLogs, playerCount, start = 0, end, fixe
   fixed?: boolean
   /** 手机版：字小一号 */
   compact?: boolean
+  /** 第几天、第几夜的标题停在最上面（外面是能滑的、底色是 mainbg 才用） */
+  sticky?: boolean
 }) {
   const last = end ?? allLogs.length - 1
-  const kinds = useMemo(() => deathKinds(allLogs), [allLogs])
+  const { kinds, results, old } = useMemo(() => {
+    const k = deathKinds(allLogs)
+    return { kinds: k, results: nominationResults(allLogs, k), old: repicked(allLogs, abilitiesOf(characters)) }
+  }, [allLogs, characters])
   const items: React.ReactNode[] = []
   const merged = new Set<number>()
   const opening = allLogs.findIndex((l) => l.type === 8)
@@ -258,9 +316,19 @@ export function ConversationLogView({ allLogs, playerCount, start = 0, end, fixe
         continue
       }
     }
+    if (type === 4) {
+      const vote = i < last && allLogs[i + 1]?.type === 5 && (!only || only.has(i + 1)) ? allLogs[i + 1] : undefined
+      const result = results.get(i)
+      if (vote) merged.add(i + 1)
+      // 卡片上写了“被处决”，后面那条死亡就不再写一遍
+      if (result && result.death <= last) merged.add(result.death)
+      items.push(<div key={allLogs[i].id ?? i} data-log-index={i} style={{ width: '100%' }}><Nomination entry={allLogs[i]} vote={vote} result={result && result.death <= last ? result.kind : undefined} /></div>)
+      continue
+    }
+    const head = sticky && type >= 8 && type <= 11
     items.push(
-      <div key={allLogs[i].id ?? i} data-log-index={i} style={{ width: '100%' }}>
-        <Entry entry={allLogs[i]} index={i} allLogs={allLogs} playerCount={playerCount} fixed={fixed} deathKind={kinds.get(allLogs[i].id)} />
+      <div key={allLogs[i].id ?? i} data-log-index={i} style={{ width: '100%', ...(head ? { position: 'sticky', top: 0, zIndex: 1 } : {}) }}>
+        <Entry entry={allLogs[i]} index={i} allLogs={allLogs} playerCount={playerCount} fixed={fixed} sticky={sticky} deathKind={kinds.get(allLogs[i].id)} old={old.has(allLogs[i])} />
       </div>,
     )
   }

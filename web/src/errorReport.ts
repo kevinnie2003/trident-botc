@@ -14,7 +14,7 @@ const clean = (s: string, n: number) => s.replace(/https?:\/\/[^\s)]+/g, (u) => 
 
 function report(msg: string, stack: string) {
   const base = relayURL()
-  if (!base || import.meta.env.DEV || sent.size >= MAX || !msg || IGNORE.test(msg) || OFFLINE.test(msg)) return
+  if (reloading || !base || import.meta.env.DEV || sent.size >= MAX || !msg || IGNORE.test(msg) || OFFLINE.test(msg)) return
   const key = msg.slice(0, 200)
   if (sent.has(key)) return
   sent.add(key)
@@ -33,6 +33,8 @@ function fromValue(v: unknown): [string, string] {
 // 正在后台提前下载几个、用户自己点开在等的有几个
 let quiet = 0
 let opening = 0
+/** 程序文件没下载下来（多半刚发布了新版），页面正在刷新：这之后的错都是它带出来的，不报 */
+let reloading = false
 /** 后台提前下载：失败了不刷新页面，等用到时再下载 */
 export async function quietly<T>(load: () => Promise<T>): Promise<T> {
   quiet++
@@ -41,7 +43,11 @@ export async function quietly<T>(load: () => Promise<T>): Promise<T> {
 /** 用户点开、马上要用的（和后台下载同时失败时照样刷新） */
 export async function opened<T>(load: () => Promise<T>): Promise<T> {
   opening++
-  try { return await load() } finally { opening-- }
+  try {
+    const got = await load()
+    // 文件没下载下来、马上要刷新页面了：Vite 这时给的是 undefined，一直等着就好，别拿去用（会报错、闪一下出错页）
+    return got === undefined && reloading ? await new Promise<T>(() => {}) : got
+  } finally { opening-- }
 }
 
 /** 程序文件没下载下来的报错（Chrome、Safari、Firefox 的原话，和 Vite 自己的） */
@@ -64,6 +70,8 @@ export function installErrorReport() {
   // 10 秒内又失败就不刷了，照常报错，免得一直刷新。后台提前下载的（quietly）失败了不刷，玩家可能正在打字
   window.addEventListener('vite:preloadError', (e) => {
     if (quiet > 0 && !opening) return
+    // 一页要的几个文件会一起失败：第一个已经让页面刷新了，后面的不再报
+    if (reloading) { e.preventDefault(); return }
     const last = Number(sessionStorage.getItem('PreloadReload') ?? 0)
     if (Date.now() - last < 10_000) {
       // 只是一份样式下载不下来（广告拦截、公司网络会挡掉某个文件，刷新多少次都一样）：不带它接着打开，难看一点也比进不去好
@@ -72,6 +80,7 @@ export function installErrorReport() {
     }
     sessionStorage.setItem('PreloadReload', String(Date.now()))
     e.preventDefault()
+    reloading = true
     location.reload()
   })
   window.addEventListener('unhandledrejection', (e) => { const [msg, stack] = fromValue(e.reason); report(msg, stack) })

@@ -101,6 +101,7 @@ export function AIPanel({ title, onClose, footer, children, scroll }: {
 /** 顶栏。齿轮打开 AI 设置 */
 export function AIPanelHeader({ title, onClose }: { title: string; onClose: () => void }) {
   const ready = useAIReady()
+  const { model, lent } = AISettings.config
   const [showSettings, setShowSettings] = useState(false)
   const compact = useCompact()
   return (
@@ -108,7 +109,7 @@ export function AIPanelHeader({ title, onClose }: { title: string; onClose: () =
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
         <div style={{ ...rounded(compact ? 22 : 28, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.2 }}>{title}</div>
         {ready ? (
-          <div style={{ ...rounded(13), color: 'var(--ai-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{AISettings.model(AISettings.provider)}</div>
+          <div style={{ ...rounded(13), color: 'var(--ai-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{lent ? t('{name} 提供', { name: lent.from }) + ' · ' + model : model}</div>
         ) : null}
       </div>
       <button

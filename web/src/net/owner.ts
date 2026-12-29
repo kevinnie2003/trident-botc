@@ -1,6 +1,6 @@
 // 站长后台的请求（relay/src/owner.ts）。只有站长能用，别人请求返回 403
 import { accountAPI } from './account'
-import type { FinalInfo, HostedGame, RoomInfo, Winner } from './protocol'
+import type { AILendState, AILendStyle, FinalInfo, HostedGame, RoomInfo, Winner } from './protocol'
 import type { GameSaveData } from '../game/types'
 
 export interface OwnerStats {
@@ -43,6 +43,12 @@ export const ownerRooms = () => accountAPI<OwnerRoom[]>('/me/owner/rooms')
 export const ownerFinal = (uid: string, gameId: string, final: FinalInfo) =>
   accountAPI<{ ok: true; room: string }>(`/me/owner/rooms/${encodeURIComponent(uid)}/${encodeURIComponent(gameId)}/final`, { body: final })
 export const ownerFeedback = () => accountAPI<Feedback[]>('/me/owner/feedback')
+/** 把 AI Key 借给别的说书人（relay/src/lend.ts） */
+export const lendState = () => accountAPI<AILendState>('/me/owner/lend')
+export const lendKey = (body: { provider: string; style: AILendStyle; base: string; model: string; key: string }) => accountAPI<AILendState>('/me/owner/lend', { body })
+export const lendLimit = (limit: number) => accountAPI<AILendState>('/me/owner/lend/limit', { body: { limit } })
+export const lendTo = (id: string, on: boolean) => accountAPI<AILendState>('/me/owner/lend/people', { body: { id, on } })
+export const stopLending = () => accountAPI<AILendState>('/me/owner/lend', { method: 'DELETE' })
 export const ownerErrors = () => accountAPI<ClientError[]>('/me/owner/errors')
 export const clearErrors = (key?: string) => accountAPI<{ ok: true }>(`/me/owner/errors${key ? `/${encodeURIComponent(key)}` : ''}`, { method: 'DELETE' })
 export const removeFeedback = (n: number) => accountAPI<{ removed: boolean }>(`/me/owner/feedback/${n}`, { method: 'DELETE' })

@@ -193,6 +193,8 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
       ids = await db.setOwner(id, b?.on !== false)
       // 站长自动和所有人是好友（看得到每个人的战绩、在哪个房间），之后新注册的也加上
       await accounts.setAutoFriend(id, b?.on !== false)
+      // 不再是站长：借出的 AI Key 一起收回
+      if (b?.on === false) await accounts.stopLending(id)
     } else if (method === 'GET') ids = await db.owners()
     else return json({ error: 'not found' }, 404)
     const people = await accounts.profiles(ids)

@@ -17,7 +17,7 @@ export interface AIChatMessage {
 export const chatMessage = (role: 'user' | 'assistant', text: string, display?: string): AIChatMessage =>
   ({ id: uuid(), role, text, display })
 
-export type AIErrorKind = 'notConfigured' | 'badURL' | 'http' | 'refusal' | 'empty' | 'truncated' | 'badFormat' | 'network'
+export type AIErrorKind = 'lent' | 'notConfigured' | 'badURL' | 'http' | 'refusal' | 'empty' | 'truncated' | 'badFormat' | 'network'
 
 export class AIError extends Error {
   kind: AIErrorKind
@@ -42,7 +42,7 @@ export class AIError extends Error {
       case 'empty': return t('模型没有返回内容，请重试。')
       case 'truncated': return t('模型回复超长被截断，请重试或更换模型。')
       case 'badFormat': return t('无法解析 AI 回复，请重试：{detail}', { detail })
-      case 'network': return detail
+      case 'network': case 'lent': return detail
     }
   }
 }
@@ -74,6 +74,20 @@ function errorMessage(json: unknown, raw: string): string {
   return Array.from(raw).slice(0, 300).join('')
 }
 
+/** 服务商（或替站长转发的中转）回了错 */
+function httpError(cfg: AIConfig, status: number, raw: string, more = ''): AIError {
+  const json = parseJSON(raw) as { code?: unknown; error?: unknown } | null
+  if (cfg.lent) {
+    // 停了、次数用完、Key 失效、登录过期：重新问一次还借不借
+    const own = typeof json?.code === 'string' && json.code.startsWith('lent-') && typeof json.error === 'string'
+    if (own || status === 401) {
+      void import('./lent').then((m) => m.refreshLent())
+      return new AIError('lent', own ? t(json.error as string) : t('登录状态已过期，请重新登录。'), status)
+    }
+  }
+  return new AIError('http', errorMessage(json, raw) + more, status)
+}
+
 function parseJSON(text: string): unknown {
   try { return JSON.parse(text) } catch { return null }
 }
@@ -87,6 +101,7 @@ async function doFetch(url: URL, init: RequestInit, cfg: AIConfig): Promise<Resp
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       throw new AIError('network', t('网络未连接，请检查网络后重试。'))
     }
+    if (cfg.lent) throw new AIError('network', t('网络连接失败，请稍后再试'))
     throw new AIError('network',
       t('连接 {provider}（{host}）失败。请检查网络，或确认该服务商是否允许浏览器直连。', { host: url.host, provider: cfg.provider.name }) +
       t('请在 AI 设置中更换提供商（如 Claude、OpenRouter），或填写代理接口地址。'))
@@ -94,6 +109,7 @@ async function doFetch(url: URL, init: RequestInit, cfg: AIConfig): Promise<Resp
 }
 
 function anthropicHeaders(cfg: AIConfig): Record<string, string> {
+  if (cfg.lent) return { Authorization: `Bearer ${cfg.apiKey}` }
   return {
     'x-api-key': cfg.apiKey,
     'anthropic-version': '2026-10-21',
@@ -165,7 +181,7 @@ export async function aiSend(o: SendOptions): Promise<string> {
 export function buildAnthropicRequest(cfg: AIConfig, o: SendOptions & { stream?: boolean; effort?: string | null; wantThinking?: boolean }) {
   const url = makeURL(trimmedBase(cfg.baseURL) + '/v1/messages')
   if (!url) throw new AIError('badURL')
-  const official = url.hostname.endsWith('anthropic.com')
+  const official = cfg.lent ? cfg.lent.official : url.hostname.endsWith('anthropic.com')
   const body: Record<string, unknown> = o.stream
     ? { model: cfg.model, stream: true, max_tokens: o.maxTokens ?? 32000, messages: messagesPayload(o.messages, o.imageJPEG, true) }
     : { model: cfg.model, max_tokens: o.maxTokens ?? 16000, messages: messagesPayload(o.messages, o.imageJPEG, true) }
@@ -219,7 +235,7 @@ async function sendAnthropic(cfg: AIConfig, o: SendOptions): Promise<string> {
   const resp = await doFetch(url, init, cfg)
   const raw = await resp.text()
   const json = parseJSON(raw) as Record<string, unknown> | null
-  if (resp.status !== 200) throw new AIError('http', errorMessage(json, raw), resp.status)
+  if (resp.status !== 200) throw httpError(cfg, resp.status, raw)
   const stop = typeof json?.stop_reason === 'string' ? json.stop_reason : ''
   if (stop === 'refusal') throw new AIError('refusal')
   if (stop === 'max_tokens') throw new AIError('truncated')
@@ -234,7 +250,7 @@ async function sendOpenAI(cfg: AIConfig, o: SendOptions): Promise<string> {
   const resp = await doFetch(url, init, cfg)
   const raw = await resp.text()
   const json = parseJSON(raw) as Record<string, unknown> | null
-  if (resp.status !== 200) throw new AIError('http', errorMessage(json, raw), resp.status)
+  if (resp.status !== 200) throw httpError(cfg, resp.status, raw)
   const choice = (Array.isArray(json?.choices) ? json.choices[0] : undefined) as Record<string, unknown> | undefined
   const message = choice?.message as Record<string, unknown> | undefined
   if (choice?.finish_reason === 'length') throw new AIError('truncated')
@@ -339,9 +355,7 @@ export async function aiSendStreaming(o: StreamOptions): Promise<string> {
   if (resp.status !== 200) {
     let raw = ''
     try { raw = (await resp.text()).slice(0, 20000) } catch { /* 读不出来就算了 */ }
-    let message = errorMessage(parseJSON(raw), raw)
-    if (o.imageJPEG && resp.status === 400) message += t('（当前模型可能不支持图片输入，请更换支持视觉输入的模型）')
-    throw new AIError('http', message, resp.status)
+    throw httpError(cfg, resp.status, raw, o.imageJPEG && resp.status === 400 ? t('（当前模型可能不支持图片输入，请更换支持视觉输入的模型）') : '')
   }
   if (!resp.body) throw new AIError('empty')
 

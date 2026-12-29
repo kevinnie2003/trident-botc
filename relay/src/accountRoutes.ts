@@ -33,6 +33,7 @@
 //   GET  /me/plays/<gameId>                         战绩里一局的复盘（精简过的 FinalInfo）
 //   POST /me/hosted/<id>/hidden     {hidden}        说书人战绩里不计入（或恢复）这一局
 //   GET  /plays/<gameId>/achievements?tz=<分钟>     一局里登录了的各座位按现在的规则新达成的成就 {seats: {座位: [...]}}，说书人结算页用，不用登录（局的编号只有同桌的人知道）；tz 是说书人设备的时差
+//   GET  /me/ai、POST /me/ai/…                      用站长借出的 AI（lend.ts）
 // /me 开头的都要带请求头 Authorization: Bearer <登录口令>
 import type { Env } from './index'
 import { verifyGoogleToken } from './google'
@@ -44,6 +45,7 @@ import { savedWinner, type Accounts } from './accounts'
 import { libraryOf, noteScriptPlayed } from './library'
 import { communityOf } from './community'
 import { handleOwner } from './owner'
+import { handleLentAI } from './lend'
 import { cleanEmail, emailOn, sendCode } from './email'
 import { pushToUser } from './notify'
 
@@ -320,6 +322,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     return json({ error: 'not found' }, 404)
   }
   if (parts[1] === 'owner') return handleOwner(request, env, parts, user)
+  if (parts[1] === 'ai') return handleLentAI(request, env, parts.slice(2).join('/'), user)
   if (parts[1] === 'sync' && method === 'POST') {
     const b = await body<SyncRequest>(request)
     if (!b) return json({ error: '格式不正确' }, 400)

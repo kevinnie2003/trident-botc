@@ -1,7 +1,7 @@
 // 说书人没设 AI、没生成复盘时，房间里坐着的玩家（结束后才坐下的也行）用自己的 AI Key 代替生成（玩家结算页“AI 复盘”那一页）。
 // 生成好传给中转（net/player.ts 的 uploadRecap），大家手机上都会显示，说书人那边也存一份；中转只在还没有复盘时收。
 // 生成要一两分钟，进度存在这个文件的 store 里：切到“时间线”再切回来（卡片被拿掉又放回来）还接着显示，不会重新来
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import type { GameSaveData } from '../game/types'
 import type { FinalInfo } from '../net/protocol'
@@ -14,6 +14,7 @@ import { recapJSON } from './recapTalk'
 import { AIButton, AIBusy, aiCard, AIErrorText, useAIReady } from './common'
 import { AISettingsView } from './AISettingsView'
 import { recapFrom } from './recapData'
+import { refreshLent } from './lent'
 import { t } from '../i18n'
 
 /** 正在生成的那一次（key 是哪一局）；同一时间只生成一次 */
@@ -65,6 +66,8 @@ export function PlayerRecapMaker({ final }: { final: FinalInfo }) {
   const job = useJob()
   const mine = job.key === keyOf(final)
   const [showSettings, setShowSettings] = useState(false)
+  // 玩家页平时不用 AI，到这里才问有没有借到
+  useEffect(() => { void refreshLent() }, [])
 
   return (
     <div style={{ ...aiCard, padding: 14, display: 'flex', flexDirection: 'column', gap: 12, flexShrink: 0 }}>

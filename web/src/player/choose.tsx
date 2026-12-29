@@ -1,5 +1,5 @@
 // 说书人让你选人、选角色、打字回答的页面，和先退出时顶上那一条（2026-12-21 从 PlayerApp.tsx 拆出来）
-import { useState, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { t } from '../i18n'
 import { CHOOSE_TEAMS, isTextChoose, chooseWhat, chooseTeamLabel } from '../net/choose'
 import { usePlayer, respondMessage } from '../net/player'
@@ -13,9 +13,29 @@ import { field, bigButton } from './styles'
 export function togglePick<T>(list: T[], x: T, max: number): T[] {
   return list.includes(x) ? list.filter((y) => y !== x) : list.length >= max ? [...list.slice(1), x] : [...list, x]
 }
+/** 选人页突然盖上来时，手指可能正要点别的（打字、发送）：头一会儿点的不算（2026-12-29 有人这样连着点了三次“不发动”） */
+const SETTLE_MS = 700
+function useSettled(id: string): boolean {
+  const [ready, setReady] = useState('')
+  useEffect(() => {
+    const timer = window.setTimeout(() => setReady(id), SETTLE_MS)
+    return () => window.clearTimeout(timer)
+  }, [id])
+  return ready === id
+}
+/** “这次不发动”：发出去就改不了，点一下先问，再点一下才发 */
+function SkipButton({ id, settled }: { id: string; settled: boolean }) {
+  const [asking, setAsking] = useState(false)
+  return (
+    <button style={bigButton(false)} onClick={() => { if (!settled) return; if (asking) respondMessage(id, [], { skip: true }); else setAsking(true) }}>
+      {asking ? t('再点一次，确认不发动') : t('这次不发动')}
+    </button>
+  )
+}
 /** 说书人让你选：几个座位、几个角色（从剧本里选），可能不能选自己、死人，可能能不发动、附带一句话 */
 export function ChooseMessage({ m, seats, seatNames, alive, mySeat, onLeave }: { m: RoomMessage; seats: number; seatNames: string[]; alive: boolean[]; mySeat: number | null; onLeave: () => void }) {
   const script = usePlayer((s) => s.script)
+  const settled = useSettled(m.id)
   const count = m.count ?? 1
   const roleCount = m.roles ?? 0
   const [picks, setPicks] = useState<number[]>([])
@@ -82,9 +102,9 @@ export function ChooseMessage({ m, seats, seatNames, alive, mySeat, onLeave }: {
         <div style={{ flex: 1 }} />
         <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
           <LeaveButton onClick={onLeave} />
-          <button style={{ ...bigButton(true, !note.trim()), width: 'auto', flex: 1 }} disabled={!note.trim()} onClick={() => respondMessage(m.id, [], { note: note.trim() })}>{t('发给说书人')}</button>
+          <button style={{ ...bigButton(true, !note.trim()), width: 'auto', flex: 1 }} disabled={!note.trim()} onClick={() => { if (settled) respondMessage(m.id, [], { note: note.trim() }) }}>{t('发给说书人')}</button>
         </div>
-        {m.canSkip ? <button style={bigButton(false)} onClick={() => respondMessage(m.id, [], { skip: true })}>{t('这次不发动')}</button> : null}
+        {m.canSkip ? <SkipButton key={m.id} id={m.id} settled={settled} /> : null}
       </div>
     )
   }
@@ -180,7 +200,7 @@ export function ChooseMessage({ m, seats, seatNames, alive, mySeat, onLeave }: {
           : count ? t('先点座位号') : t('先点角色')}
       </button>
       </div>
-      {m.canSkip ? <button style={bigButton(false)} onClick={() => respondMessage(m.id, [], { skip: true })}>{t('这次不发动')}</button> : null}
+      {m.canSkip ? <SkipButton key={m.id} id={m.id} settled={settled} /> : null}
     </div>
   )
 }

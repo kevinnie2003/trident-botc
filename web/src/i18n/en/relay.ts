@@ -76,4 +76,9 @@ export default {
   '图片过大': 'Image is too large.',
   '对方未公开战绩': 'Stats are private.',
   '该座位已被占用': 'This seat is already taken.',
+  '借用已停止': 'This AI is no longer shared with you',
+  '今日借用次数已用完，请明天再试': 'Daily shared AI limit reached. Please try again tomorrow.',
+  '借用的模型已更换，请重试': 'The shared model has changed. Please try again.',
+  '借用的 Key 已失效，请联系站长': 'The shared key no longer works. Please contact the site owner.',
+  'AI 服务连接失败，请稍后重试': 'Could not reach the AI service. Please try again later.',
 } satisfies Record<string, string>

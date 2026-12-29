@@ -7,6 +7,7 @@ import { isMarkerTarget, isPseudoRole, isRoleName, roleKey } from '../game/roleN
 import { rolesOf } from '../game/seatRoles'
 import { sideOf } from '../game/side'
 import { bornEvil, secretRole, tidyGame } from '../game/tidyLogs'
+import { isSkip, picksOf, rolePicksOf, seatNumbers } from '../game/picks'
 import { sentInfo } from './sentInfo'
 import { DEMON, MINION, OUTSIDER, TOWNSFOLK, TRAVELER, fakeF4, featsFor, isF4, SECRET_ROLES, type Feat, type Nomination, type PerfCtx } from './roleFeats'
 
@@ -50,10 +51,8 @@ function dayNight(logs: GameLogEntry[]) {
 }
 
 /** 个人表现算法的版本：加了新的项就加一，以前记的战绩读的时候从存下的复盘重算（relay/src/accounts.ts 的 plays） */
-/** 玩家在手机上点“这次不发动”时记录里写的（中英文界面各一种） */
-const SKIPPED = /^(这次不发动|Not this time)$/ // i18n-ignore 记录里的数据
 
-export const PERF_VERSION = 21
+export const PERF_VERSION = 22
 /** 说书人带局摘要的版本，同上（accounts.ts 的 hosted） */
 export const HOSTED_VERSION = 11
 
@@ -345,7 +344,7 @@ export function seatPerf(game: unknown, seat: number, sent?: SeatRole[]): SeatPe
         const sent = started ? sentInfo(e) : null
         if (sent?.info && sent.seat === me) c.told.push({ night: c.night, isDay: c.isDay, text: sent.text, seats: seatNumbers(sent.text) })
         if (!started || c.isDay || e.messager < 1 || e.messager >= STORYTELLER_SEAT) break
-        if (c.isDemon(e.messager) && SKIPPED.test(String(e.message ?? '').trim())) heldNights.add(c.night)
+        if (c.isDemon(e.messager) && isSkip(e)) heldNights.add(c.night)
         const seats = picksOf(e)
         // 选完又重选了别人，或者发消息说要改人（“可以改人吗”）：选我的那次不算
         if (pickedMe.get(c.night)?.by === e.messager && (seats.length ? !seats.includes(me) : /改|换|change|instead/i.test(String(e.message ?? '')))) pickedMe.delete(c.night) // i18n-ignore
@@ -547,30 +546,6 @@ export function seatPerf(game: unknown, seat: number, sent?: SeatRole[]): SeatPe
   const minutes = gameMinutes(game)
   if (minutes) p.minutes = minutes
   return p
-}
-
-/**
- * 玩家用手机选了的座位（从 1 开始）：记录里的 playerNumbers；以前的记录没有，从“选了 3号、5号”“Chose #3, #5”里认（附言不算）
- */
-export function picksOf(e: { message?: unknown; playerNumbers?: unknown }): number[] {
-  const n = nums(e.playerNumbers).filter((x) => x > 0 && x < STORYTELLER_SEAT)
-  if (n.length) return n
-  const text = typeof e.message === 'string' ? e.message : ''
-  if (!/^(选了|Chose) /.test(text)) return [] // i18n-ignore 记录里的文字
-  const body = text.split(/，附言：|, note: /)[0] // i18n-ignore
-  return seatNumbers(body)
-}
-
-/** 文字里提到的座位号：“3号、5号”“#3” */
-const seatNumbers = (text: string): number[] => [...text.matchAll(/(\d{1,2})\s*号|#(\d{1,2})/g)].map((m) => Number(m[1] ?? m[2])) // i18n-ignore
-
-/** 玩家用手机选了的角色：只记在文字里，“选了 3号、洗衣妇”去掉座位号就是（附言不算） */
-export function rolePicksOf(e: { message?: unknown }): string[] {
-  const text = typeof e.message === 'string' ? e.message : ''
-  const m = /^(?:选了|Chose) (.*)$/s.exec(text) // i18n-ignore 记录里的文字
-  if (!m) return []
-  return m[1].split(/，附言：|, note: /)[0].split(/、|, /).map((x) => x.trim()) // i18n-ignore
-    .filter((x) => x && !/^(\d{1,2}\s*号|#\d{1,2})/.test(x) && x !== '没有人' && x !== 'nobody') // i18n-ignore
 }
 
 export { seatInText } from './seatText'

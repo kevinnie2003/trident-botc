@@ -86,6 +86,7 @@ export default {
   '输入内容，例如：3号是小恶魔': 'Enter your choice, e.g., #3 is the Imp',
   '发给说书人': 'Send to Storyteller',
   '这次不发动': 'Not this time',
+  '再点一次，确认不发动': 'Tap again to confirm',
   '说书人给你的信息': 'Info from the Storyteller',
   '长按查看我的角色': 'Hold to see my character',
   '身份已锁住': 'Character locked',

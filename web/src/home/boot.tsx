@@ -19,7 +19,7 @@ let syncing = false
 const startSync = () => {
   if (syncing || !useAccount.getState().token) return
   syncing = true
-  window.setTimeout(() => { void quietly(() => import('../game/cloudSync')).then((m) => m.startCloudSync(), () => {}) }, 1500)
+  window.setTimeout(() => { void quietly(() => import('../game/cloudSync')).then((m) => m.startCloudSync(), () => {}); void quietly(() => import('../ai/lent')).then((m) => m.watchLent(), () => {}) }, 1500)
 }
 startSync()
 useAccount.subscribe(startSync)

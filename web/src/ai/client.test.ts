@@ -19,3 +19,23 @@ describe('思考强度', () => {
     }
   })
 })
+
+describe('用站长借出的 AI', () => {
+  const lent = { from: '小鸭鸭', provider: 'anthropic', model: 'claude-opus-5-6', official: true, limit: 50, used: 0 }
+  it('自己没填 Key 才用借的；请求发到中转，只带登录口令', async () => {
+    const { AISettings, setLent, useAISettings } = await import('./providers')
+    const { useAccount } = await import('../net/account')
+    vi.stubEnv('VITE_RELAY_URL', 'https://relay.example.com')
+    setLent(lent)
+    expect(AISettings.isConfigured).toBe(false) // 没登录
+    useAccount.setState({ token: 'login-token', user: null })
+    const cfg = AISettings.config
+    expect([AISettings.isConfigured, cfg.model, cfg.lent?.from]).toEqual([true, 'claude-opus-5-6', '小鸭鸭'])
+    const { url, init, body } = buildAnthropicRequest(cfg, { system: '', messages: [], stream: true, effort: 'high' })
+    expect(url.href).toBe('https://relay.example.com/me/ai/v1/messages')
+    expect(init.headers).toEqual({ 'Content-Type': 'application/json', Authorization: 'Bearer login-token' })
+    expect(body.output_config).toEqual({ effort: 'high' })
+    useAISettings.setState({ lent: null })
+    expect(AISettings.isConfigured).toBe(false)
+  })
+})

@@ -108,3 +108,28 @@ export function abilityMarks(ability: string, firstNight = false): string[] {
   }
   return found
 }
+
+/** 能力里写的效果，在剧本自己的标记里可能叫别的名字：“中毒”叫“巫毒”、“死亡”叫“今晚死亡” */
+const SAME_EFFECT: [ability: RegExp, mark: RegExp][] = [
+  [/中毒|Poisoned/, /毒|poison/i], [/死亡|Dead/, /死|dead|die/i], [/醉酒|Drunk/, /醉|drunk/i], // i18n-ignore 匹配标记文字
+]
+
+/**
+ * 玩家选好人以后给说书人哪几个标记按钮。先看夜晚提示（guessMarks），认不出来再看能力原文。
+ * 剧本给这个角色写了标记的，只从里面挑（2026-12-29 用户定的：巫医的标记是“巫毒”，不能给“中毒”），对不上或者分不清是哪个就不给；
+ * made 是剧本一个标记都没写、按能力现做的
+ */
+export function pickMarks(role: { id?: string; name: string; ability?: string }, reminder: string, effects: string[], firstNight = false): { marks: Mark[]; made: boolean } {
+  const guessed = guessMarks(role, reminder, effects, firstNight)
+  if (guessed.length) return { marks: guessed, made: false }
+  const found = abilityMarks(role.ability ?? '', firstNight)
+  const own = [...new Set(effects)].filter((e) => e.trim())
+  if (!own.length) return { marks: found.map((effect) => ({ effect })), made: true }
+  const marks = found.flatMap((effect) => {
+    if (own.includes(effect)) return [{ effect }]
+    const like = SAME_EFFECT.find(([a]) => a.test(effect))?.[1]
+    const near = own.filter((e) => like?.test(e) && !e.startsWith('是')) // i18n-ignore 标记文字
+    return near.length === 1 ? [{ effect: near[0] }] : []
+  })
+  return { marks, made: false }
+}

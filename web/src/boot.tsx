@@ -17,6 +17,8 @@ document.title = t('三叉戟魔典·血染钟楼')
 // 登录了账号的话：确认登录还有效，存档开始和云端同步
 void refreshAccount()
 startCloudSync()
+// 站长借给我的 AI（自己没填 Key 时用）
+void import('./ai/lent').then((m) => m.watchLent(), () => {})
 setupPWA()
 
 createRoot(document.getElementById('root')!).render(

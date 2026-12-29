@@ -4,6 +4,7 @@ import type { GameLogEntry } from './types'
 import { STORYTELLER_SEAT, isExile, voteCount } from './deathRules'
 import { PSEUDO, isRoleName, markedRoleName, roleKey } from './roleNames'
 import { sideOf, type Side } from './side'
+import { isSkip, picksOf, rolePicksOf } from './picks'
 
 const MINION = 2, DEMON = 3, TRAVELER = 4
 const nums = (v: unknown): number[] => (Array.isArray(v) ? v.filter((n): n is number => typeof n === 'number') : [])
@@ -185,6 +186,46 @@ function undoSideTags(logs: GameLogEntry[]): GameLogEntry[] {
   return out.filter((e): e is GameLogEntry => !!e)
 }
 
+/** 能力里写着一晚可以多选一次的（回响、食人魔“额外选择”，帕克“再选择”） */
+const PICKS_AGAIN = /(?:额外|再次?|另外)选择|可叠加|choose (?:an(?:other| additional)|again)/i // i18n-ignore 匹配能力文字
+
+/** repicked 查能力要用的：发到手的牌和剧本的角色 */
+type Ability = { name?: unknown; ability?: unknown }
+export const abilitiesOf = (...lists: unknown[]): Map<string, string> => new Map(lists.flatMap((l) => (Array.isArray(l) ? l as (Ability | null)[] : []))
+  .flatMap((c) => (typeof c?.name === 'string' && typeof c.ability === 'string' && c.ability ? [[c.name, c.ability] as [string, string]] : [])))
+
+/**
+ * 同一晚让他重选了一次（说书人又发了一次同样的“请选”），以最后一次为准，前面选的、点的“这次不发动”当没有过。
+ * 中间换了角色的（哲学家选完巫女又按巫女选人）、两次“请选”要的不一样的，是两件事，都留着。
+ * 能力本来就让他一晚多选一次的，分不清是改选还是多选，也都留着；查不到能力的一样
+ */
+export function repicked(logs: GameLogEntry[], abilities: Map<string, string>): Set<GameLogEntry> {
+  const role = new Map<number, string>()
+  const drop = new Set<GameLogEntry>()
+  /** 今晚每个座位选过的：shape 是让他选什么（“1 名玩家”），以前的记录没写就看选的是人还是角色 */
+  let tonight = new Map<number, { e: GameLogEntry; shape: string }[]>(), night = false
+  const asked = new Map<number, string>()
+  for (const e of logs) {
+    if (isPhase(e.type)) { night = e.type !== 10; tonight = new Map(); continue }
+    if (e.type === 0) { tonight.delete(e.messager); asked.delete(e.messager); role.set(e.messager, String(e.playerCharacters?.[0] ?? '')); continue }
+    const to = sentTo(e)
+    if (to && /^(?:请选 |Choose )/.test(to.text)) asked.set(to.seat, to.text.split('\n')[0].trim()) // i18n-ignore 认记录里的文字
+    if (!night || e.type !== 3 || e.messager < 1 || e.messager >= STORYTELLER_SEAT) continue
+    const skip = isSkip(e), seats = picksOf(e).length > 0, roles = rolePicksOf(e).length > 0
+    if (!skip && !seats && !roles) continue
+    const ability = abilities.get(role.get(e.messager) ?? '')
+    if (!ability || PICKS_AGAIN.test(ability)) continue
+    const shape = asked.get(e.messager) ?? (skip ? 'seats' : seats ? (roles ? 'both' : 'seats') : 'roles'), before = tonight.get(e.messager) ?? []
+    before.filter((x) => x.shape === shape).forEach((x) => drop.add(x.e))
+    tonight.set(e.messager, [...before.filter((x) => x.shape !== shape), { e, shape }])
+  }
+  return drop
+}
+function dropRepicks(logs: GameLogEntry[], abilities: Map<string, string>): GameLogEntry[] {
+  const drop = repicked(logs, abilities)
+  return drop.size ? logs.filter((e) => !drop.has(e)) : logs
+}
+
 /**
  * 最后一天投票处决了人、游戏就此结束，说书人没点死亡就点了“结束游戏”：补上他的死亡。
  * 只认和胜负对得上的：得票最多的只有他、票数过半；他是恶魔、善良赢了，或者他不是恶魔、处决后只剩两个人、邪恶赢了
@@ -231,10 +272,10 @@ function finalExecution(logs: GameLogEntry[], winner: unknown, seats: number, de
 
 /** 整理好的记录，和结束时每个座位的死活（补上了最后一次处决的；存档里没写就是 undefined） */
 export function tidyGame(game: unknown): { logs: GameLogEntry[]; alive: boolean[] | undefined } {
-  const g = (game && typeof game === 'object' ? game : {}) as Record<string, unknown> & { allLogs?: unknown; winner?: unknown; playersAssignedCharacters?: unknown; playersIsAlive?: unknown }
+  const g = (game && typeof game === 'object' ? game : {}) as Record<string, unknown> & { allLogs?: unknown; winner?: unknown; characters?: unknown; playersAssignedCharacters?: unknown; playersIsAlive?: unknown }
   const raw = (Array.isArray(g.allLogs) ? g.allLogs : []).filter((e): e is GameLogEntry => !!e && typeof e === 'object' && typeof (e as GameLogEntry).type === 'number')
   const cards = (Array.isArray(g.playersAssignedCharacters) ? g.playersAssignedCharacters : []) as ({ team?: unknown } | null)[]
-  const done = finalExecution(undoSideTags(dropUnsentRoles(dropUndoneDeaths(dropMisclicks(raw), g))), g.winner, cards.length, (n) => cards[n - 1]?.team === 'demon')
+  const done = finalExecution(undoSideTags(dropRepicks(dropUnsentRoles(dropUndoneDeaths(dropMisclicks(raw), g)), abilitiesOf(g.characters, cards))), g.winner, cards.length, (n) => cards[n - 1]?.team === 'demon')
   const alive = Array.isArray(g.playersIsAlive) && g.playersIsAlive.length ? g.playersIsAlive.map((a, i) => a === true && i !== done.executed - 1) : undefined
   return { logs: done.logs, alive }
 }

@@ -1,6 +1,7 @@
 // 站长后台（2026-12-20 用户要的）：“我的”里只有站长看得到。
 // 房间：24 小时内开着的房间，说书人走了忘了点结束的，按他同步上来的存档替他结束；结束了的能补 AI 复盘。
 // 对局：全站说书人同步上来的局和只记在玩家战绩里的局，点开看记录和复盘，用站长自己的 AI Key 补复盘。
+// AI：把站长的 AI Key 借给别的说书人（OwnerLend.tsx）。
 // 数据：用户数、账号列表。反馈：剧本库里大家写的反馈，处理完删掉。
 // 删一局、按备份恢复、改座位重算这些改不回来的不放这里，照旧用管理口令（relay/src/admin.ts）
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
@@ -20,6 +21,7 @@ import { SetSegments } from '../settings/SettingsKit'
 import { showAlert } from '../ui/Alert'
 import { useBackLayer } from '../ui/backLayer'
 import { HomeCard } from '../ui/HomeKit'
+import { OwnerLend } from './OwnerLend'
 import { rounded } from '../ui/kit'
 import { Page } from '../ui/Page'
 import { PlainTextArea } from '../ui/PlainTextArea'
@@ -32,7 +34,7 @@ const ReviewView = lazy(() => import('../ai/ReviewView').then((m) => ({ default:
 const FinalReview = lazy(() => import('../ai/FinalReview').then((m) => ({ default: m.FinalReview })))
 const HostEndSummary = lazy(() => import('../online/HostEndSummary').then((m) => ({ default: m.HostEndSummary })))
 
-type Tab = 'rooms' | 'games' | 'stats' | 'errors' | 'feedback'
+type Tab = 'rooms' | 'games' | 'ai' | 'stats' | 'errors' | 'feedback'
 const muted: React.CSSProperties = { ...rounded(13.5, 600), color: 'var(--muted)', lineHeight: 1.5 }
 const pill: React.CSSProperties = { ...rounded(14, 800), height: 34, padding: '0 13px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0 }
 const dark: React.CSSProperties = { ...pill, background: 'var(--ink)', color: 'var(--paper)' }
@@ -83,10 +85,11 @@ export function OwnerPage({ onBack }: { onBack: () => void }) {
         </button>
         <div style={{ ...rounded(22, 900), flex: 1 }}>{t('站长后台')}</div>
       </div>
-      <SetSegments full options={[['rooms', t('房间')], ['games', t('对局')], ['stats', t('数据')], ['errors', t('出错')], ['feedback', t('反馈')]]} value={tab} onChange={setTab} />
+      <SetSegments full options={[['rooms', t('房间')], ['games', t('对局')], ['ai', 'AI'], ['stats', t('数据')], ['errors', t('出错')], ['feedback', t('反馈')]]} value={tab} onChange={setTab} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 30 }}>
         {tab === 'rooms' ? <Rooms key={stamp} onOpen={openGame} onEnded={(o) => { reload(); setOpen(o) }} /> : null}
         {tab === 'games' ? <Games onOpen={openGame} onPlay={(p) => ownerPlay(p.gameId, p.people[0].uid).then((final) => setPlay({ title: p.playName || t('无名剧本'), final })).catch(fail(t('无法打开该局')))} /> : null}
+        {tab === 'ai' ? <OwnerLend /> : null}
         {tab === 'stats' ? <Stats /> : null}
         {tab === 'errors' ? <ErrorList /> : null}
         {tab === 'feedback' ? <FeedbackList /> : null}
@@ -204,7 +207,8 @@ function Games({ onOpen, onPlay }: { onOpen: (uid: string, gameId: string) => vo
     <div style={{ ...muted, padding: '0 4px' }}>
       {which === 'hosted' ? t('说书人登录了账号、存档同步到中转的局：能看完整记录，结束了的能补 AI 复盘。') : t('说书人没登录、只记在玩家战绩里的局：只有精简的记录。')}
     </div>
-    <div style={{ background: 'var(--paper)', borderRadius: 16, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+    {/* flexShrink：外面是竖着排的滑动区，不写会被压成一屏高，多出来的裁掉、滑不动 */}
+    <div style={{ background: 'var(--paper)', borderRadius: 16, display: 'flex', flexDirection: 'column', overflow: 'hidden', flexShrink: 0 }}>
       {which === 'hosted'
         ? (hosted.length ? hosted.map((g, i) => row(`${g.uid}-${g.id}`, g.playName || t('无名剧本'), [g.host, dateText(g.savedAt), t('{n} 人', { n: g.players })].join(' · '), g.winner, () => onOpen(g.uid, g.id), i === 0)) : <div style={{ ...muted, padding: 20, textAlign: 'center' }}>{t('没有找到。')}</div>)
         : (plays.length ? plays.map((p, i) => row(p.gameId, p.playName || t('无名剧本'), [dateText(p.endedAt), p.people.map((x) => `${x.seat + 1}. ${x.name}`).join('、')].join(' · '), p.winner, () => onPlay(p), i === 0)) : <div style={{ ...muted, padding: 20, textAlign: 'center' }}>{t('没有找到。')}</div>)}

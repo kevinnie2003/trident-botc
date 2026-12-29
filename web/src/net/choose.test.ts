@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { abilityMarks, chooseResult, chooseStatus, chooseWhat, guessMarks, isTextChoose } from './choose'
+import { abilityMarks, chooseResult, chooseStatus, chooseWhat, guessMarks, isTextChoose, pickMarks } from './choose'
 import type { RoomMessage } from './protocol'
 
 describe('让他选：选好后放什么标记', () => {
@@ -78,5 +78,21 @@ describe('从能力原文认标记（剧本没写标记）', () => {
     expect(abilityMarks('每个夜晚，你要选择一名玩家：如果你选中了恶魔，你和他交换角色和阵营，然后他中毒。')).toEqual([])
     expect(abilityMarks('每个夜晚，你要选择一名存活的玩家：你或他之一会醉酒直到下个黄昏。')).toEqual([])
     expect(abilityMarks('每个夜晚*，你要选择一名玩家：他在当晚不会被恶魔杀害。')).toEqual([])
+  })
+})
+
+describe('剧本写了标记的，只给剧本里有的', () => {
+  const ability = '每个夜晚，你要选择一名玩家：他中毒且死亡延迟，直到你改变选择。'
+  it('巫医的标记是“巫毒”，不能给“中毒”；分不清是哪个、对不上就不给', () => {
+    const doctor = { name: '巫医', ability }
+    expect(pickMarks(doctor, '让他选择一名玩家。', ['巫毒', '延迟死亡'])).toEqual({ marks: [{ effect: '巫毒' }], made: false })
+    expect(pickMarks({ name: '某人', ability: '每个夜晚，你要选择一名玩家：他中毒。' }, '', ['蛇毒', '花毒'])).toEqual({ marks: [], made: false })
+    expect(pickMarks({ name: '某人', ability: '每个夜晚，你要选择一名玩家：他中毒。' }, '', ['诅咒', '是下毒者'])).toEqual({ marks: [], made: false })
+    // 夜晚提示写清楚了的照旧
+    expect(pickMarks({ name: '投毒者', ability }, '让投毒者选择一名玩家。标记那名玩家中毒。', ['中毒'])).toEqual({ marks: [{ effect: '中毒' }], made: false })
+  })
+  it('剧本一个标记都没写，才按能力现做', () => {
+    const r = pickMarks({ name: '某人', ability: '每个夜晚，你要选择一名玩家：他中毒。' }, '', [])
+    expect(r).toEqual({ marks: [{ effect: '中毒' }], made: true })
   })
 })

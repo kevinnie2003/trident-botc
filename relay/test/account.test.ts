@@ -1719,6 +1719,115 @@ describe('年度总结推送', () => {
   })
 })
 
+describe('站长借 AI Key', () => {
+  type State = { lend: { provider: string; model: string; error?: number } | null; limit: number; people: { id: string; today: number; week: number }[] }
+  const KEY = 'sk-test-0120'
+  const claude = { provider: 'anthropic', style: 'anthropic', base: 'https://ai.example.com/', model: 'big-model', key: KEY }
+  const ask = { model: 'expensive', max_tokens: 999_999, stream: true, system: '说中文', tools: [{ type: 'web_search' }], messages: [{ role: 'user', content: '你好' }] }
+  let sent: { url: string; headers: Headers; body: Record<string, unknown> }[] = []
+  let answer: () => Response = () => new Response('data: 好\n\n', { headers: { 'Content-Type': 'text/event-stream' } })
+  beforeEach(() => {
+    sent = []
+    answer = () => new Response('data: 好\n\n', { headers: { 'Content-Type': 'text/event-stream' } })
+    const real = globalThis.fetch
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (!String(input).startsWith('https://ai.example.com')) return real(input as RequestInfo, init)
+      sent.push({ url: String(input), headers: new Headers(init?.headers), body: JSON.parse(String(init?.body)) })
+      return answer()
+    })
+  })
+  afterEach(() => { vi.restoreAllMocks() })
+  async function people() {
+    const [owner, friend, other] = [await register(), await register(), await register()]
+    await call('/admin/owners', { token: 'test-admin', body: { id: owner.user.id } })
+    return { owner, friend, other }
+  }
+  const post = (token: string, path = 'v1/messages', body: unknown = ask) => exports.default.fetch(`${BASE}/me/ai/${path}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body) })
+
+  it('只有站长能借；借了的人能用，模型由站长定，Key 不发给任何人；停了就不能用', async () => {
+    const { owner, friend, other } = await people()
+    expect((await call('/me/owner/lend', { token: friend.token, body: claude })).status).toBe(403)
+    expect((await call('/me/owner/lend', { token: owner.token, body: { ...claude, base: 'http://ai.example.com' } })).status).toBe(400)
+    expect((await call('/me/owner/lend', { token: owner.token, body: { ...claude, key: '' } })).status).toBe(400)
+    expect((await call<State>('/me/owner/lend', { token: owner.token, body: claude })).body).toMatchObject({ lend: { provider: 'anthropic', model: 'big-model' }, limit: 50, people: [] })
+    expect((await call('/me/ai', { token: friend.token })).body).toBeNull()
+    expect((await call('/me/owner/lend/people', { token: owner.token, body: { id: '没有这个人' } })).status).toBe(400)
+    const state = await call<State>('/me/owner/lend/people', { token: owner.token, body: { id: friend.user.id } })
+    expect(state.body.people).toEqual([{ id: friend.user.id, today: 0, week: 0 }])
+    expect((await call('/me/ai', { token: friend.token })).body).toEqual({ from: owner.username, provider: 'anthropic', model: 'big-model', official: false, limit: 50, used: 0 })
+
+    const res = await post(friend.token)
+    expect([res.status, res.headers.get('Content-Type'), res.headers.get('Access-Control-Allow-Origin'), await res.text()]).toEqual([200, 'text/event-stream', '*', 'data: 好\n\n'])
+    expect(sent).toHaveLength(1)
+    expect(sent[0].url).toBe('https://ai.example.com/v1/messages')
+    expect([sent[0].headers.get('x-api-key'), sent[0].headers.get('Authorization')]).toEqual([KEY, null])
+    // 换成站长的模型、长度封顶，另外收费的工具不带过去
+    expect(sent[0].body).toEqual({ model: 'big-model', max_tokens: 64_000, stream: true, system: '说中文', messages: ask.messages })
+    expect((await call<State>('/me/owner/lend', { token: owner.token })).body.people).toEqual([{ id: friend.user.id, today: 1, week: 1 }])
+
+    // 没借的人、没登录的人用不了
+    expect(await (await post(other.token)).json()).toMatchObject({ code: 'lent-off' })
+    expect((await post('x')).status).toBe(401)
+    for (const [path, token] of [['/me/ai', friend.token], ['/me/owner/lend', owner.token], ['/me/owner', owner.token]]) expect(JSON.stringify((await call(path, { token })).body)).not.toContain(KEY)
+    // 备份里没有
+    const gz = await env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')).exportGz()
+    expect(await new Response(new Response(gz).body!.pipeThrough(new DecompressionStream('gzip'))).text()).not.toContain(KEY)
+
+    expect((await call<State>('/me/owner/lend', { token: owner.token, method: 'DELETE' })).body).toMatchObject({ lend: null, people: [{ id: friend.user.id }] })
+    expect((await call('/me/ai', { token: friend.token })).body).toBeNull()
+    expect((await post(friend.token)).status).toBe(403)
+    expect(sent).toHaveLength(1)
+    await call('/admin/owners', { token: 'test-admin', body: { id: owner.user.id, on: false } })
+  })
+
+  it('每人每天限次数，没成的退回去；Key 失效时借用的人看不到服务商回的话，站长看得到', async () => {
+    const { owner, friend } = await people()
+    await call('/me/owner/lend', { token: owner.token, body: claude })
+    await call('/me/owner/lend/people', { token: owner.token, body: { id: friend.user.id } })
+    expect((await call('/me/owner/lend/limit', { token: owner.token, body: { limit: 9999 } })).status).toBe(400)
+    expect((await call<State>('/me/owner/lend/limit', { token: owner.token, body: { limit: 20 } })).body.limit).toBe(20)
+    const used = async () => (await call<{ used: number }>('/me/ai', { token: friend.token })).body.used
+
+    answer = () => Response.json({ error: { message: `bad key ${KEY}` } }, { status: 401 })
+    const bad = await post(friend.token)
+    const text = await bad.text()
+    expect([bad.status, JSON.parse(text).code, text.includes(KEY)]).toEqual([502, 'lent-key', false])
+    expect(await used()).toBe(0)
+    expect((await call<State>('/me/owner/lend', { token: owner.token })).body.lend?.error).toBe(401)
+    // 别的错原样给他，好知道怎么办
+    answer = () => Response.json({ error: { message: 'too long' } }, { status: 400 })
+    const long = await post(friend.token)
+    expect([long.status, await long.json()]).toEqual([400, { error: { message: 'too long' } }])
+
+    answer = () => Response.json({ ok: true })
+    const all = await Promise.all(Array.from({ length: 23 }, () => post(friend.token)))
+    expect(all.filter((r) => r.status === 200)).toHaveLength(20)
+    expect(await all.find((r) => r.status === 429)!.json()).toMatchObject({ code: 'lent-limit' })
+    expect(await used()).toBe(20)
+    expect((await call<State>('/me/owner/lend', { token: owner.token })).body.lend?.error).toBeUndefined()
+    // 不限：照样用，次数照记
+    expect((await call<State>('/me/owner/lend/limit', { token: owner.token, body: { limit: 0 } })).body.limit).toBe(0)
+    expect((await post(friend.token)).status).toBe(200)
+    expect((await call('/me/ai', { token: friend.token })).body).toMatchObject({ limit: 0, used: 21 })
+    await call('/me/owner/lend/limit', { token: owner.token, body: { limit: 20 } })
+    expect((await post(friend.token)).status).toBe(429)
+    // 第二天重新算
+    await runInDurableObject(env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')), async (a) => {
+      expect(await a.useLent(friend.user.id, 1, Date.now() + 24 * 3600_000)).toMatchObject({ model: 'big-model' })
+    })
+    // 换成 OpenAI 兼容的：旧页面还按 Claude 的写法发，让它重新问
+    await call('/me/owner/lend/limit', { token: owner.token, body: { limit: 50 } })
+    await call('/me/owner/lend', { token: owner.token, body: { ...claude, provider: 'deepseek', style: 'openAI', base: 'https://ai.example.com/v1', model: 'm2' } })
+    expect(await (await post(friend.token)).json()).toMatchObject({ code: 'lent-changed' })
+    expect((await post(friend.token, 'chat/completions')).status).toBe(200)
+    expect(sent.at(-1)).toMatchObject({ url: 'https://ai.example.com/v1/chat/completions', body: { model: 'm2' } })
+    expect(sent.at(-1)!.headers.get('Authorization')).toBe(`Bearer ${KEY}`)
+    // 不再是站长：借出的 Key 一起收回
+    await call('/admin/owners', { token: 'test-admin', body: { id: owner.user.id, on: false } })
+    expect((await call('/me/ai', { token: friend.token })).body).toBeNull()
+  })
+})
+
 describe('录音转文字', () => {
   const audio = btoa('假装是一段录音'.repeat(10).replace(/[^\x00-\x7f]/g, 'a'))
   it('开着房间带说书人口令、或者登录了才能转；转的是这一段，不存', async () => {

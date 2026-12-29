@@ -338,4 +338,10 @@ export default {
   '无需填写 Key，全站共享每日 200 分钟免费转写额度（用尽后次日重置）。未开房间时需登录后使用。': 'No API key required; shares a site-wide limit of 200 free minutes per day. Sign in required without an open room.',
   '使用你自己的 OpenAI Key 转写公聊与私聊，识别更准且不占全站每日 200 分钟额度（OpenAI 约 0.45 美分/分钟，约合 3 分钱）。联机房间开启期间，关闭页面仍会在后台继续转写。': "Transcribes table talk and private chats with your own OpenAI key: more accurate, and it doesn't use the site's 200 daily minutes (OpenAI charges about 0.45 cents a minute). While an online room is open, it continues in the background after you close the page.",
   '第 16 位起为旅行者，不计入此 15 张。抽牌结束后，请在小镇中为其余 {n} 位玩家指定旅行者。': 'Players beyond 15 are Travellers and do not draw. Assign Travellers in town to the remaining {n:player|players} afterward.',
+  '{name} 提供': 'From {name}',
+  '{name} 提供的 AI': 'AI from {name}',
+  '已填写自己的 Key，优先使用自己的 Key。': 'Your own key is set and is used first.',
+  '无需填写 Key。请求经联机服务转发至 AI 服务商。': 'No key needed. Requests are forwarded to the AI provider by the online service.',
+  '今日已用 {n}/{all} 次': '{n}/{all} used today',
+  '今日已用 {n} 次': '{n} used today',
 } satisfies Record<string, string>

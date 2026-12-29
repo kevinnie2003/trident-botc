@@ -80,6 +80,8 @@ export function SetSegments<T>({ options, value, onChange, full = false }: {
   onChange: (v: T) => void
   full?: boolean
 }) {
+  // 六个以上时手机上放不下英文，按字的长短分宽度
+  const many = full && options.length > 5
   return (
     <div style={{
       display: 'flex', gap: 2, padding: 3, borderRadius: 11, background: 'var(--panel2)', flexShrink: 0,
@@ -92,7 +94,7 @@ export function SetSegments<T>({ options, value, onChange, full = false }: {
             key={i}
             onClick={() => onChange(v)}
             style={{
-              ...rounded(14, 800), flex: full ? '1 1 0' : '0 0 auto', minWidth: 0, padding: '6px 12px', borderRadius: 8, whiteSpace: 'nowrap',
+              ...rounded(14, 800), flex: !full ? '0 0 auto' : many ? '1 1 auto' : '1 1 0', minWidth: 0, padding: many ? '6px 4px' : '6px 12px', borderRadius: 8, whiteSpace: 'nowrap',
               background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--paper)' : 'var(--ink)', transition: 'background .15s, color .15s',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5,
             }}

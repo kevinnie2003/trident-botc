@@ -1,6 +1,6 @@
 // AI 设置：和设置页同一套分组列表（settings/SettingsKit）。两处要填 Key，各在自己那一组里测
 // 存储的键名见 providers.ts 顶部。改了马上存，点旁边空白处关掉也不会丢
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './ai.css'
 import { Sheet } from '../ui/Sheet'
 import { SFIcon } from '../ui/SFIcon'
@@ -9,6 +9,7 @@ import { useBackLayer } from '../ui/backLayer'
 import { STPageHeader, rounded } from '../ui/kit'
 import { AISettings, aiProviders, openAIProvider, useAISettings, VoiceSettings, type AIConfig, type AIProvider, type VoiceEngine } from './providers'
 import { aiErrorText, aiListModels, aiSend, chatMessage } from './client'
+import { refreshLent } from './lent'
 import { Spinner } from './common'
 import { settings, useSettings } from '../settings/store'
 import { SetButton, SetGroup, SetRow, SetSegments, SetSwitch } from '../settings/SettingsKit'
@@ -103,6 +104,7 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
       <div style={{ padding: compact ? '12px 16px 12px' : '24px 28px 16px', flexShrink: 0 }}><STPageHeader title={t('AI 设置')} onClose={onClose} /></div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: compact ? '0 16px' : '0 28px' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 22, paddingBottom: 30 }}>
+          <LentGroup ownKey={!noKey} />
           <SetGroup title={t('AI 模型')} footer={t('用于配板、AI 说书、夜晚信息及复盘。Key 仅保存在本地浏览器，请求直连所选服务商。')}>
             <SetRow title={t('提供商')} right={<Select label={t('提供商')} value={providerID} options={aiProviders.map((p) => [p.id, p.name])} onChange={choose} />}>
               {provider.note ? <Note>{provider.note}</Note> : null}
@@ -171,6 +173,19 @@ function TestRow({ status, busy, disabled, onTest }: { status: Status | null; bu
       {busy ? <Spinner size={18} /> : null}
       <SetButton disabled={busy || disabled} onClick={onTest}>{t('测试')}</SetButton>
     </>} hint={status ? <StatusText status={status} /> : undefined} />
+  )
+}
+
+/** 站长借给我的 AI：谁提供的、哪个模型、今天用了几次 */
+function LentGroup({ ownKey }: { ownKey: boolean }) {
+  const lent = useAISettings((s) => s.lent)
+  // 打开设置时问一次：刚借到的、刚用掉的次数都是新的
+  useEffect(() => { void refreshLent() }, [])
+  if (!lent) return null
+  return (
+    <SetGroup title={t('{name} 提供的 AI', { name: lent.from })} footer={ownKey ? t('已填写自己的 Key，优先使用自己的 Key。') : t('无需填写 Key。请求经联机服务转发至 AI 服务商。')}>
+      <SetRow title={aiProviders.find((p) => p.id === lent.provider)?.name ?? lent.provider} hint={lent.model} detail={lent.limit ? t('今日已用 {n}/{all} 次', { n: lent.used, all: lent.limit }) : t('今日已用 {n} 次', { n: lent.used })} />
+    </SetGroup>
   )
 }
 

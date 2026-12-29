@@ -10,6 +10,7 @@
 //   GET    /me/owner/rooms                           24 小时内开着房间的说书人：房间现在什么样
 //   POST   /me/owner/rooms/<uid>/<gameId>/final {FinalInfo}   替说书人结束（和他点结束一样），结束后的存档也存回他的账号
 //   GET    /me/owner/errors                          网页出错的报告（errors.ts）；DELETE /me/owner/errors[/<key>] 删掉一条或全部
+//   /me/owner/lend…                                  把 AI Key 借给别的说书人（lend.ts）
 //   GET    /me/owner/feedback                        剧本库的反馈；DELETE /me/owner/feedback/<n> 删掉处理完的
 import type { Env } from './index'
 import type { Accounts } from './accounts'
@@ -18,6 +19,7 @@ import { communityOf } from './community'
 import { libraryOf } from './library'
 import { spreadRecap } from './recapSpread'
 import { ASR_LIMITS } from './transcribe'
+import { handleOwnerLend } from './lend'
 
 // 网页在 tridentbotc.com，中转在 api.tridentbotc.com：每个返回都要带跨域头，不然浏览器拿不到（测试里不走浏览器，看不出来）
 const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
@@ -44,6 +46,7 @@ export async function handleOwner(request: Request, env: Env, parts: string[], u
   if (what === 'errors' && method === 'GET') return json(await accounts.clientErrors())
   if (what === 'errors' && method === 'DELETE') { await accounts.clearClientErrors(a || undefined); return json({ ok: true }) }
   if (what === 'users' && method === 'GET') return json(await accounts.allUsers())
+  if (what === 'lend') return handleOwnerLend(request, env, a, user)
 
   if (what === 'games' && !a && method === 'GET') {
     const users = await accounts.allUsers()

@@ -4,9 +4,10 @@
 // 都是 SQLite 版的 Durable Object，不用另开数据库。Google 的 ID token 在 accountRoutes.ts 里验证（google.ts）
 import { DurableObject } from 'cloudflare:workers'
 import { sendPush } from './push'
+import type { LendRow } from './lend'
 import { yearPushMessage } from './yearPush'
 import { planSync } from '../../web/src/net/accountSync'
-import type { AccountUser, AchievementNote, AuthResult, FinalInfo, FriendInfo, FriendRequest, HostedGame, PlayRecord, PushSub, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
+import type { AccountUser, AchievementNote, AILend, AILendState, AuthResult, FinalInfo, FriendInfo, FriendRequest, HostedGame, PlayRecord, PushSub, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
 import { HOSTED_VERSION, PERF_VERSION, hostedSummary, mvpOf, realRoles, seatPerf } from '../../web/src/net/playMetrics'
 import { mvpWinners } from '../../web/src/net/mvpVotes'
 import { playIcon } from '../../web/src/net/playDetail'
@@ -130,6 +131,7 @@ const CODE_PER_HOUR = 5
 const CODE_PER_IP = 30
 const CODE_PER_DAY = 95
 const DAY_MS = 24 * 60 * 60 * 1000
+const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 
 /** 年度总结推送发到哪了（Accounts 的 startYearPush、alarm） */
 interface YearPushState { year: number; after: string; sent: number; gone: number; done: boolean }
@@ -189,7 +191,69 @@ export class Accounts extends DurableObject<object> {
     sql.exec('CREATE TABLE IF NOT EXISTS asr_usage (day TEXT NOT NULL, key TEXT NOT NULL, seconds INTEGER NOT NULL, PRIMARY KEY (day, key))')
     // 网页出错的报告（errors.ts），同样的错只记一行、数次数；不备份，留 7 天、最多 300 种
     sql.exec('CREATE TABLE IF NOT EXISTS client_errors (key TEXT PRIMARY KEY, page TEXT NOT NULL, msg TEXT NOT NULL, stack TEXT NOT NULL, ua TEXT NOT NULL, ver TEXT NOT NULL, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, count INTEGER NOT NULL)')
+    // 站长借出的 AI Key（lend.ts）、每人每天几次、借给谁、各用了几次。Key 不能进备份：不要写进 exportGz 的表里
+    sql.exec('CREATE TABLE IF NOT EXISTS ai_lend (id INTEGER PRIMARY KEY, owner TEXT NOT NULL, provider TEXT NOT NULL, style TEXT NOT NULL, base TEXT NOT NULL, model TEXT NOT NULL, key TEXT NOT NULL, at INTEGER NOT NULL, error INTEGER NOT NULL DEFAULT 0)')
+    sql.exec('CREATE TABLE IF NOT EXISTS ai_lend_set (id INTEGER PRIMARY KEY, day_limit INTEGER NOT NULL)')
+    sql.exec('CREATE TABLE IF NOT EXISTS ai_lend_to (user_id TEXT PRIMARY KEY, at INTEGER NOT NULL)')
+    sql.exec('CREATE TABLE IF NOT EXISTS ai_lend_usage (day TEXT NOT NULL, user_id TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, user_id))')
   }
+
+  // MARK: 站长借出的 AI Key（lend.ts）。只有一份，后借的盖掉前面的
+
+  private lendRow() {
+    return this.sql.exec<{ owner: string; provider: string; style: string; base: string; model: string; key: string; at: number; error: number }>(
+      'SELECT owner, provider, style, base, model, key, at, error FROM ai_lend WHERE id = 1').toArray()[0]
+  }
+  private lendLimit(): number { return this.sql.exec<{ day_limit: number }>('SELECT day_limit FROM ai_lend_set WHERE id = 1').toArray()[0]?.day_limit ?? 50 }
+  private lentUsed(userId: string, from: string): number {
+    return this.sql.exec<{ n: number }>('SELECT COALESCE(SUM(n), 0) AS n FROM ai_lend_usage WHERE user_id = ? AND day >= ?', userId, from).one().n
+  }
+
+  async lendKey(l: LendRow): Promise<void> {
+    this.sql.exec('INSERT OR REPLACE INTO ai_lend (id, owner, provider, style, base, model, key, at, error) VALUES (1, ?, ?, ?, ?, ?, ?, ?, 0)', l.owner, l.provider, l.style, l.base, l.model, l.key, Date.now())
+  }
+  async stopLending(owner?: string): Promise<void> {
+    if (owner) this.sql.exec('DELETE FROM ai_lend WHERE owner = ?', owner)
+    else this.sql.exec('DELETE FROM ai_lend')
+  }
+  async setLendLimit(limit: number): Promise<void> { this.sql.exec('INSERT OR REPLACE INTO ai_lend_set (id, day_limit) VALUES (1, ?)', limit) }
+  /** 给不给这个人用。没有这个账号返回 false */
+  async lendTo(userId: string, on: boolean): Promise<boolean> {
+    if (!this.sql.exec('SELECT 1 FROM users WHERE id = ?', userId).toArray().length) return false
+    if (on) this.sql.exec('INSERT OR IGNORE INTO ai_lend_to (user_id, at) VALUES (?, ?)', userId, Date.now())
+    else this.sql.exec('DELETE FROM ai_lend_to WHERE user_id = ?', userId)
+    return true
+  }
+  /** 站长后台看的：不带 Key */
+  async lendState(now = Date.now()): Promise<AILendState> {
+    const l = this.lendRow(), week = utcDay(now - 6 * DAY_MS)
+    return {
+      lend: l ? { provider: l.provider, model: l.model, at: l.at, ...(l.error ? { error: l.error } : {}) } : null,
+      limit: this.lendLimit(),
+      people: this.sql.exec<{ user_id: string }>('SELECT user_id FROM ai_lend_to ORDER BY at').toArray()
+        .map(({ user_id: id }) => ({ id, today: this.lentUsed(id, utcDay(now)), week: this.lentUsed(id, week) })),
+    }
+  }
+  /** 借给这个人的 AI，没借是 null */
+  async lentTo(userId: string, now = Date.now()): Promise<AILend | null> {
+    const l = this.lendRow()
+    if (!l || !this.sql.exec('SELECT 1 FROM ai_lend_to WHERE user_id = ?', userId).toArray().length) return null
+    return { from: (await this.userName(l.owner)) ?? '', provider: l.provider, model: l.model, official: new URL(l.base).hostname.endsWith('anthropic.com'), limit: this.lendLimit(), used: this.lentUsed(userId, utcDay(now)) }
+  }
+  /** 用一次（n 是 -1 就是退回一次），返回要用的 Key；没借给他是 none，今天用完了是 limit */
+  async useLent(userId: string, n = 1, now = Date.now()): Promise<LendRow | 'none' | 'limit'> {
+    const l = this.lendRow(), day = utcDay(now)
+    if (n > 0) {
+      if (!l || !this.sql.exec('SELECT 1 FROM ai_lend_to WHERE user_id = ?', userId).toArray().length) return 'none'
+      const limit = this.lendLimit()
+      if (limit && this.lentUsed(userId, day) >= limit) return 'limit'
+    }
+    this.sql.exec('INSERT INTO ai_lend_usage (day, user_id, n) VALUES (?, ?, MAX(0, ?)) ON CONFLICT (day, user_id) DO UPDATE SET n = MAX(0, n + ?)', day, userId, n, n)
+    this.sql.exec('DELETE FROM ai_lend_usage WHERE day < ?', utcDay(now - 7 * DAY_MS))
+    return l ? { owner: l.owner, provider: l.provider, style: l.style as LendRow['style'], base: l.base, model: l.model, key: l.key } : 'none'
+  }
+  /** 最近一次服务商回的错（0 是好了）：站长后台提示 Key 失效、额度用完 */
+  async noteLendError(status: number): Promise<void> { this.sql.exec('UPDATE ai_lend SET error = ? WHERE id = 1 AND error != ?', status, status) }
 
   /**
    * 录音转文字记账：先占上这一段的秒数，超过全站或这个人当天的上限就不给（返回 null）。
@@ -708,6 +772,9 @@ export class Accounts extends DurableObject<object> {
     this.sql.exec('DELETE FROM push_subs WHERE user_id = ?', id)
     this.sql.exec('DELETE FROM friend_requests WHERE from_id = ? OR to_id = ?', id, id)
     if (email) this.sql.exec('DELETE FROM email_codes WHERE email = ?', email)
+    this.sql.exec('DELETE FROM ai_lend WHERE owner = ?', id)
+    this.sql.exec('DELETE FROM ai_lend_to WHERE user_id = ?', id)
+    this.sql.exec('DELETE FROM ai_lend_usage WHERE user_id = ?', id)
     this.sql.exec('DELETE FROM users WHERE id = ?', id)
   }
 }

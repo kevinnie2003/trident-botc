@@ -1288,6 +1288,19 @@ export type ServerMessage =
   | { type: 'talkDone'; lines: TalkDone[] }
   | { type: 'talkError'; code: TalkErrorCode }
 
+/** 站长借出的 AI（relay/src/lend.ts）：Claude 的接口，或 OpenAI 兼容的接口 */
+export type AILendStyle = 'anthropic' | 'openAI'
+/** 借给我的 AI：谁借的、哪家的哪个模型、是不是 Claude 官方接口、每天几次、今天用了几次 */
+export interface AILend { from: string; provider: string; model: string; official: boolean; limit: number; used: number }
+/** 站长看到的：error 是服务商最近一次回的错误状态（401 是 Key 失效） */
+export interface AILendState {
+  lend: { provider: string; model: string; at: number; error?: number } | null
+  limit: number
+  people: { id: string; today: number; week: number }[]
+}
+/** 借用出错：停了、今天用完了、换了模型、Key 失效、服务商连不上 */
+export type LentErrorCode = 'lent-off' | 'lent-limit' | 'lent-changed' | 'lent-key' | 'lent-down'
+
 /**
  * 录音转不了：badKey 说书人给的 GPT Key 不对、noMoney OpenAI 的余额用完了（录音存着，换了 Key 再发 talkSetup 就接着转），
  * quota 今天全站的免费额度用完了，down 暂时转不了（录音存着，自己会再试），lost 有一段一直转不出来，放弃了

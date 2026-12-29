@@ -2,7 +2,8 @@
 // 纯数据，不翻译（显示在 online/PerfCard.tsx）。提名、处决的认法和 playMetrics.ts 的 seatPerf 一样（deathRules.ts 的 executionOf）
 import { STORYTELLER_SEAT, executionOf, exileNeed, isExile, virginAfter, voteCount } from '../game/deathRules'
 import { bornEvil, secretRole, tidyGame } from '../game/tidyLogs'
-import { alignment, picksOf, rolePicksOf } from './playMetrics'
+import { alignment } from './playMetrics'
+import { picksOf, rolePicksOf } from '../game/picks'
 import { sentInfo } from './sentInfo'
 import { DEMON, MINION, TRAVELER } from './roleFeats'
 

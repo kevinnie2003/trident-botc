@@ -11,6 +11,9 @@
 // 值都是原样的字符串，不是 JSON。
 import { create } from 'zustand'
 import { t } from '../i18n'
+import { accountToken } from '../net/account'
+import { relayURL } from '../net/relay'
+import type { AILend } from '../net/protocol'
 
 export type AIAPIStyle = 'anthropic' | 'openAI'
 
@@ -89,6 +92,8 @@ export interface AIConfig {
   baseURL: string
   apiKey: string
   model: string
+  /** 用的是站长借出的 AI：请求发到中转，apiKey 是自己的登录口令 */
+  lent?: AILend
 }
 
 function readKey(key: string): string {
@@ -109,17 +114,22 @@ interface AISettingsState {
   providerID: string
   /** 每次改了模型、地址、Key 就加一，让用到的界面重画 */
   version: number
+  /** 站长借给我的 AI（lent.ts 问来的），自己没填 Key 时用 */
+  lent: AILend | null
   setProviderID: (id: string) => void
 }
 
 export const useAISettings = create<AISettingsState>((set) => ({
   providerID: readKey('ai.providerID') || 'anthropic',
   version: 0,
+  lent: null,
   setProviderID: (id) => {
     writeKey('ai.providerID', id)
     set((s) => ({ providerID: id, version: s.version + 1 }))
   },
 }))
+
+export const setLent = (lent: AILend | null) => useAISettings.setState((s) => (JSON.stringify(s.lent) === JSON.stringify(lent) ? s : { lent, version: s.version + 1 }))
 
 const bump = () => useAISettings.setState((s) => ({ version: s.version + 1 }))
 
@@ -178,9 +188,17 @@ export const AISettings = {
     return ok
   },
 
-  get config(): AIConfig {
+  /** 自己填的 */
+  get own(): AIConfig {
     const p = this.provider
     return { provider: p, baseURL: this.baseURL(p), apiKey: this.apiKey(p), model: this.model(p) }
+  },
+  /** 现在用的：自己填了 Key 就用自己的，没填就用站长借的 */
+  get config(): AIConfig {
+    const own = this.own, lent = useAISettings.getState().lent
+    const provider = lent && aiProviders.find((p) => p.id === lent.provider)
+    if (own.apiKey !== '' || !lent || !provider || !accountToken()) return own
+    return { provider, baseURL: `${relayURL()}/me/ai`, apiKey: accountToken(), model: lent.model, lent }
   },
 
   get isConfigured(): boolean {

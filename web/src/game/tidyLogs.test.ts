@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { seatPerf } from '../net/playMetrics'
 import { timelineOf } from '../net/timeline'
-import { tidyGame } from './tidyLogs'
+import { abilitiesOf, repicked, tidyGame } from './tidyLogs'
 
 let n = 0
 const L = (type: number, messager = 0, extra: Record<string, unknown> = {}) => ({ id: `l${n++}`, type, messager, message: '', playerNumbers: [], playerCharacters: [], playerTeams: [], ...extra })
@@ -216,5 +216,40 @@ describe('阵营标记被移除、倒置了就不再算（2026-12-22 用户定�
   it('开局时就倒置着的：阵营标记、角色自己的同名标记都当没加过', () => {
     const g = { ...game([L(9), L(10)]), allLogs: [role(1, '洗衣妇', 0), L(1, 1, { message: '双生花', source: '双生花', playerCharacters: ['洗衣妇', '双生花'], playerTeams: [0, 2] }), flip(1, '双生花'), role(2, '厨师', 0), mark(2, '邪恶', '说书人'), flip(2, '邪恶'), L(8), L(9), L(10)] }
     expect(timelineOf(g).start.slice(0, 2)).toEqual(['good', 'good'])
+  })
+})
+
+describe('同一晚重选了：以最后一次为准（红苹果派，2026-12-28）', () => {
+  const pick = (who: number, text: string, playerNumbers: number[] = [], playerCharacters: string[] = []) => L(3, who, { message: text, playerNumbers, playerCharacters })
+  const seats = (who: number, ...p: number[]) => pick(who, `选了 ${p.map((x) => `${x}号`).join('、')}`, p)
+  const ask = (who: number, what: string) => told(who, `请选 ${what}`, 'choose')
+  const skip = (who: number) => pick(who, '这次不发动')
+  const DEMON = { name: '亚瑟', ability: '每个夜晚*，你要选择一名玩家：他死亡。' }, PHIL = { name: '哲学家', ability: '每局游戏限一次，在夜晚时，你可以选择一个善良角色：你获得他的能力。' }
+  const OGRE = { name: '食人魔', ability: '每个夜晚*，你要选择一名玩家：他死亡。如果今天白天有爪牙死于处决，你可以额外选择一名与你邻近的存活玩家：他死亡。' }
+  const table = [role(1, '哲学家', 0), role(3, '亚瑟', 3), role(4, '亚瑟', 3), role(5, '食人魔', 3), role(2, '不认识的角色', 3)]
+  const dropped = (...l: ReturnType<typeof L>[]) => { const drop = repicked([...table, ...l] as never, abilitiesOf([DEMON, PHIL, OGRE])); return l.map((e, i) => (drop.has(e as never) ? i : -1)).filter((i) => i >= 0) }
+  it('重选、先点了不发动再选、选了再改成不发动', () => {
+    expect(dropped(L(11), ask(4, '1 名玩家'), seats(4, 2), ask(4, '1 名玩家'), seats(4, 3))).toEqual([2])
+    expect(dropped(L(11), ask(4, '1 名玩家'), skip(4), skip(4), seats(4, 3))).toEqual([2, 3])
+    expect(dropped(L(11), ask(4, '1 名玩家'), seats(4, 3), skip(4))).toEqual([2])
+  })
+  it('不同的晚上、不同的人、白天选的，都留着', () => {
+    expect(dropped(L(9), seats(4, 2), seats(3, 2), L(10), seats(4, 1), seats(4, 5), L(11), seats(4, 3))).toEqual([])
+  })
+  it('先选角色再选人是两件事；中间换了角色也是', () => {
+    expect(dropped(L(9), ask(1, '1 个角色'), pick(1, '选了 女巫', [], ['女巫']), ask(1, '1 名玩家'), seats(1, 3))).toEqual([])
+    expect(dropped(L(9), ask(1, '1 个角色'), pick(1, '选了 女巫', [], ['女巫']), ask(1, '1 名玩家'), skip(1))).toEqual([])
+    expect(dropped(L(11), seats(1, 3), role(1, '亚瑟', 3), seats(1, 5))).toEqual([])
+  })
+  it('让他选的东西不一样（杀 1 个人、再换 2 个人）、能力写着“额外选择”、查不到能力的，都留着', () => {
+    expect(dropped(L(11), ask(4, '1 名玩家'), seats(4, 2), ask(4, '2 名玩家'), seats(4, 1, 3))).toEqual([])
+    expect(dropped(L(11), ask(5, '1 名玩家'), seats(5, 2), ask(5, '1 名玩家'), seats(5, 4))).toEqual([])
+    expect(dropped(L(11), ask(2, '1 名玩家'), seats(2, 3), ask(2, '1 名玩家'), seats(2, 4))).toEqual([])
+  })
+  it('时间线里只剩最后选的那次', () => {
+    const g = game([L(9), L(10), L(11), ask(4, '1 名玩家'), seats(4, 2), ask(4, '1 名玩家'), seats(4, 5), L(10)], { characters: [DEMON] })
+    const said = JSON.stringify(evs(g, 4))
+    expect(said).toContain('5')
+    expect(evs(g, 4).filter((e) => e.k === 'pick')).toHaveLength(1)
   })
 })

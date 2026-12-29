@@ -9,6 +9,7 @@ import { useCompact } from '../ui/compact'
 import { rounded, STPageHeader } from '../ui/kit'
 import { SetButton, SetGroup, SetRow, SetSegments, SetStepper, SetSwitch } from './SettingsKit'
 import { AISettingsView } from '../ai/AISettingsView'
+import { useAISettings } from '../ai/providers'
 import { cardFontRange, defaultNotepadTags, useSettings, type SeatLayout } from './store'
 import { aiSettingsHint } from './aiHint'
 import { clearIconCache, iconCacheUsage } from '../pwa'
@@ -81,8 +82,9 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
   const [showAISettings, setShowAISettings] = useState(false)
   const [showAccount, setShowAccount] = useState(false)
   const account = useAccount((st) => st.user)
-  const [aiHint, setAIHint] = useState(aiSettingsHint)
-  const closeAISettings = () => { setShowAISettings(false); setAIHint(aiSettingsHint()) }
+  // 设置改了、问到站长借的 AI 时跟着重画
+  useAISettings((st) => st.version + st.providerID)
+  const aiHint = aiSettingsHint()
   useBackLayer(showAccount, () => setShowAccount(false))
   const [newTag, setNewTag] = useState('')
   const [iconCacheSize, setIconCacheSize] = useState({ bytes: 0, count: 0 })
@@ -251,7 +253,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
           </div>
         </div>
       </div>
-      <AISettingsView open={showAISettings} onClose={closeAISettings} />
+      <AISettingsView open={showAISettings} onClose={() => setShowAISettings(false)} />
       {showAccount ? <AccountView open onClose={() => setShowAccount(false)} storyteller /> : null}
     </div>
   )

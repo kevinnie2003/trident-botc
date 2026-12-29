@@ -14,7 +14,7 @@ import { HeaderButton } from '../mobile/MobilePage'
 import { Page } from '../ui/Page'
 import { SelectField } from '../ui/SelectField'
 import { ConversationLogView } from './ConversationLog'
-import { logsOfSeat } from '../game/logSeat'
+import { dropEmptyHeads, logsOfKind, logsOfSeat, type LogKind } from '../game/logSeat'
 import { renderToPng, saveImages, timestampName } from './exportImage'
 import { useHost } from '../net/host'
 import { RecordStatus } from '../online/RecordButton'
@@ -37,7 +37,7 @@ export async function exportGameLog(width: number, playersAssignedCharacters: Ch
     const end = Math.min(start + 40, allLogs.length) - 1
     const dataUrl = await renderToPng(
       <div style={{ width, background: 'var(--mainbg)', color: 'var(--ink)', padding: '20px 24px', boxSizing: 'border-box' }}>
-        <ConversationLogView allLogs={allLogs} playerCount={playersAssignedCharacters.length} start={start} end={end} fixed />
+        <ConversationLogView allLogs={allLogs} characters={useGame.getState().characters} playerCount={playersAssignedCharacters.length} start={start} end={end} fixed />
       </div>,
       width,
     )
@@ -57,7 +57,7 @@ function SeatFilter({ count, seat, onPick }: { count: number; seat: number; onPi
   return (
     <div className="scroll-hidden" style={{ flexShrink: 0, overflowX: 'auto', borderBottom: '1px solid var(--line)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 12px', width: 'max-content' }}>
-        <button aria-pressed={seat < 0} onClick={() => onPick(-1)} style={chip(seat < 0)}>{t('全部')}</button>
+        <button aria-pressed={seat < 0} onClick={() => onPick(-1)} style={chip(seat < 0)}>{t('所有人')}</button>
         {Array.from({ length: count }, (_, i) => (
           <button key={i} aria-pressed={seat === i} aria-label={t('只看 {n}号', { n: i + 1 })} onClick={() => onPick(seat === i ? -1 : i)} style={{ ...chip(seat === i), padding: 0 }}>{i + 1}</button>
         ))}
@@ -66,11 +66,15 @@ function SeatFilter({ count, seat, onPick }: { count: number; seat: number; onPi
   )
 }
 
-function Empty() {
-  return <div style={{ ...rounded(15, 700), color: 'color-mix(in srgb, var(--ink) 55%, transparent)', textAlign: 'center', padding: '30px 0' }}>{t('还没有和这个座位有关的记录')}</div>
+function Empty({ text }: { text: string }) {
+  return <div style={{ ...rounded(15, 700), color: 'color-mix(in srgb, var(--ink) 55%, transparent)', textAlign: 'center', padding: '30px 0' }}>{text}</div>
 }
 
 const NONE: TranscriptLine[] = []
+
+type Tab = 'all' | LogKind | 'talk'
+/** 上次看的是哪一页：关了再打开还在那一页（翻昨天的提名往往要看好几次） */
+let lastTab: Tab = 'all'
 
 /** 录下来转成的文字：打开时在最后一段，来了新的接着往下滚；往上翻着看以前的时不动 */
 function TalkPage({ compact }: { compact: boolean }) {
@@ -102,6 +106,7 @@ function TalkPage({ compact }: { compact: boolean }) {
 function ConversationView() {
   const players = useGame((s) => s.playersAssignedCharacters)
   const allLogs = useGame((s) => s.allLogs)
+  const characters = useGame((s) => s.characters)
   const compact = useCompact()
   const roomOpen = useHost((s) => !!s.code)
   // 谁说的：默认最后一项“说书人”
@@ -113,12 +118,17 @@ function ConversationView() {
   const [seat, setSeat] = useState(-1)
   const hasTalk = useGame((s) => !!s.transcript?.length)
   const recording = useRecorder((s) => s.on)
-  const [tab, setTab] = useState<'log' | 'talk'>(() => (useRecorder.getState().read ? 'talk' : 'log'))
+  const [tab, setTabNow] = useState<Tab>(() => (useRecorder.getState().read ? 'talk' : lastTab))
+  const setTab = (v: Tab) => { lastTab = v; setTabNow(v) }
   useEffect(() => () => useRecorder.setState({ read: false }), [])
   const recorded = useTalkCount().count.total > 0
   const showTalk = hasTalk || recording || recorded
   const talk = showTalk && tab === 'talk'
-  const only = useMemo(() => (seat >= 0 ? logsOfSeat(allLogs, seat) : undefined), [allLogs, seat])
+  const kind = tab === 'all' || tab === 'talk' ? null : tab
+  const only = useMemo(() => {
+    const bySeat = seat >= 0 ? logsOfSeat(allLogs, seat) : undefined, byKind = kind ? logsOfKind(allLogs, kind) : undefined
+    return bySeat && byKind ? dropEmptyHeads(allLogs, new Set([...byKind].filter((i) => bySeat.has(i)))) : bySeat ?? byKind
+  }, [allLogs, seat, kind])
   const close = () => setGame({ showConversation: false })
 
   // 打开、换座位、有新记录时滚到最后一条
@@ -126,7 +136,7 @@ function ConversationView() {
     const el = scroller.current
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
   }
-  useLayoutEffect(() => { scrollToEnd(false) }, [compact, seat, talk])
+  useLayoutEffect(() => { scrollToEnd(false) }, [compact, seat, tab])
   useEffect(() => { scrollToEnd(true) }, [allLogs.length])
 
   useEffect(() => {
@@ -190,21 +200,22 @@ function ConversationView() {
             boxShadow: '0 6px 20px rgba(0,0,0,.18)', animation: 'st-fade .2s ease-out',
           }}>{notice}</div>
         ) : null}
-        {showTalk ? (
-          <div style={{ flexShrink: 0, padding: '8px 12px 4px' }}>
-            <SetSegments<'log' | 'talk'> full options={[['log', t('记录')], ['talk', t('录音')]]} value={talk ? 'talk' : 'log'} onChange={setTab} />
-          </div>
-        ) : null}
+        <div style={{ flexShrink: 0, padding: '8px 12px 4px' }}>
+          <SetSegments<Tab> full options={[
+            ['all', t('全部')], ['noms', t('提名##记录')], ['night', t('夜晚')], ['msgs', t('消息')], ...(showTalk ? [['talk', t('录音')] as [Tab, string]] : []),
+          ]} value={talk ? 'talk' : kind ?? 'all'} onChange={setTab} />
+        </div>
         {talk ? <TalkPage compact={compact} /> : <>
         <SeatFilter count={players.length} seat={seat} onPick={setSeat} />
         <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
           <div style={{ padding: compact ? '12px 10px 20px' : '14px 22px 20px' }}>
-            <ConversationLogView allLogs={allLogs} playerCount={players.length} compact={compact} only={only} />
-            {only && only.size === 0 ? <Empty /> : null}
+            <ConversationLogView allLogs={allLogs} characters={characters} playerCount={players.length} compact={compact} only={only} sticky />
+            {only && only.size === 0 ? <Empty text={seat >= 0 ? t('还没有和这个座位有关的记录') : t('暂无记录')} /> : null}
           </div>
         </div>
         {/* 底栏只是把谁说了什么记进记录，不发给任何人。开着联机房间时只能记说书人自己的话（不选是谁说的，
             免得当成私信、替玩家说话），玩家的私信、回复、发出的信息本来就会自动记进去 */}
+        {kind === 'noms' || kind === 'night' ? null : (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 12px calc(8px + env(safe-area-inset-bottom))', borderTop: '1px solid var(--line)', flexShrink: 0 }}>
           {roomOpen ? null : <SelectField options={speakers} value={speaker} onChange={setSpeaker} style={{ flexShrink: 0, maxWidth: compact ? '38%' : 200 }} />}
           <PlainTextArea
@@ -231,6 +242,7 @@ function ConversationView() {
             {t('记下')}
           </button>
         </div>
+        )}
         </>}
       </div>
     </Page>

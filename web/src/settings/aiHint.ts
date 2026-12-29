@@ -1,6 +1,7 @@
 // 设置页“AI 设置”下面那行小字
 // AI 设置存在 localStorage，键名：ai.providerID、ai.model.<id>、ai.baseURL.<id>；Key 的键名尽量多认几种
 import { t } from '../i18n'
+import { useAISettings } from '../ai/providers'
 
 const providers: { id: string; name: string; baseURL: string; model: string }[] = [
   { id: 'anthropic', name: 'Claude (Anthropic)', baseURL: 'https://api.anthropic.com', model: 'claude-opus-5-6' },
@@ -36,6 +37,8 @@ export function aiSettingsHint(): string {
   const model = readString(`ai.model.${p.id}`) || p.model
   const baseURL = readString(`ai.baseURL.${p.id}`) || p.baseURL
   const key = readString(`ai.apiKey.${p.id}`) || readString(`ai.key.${p.id}`) || readString(`storytellerplus.ai.${p.id}`)
+  const lent = useAISettings.getState().lent
+  if (!key && lent) return t('{name} 提供', { name: lent.from }) + ' · ' + lent.model
   if (!key || !model || !baseURL) return t('未配置')
   return `${p.name} · ${model}`
 }
