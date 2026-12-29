@@ -1,11 +1,11 @@
 // 配板时小镇卡片下面的按钮。还没发好角色：只有一个“配板”（自己选、AI 选是同一页，2026-12-22 用户要的，以前是两个按钮）；都发好了：最上面是“开始游戏”（开着联机房间时旁边有“发角色到玩家手机”），
-// 下面是这时才用得上的“AI 补完配板”和一个小的“重新配板”
+// 下面是这时才用得上的“AI 补完配板”和一个小的“重新配板”。没开始游戏时联机房间一直在这里，不用去右上角的“更多”找（2026-12-29 用户要的）
 import { useEffect } from 'react'
 import { setGame, useGame } from '../game/store'
 import { useAIJobBusy } from '../ai/jobs'
 import { draftIsMine, loadSetupDraft, openSetup } from '../setup/setupDraft'
 import { bagCount, cardsNeeded, useSetupFlow } from '../setup/flowState'
-import { useHost } from '../net/host'
+import { openRoomNow, useHost } from '../net/host'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
 import { allDealt, beginGame } from './beginGame'
@@ -21,9 +21,10 @@ const pill: React.CSSProperties = {
 }
 
 /** 带一句说明的大按钮：左边图标，右边名字和它做什么 */
-function Tile({ icon, title, hint, main, disabled, onClick }: { icon: string; title: string; hint: string; main?: boolean; disabled?: boolean; onClick: () => void }) {
+function Tile({ icon, title, hint, main, disabled, tour, onClick }: { icon: string; title: string; hint: string; main?: boolean; disabled?: boolean; tour?: string; onClick: () => void }) {
   return (
     <button
+      data-tour={tour}
       onClick={onClick}
       disabled={disabled}
       style={{
@@ -38,6 +39,22 @@ function Tile({ icon, title, hint, main, disabled, onClick }: { icon: string; ti
         <span style={{ ...rounded(13, 600), color: ink(70) }}>{hint}</span>
       </span>
     </button>
+  )
+}
+
+/** 联机房间：没开时点一下就开好，开着写房间号和入座人数，点开是联机面板 */
+function RoomTile() {
+  const code = useHost((s) => s.code)
+  const status = useHost((s) => s.status)
+  const joined = useHost((s) => s.room?.seats.filter((x) => x.taken).length ?? 0)
+  const total = useGame((s) => s.playerCount)
+  return (
+    <Tile
+      tour="setup.room" icon="person.2" disabled={!total}
+      title={code ? t('房间 {code}', { code }) : t('开联机房间')}
+      hint={code ? (status === 'online' ? t('{joined}/{total} 人入座', { joined, total }) : t('正在重连…')) : status === 'connecting' ? t('正在开房间…') : t('玩家用手机入座、接收信息')}
+      onClick={() => { void openRoomNow() }}
+    />
   )
 }
 
@@ -69,6 +86,7 @@ export function SetupButtons({ wide = false }: { /** 大屏 */ wide?: boolean })
           </div>
           <div style={row}>
             <Tile icon="sparkles" title={t('AI 补完配板')} hint={t('安排醉酒、干扰项和恶魔伪装')} onClick={() => setGame({ showAIPostDraw: true })} />
+            <RoomTile />
           </div>
           <div data-tour="setup.buttons" style={{ display: 'flex', justifyContent: 'center' }}>
             <button style={small} onClick={() => openSetup()}>{t('重新配板')}</button>
@@ -78,8 +96,12 @@ export function SetupButtons({ wide = false }: { /** 大屏 */ wide?: boolean })
         <>
           {/* 人数在这里就能改，不用先打开右上角的“更多”（2026-12-22） */}
           <PlayerCount label={t('玩家人数')} style={{ background: 'var(--paper)', borderRadius: 18 }} />
-          <div data-tour="setup.buttons" style={row}>
-            <Tile main disabled={!players} icon="person.2.crop.square.stack" title={t('配板')} hint={hint} onClick={() => openSetup()} />
+          <div style={row}>
+            {/* 只圈“配板”：教程这一步只让点它，回归流程也按这个标记找它里面的按钮 */}
+            <div data-tour="setup.buttons" style={{ display: 'flex', flex: '1 1 0', minWidth: 0 }}>
+              <Tile main disabled={!players} icon="person.2.crop.square.stack" title={t('配板')} hint={hint} onClick={() => openSetup()} />
+            </div>
+            <RoomTile />
           </div>
         </>
       )}

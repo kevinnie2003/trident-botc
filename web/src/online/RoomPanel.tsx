@@ -427,7 +427,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
             <SFIcon name="chevron.right" size={14} weight="bold" style={{ opacity: 0.45, flexShrink: 0 }} />
           </button>
         ) : null}
-        <button onClick={onNewGroup} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', textAlign: 'left', color: 'var(--ink)', borderBottom: divider }}>
+        <button data-tour="room.group" onClick={onNewGroup} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', textAlign: 'left', color: 'var(--ink)', borderBottom: divider }}>
           <span style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1.5px dashed var(--muted)', opacity: 0.7 }}>
             <SFIcon name="plus" size={16} weight="bold" />
           </span>
@@ -1030,12 +1030,12 @@ function Spectators() {
   const allow = useHost((s) => !!s.room?.watchGrimoire)
   return (
     <STSection title={t('旁观')}>
-      <STRow title={t('允许旁观的人看魔典')} hint={t('开启后旁观者可查看完整魔典、夜晚顺序、当前唤醒状态、记录及录音转写文本。')}>
+      <div data-tour="room.watch"><STRow title={t('允许旁观的人看魔典')} hint={t('开启后旁观者可查看完整魔典、夜晚顺序、当前唤醒状态、记录及录音转写文本。')}>
         <div style={{ display: 'flex', gap: 10 }}>
           <STChoice selected={allow} onClick={() => setWatchGrimoire(true)}><span style={rounded(16, 800)}>{t('允许')}</span></STChoice>
           <STChoice selected={!allow} onClick={() => setWatchGrimoire(false)}><span style={rounded(16, 800)}>{t('不允许')}</span></STChoice>
         </div>
-      </STRow>
+      </STRow></div>
       {spectators.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('暂无旁观者')}</div> : (
         <button onClick={openWatchChat} style={{ ...rounded(15, 800), alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 6, padding: '6px 14px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)' }}>
           <SFIcon name="bubble.left.and.bubble.right" size={15} />{t('旁观聊天')}

@@ -125,6 +125,8 @@ export async function startRecording(secret = false): Promise<void> {
   if (useRecorder.getState().on) return
   const s = game()
   if (s.gameState !== 2 || s.gameWinner) return
+  // 新手教程的演示局：不要麦克风权限、不上传
+  if (s.gameID === 'demo') { showAlert({ title: t('演示中不录音'), message: t('正式对局中可正常使用。') }); return }
   if (!canRecord()) { showAlert({ title: t('无法录音'), message: t('当前浏览器不支持录音，请使用 Safari 或 Chrome 打开。') }); return }
   if (!hostRoomAuth() && !usesGPT() && !relayURL()) { showAlert({ title: t('无法录音'), message: t('联机功能暂不可用') }); return }
   if (!hostRoomAuth() && !usesGPT() && !auth()) { showAlert({ title: t('请先开房间或登录'), message: t('使用录音转写前，请先开启联机房间或登录账号。') }); return }

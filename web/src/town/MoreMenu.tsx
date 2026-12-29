@@ -97,7 +97,7 @@ export function MoreMenu() {
         />
         <Item icon="person.2" label={roomLabel} tour="gear.room" onClick={() => { close(); useHost.setState({ showPanel: true }) }} />
         <Item icon="tray.full" label={t('说书记录')} onClick={() => setGame({ showMenu: false, showArchive: true })} />
-        <Item icon="gearshape" label={t('设置')} onClick={() => setGame({ showMenu: false, showSettings: true })} />
+        <Item icon="gearshape" label={t('设置')} tour="gear.settings" onClick={() => setGame({ showMenu: false, showSettings: true })} />
       </div>
     </>
   )

@@ -3,6 +3,7 @@ export default {
   // 玩家页：进房间
   '三叉戟联机': 'Trident Online',
   '开联机房间': 'Open online room',
+  '玩家用手机入座、接收信息': 'Players join and get info on their phones',
   '联机房间': 'Online room',
   '数字': 'Numbers',
   '4位房间号': '4-letter code',

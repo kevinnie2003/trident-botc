@@ -63,6 +63,7 @@ export function RecordButton() {
   if (on || !canRecord()) return null
   return (
     <button
+      data-tour="record.mic"
       aria-label={t('录音转文字')}
       onClick={askStart}
       style={{ width: 40, height: 40, flexShrink: 0, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--panel2)', color: 'var(--ink)' }}

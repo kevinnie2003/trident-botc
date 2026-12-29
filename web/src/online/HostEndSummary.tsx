@@ -48,7 +48,7 @@ export function HostEndSummary({ game, owner }: { game: GameSaveData; owner?: { 
   const [fresh, setFresh] = useState<Record<string, AchievementNote[]> | null>(null)
   useEffect(() => {
     setFresh(null)
-    if (!playId || !game.winner || !accountAvailable()) return
+    if (!playId || playId === 'demo' || !game.winner || !accountAvailable()) return
     let alive = true
     fetchEndNotes(playId).then((r) => { if (alive) setFresh(r.seats) }).catch(() => { /* 取不到就看快照 */ })
     return () => { alive = false }
@@ -70,7 +70,7 @@ export function HostEndSummary({ game, owner }: { game: GameSaveData; owner?: { 
   const mvp = ended?.mvp?.winners ? ended.mvp : savedMvp
   const rating = ended?.rating && ended.rating.up + ended.rating.down > 0 ? ended.rating : saved?.rating
   // 这局的说书人摘要（算说书人成就用）：存档里的赞踩可能还没存进去，用正在显示的
-  const hostedNow = useMemo(() => game.gameID ? hostedSummary(game.gameID, gameEndedAt(game) || Date.now(), { ...game, endSummary: { names: [], ...saved, ...(rating ? { rating } : {}) } }) : null, [game, saved, rating])
+  const hostedNow = useMemo(() => game.gameID && game.gameID !== 'demo' ? hostedSummary(game.gameID, gameEndedAt(game) || Date.now(), { ...game, endSummary: { names: [], ...saved, ...(rating ? { rating } : {}) } }) : null, [game, saved, rating])
   const startedAt = gameStartedAt(game), endedAt = gameEndedAt(game)
   const [busy, setBusy] = useState(false)
   const [image, setImage] = useState<Blob | null>(null)

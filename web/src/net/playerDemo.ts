@@ -2,12 +2,15 @@
 // 和 RoomSocket 一样有 send / stop，玩家页（player.ts）照常用，界面和真进房间时一样。
 // 说书人做什么由教程的步骤推着走（player/PlayerTour.tsx 调这里的 demoHost），玩家发来的东西照中转的规矩回：已读、选人、私信、投 MVP、打分。
 // 页面的 localStorage 换成了内存里的一份（memoryStorage.ts），演示里写的笔记、入的座都不会留下
-import type { ClientMessage, EndedInfo, PublicDeath, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, SeatInfo, ServerMessage, TimerInfo, Whisper } from './protocol'
+import type { ClientMessage, EndedInfo, GroupInfo, PublicDeath, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, SeatInfo, ServerMessage, TimerInfo, Whisper } from './protocol'
 import type { SocketStatus } from './relay'
 import { isEnglish, t } from '../i18n'
 import { GRIMOIRE } from '../site'
 
 export const PLAYER_DEMO_CODE = 'DEMO'
+/** 教程让玩家页打开哪个页面，空的是都关掉（player/PlayerApp.tsx 收） */
+export type DemoPage = 'whisper' | 'group' | 'players' | ''
+export const DEMO_PAGE = 'trident-demo-page'
 export const isPlayerDemo = () => new URLSearchParams(location.search).has('tutorial')
 
 const NAMES = isEnglish
@@ -24,6 +27,7 @@ export class PlayerDemoSocket {
   private me = -1
   private inbox: RoomMessage[] = []
   private sent: Whisper[] = []
+  private group: GroupInfo | null = null
   private phase = '配版' // i18n-ignore 阶段名是数据
   private night = false
   private alive: boolean[] = Array(SEATS).fill(true)
@@ -58,11 +62,12 @@ export class PlayerDemoSocket {
   private room(): RoomInfo {
     return {
       code: PLAYER_DEMO_CODE, seats: this.seats.map((s) => ({ ...s })), phase: this.phase, night: this.night, hostOnline: true,
-      alive: [...this.alive], deadVote: [...this.deadVote], deaths: [...this.deaths], timer: this.timer, ended: this.ended, serverTime: Date.now(),
+      alive: [...this.alive], deadVote: [...this.deadVote], deaths: [...this.deaths], timer: this.timer, ended: this.ended, privateTalk: true, serverTime: Date.now(),
     }
   }
   private pushRoom() { this.onMessage({ type: 'room', room: this.room() }) }
   private pushInbox() { this.onMessage({ type: 'inbox', messages: this.inbox.map((m) => ({ ...m })), sent: this.sent.map((w) => ({ ...w })) }) }
+  private pushGroup() { if (this.group) this.onMessage({ type: 'groups', groups: [{ ...this.group, messages: [...this.group.messages] }] }) }
   private find(id: string) { return this.inbox.find((m) => m.id === id) }
 
   /** 和 RoomSocket 一样，发出去了返回 true */
@@ -104,6 +109,16 @@ export class PlayerDemoSocket {
         this.later(2200, () => this.say(t('收到！有不懂的规则、想发动能力，都可以这样私信我。')))
         return
       }
+      case 'groupSay': {
+        if (!this.group || this.group.messages.some((m) => m.id === msg.id)) { this.pushGroup(); return }
+        this.group.messages.push({ id: msg.id, from: this.me, text: msg.text, at: Date.now() })
+        this.pushGroup()
+        return
+      }
+      case 'groupAsk': {
+        this.onMessage({ type: 'groupAsks', asks: msg.ask ? [{ ...msg.ask, from: this.me, at: Date.now() }] : [] })
+        return
+      }
       case 'mvpVote': {
         if (!this.ended?.mvp || this.ended.mvp.winners || this.mvp !== null || msg.seat === null) return
         this.mvp = msg.seat
@@ -118,7 +133,7 @@ export class PlayerDemoSocket {
         return
       }
       case 'ping': this.onMessage({ type: 'pong' }); return
-      // 账号、通知、在不在前台、成就、群聊这些演示里用不着
+      // 账号、通知、在不在前台、成就这些演示里用不着
       default: return
     }
   }
@@ -171,6 +186,13 @@ export class PlayerDemoSocket {
     this.night = false
     if (this.timer) this.timer = { ...this.timer, phaseStart: now, night: false, timerAt: now }
     this.pushRoom()
+  }
+  /** 说书人把我和右边两个人拉进一个群，其中一个人先说了一句 */
+  openGroup() {
+    if (this.group) return
+    const seats = [this.me, (this.me + 1) % SEATS, (this.me + 2) % SEATS].sort((a, b) => a - b)
+    this.group = { id: 'demo-group', name: '', seats, messages: [{ id: 'demo-group-1', from: (this.me + 1) % SEATS, text: t('我们三个对一下昨晚的信息？'), at: Date.now() }] }
+    this.pushGroup()
   }
   /** 第一天处决了一个人，入夜，第二夜恶魔杀一个人，天亮 */
   secondDay() {

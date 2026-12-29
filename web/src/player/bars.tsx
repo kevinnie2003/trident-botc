@@ -180,7 +180,7 @@ export function TalkBar() {
     return (
       <>
         {stopped}
-        <button onClick={ask} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '8px 12px', borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0, ...rounded(14, 800) }}>
+        <button data-tour="talk-button" onClick={ask} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '8px 12px', borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0, ...rounded(14, 800) }}>
           <SFIcon name="mic" size={15} />{t('录私聊')}
         </button>
       </>

@@ -8,6 +8,7 @@ import { blobToBase64, canRecord, micChunks, toWav } from '../online/micChunks'
 import { toastLost } from '../online/toastLost'
 import { countTalk, gotTalk, type TalkCount } from '../online/talkCount'
 import { setTalking, uploadTalk, usePlayer } from '../net/player'
+import { PLAYER_DEMO_CODE } from '../net/playerDemo'
 import { talkRetryLater, type RoomInfo } from '../net/protocol'
 import { showAlert } from '../ui/Alert'
 import { uuid } from '../game/uuid'
@@ -72,6 +73,8 @@ export async function startTalk() {
   if (useTalk.getState().on) return
   const s = usePlayer.getState()
   if (s.seat < 0 || !talkAllowed(s.room)) return
+  // 新手教程的演示房间：不要麦克风权限、不录
+  if (s.code === PLAYER_DEMO_CODE) { showAlert({ title: t('演示中不录音'), message: t('正式对局中可正常使用。') }); return }
   session = { with: useTalk.getState().with }
   if (!(await mic.start())) {
     showAlert({ title: t('无法录音'), message: t('未获得麦克风权限，请在系统设置中授权后重试。') })

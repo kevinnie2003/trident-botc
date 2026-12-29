@@ -4,7 +4,7 @@
 import { useMemo } from 'react'
 import { TourOverlay, type TourStep } from '../tutorial/TourOverlay'
 import { ackMessage, claimSeat, respondMessage, sendWhisper, usePlayer, voteMvp } from '../net/player'
-import { demoHost } from '../net/playerDemo'
+import { DEMO_PAGE, demoHost, type DemoPage } from '../net/playerDemo'
 import type { RoomMessage } from '../net/protocol'
 import { HOME } from '../site'
 import { CLOSE_PHASE_BANNER } from './PhaseBanner'
@@ -48,6 +48,23 @@ function bannerClosed() {
   return sawBanner && !shown('phase-banner')
 }
 function closeBanner() { window.dispatchEvent(new Event(CLOSE_PHASE_BANNER)) }
+/** 替玩家打开这一步要用的页面（空的是都关掉），天亮的提示卡片也关掉：上一步点了“帮我做”时它们还盖着 */
+function openPage(which: DemoPage) {
+  const run = () => { closeBanner(); window.dispatchEvent(new CustomEvent<DemoPage>(DEMO_PAGE, { detail: which })) }
+  run()
+  // 提示卡片跟着阶段晚一拍才弹出来
+  later(closeBanner, 150)
+}
+/** 说书人回的那句话没在私信页里看到的，替玩家点“知道了”：回复晚几秒才到，没点掉时底下的按钮都不在 */
+function ackReply() {
+  for (const ms of [0, 400, 800, 1200, 1600, 2000, 2400]) later(() => { for (const m of state().inbox) if (m.kind === 'text' && !m.readAt) ackMessage(m.id) }, ms)
+}
+/** 群聊页打开过、又关掉了 */
+let sawGroup = false
+function groupClosed() {
+  if (shown('group-page')) sawGroup = true
+  return sawGroup && !shown('group-page')
+}
 function infoAfterChoose() { const c = last('choose'), m = last('text'); return c && m && m.sentAt >= c.sentAt ? m : undefined }
 
 function steps(): TourStep[] {
@@ -72,6 +89,14 @@ function steps(): TourStep[] {
         t('玩家：查看座位分布、存活状态及死人票。'),
         t('角色：浏览剧本全部角色与能力，支持生成剧本图。'),
         t('账号：登录后记录战绩，并支持换座或离座。'),
+      ],
+    },
+    {
+      targets: ['account-tab'], prepare: ensureSeated,
+      title: t('开启通知'),
+      lines: [
+        t('入座后请按页面提示开启通知，切换应用或锁屏时仍可收到说书人提醒。也可在“账号”中开启。'),
+        t('iPhone 需先通过 Safari 分享菜单“添加到主屏幕”，再从主屏幕打开三叉戟。'),
       ],
     },
     {
@@ -118,26 +143,45 @@ function steps(): TourStep[] {
       done: () => state().room?.phase === '第1天' && bannerClosed(), // i18n-ignore 阶段名是数据
     },
     {
-      targets: ['whisper-button'], interactive: true, prepare: () => demoHost()?.dawn(),
+      targets: ['whisper-button'], interactive: true, prepare: () => { demoHost()?.dawn(); openPage('') },
       title: t('私信说书人'),
       lines: [t('有规则疑问、能力申请或私聊需求时，可在此发送仅说书人可见的消息。'), t('点击打开。')],
       done: () => shown('whisper-page'),
     },
     {
-      targets: ['whisper-input'], interactive: true,
+      targets: ['whisper-input'], interactive: true, prepare: () => openPage('whisper'),
       title: t('写一句'),
       lines: [t('输入任意内容后点击“发送”。'), t('往来信息与每晚的选择记录均汇总于此。')],
       done: () => state().sent.length > 0,
     },
     {
       targets: ['whisper-page'], interactive: true, phoneCard: 'bottom',
-      prepare: () => { if (!state().sent.length) sendWhisper('text', t('你好，请多关照')) },
+      prepare: () => { openPage('whisper'); if (!state().sent.length) sendWhisper('text', t('你好，请多关照')) },
       title: t('说书人回复了'),
       lines: [t('回复将显示于此处，查看后点击右上角 ✕ 关闭。')],
       done: () => !shown('whisper-page'),
     },
     {
-      targets: ['notes-button'],
+      targets: ['group-button', 'group-page'], interactive: true, autoMini: 'group-page', skipLabel: t('下一步'),
+      prepare: () => { sawGroup = false; openPage(''); ackReply(); demoHost()?.openGroup() },
+      title: t('群聊'),
+      lines: [
+        t('点击“群聊”查看。消息仅群成员与说书人可见，有新消息时按钮显示小圆点。'),
+        t('需要建群时，点击右上角“拉群”选择成员，经说书人批准后创建。'),
+        t('查看后点击右上角 ✕ 关闭。'),
+      ],
+      done: groupClosed,
+    },
+    {
+      targets: ['talk-button'], prepare: () => openPage(''),
+      title: t('录私聊'),
+      lines: [
+        t('私聊时点击“录私聊”并选择对方座位，录音自动转写为文字。录音前请告知对方。'),
+        t('转写文字对说书人及授权旁观者实时可见，对局结束后全员可见，并供 AI 复盘参考。'),
+      ],
+    },
+    {
+      targets: ['notes-button'], prepare: () => openPage(''),
       title: t('笔记'),
       lines: [
         t('点击圆环上的座位可标记阵营倾向与推测角色，亦可记录文字笔记。'),
@@ -145,19 +189,19 @@ function steps(): TourStep[] {
       ],
     },
     {
-      targets: ['phase-banner', 'player-tabs'], interactive: true, phoneCard: 'bottom', prepare: () => demoHost()?.secondDay(),
+      targets: ['phase-banner', 'player-tabs'], interactive: true, phoneCard: 'bottom', prepare: () => { openPage(''); demoHost()?.secondDay() },
       title: t('玩家死亡'),
       lines: [t('进入第二天，玩家列表已更新处决与死亡状态，点击“玩家”查看。')],
       done: () => shown('players-page'),
     },
     {
-      targets: ['players-page'], interactive: true, phoneCard: 'bottom',
+      targets: ['players-page'], interactive: true, phoneCard: 'bottom', prepare: () => openPage('players'),
       title: t('死亡后的权限'),
       lines: [t('死亡玩家仍可发言，并保留一次死人票；所属阵营获胜时计入胜场。'), t('查看后点击右上角 ✕ 关闭。')],
       done: () => !shown('players-page'),
     },
     {
-      targets: ['mvp'], interactive: true, prepare: () => demoHost()?.end(),
+      targets: ['mvp'], interactive: true, prepare: () => { openPage(''); demoHost()?.end() },
       title: t('游戏结束'),
       lines: [t('说书人结算后，页面将显示本方胜负。'), t('投票评选本局 MVP（可投自己）：选择一名玩家并确认，提交后无法修改。')],
       done: () => state().mvpPick !== null,

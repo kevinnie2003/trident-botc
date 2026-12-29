@@ -69,7 +69,7 @@ export function GroupButton({ onClick }: { onClick: () => void }) {
   const unread = useGroupUnread(0)
   const total = Object.values(unread).reduce((a, b) => a + b, 0)
   return (
-    <button onClick={onClick} aria-label={total ? t('群聊，有新消息') : t('群聊')} style={{ ...bigButton(false), flex: 1, position: 'relative', padding: '15px 4px' }}>
+    <button data-tour="group-button" onClick={onClick} aria-label={total ? t('群聊，有新消息') : t('群聊')} style={{ ...bigButton(false), flex: 1, position: 'relative', padding: '15px 4px' }}>
       {t('群聊')}
       {total ? <span style={{ position: 'absolute', top: 8, right: 9, width: 7, height: 7, borderRadius: '50%', background: 'var(--ink)', opacity: 0.75 }} /> : null}
     </button>
@@ -190,7 +190,7 @@ export function GroupPage({ onClose }: { onClose: () => void }) {
     sayInGroup(g.id, body)
   }
   return (
-    <div style={{ ...page, zIndex: 40, gap: 10 }}>
+    <div data-tour="group-page" style={{ ...page, zIndex: 40, gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ ...rounded(22, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{groupTitle(g)}</div>
         <AskGroupButton onClick={() => setAsking(true)} />

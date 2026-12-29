@@ -13,6 +13,7 @@ import { isCompact } from '../ui/compact'
 import { setMobileUI, useMobileUI } from '../mobile/uiStore'
 import { openRoom, roleInfo, sendChoose, sendRoles, useHost } from '../net/host'
 import { closeOrderSheets } from '../online/OrderActions'
+import { finish } from '../online/endGame'
 import { demoSeatAll, demoWhisper } from '../net/demoRoom'
 import { normalizeRoleId } from '../game/officialRoles'
 import { cardIs } from '../game/rules'
@@ -151,6 +152,18 @@ function ensureKillTag() {
   const name = s.playersAssignedCharacters[demon]?.name ?? ''
   const r = s.allReminders.find((x) => x.from === name && isDeathTag(x)) ?? { from: name, effect: isEnglish ? 'Dead' : '死亡', team: 3, isGlobal: false, playerId: demon, isReversed: false } // i18n-ignore 标签名是数据
   setGame({ playersStates: s.playersStates.map((list, i) => (i === seat ? [...list, { ...r, playerId: demon }] : list)) })
+}
+
+/** 结算那步要这一局已经结束：没结束就替他选善良胜利 */
+function ensureEnded() {
+  if (!game().gameWinner) void finish('good')
+  else setGame({ showEndReview: true })
+}
+
+/** 看完结算回到没结束的样子，后面的补充步骤接着用这一局 */
+function reopenGame() {
+  if (!game().gameWinner) return
+  setGame((s) => ({ gameWinner: '', endedAt: 0, showEndReview: false, allLogs: s.allLogs.filter((l) => l.source !== 'end') }))
 }
 
 /** 今天还没人被提名（投票那步点了“帮我做”）：记一次演示的提名和投票，处决页才有东西看 */
@@ -323,6 +336,11 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
       t('夜间流程完成后，点击太阳图标进入白天。'),
       t('第一夜恶魔不杀人（能力中带 * 的表示首夜不发动），所以第一天早上没有人死亡。'),
     ], prepare: () => { ensureStarted(); closePanels() }, interactive: true, done: () => game().gameState === 2 },
+    { targets: ['record.mic'], title: t('录音转文字'), lines: [
+      t('点击麦克风图标，选择“公聊和提名”或“私聊”后开始录音，自动转写为文字。录音前请告知在场所有玩家。'),
+      t('使用前需开启联机房间或登录账号。录音时可切换公聊与私聊，入夜自动停止。'),
+      t('转写文字在整局记录的“录音”分页查看，对局结束后全员可见，并供 AI 复盘参考。'),
+    ], prepare: () => { goDay(); closePanels(); setGame({ voteDraft: noDraft, nominationPhase: 0, votingPhase: 0 }) } },
     { targets: ['rightPanel'], title: t('提名'), lines: [
       t('白天右侧为提名投票面板：依次点击提名者与被提名者座位号进入投票，选错可点击“返回”。'),
       t('今日已提名或已被提名的玩家列于下方，通常不可重复。'),
@@ -346,7 +364,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
       t('角色分配、标记、死亡、提名与投票均会自动记录。请点击此图标打开整局记录。'),
     ], prepare: () => closePanels(), interactive: true, done: () => game().showConversation },
     { targets: ['log.panel'], title: t('记录发言与导出长图'), lines: [
-      t('点击顶部座位号可筛选该座位记录，再次点击显示全部。'),
+      t('顶部可切换“提名”“夜晚”“消息”分页，录音后增加“录音”。点击座位号只看该座位的记录。'),
       t('下方选择玩家并输入发言内容（如身份宣称），点击“记下”。'),
       t('点击右上角“存成长图”可将完整记录导出为长图。'),
       t('查看后点击右上角 ✕ 关闭，教程自动继续。'),
@@ -362,12 +380,20 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     ], prepare: () => { goNight(); closePanels(); ensureKillTag() }, interactive: true,
     // 选“只天亮”也算做完（被保护没死），不然天亮后卡在这一步
     done: () => game().gameState === 2 },
-    { targets: ['menu.gear', 'menu.exit'], title: t('结束、复盘和离开'), lines: [
-      t('在右上角齿轮菜单点击“开联机房间”，玩家输入房间号入座后，夜间可通过“发信息”“让他选”直接向其手机发送。'),
-      t('对局结束后，在右上角齿轮菜单点击“结束游戏”并选择胜利方。可在“说书记录”中载入历史对局、查看时间线或生成 AI 复盘长图。'),
+    { targets: ['menu.gear', 'gear.end'], title: t('结束游戏'), lines: [
+      t('恶魔死亡时善良阵营获胜；仅剩两名玩家存活时邪恶阵营获胜。'),
+      t('请点击右上角齿轮，选择“结束游戏”，再选择胜利方。'),
+    ], prepare: () => { goDay(); closePanels() }, interactive: true, done: () => !!game().gameWinner },
+    { targets: ['end.page'], title: t('结算和复盘'), lines: [
+      t('结束后自动打开复盘页。“结算”显示本局时长与全场表现，可存图分享，并可为剧本打分；“时间线”显示完整记录。'),
+      t('“AI 复盘”根据本局记录生成长图，联机时同步至玩家手机。'),
+    ], prepare: () => { closePanels(); ensureEnded() }, phoneCard: 'bottom', cardCorner: 'bottomLeading' },
+    { targets: ['menu.gear', 'menu.exit'], title: t('说书记录和离开'), lines: [
+      t('在卡片下方或右上角齿轮菜单点击“开联机房间”，玩家输入房间号入座后，夜间可通过“发信息”“让他选”直接向其手机发送。'),
+      t('可在右上角齿轮菜单“说书记录”中载入历史对局、查看复盘或生成 AI 复盘长图。'),
       t('点击左上角返回首页，已分配角色的对局均自动存档；多数操作后可通过底部“撤销”还原。'),
-      t('主要流程已完成，可继续查看计时器、局势与相克、传奇角色、AI 说书及角色能力。'),
-    ], prepare: () => closePanels(), branch: t('继续了解') },
+      t('主要流程已完成，可继续了解计时器、传奇角色、旅行者、座位摆法、AI 说书等功能。'),
+    ], prepare: () => { reopenGame(); closePanels() }, branch: t('继续了解') },
     { targets: ['timer'], title: t('计时器'), lines: [
       t('上方显示对局总时长与当前昼夜时长。'),
       t('点击计时器可开始、暂停、归零或设定倒计时。结束时闪红提示，再次点击归零；联机时玩家端同步显示倒计时。'),
@@ -379,9 +405,17 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     { targets: ['fabled'], title: t('传奇角色'), lines: [
       t('点击 ⊕ 添加传奇角色，点击已选角色可查看能力或移除。'),
     ], prepare: () => closePanels(), extra: true },
+    { targets: ['gear.players'], title: t('中途加入旅行者'), lines: [
+      t('有玩家中途加入时，在齿轮菜单点击 + 增加座位，新座位排在最后。'),
+      t('点击新座位的角色图标，在“旅行者”中选择角色，再选择阵营。'),
+      t('旅行者的角色公开、阵营保密，由全体玩家投票流放，流放不占用当日处决。'),
+    ], prepare: () => closePanels(true), extra: true },
+    { targets: ['gear.settings'], title: t('座位摆法'), lines: [
+      t('在“设置”中可将座位切换为卡片、圆桌或名册，并调整卡片字号与深色模式。'),
+    ], prepare: () => closePanels(true), extra: true },
     { targets: ['menu.ai'], title: t('AI 说书'), lines: [
       t('对局中可随时询问 AI（如“生成今晚占卜师信息”或“今晚行动建议”），AI 将结合魔典与完整记录作答。'),
-      t('需先在 AI 设置中填写 API Key。'),
+      t('需先在 AI 设置中填写 API Key；使用站长提供的 AI 时无需填写。'),
     ], prepare: () => closePanels(), extra: true },
     { targets: ['menu.infos'], title: t('角色能力'), lines: [
       t('此处展示本剧本全部角色能力，点击右上角 ✕ 关闭。'),
@@ -413,13 +447,12 @@ function ensureRoom() {
   if (!host().code) void openRoom()
 }
 
-/** 打开“三叉戟联机”面板；open 为 false 时只打开面板，房间留给说书人自己开 */
-function openRoomPanel(scrollTo?: string, open = true) {
-  if (open) ensureRoom()
-  else ensureDealt()
+/** 打开“三叉戟联机”面板，房间没开的先开好 */
+function openRoomPanel(scrollTo?: string) {
+  ensureRoom()
   setGame({ showMenu: false, selectNewReminder: false, showNotepad: false, showConversation: false })
   setMobileUI({ info: false, sheetExpanded: false })
-  useHost.setState({ showPanel: true })
+  useHost.setState({ showPanel: true, chatList: false, chatSeat: -1 })
   if (scrollTo) window.setTimeout(() => document.querySelector(`[data-tour="${scrollTo}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 350)
 }
 
@@ -474,15 +507,12 @@ function phoneRoute(base: TourStep[]): TourStep[] {
   const byTitle = (title: string) => base.find((s) => s.title === title)
 
   const openPanel: TourStep[] = [
-    { targets: ['menu.gear', 'gear.room'], title: t('开房间'), lines: [
+    // 从后面点“上一步”回来时房间已经开着（演示房间不跟着退回去）
+    { targets: ['setup.room'], title: t('开房间'), lines: () => [
       t('启用手机端接收信息前，需先创建联机房间。'),
-      t('请点击右上角齿轮菜单，选择“开联机房间”。'),
-    ], prepare: () => { ensureDealt(); closePanels(true) }, interactive: true, done: () => host().showPanel },
-    // 从后面点“上一步”回来时房间已经开着（演示房间不跟着退回去），圈房间号
-    { targets: ['room.open', 'room.code'], title: t('开房间'), lines: () => [
-      host().code ? t('房间已创建，房间号显示于上方。') : t('请点击“开房间”。'),
+      host().code ? t('房间已创建，点击可查看房间号与入座情况。') : t('请点击卡片下方的“开联机房间”。开始游戏后，可在右上角齿轮菜单中找到。'),
       t('当前为离线演示房间，演示玩家将自动入座并回复。'),
-    ], prepare: () => openRoomPanel(undefined, false), interactive: true, done: () => !!host().code },
+    ], prepare: () => { ensureDealt(); closePanels(false, 'setup') }, interactive: true, done: () => !!host().code && host().showPanel },
     { targets: ['room.code', 'room.seats'], title: t('玩家入座'), lines: [
       t('玩家打开三叉戟输入房间号，选择座位并填写昵称即可入座。'),
       t('下方每行对应一个座位，展示昵称与角色，绿点表示在线。'),
@@ -522,6 +552,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
       t('请在{seat}行点击“发信息”打开私信窗口。', { seat: seatLabel(chooserSeat()) }),
       t('使用词块或直接输入结果（如“是”“不是”），点击“发送”送达玩家手机；需当面出示时点击“展示”。'),
       t('发送内容将自动记入整局记录，对方查收后标注“已读”。'),
+      t('在 AI 设置中开启“自动写夜晚信息”后，每晚自动生成待发内容，核对后再发送。'),
     ], prepare: () => { ensureStarted(); closePanels(); expandSheet() }, interactive: true,
     done: () => {
       const seat = chooserSeat()
@@ -540,20 +571,31 @@ function phoneRoute(base: TourStep[]): TourStep[] {
     } },
   ]
 
-  const end: TourStep = { targets: ['menu.gear', 'menu.exit'], title: t('结束、复盘和离开'), lines: [
-    t('对局结束后，在齿轮菜单点击“结束游戏”并选择胜方，玩家端将同步显示胜负与时间线。'),
+  const end: TourStep = { targets: ['menu.gear', 'menu.exit'], title: t('说书记录和离开'), lines: [
     t('开启新房间后，仍在旧房间的玩家端将提示“说书人开了新房间”，点击“进入”即可切换。'),
     t('可在右上角齿轮菜单“说书记录”中载入历史对局、查看复盘或生成 AI 复盘长图。'),
     t('点击左上角返回首页，多数操作后可通过底部“撤销”还原。主要流程已完成，可继续了解其他功能。'),
-  ], prepare: () => closePanels(), branch: t('继续了解') }
+  ], prepare: () => { reopenGame(); closePanels() }, branch: t('继续了解') }
+
+  const more: TourStep[] = [
+    { targets: ['room.group'], title: t('群聊'), lines: [
+      t('在联机房间的“私信”中点击“拉群”，选择成员后即可建群，例如供邪恶阵营夜间沟通。'),
+      t('玩家也可申请建群，经你同意后创建。群聊内容仅成员与说书人可见。'),
+    ], prepare: () => { ensureSeated(); closePanels(); useHost.setState({ showPanel: true, chatList: true }) }, extra: true },
+    { targets: ['room.watch'], title: t('旁观'), lines: [
+      t('不参与本局的人可在加入房间时选择“旁观”，不占用座位。'),
+      t('选择“允许”后，旁观者可查看完整魔典、夜晚顺序与记录。请先确认对方不在本局中。'),
+    ], prepare: () => { ensureSeated(); openRoomPanel('room.watch') }, extra: true },
+  ]
 
   const intro = byTitle(t('完整对局流程演示'))
   const steps: TourStep[] = []
   for (const s of base) {
     if (s.title === t('给玩家看信息：打开记事本')) { steps.push(...night); continue }
     if (s.title === t('给玩家看信息：拼一句话')) continue
-    if (s.title === t('结束、复盘和离开')) { steps.push(end); continue }
+    if (s.title === t('说书记录和离开')) { steps.push(end); continue }
     steps.push(s)
+    if (s.title === t('座位摆法')) steps.push(...more)
     if (s.title === t('恶魔伪装')) steps.push(...openPanel)
   }
   if (intro) {
@@ -575,14 +617,16 @@ function phoneRoute(base: TourStep[]): TourStep[] {
   }
   const day = byTitle(t('天亮'))
   if (day && Array.isArray(day.lines)) day.lines = [...day.lines, t('夜间死亡在天亮后才同步至玩家手机；白天死亡立即同步。')]
-  // 开着房间时记录页没有“记一句话”那一栏（说书人会当成私信），只讲存长图
+  // 开着房间时底栏只能记说书人自己的话，玩家的话自动记
   const log = byTitle(t('记录发言与导出长图'))
   if (log) {
-    // 第二行是“记一句话”，开着房间时没有那一栏
+    // 第二行是“选玩家、记他说的话”，开着房间时换成记自己的话
     const lines = typeof log.lines === 'function' ? log.lines() : log.lines
     log.title = t('筛选和存成长图')
-    Object.defineProperty(log, 'lines', { value: [t('联机房间开启时此处为只读：私信、回复与发送信息均自动记录。'), lines[0], ...lines.slice(2)], writable: true, configurable: true })
+    Object.defineProperty(log, 'lines', { value: [lines[0], t('私信、回复与发送的信息均自动记录；下方仅用于记录说书人的发言，不会发给玩家。'), ...lines.slice(2)], writable: true, configurable: true })
   }
+  const over = byTitle(t('结束游戏'))
+  if (over && Array.isArray(over.lines)) over.lines = [...over.lines, t('玩家手机将同步显示胜负，并可投票评选 MVP。')]
   const killed = byTitle(t('夜里有人死了'))
   if (killed) {
     const lines = killed.lines
@@ -654,6 +698,7 @@ function applyPhone(steps: TourStep[]) {
       t('夜间流程完成后，点击上方太阳图标进入白天。'),
       t('第一夜恶魔不杀人，所以第一天早上没有人死亡。'),
     ] },
+    [t('录音转文字')]: { after: expandSheet },
     [t('提名')]: { lines: [
       t('白天面板切换为提名投票：依次点击提名者与被提名者座位号进入投票，选错可点击“返回”。'),
       t('今日已提名或已被提名的玩家列于下方，通常不可重复。'),
@@ -675,7 +720,8 @@ function applyPhone(steps: TourStep[]) {
     ], after: openInfo },
     [t('传奇角色')]: { lines: [t('点击 ⊕ 添加传奇角色，点击已选角色可查看能力或移除。')], after: openInfo },
     [t('AI 说书')]: { lines: [
-      t('对局中可随时询问 AI（如“生成今晚占卜师信息”），AI 将结合魔典与完整记录作答（需先在 AI 设置中填写 Key）。'),
+      t('对局中可随时询问 AI（如“生成今晚占卜师信息”），AI 将结合魔典与完整记录作答。'),
+      t('需先在 AI 设置中填写 API Key；使用站长提供的 AI 时无需填写。'),
     ] },
     [t('角色能力')]: { lines: [t('“信息”页底部可查看本剧本全部角色能力。')], after: () => {
       openInfo()
@@ -683,14 +729,14 @@ function applyPhone(steps: TourStep[]) {
     } },
     [t('整局记录')]: { lines: [t('角色分配、标记、死亡、提名与投票均会自动记录。请点击底部“记录”查看。')] },
     [t('记录发言与导出长图')]: { lines: [
-      t('点击顶部座位号可筛选该座位记录，再次点击显示全部。'),
+      t('顶部可切换“提名”“夜晚”“消息”分页，录音后增加“录音”。点击座位号只看该座位的记录。'),
       t('下方选择玩家并输入发言内容，点击“记下”。'),
       t('点击右上角“长图”可将完整记录导出为长图。'),
       t('查看后点击右上角 ✕ 关闭，教程自动继续。'),
     ] },
     [t('入夜')]: { lines: [t('白天结束时，点击面板底部“入夜”或上方月亮图标。')] },
-    [t('结束、复盘和离开')]: { lines: [
-      t('在齿轮菜单点击“开联机房间”，玩家凭房间号入座后夜间可通过“发信息”“让他选”直接发送；结算时点击“结束游戏”选择胜方，结果与复盘将同步至所有玩家。'),
+    [t('说书记录和离开')]: { lines: [
+      t('在卡片下方或齿轮菜单点击“开联机房间”，玩家凭房间号入座后，夜间可通过“发信息”“让他选”直接发送。'),
       t('可在右上角齿轮菜单“说书记录”中载入历史对局、查看复盘或生成 AI 复盘长图。'),
       t('点击左上角返回首页，多数操作后可通过底部“撤销”还原。主要流程已完成，可继续了解其他功能。'),
     ] },

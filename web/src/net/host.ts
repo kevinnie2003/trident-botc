@@ -728,6 +728,19 @@ export async function openRoom() {
   }
 }
 
+/** 座位页上的“开联机房间”：点一下就开好，面板里直接是房间号。这一局的房间开在另一台设备上时不另开，面板里让他选接管还是开新的 */
+export async function openRoomNow() {
+  const { gameID } = game()
+  set({ showPanel: true })
+  if (useHost.getState().code || useHost.getState().status === 'connecting') return
+  set({ error: '', status: 'connecting' })
+  const other = await roomElsewhere()
+  // 查的时候离开了小镇、换了一局，或者已经接管了
+  if (game().gameID !== gameID || useHost.getState().code || useHost.getState().status !== 'connecting') return
+  if (other) set({ status: 'off' })
+  else await openRoom()
+}
+
 /** 进小镇时：这一局开过房间就连回去 */
 export function resumeHost() {
   const saved = readSaved()

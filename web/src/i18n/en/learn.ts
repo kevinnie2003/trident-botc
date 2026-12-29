@@ -363,4 +363,11 @@ export default {
   "举设备给玩家看": "Hold the device up for players",
   '入夜后逐一唤醒，通过大字板向玩家展示信息。': 'Wake players one by one at night and show info in large text on your screen.',
   '无需联网': 'Works offline',
+  '我们三个对一下昨晚的信息？': 'Shall the three of us compare last night\'s info?',
+  '入座后请按页面提示开启通知，切换应用或锁屏时仍可收到说书人提醒。也可在“账号”中开启。': 'After taking a seat, turn on notifications when prompted so you still get the Storyteller\'s alerts in other apps or with the screen locked. You can also do this under "Account".',
+  'iPhone 需先通过 Safari 分享菜单“添加到主屏幕”，再从主屏幕打开三叉戟。': 'On iPhone, first use "Add to Home Screen" in Safari\'s share menu, then open Trident from the Home Screen.',
+  '点击“群聊”查看。消息仅群成员与说书人可见，有新消息时按钮显示小圆点。': 'Tap "Group chat" to read it. Only members and the Storyteller see the messages; a small dot marks new ones.',
+  '需要建群时，点击右上角“拉群”选择成员，经说书人批准后创建。': 'To start a group, tap "New group" at top right and pick members. It is created once the Storyteller approves.',
+  '私聊时点击“录私聊”并选择对方座位，录音自动转写为文字。录音前请告知对方。': 'During a private chat, tap "Record private chat" and pick who you are talking to. Speech is transcribed automatically. Tell them before recording.',
+  '转写文字对说书人及授权旁观者实时可见，对局结束后全员可见，并供 AI 复盘参考。': 'The Storyteller and permitted spectators see the text live. Everyone sees it after the game, and the AI recap uses it.',
 } satisfies Record<string, string>

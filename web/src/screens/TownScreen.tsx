@@ -101,7 +101,8 @@ function EndReview() {
     <ReviewView
       open={open}
       gameID={gameID}
-      autoGenerate
+      // 新手教程的演示局不自动生成，免得花额度
+      autoGenerate={gameID !== 'demo'}
       onClose={() => setGame({ showEndReview: false })}
       onRecap={(recap) => { void sendFinal(recap) }}
     />

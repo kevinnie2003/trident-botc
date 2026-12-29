@@ -46,7 +46,8 @@ function chooseWinner() {
   })
 }
 
-async function finish(winner: Winner) {
+/** 记下胜负、打开复盘（新手教程点“帮我做”时直接调） */
+export async function finish(winner: Winner) {
   // 结束后接着玩、又结束一次的，胜负一直在
   const again = !!game().gameWinner
   const log = makeLog({

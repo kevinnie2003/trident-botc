@@ -48,7 +48,7 @@ const slides = [
   ['maker.jpg', '剧本工坊', '选取或创建角色，调整夜晚顺序，右侧实时预览剧本图', mac('maker-wide.png', 1320)],
   ['sheets.jpg', '剧本图', '经典版式，七种配色与九种标题样式，任意剧本 JSON 均可生成', sheet('sheet-a.png') + sheet('sheet-b.png') + sheet('sheet-c.png')],
   ['learn.jpg', '新手规则', '共九章，每章配有可交互示例，最后附小测验', mac('rules-wide.png', 1060) + phone('rules-phone.png', 330)],
-  ['tutorial.jpg', '互动教程', '在演示房间中，按真实界面逐步操作', phone('tut-picker.png') + phone('tour-05.png') + phone('tour-06.png')],
+  ['tutorial.jpg', '互动教程', '在演示房间中，按真实界面逐步操作', phone('tut-picker.png') + phone('tour-06.png') + phone('tour-07.png')],
   ['grimoire.jpg', '移动端魔典', '单手完成带局，座位支持卡片、圆桌与名册三种视图', phone('phone-cards.png') + phone('phone-ring.png') + phone('phone-ledger.png')],
   ['start.jpg', '开局与配板', '选择剧本并完成配板，再传递手机供玩家抽牌', phone('lib-start.png') + phone('phone-setup.png')],
   ['night.jpg', '夜晚流程', '仅展示在场角色，点击即可唤醒，首夜信息自动生成', phone('phone-mark.png') + phone('phone-draft.png')],

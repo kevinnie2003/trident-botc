@@ -1,7 +1,7 @@
 // 三叉戟联机（玩家端）：选座位，夜里看手机收说书人的信息、选人回传
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { CODE_LENGTH, normalizeCode } from '../net/protocol'
-import { isPlayerDemo, PLAYER_DEMO_CODE } from '../net/playerDemo'
+import { DEMO_PAGE, isPlayerDemo, PLAYER_DEMO_CODE, type DemoPage } from '../net/playerDemo'
 import { changeSeat, claimSeat, joinRoom, leaveRoom, moveToRoom, savedPlayerRoom, savedWatching, syncAccountPush, usePlayer, watchRoom, whenBack } from '../net/player'
 import { useAccount } from '../net/account'
 import { YearReviewHost } from '../account/yearReviewOpen'
@@ -295,6 +295,18 @@ function SeatedScreen() {
   const unreadSent = usePlayer((s) => s.sent.filter((w) => !w.readAt).length)
   const [showGroup, setShowGroup] = useState(false)
   const ended = !!room?.ended
+  // 演示房间的教程替玩家开关页面（“帮我做”、跳过几步时，上一步开着的页面不能盖着下一步）
+  useEffect(() => {
+    if (code !== PLAYER_DEMO_CODE) return
+    const show = (e: Event) => {
+      const which = (e as CustomEvent<DemoPage>).detail
+      setShowWhisper(which === 'whisper')
+      setShowPlayers(which === 'players')
+      setShowGroup(which === 'group')
+    }
+    window.addEventListener(DEMO_PAGE, show)
+    return () => window.removeEventListener(DEMO_PAGE, show)
+  }, [code])
   useBackLayer(showAccount, () => setShowAccount(false))
   useBackLayer(showRules, () => setShowRules(false))
   usePrefetchIcons()
@@ -359,7 +371,7 @@ function SeatedScreen() {
           </button>
         ) : null}
         {/* 账号：游戏中途也能登录，这局结束时就会记进战绩；换座位、离开座位也在这里 */}
-        <button aria-label={accountName ? t('账号：{name}', { name: accountName }) : t('账号')} onClick={() => setShowAccount(true)} className="player-tab" style={tabButton}>
+        <button data-tour="account-tab" aria-label={accountName ? t('账号：{name}', { name: accountName }) : t('账号')} onClick={() => setShowAccount(true)} className="player-tab" style={tabButton}>
           <SFIcon name="person.crop.circle" size={18} /><span>{t('账号')}</span>
         </button>
       </div>
@@ -370,7 +382,7 @@ function SeatedScreen() {
       {!pending && !ended && code !== PLAYER_DEMO_CODE ? <FirstHint /> : null}
       {!pending && !ended && code !== PLAYER_DEMO_CODE ? <PushPrompt /> : null}
       {!ended ? <RecordingNotice /> : null}
-      {!pending && !ended && code !== PLAYER_DEMO_CODE ? <TalkBar /> : null}
+      {!pending && !ended ? <TalkBar /> : null}
       {!pending || ended ? <NextRoomBar /> : null}
       <div data-tour="player-main" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {ended ? <EndView /> : pending ? <PendingMessage key={pending.id} message={pending} onLeave={() => setParked((v) => [...v, pending.id])} /> : <Waiting night={!!room?.night} setup={!room?.phase || room.phase === SETUP_PHASE} />}

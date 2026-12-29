@@ -5,7 +5,7 @@ import { GroupChatView } from './GroupChatView'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { GameSaveData } from '../game/types'
 import { deathKinds } from '../game/deaths'
-import { archiveLoad, loadLastGame, onArchiveEvent, recapLoad, recapPosterDelete, recapPosterLoad, recapPosterSave, recapSave } from '../game/persistence'
+import { archiveLoad, loadLastGame, makeSaveData, onArchiveEvent, recapLoad, recapPosterDelete, recapPosterLoad, recapPosterSave, recapSave } from '../game/persistence'
 import { teamInk } from '../game/teams'
 import { withTrueRoles } from '../game/rules'
 import { useGame } from '../game/store'
@@ -65,7 +65,7 @@ interface ReviewProps {
 export function ReviewView({ open, ...props }: ReviewProps & { open: boolean }) {
   return (
     <Sheet open={open} onClose={props.onClose}>
-      {open ? <ReviewBody key={props.gameID} {...props} /> : null}
+      {open ? <div data-tour="end.page" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}><ReviewBody key={props.gameID} {...props} /></div> : null}
     </Sheet>
   )
 }
@@ -139,7 +139,8 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary: o
     ;(async () => {
       const last = loadLastGame()
       // 没存进说书记录的（设备空间满了）：用“继续上一局”的那份
-      const g = source ? source.game : (await archiveLoad(gameID).catch(() => null)) ?? (last?.gameID === gameID ? last : null)
+      // 新手教程的演示局不存档，直接用小镇里的
+      const g = source ? source.game : gameID === 'demo' ? makeSaveData() : (await archiveLoad(gameID).catch(() => null)) ?? (last?.gameID === gameID ? last : null)
       const r = normalizeRecap(source ? source.recap : await recapLoad<unknown>(gameID).catch(() => null))
       if (cancelled) return
       setGame(g)
