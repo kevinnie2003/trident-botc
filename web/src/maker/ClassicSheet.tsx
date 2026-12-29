@@ -24,7 +24,7 @@ export const SHEET_THEMES: Record<string, { band: string; line: string; a2: stri
   ink: { band: '#1e1e20', line: '#7a2a28', a2: '#2a2a2c' },
 }
 
-const PAPER = '#e8decd'
+const PAPER = '#ebe2d1'
 const GOOD = '#1f6f9c', EVIL = '#8c2a26', TEXT = '#26221f', KW_GOOD = '#1f5f8c', KW_EVIL = '#9c2f2a', KW_GOLD = '#b0780c', MAD = '#7b3fa0'
 /** 角色名、分段标题、规则纸卷用的宋体（跟着网页下载，sheetFonts.ts） */
 const SERIF = '"Noto Serif SC", "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", serif'

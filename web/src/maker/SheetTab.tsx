@@ -41,7 +41,7 @@ export function SheetSettings({ draft, onChange }: { draft: Draft; /** 不存进
             const on = (draft.sheet.theme in SHEET_THEMES ? draft.sheet.theme : 'olive') === id
             return (
               <button key={id} onClick={() => setSheet({ theme: id })} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, color: 'var(--ink)' }}>
-                <span style={{ width: '100%', maxWidth: 36, aspectRatio: '1', borderRadius: 11, background: `linear-gradient(90deg, ${c.band} 0 34%, ${c.line} 34% 46%, #e8decd 46%)`, boxShadow: on ? '0 0 0 2.5px var(--ink)' : 'inset 0 0 0 1px var(--line)' }} />
+                <span style={{ width: '100%', maxWidth: 36, aspectRatio: '1', borderRadius: 11, background: `linear-gradient(90deg, ${c.band} 0 34%, ${c.line} 34% 46%, #ebe2d1 46%)`, boxShadow: on ? '0 0 0 2.5px var(--ink)' : 'inset 0 0 0 1px var(--line)' }} />
                 <span style={{ ...rounded(12, on ? 800 : 600), color: on ? 'var(--ink)' : 'var(--muted)' }}>{THEME_NAMES[id]}</span>
               </button>
             )
