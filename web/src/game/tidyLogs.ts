@@ -82,7 +82,7 @@ function sentTo(e: GameLogEntry): { seat: number; role?: string; text: string } 
 
 /**
  * 换角色以说书人把新角色发给了那个人为准（2026-12-10 用户定的）：没发给他的是在魔典上临时改的（比如给间谍看假魔典）或者点错了，当没换过。
- * - 单独发过角色，或者写给他“你变成了某某”，就是换了；先发后改魔典的也算；
+ * - 单独发过角色，或者写给他“你变成了某某”，就是换了；先发（先写）后改魔典的也算；
  * - 一次发给好几个人的记录里没写是谁，当时手上拿着新牌就算发了；夜里换掉、紧接着的白天又换回来的不算；
  * - 整局没用手机发过角色（举设备给玩家看）分不清，换了就算，夜里换掉、白天换回来的不算；
  * - 一个阶段里换来换去最后还是原来那张的，不算
@@ -115,7 +115,7 @@ function dropUnsentRoles(logs: GameLogEntry[]): GameLogEntry[] {
       if (card !== undefined) {
         const until = next?.at[0] ?? logs.length
         const told = sent.some((s, i) => !!s && s.seat === seat && i > since && i < until
-          && (s.role !== undefined ? s.role === end || (i > at[0] && s.role !== card) : i > at[0] && s.text.includes(end) && /变|become/i.test(s.text))) // i18n-ignore
+          && (s.role !== undefined ? s.role === end || (i > at[0] && s.role !== card) : s.text.includes(end) && /变|become/i.test(s.text))) // i18n-ignore
         const back = night[p] && next?.phase === p + 1 && night[p + 1] === false && next.at.some((i) => cardOf(logs[i]) === card)
         const maybe = !back && (!byPhone || logs.some((e, i) => i > at.at(-1)! && i < until && isBatch(e)))
         if (!told && !maybe) { at.forEach((i) => drop.add(i)); return }

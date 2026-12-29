@@ -43,6 +43,8 @@ describe('换角色以发给了玩家为准', () => {
     expect(one(told(1, '角色：僧侣（真实是洗衣妇）', 'role'), role(1, '僧侣', 0), L(10))).toBe(1)
     expect(one(role(1, '僧侣', 0), L(10), L(11), told(1, '角色：僧侣', 'role'))).toBe(1)
     expect(one(role(1, '僧侣', 0), batch(), L(10))).toBe(1)
+    // 先写给他，再改魔典，改的时候还点错了一张（沙滩之子，2026-12-28）
+    expect(one(L(10), told(1, '你变成了邪恶的方古'), role(1, '亡骨魔', 3), role(1, '方古', 3))).toBe(1)
     // 发的和魔典上最后那张不一样：他也知道自己换了
     expect(one(role(1, '无常', 3), told(1, '角色：无常', 'role'), role(1, '痢蛭', 3), L(10))).toBe(1)
     // 重发了一遍原来的角色、发给了别人都不算
@@ -58,6 +60,17 @@ describe('换角色以发给了玩家为准', () => {
   it('整局没用手机发过角色：换了就算，夜里换掉、天亮换回来的不算', () => {
     expect(seatPerf(game([L(9), role(1, '僧侣', 0), L(10)]), 0).roleChanges).toBe(1)
     expect(seatPerf(game([L(9), role(1, '僧侣', 0), L(10), role(1, '洗衣妇', 0)]), 0).roleChanges).toBeUndefined()
+  })
+})
+
+describe('方古跳到酒鬼身上', () => {
+  const g = game([L(9), L(3, 21, { message: '把角色发到了 5 名玩家的手机' }), L(10), L(11), L(6, 4), L(10), told(1, '你变成了邪恶的方古'), role(1, '方古', 3)])
+  g.allLogs.splice(1, 0, L(1, 1, { message: '是酒鬼', source: '酒鬼', playerCharacters: ['洗衣妇', '酒鬼'], playerTeams: [0, 1] }))
+  g.allLogs.splice(g.allLogs.findIndex((e) => e.type === 0 && e.messager === 4), 1, role(4, '方古', 3))
+  const roles = [['方古', 'demon'], ['政客', 'outsider'], ['梅林', 'minion'], ['方古', 'demon'], ['刺客', 'townsfolk']].map(([name, team]) => ({ name, team, evil: team === 'minion' || team === 'demon' }))
+  it('他算被附身，开局写酒鬼；原来的方古算移魂换体', () => {
+    expect(seatPerf(g, 0, roles)).toMatchObject({ possessed: true, becameDemon: true, startRole: '酒鬼', turned: 'evil' })
+    expect(seatPerf(g, 3, roles)).toMatchObject({ fangJump: true, passedDemon: true })
   })
 })
 

@@ -3,7 +3,7 @@
 import type { Character, GameSaveData, Reminder } from './types'
 import { normalizeRoleId } from './officialRoles'
 import { t } from '../i18n'
-import { isMarkerTarget, isPseudoRole, markedRoleName, namesOf, ROLES } from './roleNames'
+import { isMarkerTarget, isPseudoRole, isRoleName, markedRoleName, namesOf, ROLES } from './roleNames'
 import { saysSide, type Side } from './side'
 export { isMarkerTarget, isRoleName } from './roleNames'
 
@@ -38,6 +38,7 @@ export function seatIs(c: Character | undefined, states: Reminder[] | undefined,
  * 这个座位真正是什么角色（记战绩用）：挂着“是某某”、某某是这个剧本里的角色，就是那个角色（比如拿着镇民牌、挂“是酒鬼”的是酒鬼），
  * 否则就是手里的牌。“是恶魔”这类不是角色名的标记不算。
  * 角色给自己放的同名标记（双生花）也算，只要没人直接拿着这张牌（held：场上的牌名；有人拿着就是他放在别人身上的效果）
+ * 酒鬼、提线木偶拿的是好人牌：后来换成了爪牙、恶魔牌（比如方古跳到酒鬼身上），开局挂的“是酒鬼”就不算了
  */
 export function trueRoleName(c: Character | undefined, states: Reminder[] | undefined, roleNames: Set<string>, held?: Set<string>): string {
   const byLower = new Map([...roleNames].map((n) => [n.toLowerCase(), n]))
@@ -47,6 +48,7 @@ export function trueRoleName(c: Character | undefined, states: Reminder[] | unde
     // 魔典自带的“善良”“邪恶”“爪牙”“恶魔”也在角色列表里，不是角色
     if (!name || name === c?.name || isPseudoRole(name)) continue
     if (m?.same && held?.has(name)) continue
+    if ((c?.team === 'minion' || c?.team === 'demon') && ['酒鬼', '提线木偶'].some((r) => isRoleName(name, r))) continue // i18n-ignore 角色名
     return name
   }
   return c?.name ?? ''

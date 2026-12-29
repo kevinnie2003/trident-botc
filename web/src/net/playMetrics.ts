@@ -52,9 +52,9 @@ function dayNight(logs: GameLogEntry[]) {
 /** 玩家在手机上点“这次不发动”时记录里写的（中英文界面各一种） */
 const SKIPPED = /^(这次不发动|Not this time)$/ // i18n-ignore 记录里的数据
 
-export const PERF_VERSION = 20
+export const PERF_VERSION = 21
 /** 说书人带局摘要的版本，同上（accounts.ts 的 hosted） */
-export const HOSTED_VERSION = 9
+export const HOSTED_VERSION = 10
 
 /** 挂上的标记把人定成哪边：“善良”“变成邪恶”这类（和魔典判胜负用同一套认法，game/side.ts） */
 export const alignment = sideOf
@@ -516,7 +516,9 @@ export function seatPerf(game: unknown, seat: number, sent?: SeatRole[]): SeatPe
   const sitters = new Set(c.marks.filter((m) => isRoleName(m.from, '小怪宝') || /小怪宝|monsta/i.test(m.effect)).map((m) => m.who)) // i18n-ignore
   const evils = Array.from({ length: seats }, (_, i) => i + 1).filter((n) => c.evilOf(n) === true)
   if (c.evilOf(me) === true && evils.length >= 2 && evils.every((n) => sitters.has(n))) p.monstaAll = true
-  if (p.roleChanges && myStart && myCard && myStart !== myCard) p.startRole = myStart
+  // 开局其实是别人（“是酒鬼”）、后来不是了的（方古跳到他身上）写酒鬼，不写手上那张镇民牌
+  const hid = secrets.get(me)
+  if (p.roleChanges && myStart && myCard && myStart !== myCard) p.startRole = hid && !hid.same && !isRoleName(c.roleOf(me), hid.name) ? hid.name : myStart
   // 拿着 F4 的牌，其实是酒鬼
   if (roles?.[seat]?.name && isRoleName(roles[seat].name, '酒鬼') && isF4(myStart) && !fakeF4(myStart, abilities.get(myStart))) p.f4Drunk = true // i18n-ignore
   // 悟道者拿着外来者的牌、挂“是悟道者”，被邪恶玩家的能力影响后变成镇民

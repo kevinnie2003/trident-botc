@@ -435,6 +435,8 @@ describe('真实身份（记战绩用）', () => {
   })
   it('说书人手写的“是某某”也算', () => {
     expect(trueRoleName(char('小恶魔', 'demon'), [makeReminder('说书人', '是疯子')], names)).toBe('疯子')
+    // 方古跳到酒鬼身上，“是酒鬼”还挂着：是方古，不是酒鬼
+    expect(trueRoleName(char('方古', 'demon'), [makeReminder('酒鬼', '是酒鬼', 1, true), makeReminder('方古', '限一次', 3)], names)).toBe('方古')
   })
   it('角色自己放的同名标记也算（拿着镇民牌的双生花），有人拿着那张牌时不算', () => {
     const all = new Set([...names, '双生花'])
