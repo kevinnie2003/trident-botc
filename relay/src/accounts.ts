@@ -1000,11 +1000,11 @@ export class UserData extends DurableObject<object> {
     if (seat === null) return null
     const hosted = (await this.hosted()).filter((g) => !g.hidden)
     const plays = await this.plays()
-    // 早鸟、夜猫子这类按那桌的本地时间算（tz：说书人设备的时差，分钟）
+    // “天亮了”、“夜猫子”这类按那桌的本地时间算（tz：说书人设备的时差，分钟）
     return { seat, notes: withTimezone(tz, () => toNotes(gameAchievements(plays, hosted, gameId))) }
   }
 
-  /** 他的设备的时差（打开成就时带上来）：早鸟、夜猫子按各人自己的本地时间算 */
+  /** 他的设备的时差（打开成就时带上来）：“天亮了”、“夜猫子”按各人自己的本地时间算 */
   async setTimezone(tz: number): Promise<void> {
     if (await this.ctx.storage.get<number>('tz') !== tz) await this.ctx.storage.put('tz', tz)
   }

@@ -80,7 +80,7 @@ describe('战绩统计', () => {
     expect(get('demonWin')).toMatchObject({ done: true, level: 1 })
     expect(get('host')).toMatchObject({ done: true, level: 1, need: 10 })
   })
-  it('成就：要看单局的（大义灭亲、第一刀、速战速决、大场面、夜猫子）', () => {
+  it('成就：要看单局的（大义灭亲、首日祭天、速战速决、大场面、夜猫子）', () => {
     const perf = { nominations: 0, nominated: 0, votes: 1, votedOut: 1, votedDemon: 0, days: 3, nights: 3 }
     const plays: PlayRecord[] = [
       { ...play('投毒者', true, false), perf: { ...perf, votedDemon: 1 } },
@@ -149,7 +149,7 @@ describe('战绩统计', () => {
     const perf = { nominations: 0, nominated: 0, votes: 1, votedOut: 1, votedDemon: 1, days: 3, nights: 3 }
     const plays: PlayRecord[] = Array.from({ length: 10 }, (_, i) => ({ ...play('洗衣妇', false, true), gameId: `g${i}`, perf }))
     const got = gameAchievements(plays, [], 'g0')
-    // 第 10 局：局数从初次登场升到常客，连胜 10 从七连胜升到十连胜，投出恶魔第 10 次从火眼金睛升到降妖除魔
+    // 第 10 局：局数从初到小镇升到小镇常客，连胜 10 从七连胜升到十连胜，投出恶魔第 10 次从火眼金睛升到降妖除魔
     expect(got.find((a) => a.id === 'games')).toMatchObject({ change: 'up', level: 2, have: 10, need: 50 })
     expect(got.find((a) => a.id === 'demonHunter')).toMatchObject({ change: 'up', level: 3, levels: 4, have: 10, need: 25 })
     // 第 9 局：还是火眼金睛，不算
@@ -229,7 +229,7 @@ describe('战绩统计', () => {
       expect(s.find((a) => a.id === 'abstainer')?.done).toBe(false)
     }
   })
-  it('夜猫子只算凌晨 2 点到 5 点，持久战要到第 7 天，众矢之的要被提名 4 次', () => {
+  it('夜猫子只算凌晨 2 点到 5 点，第七个黎明要到第 7 天，众矢之的要被提名 4 次', () => {
     const perf = { nominations: 0, nominated: 3, votes: 1, votedOut: 0, votedDemon: 0, days: 6, nights: 6 }
     const at = (h: number, x = {}) => { const p = [{ ...play('厨师', false, true), endedAt: new Date(2026, 10, 20, h, 30).getTime(), perf: { ...perf, ...x } }]; return achievements(playStats(p), null, p).filter((a) => a.done).map((a) => a.id) }
     expect([1, 2, 4, 5].map((h) => at(h).includes('nightOwl'))).toEqual([false, true, true, false])
@@ -278,7 +278,7 @@ describe('战绩统计', () => {
     }
     expect(get('oneScript')).toMatchObject({ done: false, have: 8, need: 20 })
     for (const id of ['loneHero', 'nomExecuted', 'unanimous']) expect(get(id)?.done, id).toBe(false)
-    // 孤胆英雄要赢；一致好评要全票、至少 5 票；一呼百应累计 10 次
+    // 最后的好人要赢；一致好评要全票、至少 5 票；一呼百应累计 10 次
     const more: PlayRecord[] = [
       { ...play('厨师', false, true), perf: { ...perf, soleGood: true, nomExecuted: 6 }, peerMvp: true, peerVotes: 5, peerVoters: 5 },
       { ...play('厨师', false, false), perf: { ...perf, soleGood: true, nomExecuted: 4 }, peerMvp: true, peerVotes: 3, peerVoters: 3 },
@@ -489,7 +489,7 @@ describe('战绩统计', () => {
     // AI 评的分级，p0 同一局两边都评了
     expect(get('mvp')).toMatchObject({ level: 1, levels: 4, need: 3 })
     expect(get('doubleMvp')).toMatchObject({ done: true })
-    // 最新一局（p0）是第 5 次当选，从人气之星升到众望所归
+    // 最新一局（p0）是第 5 次当选，从镇上红人升到众望所归
     expect(gameAchievements(plays, [], 'p0').find((a) => a.id === 'peerMvp')).toMatchObject({ change: 'up', level: 3 })
     expect(gameAchievements(plays, [], 'p1').find((a) => a.id === 'peerMvp')).toBeUndefined()
   })

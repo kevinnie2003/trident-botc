@@ -43,6 +43,7 @@ export interface YearReview {
   peerMvp: number
   aiMvp: number
   bestStreak: number
+  /** 当善良时投票处决了几次恶魔（当邪恶时投死自己人不算） */
   votedDemon: number
   nominations: number
   nominated: number
@@ -115,7 +116,7 @@ export function yearReview(allPlays: PlayRecord[], allHosted: HostedGame[], year
     topRole: s.roles[0], roles: s.roles.length,
     demon: s.byTeam.demon.games, minion: s.byTeam.minion.games, good: s.good, evil: s.evil,
     peerMvp: s.peerMvp.mvp, aiMvp: s.mvp.win + s.mvp.lose + s.mvp.mvp, bestStreak: s.bestStreak,
-    votedDemon: P.votedDemon, nominations: P.nominations, nominated: P.nominated, death: P.death,
+    votedDemon: plays.reduce((n, p) => n + (p.evil ? 0 : p.perf?.votedDemon ?? 0), 0), nominations: P.nominations, nominated: P.nominated, death: P.death,
     votedOut: P.votedOut, nomsTotal: plays.reduce((n, p) => n + (p.perf?.nomsTotal ?? 0), 0),
     seats: [...plays].sort((a, b) => a.endedAt - b.endedAt).map((p) => ({ evil: p.evil, win: p.win, star: !!p.peerMvp })),
     partner: s.mates[0] && s.mates[0].games >= 2 ? s.mates[0] : undefined,
@@ -129,38 +130,52 @@ export function yearReview(allPlays: PlayRecord[], allHosted: HostedGame[], year
   return { ...r, title: yearTitle(r, P.games) }
 }
 
+/**
+ * 最佳同桌是什么关系：一起当邪恶赢过 2 局是好共犯；当过至少 4 次对手、占六成以上是老冤家；
+ * 每次都是对手、还不到 4 次的单独说；其他按同阵营的次数写
+ */
+export function partnerKind(p: MateTally): 'accomplice' | 'rival' | 'opposed' | 'same' {
+  if (p.evilWins >= 2) return 'accomplice'
+  if (p.against.games >= 4 && p.against.games / p.games >= 0.6) return 'rival'
+  return p.same.games ? 'same' : 'opposed'
+}
+
 const rate = (x: Tally) => (x.games ? x.wins / x.games : 0)
 
 /**
  * 年度称号：每个称号有门槛，过了门槛按超出多少打分，挑分最高的；都没过就按局数给一个普通的。
+ * 偏负面的（sad）排在后面：别的称号一个都没够上才给（用户定的）。
+ * 全场 MVP、提名、连胜的打分比门槛松一点：够上这几个的人，这一项通常就是最突出的
  * perfGames 是记了表现（提名、死法）的局数。不按玩过几个剧本给：几乎每局都换剧本，大家都会是同一个（用户 2026-12-25 删的“剧本旅人”）
  */
 export function yearTitle(r: Omit<YearReview, 'title'>, perfGames: number): YearTitle {
   const g = Math.max(1, perfGames)
   const host = r.host?.games ?? 0
   const pct = (x: number) => `${Math.round(x * 100)}%`
-  const list: (YearTitle & { score: number })[] = [
+  const list: (YearTitle & { score: number; sad?: boolean })[] = [
     { id: 'storyteller', name: t('钟楼之主'), why: t('带了 {n} 局', { n: host }), ability: t('你知道每个人的真实身份。每一局，由你决定谁会得知什么。'), score: host >= 10 && host >= r.games ? host / 10 + 1 : 0 },
-    { id: 'mvp', name: t('全场焦点'), why: t('大家把全场 MVP 投给了你 {n} 次', { n: r.peerMvp }), ability: t('游戏结束时，大家会把票投给你。'), score: r.peerMvp >= 2 ? r.peerMvp / 2 : 0 },
-    { id: 'hunter', name: t('恶魔克星'), why: t('亲手投出 {n} 个恶魔', { n: r.votedDemon }), ability: t('每个白天，当你举手时，恶魔可能会死亡。'), score: r.votedDemon >= 2 ? r.votedDemon / 2 : 0 },
+    { id: 'mvp', name: t('全场焦点'), why: t('大家把全场 MVP 投给了你 {n} 次', { n: r.peerMvp }), ability: t('游戏结束时，大家会把票投给你。'), score: r.peerMvp >= 3 ? r.peerMvp / 2 : 0 },
+    { id: 'hunter', name: t('恶魔克星'), why: t('亲手投出 {n} 个恶魔', { n: r.votedDemon }), ability: t('每个白天，当你举手时，恶魔可能会死亡。'), score: r.votedDemon >= 3 ? r.votedDemon / 3 : 0 },
     { id: 'shadow', name: t('月黑风高'), why: t('当邪恶赢了 {w} 局，胜率 {p}', { w: r.evil.wins, p: pct(rate(r.evil)) }), ability: t('如果你是邪恶阵营，善良阵营很难获胜。'), score: r.evil.games >= 3 && rate(r.evil) >= 0.6 ? rate(r.evil) / 0.6 + r.evil.games / 20 : 0 },
     { id: 'guardian', name: t('镇上的灯火'), why: t('当善良胜率 {p}', { p: pct(rate(r.good)) }), ability: t('如果你是善良阵营，恶魔很难获胜。'), score: r.good.games >= 5 && rate(r.good) >= 0.6 ? rate(r.good) / 0.6 + r.good.games / 30 : 0 },
     { id: 'demon', name: t('生来邪恶'), why: t('当了 {n} 次恶魔，说书人很懂你', { n: r.demon }), ability: t('发角色时，恶魔会找到你。'), score: r.demon >= 2 && r.demon / Math.max(1, r.games) >= 0.15 ? r.demon / 2 : 0 },
-    { id: 'nominator', name: t('提名机关枪'), why: t('一年提名 {n} 次', { n: r.nominations }), ability: t('每个白天，你都会发起提名。'), score: perfGames >= 5 && r.nominations / g >= 1.2 ? r.nominations / g / 1.2 : 0 },
-    // 夜里死一半就给，55% 以上才和别的称号比分数
-    { id: 'prey', name: t('恶魔的夜宵'), why: t('夜里被杀 {n} 次，恶魔都记住你了', { n: r.death.night }), ability: t('每个夜晚，恶魔会先想到你。'), score: perfGames >= 5 && r.death.night / g >= 0.5 ? Math.max(1, r.death.night / g / 0.55) : 0 },
-    { id: 'gallows', name: t('绞架熟面孔'), why: t('被处决 {n} 次', { n: r.death.executed }), ability: t('当你被提名时，大家都会举手。'), score: perfGames >= 5 && r.death.executed / g >= 0.3 ? r.death.executed / g / 0.3 : 0 },
-    { id: 'survivor', name: t('钟楼钉子户'), why: t('{n} 局活到了最后', { n: r.death.alive }), ability: t('你很难死亡。'), score: perfGames >= 5 && r.death.alive / g >= 0.55 ? r.death.alive / g / 0.55 : 0 },
-    { id: 'regular', name: t('住在钟楼里'), why: t('一年玩了 {n} 局', { n: r.games }), ability: t('每个夜晚，你都在钟楼里。'), score: r.games >= 50 ? r.games / 50 : 0 },
+    { id: 'nominator', name: t('提名机关枪'), why: t('一年提名 {n} 次', { n: r.nominations }), ability: t('每个白天，你都会发起提名。'), score: perfGames >= 5 && r.nominations / g >= 1.5 ? r.nominations / g / 1.2 : 0 },
+    // 夜里死一半就给，55% 以上才加分
+    { id: 'prey', sad: true, name: t('恶魔的夜宵'), why: t('夜里被杀 {n} 次，恶魔都记住你了', { n: r.death.night }), ability: t('每个夜晚，恶魔会先想到你。'), score: perfGames >= 5 && r.death.night / g >= 0.5 ? Math.max(1, r.death.night / g / 0.55) : 0 },
+    // 30% 就给，40% 以上才加分
+    { id: 'gallows', sad: true, name: t('绞架熟面孔'), why: t('被处决 {n} 次', { n: r.death.executed }), ability: t('当你被提名时，大家都会举手。'), score: perfGames >= 5 && r.death.executed / g >= 0.3 ? Math.max(1, r.death.executed / g / 0.4) : 0 },
+    { id: 'survivor', name: t('钟楼钉子户'), why: t('{n} 局活到了最后', { n: r.death.alive }), ability: t('你很难死亡。'), score: perfGames >= 5 && r.death.alive / g >= 0.5 ? r.death.alive / g / 0.5 : 0 },
     // 倾向类（2026-12-18 用户要的：按这一年的数据看倾向，不按碰上一次的事件）；门槛对着线上真实玩家定的
     { id: 'raiser', name: t('有手就举'), why: t('{p} 的提名你都举了手', { p: pct(r.votes / Math.max(1, r.nomsTotal)) }), ability: t('每次提名，你都会举手。'), score: perfGames >= 5 && r.nomsTotal >= 30 && r.votes / r.nomsTotal >= 0.3 ? r.votes / r.nomsTotal / 0.3 : 0 },
     { id: 'vane', name: t('风向标'), why: t('你举手的提名，{p} 处决了人', { p: pct(r.votedOut / Math.max(1, r.votes)) }), ability: t('你举手的地方，就有人被处决。'), score: perfGames >= 5 && r.votes >= 10 && r.votedOut / r.votes >= 0.7 ? r.votedOut / r.votes / 0.7 : 0 },
-    { id: 'target', name: t('众矢之的'), why: t('被提名 {n} 次', { n: r.nominated }), ability: t('每个白天，都会有人提名你。'), score: perfGames >= 5 && r.nominated / g >= 1.5 ? r.nominated / g / 1.5 : 0 },
-    // 输 65% 就给，75% 以上才和别的称号比分数：输得不算多时，有别的称号就用别的
-    { id: 'undaunted', name: t('屡败屡战'), why: t('输了 {n} 局，还在钟楼里', { n: r.games - r.wins }), ability: t('即使你的阵营输了，下一局你还会坐下。'), score: r.games >= 5 && (r.games - r.wins) / r.games >= 0.65 ? Math.max(1, (r.games - r.wins) / r.games / 0.75) : 0 },
-    { id: 'streak', name: t('停不下来'), why: t('最长连胜 {n} 局', { n: r.bestStreak }), ability: t('如果你上一局获胜，你这一局也会获胜。'), score: r.bestStreak >= 4 ? r.bestStreak / 4 : 0 },
+    { id: 'target', sad: true, name: t('众矢之的'), why: t('被提名 {n} 次', { n: r.nominated }), ability: t('每个白天，都会有人提名你。'), score: perfGames >= 5 && r.nominated / g >= 1.5 ? r.nominated / g / 1.5 : 0 },
+    // 输 65% 就给，75% 以上才加分
+    { id: 'undaunted', sad: true, name: t('屡败屡战'), why: t('输了 {n} 局，还在钟楼里', { n: r.games - r.wins }), ability: t('即使你的阵营输了，下一局你还会坐下。'), score: r.games >= 5 && (r.games - r.wins) / r.games >= 0.65 ? Math.max(1, (r.games - r.wins) / r.games / 0.75) : 0 },
+    { id: 'streak', name: t('停不下来'), why: t('最长连胜 {n} 局', { n: r.bestStreak }), ability: t('如果你上一局获胜，你这一局也会获胜。'), score: r.bestStreak >= 5 ? r.bestStreak / 4 : 0 },
+    // 20 局就给，50 局以上才和别的称号比分数；放最后，同分时让给别的称号
+    { id: 'regular', name: t('住在钟楼里'), why: t('一年玩了 {n} 局', { n: r.games }), ability: t('每个夜晚，你都在钟楼里。'), score: r.games >= 20 ? Math.max(1, r.games / 50) : 0 },
   ]
-  const best = list.filter((x) => x.score >= 1).sort((a, b) => b.score - a.score)[0]
+  const best = list.filter((x) => x.score >= 1).sort((a, b) => Number(!!a.sad) - Number(!!b.sad) || b.score - a.score)[0]
   if (best) return { id: best.id, name: best.name, why: best.why, ability: best.ability }
   if (r.games + host === 0) return { id: 'none', name: t('明年见'), why: t('今年还没有记下对局'), ability: t('你今年还没有入座。明年，你会坐下。') }
   // 带的局比玩的多、还不到“钟楼之主”：按说书人给，不说成新来的（2026-12-22）

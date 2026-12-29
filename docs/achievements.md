@@ -12,10 +12,10 @@
 
 | 名字 | 怎么达成 | 类型 | 稀有 | 英文名 | id | 图标 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 初次登场 | 玩完第一局 | 分级 1/4 |  | Debut | `games` | GiFootprint |
-| 常客 | 玩满 10 局 | 分级 2/4 |  | Regular |  | GiTicket |
-| 老玩家 | 玩满 50 局 | 分级 3/4 |  | Veteran |  | GiMedal |
-| 老戏骨 | 玩满 100 局 | 分级 4/4 | ★ | Old hand |  | GiDramaMasks |
+| 初到小镇 | 玩完第一局 | 分级 1/4 |  | New in town | `games` | GiFootprint |
+| 小镇常客 | 玩满 10 局 | 分级 2/4 |  | Town regular |  | GiTicket |
+| 小镇元老 | 玩满 50 局 | 分级 3/4 |  | Town elder |  | GiMedal |
+| 小镇传说 | 玩满 100 局 | 分级 4/4 | ★ | Town legend |  | GiDramaMasks |
 | 首胜 | 赢下第一局 | 分级 1/4 |  | First win | `wins` | GiTrophyCup |
 | 小有斩获 | 赢满 10 局 | 分级 2/4 |  | On the board |  | GiPodium |
 | 常胜将军 | 赢满 25 局 | 分级 3/4 |  | Champion |  | GiLaurelsTrophy |
@@ -24,8 +24,8 @@
 | 五连胜 | 连赢 5 局 | 分级 2/4 |  | On fire |  | GiHeavyLightning |
 | 七连胜 | 连赢 7 局 | 分级 3/4 |  | Seven straight |  | GiFireRing |
 | 十连胜 | 连赢 10 局 | 分级 4/4 | ★ | Ten straight |  | GiRocket |
-| 正义之师 | 在善良阵营赢 10 局 | 一次 |  | Force for good | `goodWin10` | GiCheckedShield |
-| 黑暗势力 | 在邪恶阵营赢 10 局 | 一次 |  | Dark forces | `evilWin10` | GiMoonBats |
+| 小镇守护者 | 在善良阵营赢 10 局 | 一次 |  | Town guardian | `goodWin10` | GiCheckedShield |
+| 小镇噩梦 | 在邪恶阵营赢 10 局 | 一次 |  | Town nightmare | `evilWin10` | GiMoonBats |
 | 屡败屡战 | 连输 5 局还在玩 | 一次 |  | Never give up | `loseStreak` | GiMailedFist |
 | 东山再起 | 连输至少 3 局之后赢了一局 | 一次 |  | Comeback | `comeback` | GiSunrise |
 | 两面派 | 同一天里在善良、邪恶阵营都赢过 | 一次 |  | Two-faced | `twoFaced` | GiDoubleFaceMask |
@@ -338,7 +338,7 @@
 | 孤掌难鸣 | 你提名了人，结果只有你自己投了票 | 一次 |  | One hand clapping | `soloNom` | GiOpenPalm |
 | 针锋相对 | 同一天里你提名了他，他也提名了你 | 一次 |  | Tit for tat | `faceOff` | GiCrossedPistols |
 | 首日斩首 | 你在善良阵营，第一天就处决了恶魔 | 一次 | ★ | Day one takedown | `swiftJustice` | GiExecutionerHood |
-| 积极分子 | 一共发起 30 次提名 | 一次 |  | Outspoken | `nominator` | GiMegaphone |
+| 我要提名 | 一共发起 30 次提名 | 一次 |  | I nominate! | `nominator` | GiMegaphone |
 | 急先锋 | 一局里每天第一个提名的都是你（至少 3 天） | 一次 |  | First to the block | `vanguard` | GiFlyingFlag |
 | 提名狂魔 | 一局里提名至少 4 次 | 一次 |  | Gavel happy | `nomSpree` | GiHammerDrop |
 | 举手狂人 | 一局里投了至少 8 次票 | 一次 |  | Hands up | `handRaiser` | GiHand |
@@ -356,7 +356,7 @@
 | 挥泪斩马谡 | 你是邪恶，投票处决了自己的队友，邪恶最后赢了 | 一次 |  | Tearful Sacrifice | `tearfulCut` | GiTearTracks |
 | 队友祭天 | 你是善良，被处决时投你的大多是善良的人 | 一次 |  | Thrown under the bus | `teamSacrifice` | GiCampfire |
 | 全票打飞 | 被全票处决，连你自己和有死人票的人都投了 | 一次 | ★ | Landslide | `unanimousOut` | GiBootKick |
-| 第一刀 | 第一天就被处决 | 一次 |  | First blood | `firstBlood` | GiBattleAxe |
+| 首日祭天 | 第一天就被处决 | 一次 |  | Day-one sacrifice | `firstBlood` | GiBattleAxe |
 | 出师未捷 | 当恶魔第一天就被处决 | 一次 | ★ | Early exit | `demonDown1` | GiBrokenSkull |
 | 金蝉脱壳 | 当恶魔被处决了，邪恶还是赢了 | 一次 | ★ | Shed skin | `goldenCicada` | GiBeetleShell |
 | 隐身大师 | 当恶魔赢，整局没被提名过 | 一次 |  | Invisible | `invisible` | GiInvisible |
@@ -365,8 +365,8 @@
 | 九命猫 | 一局里被恶魔选中两次，两次都活了下来 | 一次 | ★ | Nine Lives | `nineLives` | GiCat |
 | 起死回生 | 死了又被救活 | 一次 | ★ | Back from the dead | `revive` | GiSprout |
 | 虽死犹荣 | 自己死了，但阵营赢了，一共 5 次 | 一次 |  | Died for the cause | `martyr` | GiAngelWings |
-| 幸存者 | 活到最后 10 次 | 一次 |  | Survivor | `survivor` | GiHeartBeats |
-| 孤胆英雄 | 游戏结束时善良阵营只剩你还活着，并且赢了 | 一次 |  | Lone hero | `loneHero` | GiKnightBanner |
+| 钟楼幸存者 | 活到最后 10 次 | 一次 |  | Clocktower survivor | `survivor` | GiHeartBeats |
+| 最后的好人 | 游戏结束时善良阵营只剩你还活着，并且赢了 | 一次 |  | Last good soul | `loneHero` | GiKnightBanner |
 | 一个都不能少 | 游戏结束时邪恶赢了，邪恶玩家全都活着，你是其中之一 | 一次 | ★ | No one left behind | `evilIntact` | GiDarkSquad |
 | 最后三人 | 活到只剩 3 人的决战，并且赢了 | 一次 |  | Final three | `finalThree` | GiDiceSixFacesThree |
 
@@ -375,7 +375,7 @@
 | 名字 | 怎么达成 | 类型 | 稀有 | 英文名 | id | 图标 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 速战速决 | 只打了两天就赢了一局 | 一次 |  | Swift victory | `quickWin` | GiStopwatch |
-| 持久战 | 有一局打到了第 7 天 | 一次 |  | Long haul | `longGame` | GiHourglass |
+| 第七个黎明 | 有一局打到了第 7 天 | 一次 |  | The seventh dawn | `longGame` | GiHourglass |
 | 闪电战 | 一局 30 分钟内打完 | 一次 |  | Blitz | `blitz` | GiFastArrow |
 | 史诗之战 | 一局打了至少 3 小时 | 一次 |  | Epic | `epic` | GiMountains |
 | 座无虚席 | 玩一局 15 人以上的大局 | 一次 |  | Full house | `bigTable` | GiRoundTable |
@@ -385,7 +385,7 @@
 | 钟楼之魂 | 累计玩满 100 小时 | 分级 4/4 | ★ | Soul of the clocktower |  | GiBellShield |
 | 连轴转 | 一天里玩 5 局 | 一次 |  | Back to back | `marathonDay` | GiClockwork |
 | 钟楼打卡 | 连续 7 天每天都玩了 | 一次 |  | Daily regular | `dayStreak` | GiCalendar |
-| 早鸟 | 一局在上午 6 点到 12 点之间结束 | 一次 |  | Early bird | `earlyBird` | GiRooster |
+| 天亮了 | 一局在上午 6 点到 12 点之间结束 | 一次 |  | Dawn breaks | `earlyBird` | GiRooster |
 | 夜猫子 | 一局在凌晨 2 点到 5 点之间结束 | 一次 |  | Night owl | `nightOwl` | GiOwl |
 
 ## MVP
@@ -393,13 +393,13 @@
 | 名字 | 怎么达成 | 类型 | 稀有 | 英文名 | id | 图标 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 脱颖而出 | 被同桌玩家投票评为本局 MVP | 分级 1/4 |  | Standout | `peerMvp` | GiThumbUp |
-| 人气之星 | 被同桌玩家评为 MVP 3 次 | 分级 2/4 |  | Crowd favorite |  | GiPartyPopper |
+| 镇上红人 | 被同桌玩家评为 MVP 3 次 | 分级 2/4 |  | Talk of the town |  | GiPartyPopper |
 | 众望所归 | 被同桌玩家评为 MVP 5 次 | 分级 3/4 |  | People's choice |  | GiStarStruck |
-| 名人堂 | 被同桌玩家评为 MVP 10 次 | 分级 4/4 | ★ | Hall of Fame |  | GiAncientColumns |
+| 名留魔典 | 被同桌玩家评为 MVP 10 次 | 分级 4/4 | ★ | Written in the Grimoire |  | GiAncientColumns |
 | 小有名气 | 累计得到 10 张 MVP 票 | 分级 1/4 |  | Getting Noticed | `peerVotes` | GiVote |
-| 人见人爱 | 累计得到 25 张 MVP 票 | 分级 2/4 |  | Everyone's Darling |  | GiLoveLetter |
-| 人气爆棚 | 累计得到 50 张 MVP 票 | 分级 3/4 |  | Crowd favourite |  | GiStarsStack |
-| 万人迷 | 累计得到 100 张 MVP 票 | 分级 4/4 | ★ | Heartthrob |  | GiCrownedHeart |
+| 镇上名人 | 累计得到 25 张 MVP 票 | 分级 2/4 |  | Local celebrity |  | GiLoveLetter |
+| 家喻户晓 | 累计得到 50 张 MVP 票 | 分级 3/4 |  | Known all over town |  | GiStarsStack |
+| 全镇偶像 | 累计得到 100 张 MVP 票 | 分级 4/4 | ★ | Town idol |  | GiCrownedHeart |
 | 中流砥柱 | 在善良阵营被同桌玩家评为 MVP | 一次 |  | Pillar of the Town | `peerGoodMvp` | GiGuardedTower |
 | 八面玲珑 | 在善良、邪恶阵营都被同桌玩家评为过 MVP | 一次 |  | Both Sides Shine | `peerBothSides` | GiYinYang |
 | 一致好评 | 投 MVP 的人全都投了你（至少 5 票） | 一次 | ★ | Unanimous | `unanimous` | GiLaurelCrown |
@@ -418,7 +418,7 @@
 
 | 名字 | 怎么达成 | 类型 | 稀有 | 英文名 | id | 图标 |
 | --- | --- | --- | --- | --- | --- | --- |
-| 广交朋友 | 和 10 个不同的人一起玩过（要对方也登录） | 一次 |  | Social butterfly | `mates10` | GiThreeFriends |
+| 街坊邻居 | 和 10 个不同的人一起玩过（要对方也登录） | 一次 |  | Good neighbors | `mates10` | GiThreeFriends |
 | 老搭档 | 和同一个人一起玩 10 局 | 一次 |  | Old friends | `partner` | GiShakingHands |
 | 宿敌 | 和同一个人对立 10 局 | 一次 | ★ | Nemesis | `nemesis` | GiCrossedSwords |
 | 相爱相杀 | 和同一个人连着 3 局在对立阵营（要对方也登录） | 一次 |  | Frenemies | `rivals` | GiAngryEyes |

@@ -213,7 +213,7 @@ export function hostedStats(list: HostedGame[]): HostedStats {
 export const BIG_TABLE = 15
 /** 只剩几个人算决战（成就“最后三人”“势均力敌”） */
 export const FINAL = 3
-/** 打到第几天算持久战（成就“持久战”“漫漫长夜”） */
+/** 打到第几天算长局（成就“第七个黎明”“漫漫长夜”） */
 export const LONG = 6
 /** 一局打了多少分钟算史诗之战（成就“史诗之战”“熬鹰”） */
 export const EPIC_MINUTES = 180

@@ -13,7 +13,7 @@ import type { BadgeIconName } from './badgeIconNames'
 import { BIG_TABLE, EPIC_MINUTES, FINAL, hostedStats, LONG, playStats, type HostedStats, type PlayStats, TEAMS } from './stats'
 
 /**
- * “几点结束”“哪一天玩的”按玩家那边的时间算（早鸟、夜猫子、一天里玩几局、连续几天）。网页里就是这台设备的本地时间；
+ * “几点结束”“哪一天玩的”按玩家那边的时间算（天亮了、夜猫子、一天里玩几局、连续几天）。网页里就是这台设备的本地时间；
  * 中转（服务器是 UTC）没有，说书人结算页取成就时带上设备的时差，中转用 withTimezone 包起来算
  */
 let tzOffset: number | null = null
@@ -31,7 +31,7 @@ export function localTime(ms: number): { h: number; day: number } {
 
 export interface Achievement {
   id: string
-  /** 分级的成就（比如局数：初次登场、常客、老玩家、老戏骨）一共几级、到了第几级（0 是还没达成）；不分级的 levels 是 1 */
+  /** 分级的成就（比如局数：初到小镇、小镇常客、小镇元老、小镇传说）一共几级、到了第几级（0 是还没达成）；不分级的 levels 是 1 */
   level: number
   levels: number
   /** 达成了没有（至少到了第一级） */
@@ -115,17 +115,17 @@ const daysAlive = (f: NonNullable<PlayRecord['perf']>): number => (!f.death ? f.
 const recorded = (f: NonNullable<PlayRecord['perf']>): boolean => f.days >= 3 && (f.nomsTotal ?? 0) > 0
 /** 整局没被提名过。说书人一次提名都没记的局看不出来，不算 */
 const neverNominated = (f: NonNullable<PlayRecord['perf']>): boolean => f.nominated === 0 && (f.nomsTotal ?? 0) > 0
-/** 持久战：打到第几天 */
+/** 第七个黎明：打到第几天 */
 const LONG_PLAY = 7
 
 export const ACHIEVEMENTS: readonly AchievementDef[] = [
   // ——— 局数和输赢 ———
   {
     id: 'games', cat: 'games', calc: (c) => c.tier(c.s.games), badge: [
-      T(1, 'GiFootprint', () => t('初次登场'), () => t('玩完第一局')),
-      T(10, 'GiTicket', () => t('常客'), () => t('玩满 10 局')),
-      T(50, 'GiMedal', () => t('老玩家'), () => t('玩满 50 局')),
-      T(100, 'GiDramaMasks', () => t('老戏骨'), () => t('玩满 100 局')),
+      T(1, 'GiFootprint', () => t('初到小镇'), () => t('玩完第一局')),
+      T(10, 'GiTicket', () => t('小镇常客'), () => t('玩满 10 局')),
+      T(50, 'GiMedal', () => t('小镇元老'), () => t('玩满 50 局')),
+      T(100, 'GiDramaMasks', () => t('小镇传说'), () => t('玩满 100 局')),
     ],
   },
   {
@@ -144,8 +144,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
       T(10, 'GiRocket', () => t('十连胜'), () => t('连赢 10 局')),
     ],
   },
-  { id: 'goodWin10', cat: 'games', badge: B('GiCheckedShield', () => t('正义之师'), () => t('在善良阵营赢 10 局')), calc: (c) => c.once(c.s.good.wins, 10) },
-  { id: 'evilWin10', cat: 'games', badge: B('GiMoonBats', () => t('黑暗势力'), () => t('在邪恶阵营赢 10 局')), calc: (c) => c.once(c.s.evil.wins, 10) },
+  { id: 'goodWin10', cat: 'games', badge: B('GiCheckedShield', () => t('小镇守护者'), () => t('在善良阵营赢 10 局')), calc: (c) => c.once(c.s.good.wins, 10) },
+  { id: 'evilWin10', cat: 'games', badge: B('GiMoonBats', () => t('小镇噩梦'), () => t('在邪恶阵营赢 10 局')), calc: (c) => c.once(c.s.evil.wins, 10) },
   { id: 'loseStreak', cat: 'games', badge: B('GiMailedFist', () => t('屡败屡战'), () => t('连输 5 局还在玩')), calc: (c) => c.once(c.worstStreak, 5) },
   { id: 'comeback', cat: 'games', badge: B('GiSunrise', () => t('东山再起'), () => t('连输至少 3 局之后赢了一局')), calc: (c) => c.once(c.comebacks) },
   { id: 'twoFaced', cat: 'games', badge: B('GiDoubleFaceMask', () => t('两面派'), () => t('同一天里在善良、邪恶阵营都赢过')), calc: (c) => c.once([...c.byDay.values()].filter((ps) => ps.some((p) => p.win && !p.evil) && ps.some((p) => p.win && p.evil)).length) },
@@ -473,7 +473,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'soloNom', cat: 'play', badge: B('GiOpenPalm', () => t('孤掌难鸣'), () => t('你提名了人，结果只有你自己投了票')), calc: (c) => c.once(c.sum((f) => f.soloNoms ?? 0)) },
   { id: 'faceOff', cat: 'play', badge: B('GiCrossedPistols', () => t('针锋相对'), () => t('同一天里你提名了他，他也提名了你')), calc: (c) => c.once(c.perf((f) => !!f.faceOff)) },
   { id: 'swiftJustice', cat: 'play', rare: true, badge: B('GiExecutionerHood', () => t('首日斩首'), () => t('你在善良阵营，第一天就处决了恶魔')), calc: (c) => c.once(c.perf((f, p) => !p.evil && !!f.demonDay1)) },
-  { id: 'nominator', cat: 'play', badge: B('GiMegaphone', () => t('积极分子'), () => t('一共发起 30 次提名')), calc: (c) => c.once(c.s.perf.nominations, 30) },
+  { id: 'nominator', cat: 'play', badge: B('GiMegaphone', () => t('我要提名'), () => t('一共发起 30 次提名')), calc: (c) => c.once(c.s.perf.nominations, 30) },
   { id: 'vanguard', cat: 'play', badge: B('GiFlyingFlag', () => t('急先锋'), () => t('一局里每天第一个提名的都是你（至少 3 天）')), calc: (c) => c.once(c.perf((f) => (f.firstNoms ?? 0) >= 3 && f.firstNoms === f.nomDays)) },
   { id: 'nomSpree', cat: 'play', badge: B('GiHammerDrop', () => t('提名狂魔'), () => t('一局里提名至少 4 次')), calc: (c) => c.once(c.perf((f) => f.nominations >= 4)) },
   { id: 'handRaiser', cat: 'play', badge: B('GiHand', () => t('举手狂人'), () => t('一局里投了至少 8 次票')), calc: (c) => c.once(c.perf((f) => f.votes >= 8)) },
@@ -491,7 +491,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'tearfulCut', cat: 'play', badge: B('GiTearTracks', () => t('挥泪斩马谡'), () => t('你是邪恶，投票处决了自己的队友，邪恶最后赢了')), calc: (c) => c.once(c.perf((f, p) => !!f.votedMinion && p.evil && p.win)) },
   { id: 'teamSacrifice', cat: 'play', badge: B('GiCampfire', () => t('队友祭天'), () => t('你是善良，被处决时投你的大多是善良的人')), calc: (c) => c.once(c.perf((f) => !!f.executedByTeam)) },
   { id: 'unanimousOut', cat: 'play', rare: true, badge: B('GiBootKick', () => t('全票打飞'), () => t('被全票处决，连你自己和有死人票的人都投了')), calc: (c) => c.once(c.perf((f) => !!f.unanimousOut)) },
-  { id: 'firstBlood', cat: 'play', badge: B('GiBattleAxe', () => t('第一刀'), () => t('第一天就被处决')), calc: (c) => c.once(c.perf((f) => f.death === 'executed' && f.deathDay === 1)) },
+  { id: 'firstBlood', cat: 'play', badge: B('GiBattleAxe', () => t('首日祭天'), () => t('第一天就被处决')), calc: (c) => c.once(c.perf((f) => f.death === 'executed' && f.deathDay === 1)) },
   { id: 'demonDown1', cat: 'play', rare: true, badge: B('GiBrokenSkull', () => t('出师未捷'), () => t('当恶魔第一天就被处决')), calc: (c) => c.once(c.perf((f, p) => p.team === 'demon' && p.evil && f.death === 'executed' && f.deathDay === 1)) },
   { id: 'goldenCicada', cat: 'play', rare: true, badge: B('GiBeetleShell', () => t('金蝉脱壳'), () => t('当恶魔被处决了，邪恶还是赢了')), calc: (c) => c.once(c.perf((f, p) => p.team === 'demon' && f.death === 'executed' && p.win)) },
   { id: 'invisible', cat: 'play', badge: B('GiInvisible', () => t('隐身大师'), () => t('当恶魔赢，整局没被提名过')), calc: (c) => c.once(c.perf((f, p) => p.team === 'demon' && p.win && neverNominated(f))) },
@@ -500,14 +500,14 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'nineLives', cat: 'play', rare: true, badge: B('GiCat', () => t('九命猫'), () => t('一局里被恶魔选中两次，两次都活了下来')), calc: (c) => c.once(c.perf((f) => (f.dodgedDemon ?? 0) >= 2)) },
   { id: 'revive', cat: 'play', rare: true, badge: B('GiSprout', () => t('起死回生'), () => t('死了又被救活')), calc: (c) => c.once(c.perf((f) => (f.revived ?? 0) > 0)) },
   { id: 'martyr', cat: 'play', badge: B('GiAngelWings', () => t('虽死犹荣'), () => t('自己死了，但阵营赢了，一共 5 次')), calc: (c) => c.once(c.perf((f, p) => !!f.death && p.win), 5) },
-  { id: 'survivor', cat: 'play', badge: B('GiHeartBeats', () => t('幸存者'), () => t('活到最后 10 次')), calc: (c) => c.once(c.s.perf.death.alive, 10) },
-  { id: 'loneHero', cat: 'play', badge: B('GiKnightBanner', () => t('孤胆英雄'), () => t('游戏结束时善良阵营只剩你还活着，并且赢了')), calc: (c) => c.once(c.perf((f, p) => !!f.soleGood && p.win)) },
+  { id: 'survivor', cat: 'play', badge: B('GiHeartBeats', () => t('钟楼幸存者'), () => t('活到最后 10 次')), calc: (c) => c.once(c.s.perf.death.alive, 10) },
+  { id: 'loneHero', cat: 'play', badge: B('GiKnightBanner', () => t('最后的好人'), () => t('游戏结束时善良阵营只剩你还活着，并且赢了')), calc: (c) => c.once(c.perf((f, p) => !!f.soleGood && p.win)) },
   { id: 'evilIntact', cat: 'play', rare: true, badge: B('GiDarkSquad', () => t('一个都不能少'), () => t('游戏结束时邪恶赢了，邪恶玩家全都活着，你是其中之一')), calc: (c) => c.once(c.perf((f, p) => !!f.evilIntact && p.evil && p.win)) },
   { id: 'finalThree', cat: 'play', badge: B('GiDiceSixFacesThree', () => t('最后三人'), () => t('活到只剩 3 人的决战，并且赢了')), calc: (c) => c.once(c.perf((f, p) => f.aliveEnd !== undefined && f.aliveEnd <= FINAL && !f.death && p.win)) },
 
   // ——— 一局的长短、一天玩几局 ———
   { id: 'quickWin', cat: 'length', badge: B('GiStopwatch', () => t('速战速决'), () => t('只打了两天就赢了一局')), calc: (c) => c.once(c.perf((f, p) => p.win && f.days > 0 && f.days <= 2)) },
-  { id: 'longGame', cat: 'length', badge: B('GiHourglass', () => t('持久战'), () => t('有一局打到了第 7 天')), calc: (c) => c.once(c.maxOf(c.plays.map((p) => p.perf?.days ?? 0)), LONG_PLAY) },
+  { id: 'longGame', cat: 'length', badge: B('GiHourglass', () => t('第七个黎明'), () => t('有一局打到了第 7 天')), calc: (c) => c.once(c.maxOf(c.plays.map((p) => p.perf?.days ?? 0)), LONG_PLAY) },
   { id: 'blitz', cat: 'length', badge: B('GiFastArrow', () => t('闪电战'), () => t('一局 30 分钟内打完')), calc: (c) => c.once(c.perf((f) => (f.minutes ?? 0) > 0 && (f.minutes ?? 0) <= 30)) },
   { id: 'epic', cat: 'length', badge: B('GiMountains', () => t('史诗之战'), () => t('一局打了至少 3 小时')), calc: (c) => c.once(c.perf((f) => (f.minutes ?? 0) >= EPIC_MINUTES)) },
   { id: 'bigTable', cat: 'length', badge: B('GiRoundTable', () => t('座无虚席'), () => t('玩一局 15 人以上的大局')), calc: (c) => c.once(c.maxOf(c.plays.map((p) => p.playerCount)), BIG_TABLE) },
@@ -521,25 +521,25 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   },
   { id: 'marathonDay', cat: 'length', badge: B('GiClockwork', () => t('连轴转'), () => t('一天里玩 5 局')), calc: (c) => c.once(c.maxOf([...c.byDay.values()].map((ps) => ps.length)), 5) },
   { id: 'dayStreak', cat: 'length', badge: B('GiCalendar', () => t('钟楼打卡'), () => t('连续 7 天每天都玩了')), calc: (c) => c.once(c.dayStreak, 7) },
-  { id: 'earlyBird', cat: 'length', badge: B('GiRooster', () => t('早鸟'), () => t('一局在上午 6 点到 12 点之间结束')), calc: (c) => c.once(c.count((p) => { const h = p.endedAt > 0 ? localTime(p.endedAt).h : -1; return h >= 6 && h < 12 })) },
+  { id: 'earlyBird', cat: 'length', badge: B('GiRooster', () => t('天亮了'), () => t('一局在上午 6 点到 12 点之间结束')), calc: (c) => c.once(c.count((p) => { const h = p.endedAt > 0 ? localTime(p.endedAt).h : -1; return h >= 6 && h < 12 })) },
   { id: 'nightOwl', cat: 'length', badge: B('GiOwl', () => t('夜猫子'), () => t('一局在凌晨 2 点到 5 点之间结束')), calc: (c) => c.once(c.count((p) => { const h = p.endedAt > 0 ? localTime(p.endedAt).h : -1; return h >= 2 && h < 5 })) },
 
   // ——— MVP ———
   {
     id: 'peerMvp', cat: 'mvp', calc: (c) => c.tier(c.s.peerMvp.mvp), badge: [
       T(1, 'GiThumbUp', () => t('脱颖而出'), () => t('被同桌玩家投票评为本局 MVP')),
-      T(3, 'GiPartyPopper', () => t('人气之星'), () => t('被同桌玩家评为 MVP 3 次')),
+      T(3, 'GiPartyPopper', () => t('镇上红人'), () => t('被同桌玩家评为 MVP 3 次')),
       T(5, 'GiStarStruck', () => t('众望所归'), () => t('被同桌玩家评为 MVP 5 次')),
-      T(10, 'GiAncientColumns', () => t('名人堂'), () => t('被同桌玩家评为 MVP 10 次')),
+      T(10, 'GiAncientColumns', () => t('名留魔典'), () => t('被同桌玩家评为 MVP 10 次')),
     ],
   },
   {
     // 投给你的 MVP 票加起来（没当选的那几局的票也算）
     id: 'peerVotes', cat: 'mvp', calc: (c) => c.tier(c.s.peerMvp.votes), badge: [
       T(10, 'GiVote', () => t('小有名气'), () => t('累计得到 10 张 MVP 票')),
-      T(25, 'GiLoveLetter', () => t('人见人爱'), () => t('累计得到 25 张 MVP 票')),
-      T(50, 'GiStarsStack', () => t('人气爆棚'), () => t('累计得到 50 张 MVP 票')),
-      T(100, 'GiCrownedHeart', () => t('万人迷'), () => t('累计得到 100 张 MVP 票')),
+      T(25, 'GiLoveLetter', () => t('镇上名人'), () => t('累计得到 25 张 MVP 票')),
+      T(50, 'GiStarsStack', () => t('家喻户晓'), () => t('累计得到 50 张 MVP 票')),
+      T(100, 'GiCrownedHeart', () => t('全镇偶像'), () => t('累计得到 100 张 MVP 票')),
     ],
   },
   { id: 'peerGoodMvp', cat: 'mvp', badge: B('GiGuardedTower', () => t('中流砥柱'), () => t('在善良阵营被同桌玩家评为 MVP')), calc: (c) => c.once(c.count((p) => !!p.peerMvp && !p.evil)) },
@@ -562,7 +562,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'doubleMvp', cat: 'mvp', badge: B('GiTrophiesShelf', () => t('双料 MVP'), () => t('同一局里 AI 复盘和同桌玩家都评你为 MVP')), calc: (c) => c.once(c.count((p) => !!p.peerMvp && (p.mvp?.length ?? 0) > 0)) },
 
   // ——— 一起玩的人 ———
-  { id: 'mates10', cat: 'mates', badge: B('GiThreeFriends', () => t('广交朋友'), () => t('和 10 个不同的人一起玩过（要对方也登录）')), calc: (c) => c.once(c.s.mates.length, 10) },
+  { id: 'mates10', cat: 'mates', badge: B('GiThreeFriends', () => t('街坊邻居'), () => t('和 10 个不同的人一起玩过（要对方也登录）')), calc: (c) => c.once(c.s.mates.length, 10) },
   { id: 'partner', cat: 'mates', badge: B('GiShakingHands', () => t('老搭档'), () => t('和同一个人一起玩 10 局')), calc: (c) => c.once(c.maxOf(c.s.mates.map((m) => m.games)), 10) },
   { id: 'nemesis', cat: 'mates', rare: true, badge: B('GiCrossedSwords', () => t('宿敌'), () => t('和同一个人对立 10 局')), calc: (c) => c.once(c.maxOf(c.s.mates.map((m) => m.against.games)), 10) },
   { id: 'rivals', cat: 'mates', badge: B('GiAngryEyes', () => t('相爱相杀'), () => t('和同一个人连着 3 局在对立阵营（要对方也登录）')), calc: (c) => c.once(c.rivalRun, 3) },

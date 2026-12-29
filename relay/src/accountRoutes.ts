@@ -77,7 +77,7 @@ function tzOf(param?: string | null): number | null {
 /** GET /plays/<gameId>/achievements：说书人结算页取各座位重算过的成就 */
 export async function handleEndNotes(env: Env, gameId: string, tzParam?: string | null): Promise<Response> {
   if (!gameId || gameId.length > 80) return json({ error: '格式不正确' }, 400)
-  // 说书人设备的时差：早鸟、夜猫子按那桌的本地时间算；没带就按 UTC
+  // 说书人设备的时差：“天亮了”、“夜猫子”按那桌的本地时间算；没带就按 UTC
   const tz = tzOf(tzParam)
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
   // 加对照表以前记的战绩：第一次用时把所有账号的战绩扫一遍补进去（只补一次）

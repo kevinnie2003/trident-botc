@@ -16,7 +16,7 @@ import { teamColor } from '../game/teams'
 import { cachedIcons, fetchIcons, lightVars } from '../ai/RecapPoster'
 import { locale, t } from '../i18n'
 import { winRate } from './stats'
-import type { YearReview } from './yearReview'
+import { partnerKind, type YearReview } from './yearReview'
 import { Avatar } from './avatars'
 import { Star } from 'lucide-react'
 import { isRare, type Achievement } from './achievements'
@@ -289,10 +289,12 @@ export function YearPoster({ user, r, icons }: { user: PosterUser; r: YearReview
     ...(r.latest ? [t('最晚的一局 {time} 才散场', { time: r.latest.hour < 6 ? t('凌晨 {time}', { time: latest }) : latest })] : []),
   ]
   const p = r.partner
-  const partnerText = !p ? '' : p.evilWins
+  const kind = p && partnerKind(p)
+  const partnerText = !p ? '' : kind === 'accomplice'
     ? t('你们一起坐过 {n} 局，一起当邪恶赢了 {w} 局，是一对好共犯。', { n: p.games, w: p.evilWins })
-    : p.against.games > p.same.games
+    : kind === 'rival'
       ? t('你们一起坐过 {n} 局，当了 {a} 次对手，是一对老冤家。', { n: p.games, a: p.against.games })
+      : kind === 'opposed' ? t('你们一起坐过 {n} 局，每次都是对手。', { n: p.games })
       : p.same.wins ? t('你们一起坐过 {n} 局，同一阵营 {s} 次，赢了 {w} 次。', { n: p.games, s: p.same.games, w: p.same.wins })
         : t('你们一起坐过 {n} 局，同一阵营 {s} 次，还没赢过。', { n: p.games, s: p.same.games })
   // 一共当过几个角色，其中几次恶魔、几次爪牙；unique：每个角色都只当过一次
