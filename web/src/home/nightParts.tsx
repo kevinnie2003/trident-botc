@@ -6,7 +6,7 @@ import { isEnglish, t } from '../i18n'
 import './home.css'
 
 /** 标题用的宋体只带了首页要用的这几个字（home.css 里的 Trident Title），改了标题要重做字体 */
-export const TITLE = '"Trident Title", "Songti SC", "Noto Serif SC", ui-serif, Georgia, serif'
+const TITLE = '"Trident Title", "Songti SC", "Noto Serif SC", ui-serif, Georgia, serif'
 
 /** 左上角的名字：底下一行小字写是做什么的，第一次来的人才知道（2026-12-20 用户要的） */
 export function SiteName({ size }: { size: number }) {
@@ -35,14 +35,14 @@ const ROOFS = [
 ] as const
 const H = 190
 
-/** pan：整排往左挪这么多，钟楼跟着换位置。height 是 auto 时按宽度整幅画，不裁掉塔尖 */
+/** pan：整排往左挪这么多（负数往右），钟楼跟着换位置，空出来的一头再接一排。height 是 auto 时按宽度整幅画，不裁掉塔尖，屏幕窄时最矮 80 */
 function Skyline({ height, pan = 0 }: { height: number | 'auto'; pan?: number }) {
   const path = ROOFS.map(([x, w, h, r]) => `M${x} ${H}V${H - h}L${x + w / 2} ${H - h - r}L${x + w} ${H - h}V${H}Z`).join('')
   return (
-    <svg aria-hidden viewBox={`${pan} 0 1200 ${H}`} preserveAspectRatio="xMidYMax slice" style={{ position: 'absolute', left: 0, bottom: -1, width: '100%', height, pointerEvents: 'none' }}>
+    <svg aria-hidden viewBox={`${pan} 0 1200 ${H}`} preserveAspectRatio="xMidYMax slice" style={{ position: 'absolute', left: 0, bottom: -1, width: '100%', height, minHeight: height === 'auto' ? 80 : undefined, pointerEvents: 'none' }}>
       <g fill="#05070f">
         <path d={path} />
-        {pan ? <path d={path} transform="translate(1180)" /> : null}
+        {pan ? <path d={path} transform={`translate(${pan > 0 ? 1180 : -1180})`} /> : null}
         {/* 钟楼 */}
         <path d={`M664 ${H}V92H660V84H668V60L692 8L716 60V84H724V92H720V${H}Z`} />
         <rect x="691" y="-4" width="2" height="16" />
@@ -50,7 +50,7 @@ function Skyline({ height, pan = 0 }: { height: number | 'auto'; pan?: number })
       <circle cx="692" cy="76" r="11.5" fill="#f3cf7c" />
       <path d="M692 76V68.5M692 76L697 79" stroke="#3a2608" strokeWidth="1.8" strokeLinecap="round" fill="none" />
       <g fill="#f3cf7c" opacity=".75">
-        {[[58, 160], [221, 158], [391, 156], [560, 158], [614, 168], [688, 122], [827, 156], [1112, 160]].map(([x, y]) => <rect key={x} x={x} y={y} width="7" height="9" rx="1" />)}
+        {[[58, 160], [221, 158], [391, 156], [560, 158], [614, 168], [688, 122], [827, 156], [1112, 160], ...(pan < 0 ? [[-226, 162], [-68, 160]] : [])].map(([x, y]) => <rect key={x} x={x} y={y} width="7" height="9" rx="1" />)}
       </g>
     </svg>
   )
@@ -84,7 +84,7 @@ export function NightButton({ children, href, onClick, ghost = false, small = fa
 }
 
 /** 四格房间号：看得见的是四个格子，真正输入的是盖在上面的一个透明的框。没填满时点“进房间”回到框里 */
-export function CodeBoxes({ button, onJoin, row = false }: { button: string; onJoin: (code: string) => void; /** 格子和按钮排成一行（电脑大屏） */ row?: boolean }) {
+export function CodeBoxes({ button, onJoin, row = false }: { button: string; onJoin: (code: string) => void; /** 格子和按钮排成一行（大屏） */ row?: boolean }) {
   const ref = useRef<HTMLInputElement>(null)
   const [text, setText] = useState('')
   const [focused, setFocused] = useState(false)
@@ -133,23 +133,6 @@ export function NightRow({ left, title, sub, button, onClick }: { left?: React.R
 }
 
 export const NightLabel = ({ children }: { children: React.ReactNode }) => <div style={{ ...rounded(13, 600), color: FAINT, paddingBottom: 6 }}>{children}</div>
-export const nightFaint = FAINT
-
-/** 电脑大屏上夜空里的一块：左边名字，右边直接操作，一行放完；有没结束的局、房间时列在下面 */
-export function NightStrip({ title, sub, action, children }: { title: string; sub: string; action: React.ReactNode; children?: React.ReactNode }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '16px 18px', borderRadius: 20, background: 'rgba(120,146,206,.16)', border: '1px solid rgba(255,255,255,.16)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={rounded(18, 900)}>{title}</div>
-          <div style={{ ...rounded(13, 500), color: FAINT, marginTop: 3, lineHeight: 1.35, textWrap: 'balance' }}>{sub}</div>
-        </div>
-        <div style={{ width: '57%', flexShrink: 0, display: 'flex', flexDirection: 'column' }}>{action}</div>
-      </div>
-      {children}
-    </div>
-  )
-}
 
 /** 夜空上的一块：说书人、玩家各一块，一样大小、一样分量（2026-12-19 用户要的：以前“打开魔典”比“进房间”不显眼） */
 export function NightCard({ title, sub, right, narrow, children }: { title: string; sub: string; right?: React.ReactNode; narrow: boolean; children: React.ReactNode }) {

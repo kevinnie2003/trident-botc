@@ -17,7 +17,7 @@ import { LoadState } from '../ui/LoadState'
 import { SFIcon } from '../ui/SFIcon'
 import { isEnglish, t } from '../i18n'
 import { joinOnline, openGame, resumeGame } from './launch'
-import { CodeBoxes, NightButton, NightCard, NightLabel, NightRow, NightSky, NightStrip, nightFaint, SiteName, TITLE } from './nightParts'
+import { CodeBoxes, NightButton, NightCard, NightLabel, NightRow, NightSky, SiteName } from './nightParts'
 import { TutorialCards } from '../tutorial/TutorialPicker'
 import { useDesktop } from '../ui/desktop'
 
@@ -74,9 +74,6 @@ export function HomeTab({ narrow, right, onStart, onImage, onRecords, onLibrary,
   )
 }
 
-/** 电脑大屏上的月亮：窗口窄时小一些，夹在标题和两块操作中间不碰到 */
-const MOON = 'clamp(66px, 5.8vw, 84px)'
-
 function Banner({ narrow, desktop = false, onStart }: { narrow: boolean; desktop?: boolean; onStart: () => void }) {
   // 从玩家页、魔典返回时页面可能是浏览器留着的，再看一遍
   const [{ room, game }, setOpen] = useState(readOpen)
@@ -90,13 +87,6 @@ function Banner({ narrow, desktop = false, onStart }: { narrow: boolean; desktop
   const gameName = game ? game.name || t('无名剧本') : ''
   const gameSub = game ? [t('未完成的对局'), phaseText(game.phase), game.seats ? t('{n} 人', { n: game.seats }) : ''].filter(Boolean).join(' · ') : ''
 
-  const title = (
-    <h1 style={{ fontFamily: TITLE, fontWeight: 900, margin: 0, whiteSpace: 'nowrap', textShadow: '0 2px 18px rgba(5,8,20,.5)', ...(narrow
-      ? { fontSize: isEnglish ? 'min(7.2vw, 34px)' : 'min(8.4vw, 40px)', lineHeight: 1.2, letterSpacing: isEnglish ? 0 : '.03em' }
-      : { fontSize: desktop ? (isEnglish ? 34 : 52) : isEnglish ? 'min(4vw, 48px)' : 'min(5vw, 62px)', lineHeight: 1.14, letterSpacing: isEnglish ? 0 : '.03em' }) }}>
-      {t('天黑请闭眼，')}<br />{t('说书人请睁眼。')}
-    </h1>
-  )
   const roomRow = room && !room.old ? (
     <NightRow title={t('房间 {code}', { code: room.code })} sub={room.ended ? t('对局已结束') : t('当前仍在房间中')} button={room.ended ? t('看结算') : t('回到房间')} onClick={() => { location.href = ONLINE }} />
   ) : null
@@ -116,55 +106,40 @@ function Banner({ narrow, desktop = false, onStart }: { narrow: boolean; desktop
   const storyteller = (
     <NightCard
       narrow={narrow} title={t('我是说书人')} sub={t('选择剧本并完成配板后开局')}
-      right={<NightButton small ghost onClick={startTutorial}>{t('新手教程')}</NightButton>}
+      right={desktop ? null : <NightButton small ghost onClick={startTutorial}>{t('新手教程')}</NightButton>}
     >
       {game ? <NightRow title={gameName} sub={gameSub} button={t('继续带局')} onClick={resumeGame} /> : null}
-      <NightButton onClick={onStart}>{t('开始说书')}</NightButton>
+      <NightButton onClick={onStart} style={{ marginTop: 'auto' }}>{t('开始说书')}</NightButton>
     </NightCard>
   )
   const player = (
-    <NightCard narrow={narrow} title={t('我是玩家')} sub={t('向说书人获取房间号')} right={<NightButton small ghost onClick={startPlayerTutorial}>{t('新手教程')}</NightButton>}>
+    <NightCard narrow={narrow} title={t('我是玩家')} sub={t('向说书人获取房间号')} right={desktop ? null : <NightButton small ghost onClick={startPlayerTutorial}>{t('新手教程')}</NightButton>}>
       {roomRow}
       {noRelay}
-      <CodeBoxes button={t('进房间')} onJoin={joinOnline} />
+      <div style={{ marginTop: 'auto' }}><CodeBoxes row={!narrow} button={t('进房间')} onJoin={joinOnline} /></div>
       {friendRows}
     </NightCard>
   )
 
+  // 名字左上角已经有了，这里不再放大标题（2026-12-29 用户定的），读屏的还要有一个
+  const name = <h1 style={{ position: 'absolute', width: 1, height: 1, margin: 0, overflow: 'hidden', clipPath: 'inset(50%)' }}>{t('三叉戟')}</h1>
+
+  // 月亮在下面、钟楼右边，不和钟楼叠在一起，也不被卡片挡住（2026-12-29 用户定的）
   if (narrow) return (
-    <NightSky moon={isEnglish ? { width: 46, height: 46, right: 20, top: 16 } : { width: 62, height: 62, right: 22, top: 22 }} skyline={80} stars="112px" style={{ borderRadius: 28, padding: '28px 14px 72px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 9, padding: '0 6px 8px' }}>
-        {title}
-        <div style={{ ...rounded(14, 500), color: nightFaint, lineHeight: 1.45 }}>{t('说书人一部手机带局，玩家用手机收信息')}</div>
-      </div>
+    <NightSky moon={{ width: 48, height: 48, left: 'min(67% + 42px, 100% - 68px)', bottom: 'max(42px, 6.5vw)' }} skyline="auto" stars="100%" style={{ borderRadius: 28, padding: '14px 14px max(106px, 17vw)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {name}
       {player}
       {storyteller}
     </NightSky>
   )
-  if (desktop) return (
-    // 月亮正好在钟楼上面，两块操作在右边
-    <NightSky moon={{ width: MOON, height: MOON, left: `calc(44% - ${MOON} / 2)`, top: 30 }} skyline="auto" pan={164} stars="70%" style={{ borderRadius: 26, minHeight: 350, boxSizing: 'border-box', padding: '34px 34px 40px 48px', display: 'flex', gap: 40, justifyContent: 'space-between', alignItems: 'flex-start' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minWidth: 0, paddingTop: 14 }}>
-        {title}
-        <div style={{ ...rounded(15.5, 500), color: 'rgba(255,255,255,.76)', lineHeight: 1.6, maxWidth: 380, textWrap: 'balance' }}>{t('线下玩血染钟楼的一整套工具：说书人一部手机带完一局，玩家用手机收夜晚信息，战绩、成就、好友都自动记下。')}</div>
-      </div>
-      <div style={{ width: 'clamp(440px, 36vw, 530px)', flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <NightStrip title={t('我是玩家')} sub={t('向说书人获取房间号')} action={<CodeBoxes row button={t('进房间')} onJoin={joinOnline} />}>
-          {roomRow || noRelay || friendRows ? <>{roomRow}{noRelay}{friendRows}</> : null}
-        </NightStrip>
-        <NightStrip title={t('我是说书人')} sub={t('选择剧本并完成配板后开局')} action={<NightButton onClick={onStart}>{t('开始说书')}</NightButton>}>
-          {game ? <NightRow title={gameName} sub={gameSub} button={t('继续带局')} onClick={resumeGame} /> : null}
-        </NightStrip>
-      </div>
-    </NightSky>
-  )
+  // 大屏：两块并排，右边留给钟楼和月亮。平时一样高；列了好友的房间时玩家那块会高很多，说书人那块不跟着拉长
   return (
-    <NightSky moon={{ width: 96, height: 96, left: '52%', top: 50 }} skyline={190} stars="72%" style={{ borderRadius: 30, minHeight: 470, padding: '40px 40px 40px 56px', display: 'flex', gap: 40, justifyContent: 'space-between', alignItems: 'flex-start' }}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0, flex: '0 1 560px', paddingTop: 22 }}>
-        {title}
-        <div style={{ ...rounded(17, 500), color: 'rgba(255,255,255,.76)', lineHeight: 1.6, maxWidth: 460, textWrap: 'balance' }}>{t('线下玩血染钟楼的一整套工具：说书人一部手机带完一局，玩家用手机收夜晚信息，战绩、成就、好友都自动记下。')}</div>
-      </div>
-      <div style={{ width: 390, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>{player}{storyteller}</div>
+    <NightSky moon={{ width: 'clamp(74px, 6.6vw, 100px)', aspectRatio: '1', right: desktop ? '3%' : '2.6%', bottom: 'clamp(74px, 6.4vw, 104px)' }} skyline="auto" pan={-274} stars="72%" style={{
+      borderRadius: desktop ? 26 : 30, padding: desktop ? '40px 36px 84px' : '32px 28px 84px', minHeight: 280, boxSizing: 'border-box', display: 'grid', alignItems: friends.length ? 'start' : 'stretch', gap: desktop ? 20 : 16, gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) 21%',
+    }}>
+      {name}
+      {player}
+      {storyteller}
     </NightSky>
   )
 }
