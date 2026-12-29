@@ -163,7 +163,7 @@ describe('年度称号', () => {
     const games = (wins: number) => Array.from({ length: 15 }, (_, i) => play({ win: i % 3 === 0 && i / 3 < wins, playName: `剧本${i}`, role: `角色${i}` }))
     expect(yearReview(games(5), []).title).toMatchObject({ id: 'undaunted', why: '输了 10 局，还在钟楼里' })
     expect(yearReview([...games(5), play({}), play({})], []).title.id).toBe('villager')
-    // 输得不算多，又三次当选全场 MVP：给“全场焦点”
+    // 输得不算多，又三次当选全场 MVP：给“镇长人选”
     expect(yearReview(games(5).map((p, i) => (i < 3 ? { ...p, peerMvp: true } : p)), []).title.id).toBe('mvp')
   })
 

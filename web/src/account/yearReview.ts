@@ -154,20 +154,20 @@ export function yearTitle(r: Omit<YearReview, 'title'>, perfGames: number): Year
   const pct = (x: number) => `${Math.round(x * 100)}%`
   const list: (YearTitle & { score: number; sad?: boolean })[] = [
     { id: 'storyteller', name: t('钟楼之主'), why: t('带了 {n} 局', { n: host }), ability: t('你知道每个人的真实身份。每一局，由你决定谁会得知什么。'), score: host >= 10 && host >= r.games ? host / 10 + 1 : 0 },
-    { id: 'mvp', name: t('全场焦点'), why: t('大家把全场 MVP 投给了你 {n} 次', { n: r.peerMvp }), ability: t('游戏结束时，大家会把票投给你。'), score: r.peerMvp >= 3 ? r.peerMvp / 2 : 0 },
+    { id: 'mvp', name: t('镇长人选'), why: t('大家把全场 MVP 投给了你 {n} 次', { n: r.peerMvp }), ability: t('游戏结束时，每名玩家都会选择你。'), score: r.peerMvp >= 3 ? r.peerMvp / 2 : 0 },
     { id: 'hunter', name: t('恶魔克星'), why: t('亲手投出 {n} 个恶魔', { n: r.votedDemon }), ability: t('每个白天，当你举手时，恶魔可能会死亡。'), score: r.votedDemon >= 3 ? r.votedDemon / 3 : 0 },
     { id: 'shadow', name: t('月黑风高'), why: t('当邪恶赢了 {w} 局，胜率 {p}', { w: r.evil.wins, p: pct(rate(r.evil)) }), ability: t('如果你是邪恶阵营，善良阵营很难获胜。'), score: r.evil.games >= 3 && rate(r.evil) >= 0.6 ? rate(r.evil) / 0.6 + r.evil.games / 20 : 0 },
     { id: 'guardian', name: t('镇上的灯火'), why: t('当善良胜率 {p}', { p: pct(rate(r.good)) }), ability: t('如果你是善良阵营，恶魔很难获胜。'), score: r.good.games >= 5 && rate(r.good) >= 0.6 ? rate(r.good) / 0.6 + r.good.games / 30 : 0 },
-    { id: 'demon', name: t('生来邪恶'), why: t('当了 {n} 次恶魔，说书人很懂你', { n: r.demon }), ability: t('发角色时，恶魔会找到你。'), score: r.demon >= 2 && r.demon / Math.max(1, r.games) >= 0.15 ? r.demon / 2 : 0 },
-    { id: 'nominator', name: t('提名机关枪'), why: t('一年提名 {n} 次', { n: r.nominations }), ability: t('每个白天，你都会发起提名。'), score: perfGames >= 5 && r.nominations / g >= 1.5 ? r.nominations / g / 1.2 : 0 },
+    { id: 'demon', name: t('生来邪恶'), why: t('当了 {n} 次恶魔，说书人很懂你', { n: r.demon }), ability: t('首夜，你又会得知谁是你的爪牙。'), score: r.demon >= 2 && r.demon / Math.max(1, r.games) >= 0.15 ? r.demon / 2 : 0 },
+    { id: 'nominator', name: t('提名机关枪'), why: t('一年提名 {n} 次', { n: r.nominations }), ability: t('每个白天，你要选择一名玩家：你提名他。'), score: perfGames >= 5 && r.nominations / g >= 1.5 ? r.nominations / g / 1.2 : 0 },
     // 夜里死一半就给，55% 以上才加分
-    { id: 'prey', sad: true, name: t('恶魔的夜宵'), why: t('夜里被杀 {n} 次，恶魔都记住你了', { n: r.death.night }), ability: t('每个夜晚，恶魔会先想到你。'), score: perfGames >= 5 && r.death.night / g >= 0.5 ? Math.max(1, r.death.night / g / 0.55) : 0 },
+    { id: 'prey', sad: true, name: t('恶魔的夜宵'), why: t('夜里被杀 {n} 次，恶魔都记住你了', { n: r.death.night }), ability: t('每个夜晚*，恶魔会选择你：你死亡。'), score: perfGames >= 5 && r.death.night / g >= 0.5 ? Math.max(1, r.death.night / g / 0.55) : 0 },
     // 30% 就给，40% 以上才加分
-    { id: 'gallows', sad: true, name: t('绞架熟面孔'), why: t('被处决 {n} 次', { n: r.death.executed }), ability: t('当你被提名时，大家都会举手。'), score: perfGames >= 5 && r.death.executed / g >= 0.3 ? Math.max(1, r.death.executed / g / 0.4) : 0 },
-    { id: 'survivor', name: t('钟楼钉子户'), why: t('{n} 局活到了最后', { n: r.death.alive }), ability: t('你很难死亡。'), score: perfGames >= 5 && r.death.alive / g >= 0.5 ? r.death.alive / g / 0.5 : 0 },
+    { id: 'gallows', sad: true, name: t('绞架熟面孔'), why: t('被处决 {n} 次', { n: r.death.executed }), ability: t('当你被提名时，你立刻被处决。'), score: perfGames >= 5 && r.death.executed / g >= 0.3 ? Math.max(1, r.death.executed / g / 0.4) : 0 },
+    { id: 'survivor', name: t('钟楼钉子户'), why: t('{n} 局活到了最后', { n: r.death.alive }), ability: t('当你即将死亡时，你可能不会死亡。'), score: perfGames >= 5 && r.death.alive / g >= 0.5 ? r.death.alive / g / 0.5 : 0 },
     // 倾向类（2026-12-18 用户要的：按这一年的数据看倾向，不按碰上一次的事件）；门槛对着线上真实玩家定的
-    { id: 'raiser', name: t('有手就举'), why: t('{p} 的提名你都举了手', { p: pct(r.votes / Math.max(1, r.nomsTotal)) }), ability: t('每次提名，你都会举手。'), score: perfGames >= 5 && r.nomsTotal >= 30 && r.votes / r.nomsTotal >= 0.3 ? r.votes / r.nomsTotal / 0.3 : 0 },
-    { id: 'vane', name: t('风向标'), why: t('你举手的提名，{p} 处决了人', { p: pct(r.votedOut / Math.max(1, r.votes)) }), ability: t('你举手的地方，就有人被处决。'), score: perfGames >= 5 && r.votes >= 10 && r.votedOut / r.votes >= 0.7 ? r.votedOut / r.votes / 0.7 : 0 },
+    { id: 'raiser', name: t('有手就举'), why: t('{p} 的提名你都举了手', { p: pct(r.votes / Math.max(1, r.nomsTotal)) }), ability: t('当任意玩家被提名时，你会举手，即使你已死亡。'), score: perfGames >= 5 && r.nomsTotal >= 30 && r.votes / r.nomsTotal >= 0.3 ? r.votes / r.nomsTotal / 0.3 : 0 },
+    { id: 'vane', name: t('风向标'), why: t('你举手的提名，{p} 处决了人', { p: pct(r.votedOut / Math.max(1, r.votes)) }), ability: t('如果你投票给一名玩家，他可能会被处决。'), score: perfGames >= 5 && r.votes >= 10 && r.votedOut / r.votes >= 0.7 ? r.votedOut / r.votes / 0.7 : 0 },
     { id: 'target', sad: true, name: t('众矢之的'), why: t('被提名 {n} 次', { n: r.nominated }), ability: t('每个白天，都会有人提名你。'), score: perfGames >= 5 && r.nominated / g >= 1.5 ? r.nominated / g / 1.5 : 0 },
     // 输 65% 就给，75% 以上才加分
     { id: 'undaunted', sad: true, name: t('屡败屡战'), why: t('输了 {n} 局，还在钟楼里', { n: r.games - r.wins }), ability: t('即使你的阵营输了，下一局你还会坐下。'), score: r.games >= 5 && (r.games - r.wins) / r.games >= 0.65 ? Math.max(1, (r.games - r.wins) / r.games / 0.75) : 0 },
@@ -179,7 +179,7 @@ export function yearTitle(r: Omit<YearReview, 'title'>, perfGames: number): Year
   if (best) return { id: best.id, name: best.name, why: best.why, ability: best.ability }
   if (r.games + host === 0) return { id: 'none', name: t('明年见'), why: t('今年还没有记下对局'), ability: t('你今年还没有入座。明年，你会坐下。') }
   // 带的局比玩的多、还不到“钟楼之主”：按说书人给，不说成新来的（2026-12-22）
-  if (host > r.games) return { id: 'teller', name: t('点灯的人'), why: t('带了 {n} 局', { n: host }), ability: t('入夜时，你会叫醒每一个人。') }
+  if (host > r.games) return { id: 'teller', name: t('点灯的人'), why: t('带了 {n} 局', { n: host }), ability: t('每个夜晚，你会唤醒每一名玩家。') }
   if (r.games < 5) return { id: 'newcomer', name: t('初来乍到'), why: t('今年来了 {n} 局', { n: r.games + host }), ability: t('首夜，你得知这个游戏有多好玩。') }
-  return { id: 'villager', name: t('普通村民（真的吗？）'), why: t('一年玩了 {n} 局', { n: r.games }), ability: t('你声称自己只是个普通村民。') }
+  return { id: 'villager', name: t('普通村民（真的吗？）'), why: t('一年玩了 {n} 局', { n: r.games }), ability: t('你以为你是普通村民，但其实你不是。') }
 }
