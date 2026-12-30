@@ -79,8 +79,12 @@ describe('剧本库', () => {
     expect((await logo(b.id)).status).toBe(404)
     expect(await put(3, { logo: 'javascript:alert(1)' })).not.toHaveProperty('logo')
     expect(await put(4, { logo: 'data:image/svg+xml;base64,PHN2Zz4=' })).not.toHaveProperty('logo')
+    // 带版本号的网址取过一次就在缓存里，不再问剧本库；不带的每次都问
+    const kept = () => exports.default.fetch(`${BASE}/library/${a.id}/logo?v=1`)
+    expect((await kept()).status).toBe(200)
     await call(`/me/library/${a.id}`, { method: 'DELETE', token: me.token })
     expect((await logo(a.id)).status).toBe(404)
+    expect((await kept()).headers.get('Content-Type')).toBe('image/webp')
   })
 
   it('一模一样的不重复放；自己传同名同作者的是改版，换成新的', async () => {

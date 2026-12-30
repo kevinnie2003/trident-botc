@@ -2,9 +2,10 @@
 // 像素版是照着这些画按 5 个单位一格生成的（tools/looks/pixel.cjs，写进 lookPixels.ts），改了这里要重新生成。
 // 颜色写成记号，画的时候再换：@c 自己挑的颜色、@d 深一点、@l 浅一点、@s 肤色、@k 深一点的肤色、@h 发色、@H 深一点的发色。
 // 全是手写的，没用外面的图，也不照着官方的角色图标画。
-import { COLORS, HAIR_COLORS, SKINS, type Look, type LookSlot } from './look'
+import { COLORS, HAIR_COLORS, SKINS, TINT, tinted, type Look, type LookSlot } from './look'
 import { FX_SETS, type FxSet } from './lookFxArt'
 import { FX_ART } from './lookPoolArt'
+import { TINT_MAIN, tinter } from './lookTint'
 
 const K = '#2b1b1c', R = '#c8352e', D = '#8e1f27', G = '#e0b04a', Y = '#ffd98a', W = '#7a4a24', S = '#aeb7c4', T = '#6d7683', B = '#f4efe6', N = '#1f1c26'
 const p = (f: string, d: string) => `<path fill="${f}" d="${d}"/>`
@@ -45,6 +46,28 @@ export const HAIR: Record<string, [string, string]> = {
   ghost: [o(.85, p('#8fc4c0', 'M54 84C48 48 74 36 100 36s52 12 46 48c2 30 12 44 6 70-6-8-10-8-14 0-4-10-10-12-16-4H78c-6-8-12-6-16 4-4-8-8-8-14 0-6-26 4-40 6-70Z')), p('#c9ece8', 'M56 98C48 54 74 38 100 38s52 16 44 60c-5-16-13-26-26-30-10 10-34 10-44 14-8 3-14 8-18 16Z') + s('#8fc4c0', 2.4, 'M80 62Q90 48 108 46')],
   rainbow: [m(s('#f05a6a', 12, 'M58 74Q34 116 38 162') + s('#ffb03a', 12, 'M62 74Q46 120 48 166') + s('#ffe06a', 12, 'M68 76Q56 122 58 162') + s('#5fc88a', 12, 'M74 80Q66 124 68 156')) + s('#5fa8f0', 30, 'M100 80V140'), p('#8a6cf0', 'M56 98C48 54 74 38 100 38s52 16 44 60c-5-16-13-26-26-30-10 10-34 10-44 14-8 3-14 8-18 16Z') + s('#f05a6a', 5, 'M60 78Q66 48 96 43') + s('#ffb03a', 5, 'M70 72Q78 52 104 48') + s('#5fc8f0', 5, 'M118 44Q136 54 139 78')],
   frost: [p('#8fc0ec', 'M54 84c-6-36 20-48 46-48s52 12 46 48c12 10 4 22 10 32 8 10 0 22 4 34-14 10-32 4-36-6H76c-6 10-24 14-36 6 6-12-4-22 4-34 8-10-2-22 10-32Z'), p('#dff2ff', 'M56 98C46 54 72 38 100 38s54 16 44 60c-6-8-4-16-12-22-6 2-12-2-16-8-10 12-28 6-36 14-10-2-16 6-24 16Z') + s('#9fd0f4', 2.6, 'M72 62Q86 46 108 48M118 52Q132 58 137 74') + [0, 60, 120].map((d) => at(126, 56, d, s('#ffffff', 2.6, 'M0-9V9M-3-7L0-4 3-7M-3 7L0 4 3 7'))).join('')],
+  center: ['', p('@h', 'M55 100C46 52 72 37 100 37s54 15 45 63c-2-20-8-32-20-40-10-4-20-9-25-17-5 8-15 13-25 17-12 8-18 20-20 40Z') + s('@H', 2.4, 'M100 39V46M84 48Q70 56 65 72M116 48Q130 56 135 72')],
+  buzz: ['', p('@h', 'M56 90C50 54 74 42 100 42s50 12 44 48c-2-10-6-17-12-21-20-7-44-7-64 0-6 4-10 11-12 21Z') + [70, 82, 94, 106, 118, 130].map((x, i) => s('@H', 1.8, `M${x} ${54 + (i % 2) * 5}v3M${x - 5} ${61 + (i % 2) * 3}v2`)).join('')],
+  hime: [p('@H', 'M52 88C46 48 74 34 100 34s54 14 48 54l6 88q-18 6-34 0V120H80v56q-16 6-34 0Z'), p('@h', 'M54 130V92C48 52 74 37 100 37s52 15 46 55v38q-7 3-14 0V86H68v44q-7 3-14 0Z') + s('@H', 2, 'M80 60V84M92 56V84M108 56V84M120 60V84')],
+  wolf: [p('@H', 'M58 78C44 104 52 130 34 156c14 0 20-4 26-12 0 10-2 16-8 24 16-2 24-14 28-28h40c4 14 12 26 28 28-6-8-8-14-8-24 6 8 12 12 26 12-18-26-10-52-24-78Z'), p('@h', 'M54 100C42 74 50 54 58 48c2-8 12-14 18-12 8-8 34-8 44 0 8 0 18 6 20 14 8 8 12 28 6 50-3-12-7-20-13-26l-5 9-11-15-7 11-10-13-9 13-9-11-9 15-7-9c-6 6-10 14-12 26Z')],
+  mushroom: ['', p('@h', 'M46 96C36 48 70 30 100 30s64 18 54 66q-5 5-13 1-41-19-82 0-8 4-13-1Z') + s('@H', 2.6, 'M62 62Q76 44 98 41M112 42Q128 46 137 58')],
+  topknot: [c('@H', 100, 20, 16) + c('@h', 100, 18, 12.500), p('@h', CAP) + r(R, 89, 31, 22, 8, 4) + s('@H', 2.200, 'M84 58Q92 48 98 42M116 58Q108 48 102 42')],
+  sidepony: [p('@H', 'M138 58c28-6 40 22 32 52-6 20 4 30-4 50-18-2-26-18-24-36 2-24 2-44-14-56Z'), p('@h', CAP) + c(Y, 143, 66, 6.500) + c('#fff', 143, 66, 2.600)],
+  dreads: [m([0, 1, 2, 3].map((i) => s(i % 2 ? '@h' : '@H', 9, `M${58 + i * 8} 74Q${40 + i * 10} 112 ${42 + i * 10} ${160 - i * 3}`) + r(G, 38 + i * 10, 146 - i * 3, 9, 5, 2)).join('')), p('@h', CAP) + m(s('@H', 3, 'M96 42Q76 46 66 66M98 48Q86 54 80 64'))],
+  afro: [c('@H', 100, 66, 62) + m(c('@H', 46, 92, 18)), p('@h', 'M50 96C28 38 62 2 100 2s72 36 50 94c-4-12-10-20-18-25-20-8-44-8-64 0-8 5-14 13-18 25Z') + m([[52, 44, 13], [64, 22, 14], [86, 10, 14], [46, 68, 12], [50, 88, 9]].map(([x, y, q]) => c('@h', x, y, q)).join('')) + m(s('@H', 2.400, 'M66 40q4-7 11-6M80 24q5-6 11-4M58 62q3-6 9-5'))],
+  sidebraid: ['', p('@h', CAP) + s('@H', 2.200, 'M124 46Q92 50 66 78') + [0, 1, 2, 3, 4].map((i) => e(i % 2 ? '@h' : '@H', 57 + i * 1.500, 112 + i * 13, 9.500 - i * 0.700, 9)).join('') + e('#7db7ee', 64, 174, 5.500, 4) + p('@h', 'M60 177q8 0 9 0l2 12q-7 3-13 0Z')],
+  halfup: [p('@H', 'M54 88c-4-38 20-50 46-50s50 12 46 50c-1 26 4 44 10 62-16 8-30 4-36-4H80c-8 10-22 12-36 4 8-20 11-40 10-62Z') + c('@H', 100, 30, 15), c('@h', 100, 28, 12) + p('@h', CAP) + p(R, 'M100 40l-15-8v15ZM100 40l15-8v15Z') + c(D, 100, 40, 4)],
+  flip: [p('@H', 'M52 86c-4-36 22-50 48-50s52 14 48 50c0 22 4 34 20 38-6 14-26 18-38 6H70c-12 12-32 8-38-6 16-4 20-16 20-38Z'), p('@h', 'M54 104C44 54 70 38 102 38s54 18 44 66c-4-16-10-28-20-36-18 6-40 2-52-10-2 16-14 26-20 46Z')],
+  updo: [c('@H', 142, 116, 19) + c('@h', 144, 115, 14) + s('@H', 2.600, 'M136 113q8-8 15 0-2 8-9 6'), p('@h', 'M55 98C48 52 74 38 102 39s50 16 43 60c-4-16-10-24-18-29-18 4-40-2-50-14-2 14-14 24-22 42Z') + s(G, 3.400, 'M132 92L164 78') + c(R, 165, 77, 4.500)],
+  drills: [m([0, 1, 2, 3, 4, 5].map((i) => e(i % 2 ? '@h' : '@H', 44 - (i === 5 ? 0 : (i % 2) * 1.500), 92 + i * 13, 14 - i * 1.700, 9)).join('')), p('@h', CAP) + p('#7db7ee', 'M56 72Q100 34 144 72l-3 7Q100 44 59 79Z') + m(c('#dff0ff', 58, 76, 5))],
+  cloudpuff: [m(c('#c4d4ec', 48, 96, 18) + c('#c4d4ec', 46, 70, 17)) + c('#c4d4ec', 100, 44, 40), m(c('#f4f8ff', 56, 72, 16) + c('#f4f8ff', 68, 50, 18) + c('#f4f8ff', 54, 92, 10) + c('#ffffff', 84, 60, 12)) + c('#ffffff', 100, 36, 21) + m(s('#c4d4ec', 2.400, 'M62 60q3-9 12-8M52 78q2-6 8-6')) + s('#c4d4ec', 2.400, 'M90 32q5-8 14-5')],
+  vines: [m(s('#3f7a4a', 7, 'M58 74Q34 108 44 140T36 172') + s('#5f9a50', 6, 'M66 72Q50 116 58 146') + [[38, 112, -30], [48, 132, 40], [36, 152, -20], [57, 146, 20]].map(([x, y, d]) => at(x, y, d, e('#7cc25a', 0, 0, 8, 4.500))).join('')), p('#4f8f4c', CAP) + m(s('#7cc25a', 3, 'M94 44Q72 50 62 74') + [[66, 62, 40], [78, 50, 10], [88, 62, -20]].map(([x, y, d]) => at(x, y, d, e('#8ed468', 0, 0, 8, 4.500))).join('')) + [[70, 48], [128, 56]].map(([x, y]) => [0, 72, 144, 216, 288].map((d) => at(x, y, d, e('#fff', 0, -5, 3.400, 4.500))).join('') + c(Y, x, y, 3)).join('')],
+  octopus: [m(s('#c85a78', 13, 'M60 80Q34 100 42 128T28 152') + s('#e2748e', 12, 'M70 84Q52 116 58 142T44 166')), p('#e2748e', 'M54 94C40 34 66 6 100 6s60 28 46 88c-3-10-8-16-14-20-6 8-12 8-16 0-6 8-12 8-16 0-4 8-10 8-16 0-4 8-10 8-16 0-6 4-11 10-14 20Z') + p('#f294a8', 'M66 50C66 26 80 14 98 13 82 22 76 36 76 54Z') + m(`<circle cx="84" cy="44" r="8" fill="#fff"/>` + c(K, 86, 45, 4)) + s('#a83a58', 2.600, 'M94 57q6 5 12 0') + m(c('#ffc4d0', 66, 82, 3) + c('#ffc4d0', 60, 100, 2.600))],
+  sakuratails: [p('#e87aa4', 'M56 70C30 66 20 92 28 124c4 14 0 22-8 30 22 2 32-8 32-26 0-16 2-32 12-40ZM144 70c26-4 36 22 28 54-4 14 0 22 8 30-22 2-32-8-32-26 0-16-2-32-12-40Z') + m(s('#ffc4d8', 3, 'M44 84Q34 104 40 136')), p('#ff9ac0', 'M56 92C50 54 74 40 100 40s50 14 44 52c-6-12-16-22-44-24-28 2-38 12-44 24Z') + s('#ffd2e2', 3, 'M74 56Q86 47 102 47') + m([0, 72, 144, 216, 288].map((d) => at(56, 72, d, e('#fff0f5', 0, -7, 4.800, 6.500))).join('') + c('#ffd23a', 56, 72, 3.600))],
+  seawave: [p('#1f6fb0', 'M54 84c-6-36 20-48 46-48s52 12 46 48c12 12 4 24 12 36 8 12 0 24 6 38-16 12-36 6-40-6H76c-6 12-26 16-40 6 6-14-4-24 4-38 8-12 0-24 14-36Z') + m(s('#7fe4f0', 4, 'M46 104q-8 12-2 24t-4 28') + s('#fff', 3, 'M38 150q8 8 18 2')), p('#3fa8dc', 'M56 98C46 54 72 38 100 38s54 16 44 60c-6-8-4-16-12-22-6 2-12-2-16-8-10 12-28 6-36 14-10-2-16 6-24 16Z') + s('#c9f8ff', 3.400, 'M64 74q6-14 18-14t16-10 18 0') + c('#fff', 72, 52, 3) + c('#fff', 126, 56, 2.400) + at(134, 70, 14, star('#ffb04a', 0, 0, 9))],
+  cottoncandy: [m(c('#ff9ad0', 56, 34, 23) + c('#ffc4e4', 48, 28, 13) + c('#ffb0da', 66, 24, 13)), p('#8fd8ff', CAP) + m(c('#b8e8ff', 66, 60, 9) + c('#b8e8ff', 82, 50, 9)) + c('#b8e8ff', 100, 47, 9) + m(p('#ffe08a', 'M68 50l-10 2 6 8Z') + s('#fff', 2.400, 'M46 26q4-8 11-8'))],
+  neonstreak: [p('#1d1838', 'M54 88c-4-38 20-50 46-50s50 12 46 50c0 18 2 30 6 42-10 8-24 6-30-2H78c-6 8-20 10-30 2 4-12 6-24 6-42Z') + m(s('#3ff0ff', 4, 'M54 98v30') + s('#ff3fa8', 4, 'M63 100v28')), p('#2f2860', 'M55 96C48 50 76 38 104 39s48 16 41 57c-4-14-9-22-16-26-20 4-42-2-50-14 0 14-12 24-24 40Z') + s('#ff3fa8', 5, 'M84 48Q70 58 63 78') + s('#3ff0ff', 5, 'M96 46Q116 62 136 66') + s('#c89aff', 3, 'M110 45Q124 52 135 58')],
+  goldlocks: [p('#c8902c', 'M54 86c-6-38 20-50 46-50s52 12 46 50c10 12 2 24 10 36 8 14-2 28 6 46-16 8-34 2-38-10H76c-4 12-22 18-38 10 8-18-2-32 6-46 8-12 0-24 10-36Z') + m(s('#ffe9a8', 3, 'M48 104q-6 14 0 28t-4 28')), p('#f0c558', 'M56 98C48 54 74 38 100 38s52 16 44 60c-5-16-13-26-26-30-10 10-34 10-44 14-8 3-14 8-18 16Z') + s('#fff2c4', 3.400, 'M70 66Q82 50 104 47') + s(G, 3, 'M60 76Q100 48 140 76') + star('#fffbe0', 100, 60, 8) + m(c('#8fdcff', 76, 64, 3.400))],
 }
 
 // ——— 脸 ———
@@ -118,7 +141,7 @@ export const WEAR: Record<string, string> = {
 }
 
 // ——— 帽子和头饰。cover：会盖住头顶，头发高出来的部分不画；full：整个头都包着，后面的头发也不画 ———
-export const COVER = new Set(['top', 'beret', 'straw', 'beanie', 'bandana', 'deer', 'nightcap', 'witch', 'viking', 'grad', 'jester', 'chefhat', 'cowboy', 'mitre', 'tricorn', 'mayor', 'nurse', 'hatter', 'tower', 'propeller', 'crown', 'demoncrown', 'starcrown', 'firecrown', 'candles', 'veil'])
+export const COVER = new Set(['top', 'beret', 'straw', 'beanie', 'bandana', 'deer', 'nightcap', 'witch', 'viking', 'grad', 'jester', 'chefhat', 'cowboy', 'mitre', 'tricorn', 'mayor', 'nurse', 'hatter', 'tower', 'propeller', 'crown', 'demoncrown', 'starcrown', 'firecrown', 'candles', 'veil', 'sunhat'])
 export const FULL = new Set(['hood', 'helm', 'pumpkin'])
 /** 整个脸都遮住，不画脸和头发 */
 export const MASKED = new Set(['pumpkin'])
@@ -321,12 +344,25 @@ export const paint = (svg: string, pal: Record<string, string>) => svg.replace(/
 /** 头：耳朵、脸蛋、腮红 */
 export const HEAD = m(c('@s', 55, 100, 7.500)) + p('@s', 'M56 90C54 56 76 46 100 46s46 10 44 44c0 28-18 44-44 44S56 118 56 90Z') + m(o(.32, e('#e8806e', 74, 110, 7, 4.500)))
 export const NECK = r('@k', 92, 126, 16, 18)
-export const wearColor = (l: Look) => COLORS[l.wearColor]
-export const hatColor = (l: Look) => COLORS[l.hatColor]
+export const wearColor = (l: Look) => COLORS[l.wearColor % TINT]
+export const hatColor = (l: Look) => COLORS[l.hatColor % TINT]
 /** 一件东西的画。抽卡的在 lookFxArt.ts；two：像素版的第二帧，没有就用第一帧 */
 export const artOf = (slot: Exclude<LookSlot, 'hair'>, id: string, two = false): string => { const x = FX_ART[`${slot}.${id}`]; return x?.art ? (two && x.art2) || x.art : ARTS[slot][id] ?? '' }
 const ARTS = { hair: HAIR, face: FACE, wear: WEAR, hat: HAT, back: BACK, hand: HAND, pet: PET, bg: BG }
 export const hasArt = (slot: LookSlot, id: string) => id in ARTS[slot] || `${slot}.${id}` in FX_ART
+
+/** 这件东西怎么换颜色：own 是画里留了颜色记号的，tint 是按主色换的（有原色），没有就是不能换 */
+export const colorKind = (slot: LookSlot, id: string): 'own' | 'tint' | null => {
+  if (slot === 'face') return 'own'
+  const art = slot === 'hair' ? (HAIR[id] ?? HAIR.none).join('') : artOf(slot, id)
+  return (slot === 'hair' ? /@[hH]/ : /@[cdl]/).test(art) ? 'own' : `${slot}.${id}` in TINT_MAIN ? 'tint' : null
+}
+/** 换过颜色的衣服、帽子，每种颜色换成什么；原色的返回 null */
+export function tintFor(l: Look, slot: 'wear' | 'hat'): ((hex: string) => string) | null {
+  const n = slot === 'wear' ? l.wearColor : l.hatColor
+  return tinted(n) && colorKind(slot, l[slot]) === 'tint' ? tinter(TINT_MAIN[`${slot}.${l[slot]}`], COLORS[n % TINT]) : null
+}
+const dye = (l: Look, slot: 'wear' | 'hat', x: string) => { const f = tintFor(l, slot); return f ? x.replace(/#(?:[0-9a-f]{6}|[0-9a-f]{3})\b/gi, f) : x }
 
 export type Layer = 'bg' | 'back' | 'hairBack' | 'body' | 'pet' | 'head' | 'hair' | 'hat' | 'hand'
 export const LAYERS: Layer[] = ['bg', 'back', 'hairBack', 'body', 'pet', 'head', 'hair', 'hat', 'hand']
@@ -341,11 +377,11 @@ export function layerSvg(l: Look, layer: Layer): string {
     case 'bg': return draw(artOf('bg', l.bg) || BG.night, wearColor(l))
     case 'back': return draw(artOf('back', l.back), wearColor(l))
     case 'hairBack': return full ? '' : draw(clip(hair[0]), wearColor(l))
-    case 'body': return draw(NECK + (artOf('wear', l.wear) || WEAR.shirt), wearColor(l))
+    case 'body': return draw(NECK + dye(l, 'wear', artOf('wear', l.wear) || WEAR.shirt), wearColor(l))
     case 'pet': return draw(artOf('pet', l.pet), wearColor(l))
     case 'head': return masked ? '' : draw(HEAD + (FACE[l.face] ?? FACE.calm), wearColor(l))
     case 'hair': return masked ? '' : draw(clip(hair[1]), wearColor(l))
-    case 'hat': return draw(artOf('hat', l.hat), hatColor(l))
+    case 'hat': return draw(dye(l, 'hat', artOf('hat', l.hat)), hatColor(l))
     case 'hand': return draw(artOf('hand', l.hand), hatColor(l))
   }
 }

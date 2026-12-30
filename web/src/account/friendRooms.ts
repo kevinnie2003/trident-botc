@@ -17,8 +17,8 @@ export function useFriendRooms(): FriendRoom[] {
     load()
     const onVisible = () => { if (document.visibilityState === 'visible') load() }
     document.addEventListener('visibilitychange', onVisible)
-    // 停在这页等朋友开房间：前台时每 20 秒再看一次
-    const timer = setInterval(() => { if (document.visibilityState === 'visible') load() }, 20_000)
+    // 停在这页等朋友开房间：前台时每分钟再看一次（中转每天的请求数有限）
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') load() }, 60_000)
     return () => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) }
   }, [token])
   const rooms = new Map<string, { host: FriendInfo[]; players: FriendInfo[]; at: number }>()

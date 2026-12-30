@@ -279,7 +279,7 @@ function picture(data: string | null | undefined): Response | null {
   if (!m) return null
   try {
     const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0))
-    return new Response(bytes, { headers: { 'Content-Type': m[1], 'X-Content-Type-Options': 'nosniff', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=2592000' } })
+    return new Response(bytes, { headers: { 'Content-Type': m[1], 'X-Content-Type-Options': 'nosniff', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=2592000, s-maxage=86400' } })
   } catch { return null }
 }
 
@@ -327,10 +327,24 @@ export async function handleLibrary(request: Request, env: { LIBRARY: DurableObj
     return asked === tag ? new Response(null, { status: 304, headers: h }) : new Response(text, { headers: h })
   }
   const id = parts[1].slice(0, 40)
-  if (parts.length === 3) return (parts[2] === 'logo' ? picture(await lib.logo(id)) : null) ?? notFound
+  // 图片：目录里一千多份剧本的 logo 都在这里，每张都去问 LIBRARY 会用掉很多每天的请求数。网址带版本号（?v=）的存在 Cloudflare 的缓存里，一天后重新取（picture 的 s-maxage），所以剧本删掉后图最多还留一天
+  const image = async (read: () => Promise<Response | null>) => {
+    const key = new URL(request.url).searchParams.has('v') ? new Request(request.url) : null, hit = key && await caches.default.match(key)
+    if (hit) return hit
+    const res = await read()
+    if (!res) return notFound
+    if (key) await caches.default.put(key, res.clone())
+    return res
+  }
+  if (parts.length === 3) return parts[2] === 'logo' ? image(async () => picture(await lib.logo(id))) : notFound
+  if (parts.length === 4) {
+    return image(async () => {
+      const text = await lib.script(id), n = Number(parts[3])
+      if (!text) return null
+      if (parts[2] === 'item') return picture((JSON.parse(text) as { image?: string }[])[n]?.image)
+      return parts[2] === 'icon' ? picture(scriptSummary(expandOfficialRoles(JSON.parse(text)).items).demonIcons[n]) : null
+    })
+  }
   const text = await lib.script(id)
-  if (!text) return notFound
-  if (parts.length === 2) return new Response(text, { headers })
-  if (parts[2] === 'item') return picture(((JSON.parse(text) as unknown[])[Number(parts[3])] as { image?: string } | undefined)?.image) ?? notFound
-  return (parts[2] === 'icon' ? picture(scriptSummary(expandOfficialRoles(JSON.parse(text)).items).demonIcons[Number(parts[3])]) : null) ?? notFound
+  return text ? new Response(text, { headers }) : notFound
 }

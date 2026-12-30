@@ -1,5 +1,5 @@
 // 装扮的像素版：把 lookPixels.ts 里的格子一层层叠起来，每层自动加一点明暗，外面描一圈深色边
-import { COVER, FULL, hatColor, LAYERS, MASKED, palette, shade, wearColor, type Layer } from './lookArt'
+import { COVER, FULL, hatColor, LAYERS, MASKED, palette, shade, tintFor, wearColor, type Layer } from './lookArt'
 import type { Look } from './look'
 import { PIXELS } from './lookPixels'
 
@@ -37,12 +37,12 @@ const keysOf = (l: Look): Record<Layer, string[]> => {
 export function pixelSvg(l: Look, layers: Layer[] = LAYERS, two = false): string {
   const keys = keysOf(l), bg: Grid = Array(W * H).fill(null), g: Grid = Array(W * H).fill(null)
   for (const layer of layers) {
-    const pal = palette(l, layer === 'hat' || layer === 'hand' ? hatColor(l) : wearColor(l)), one: Grid = Array(W * H).fill(null)
+    const pal = palette(l, layer === 'hat' || layer === 'hand' ? hatColor(l) : wearColor(l)), dye = layer === 'body' ? tintFor(l, 'wear') : layer === 'hat' ? tintFor(l, 'hat') : null, one: Grid = Array(W * H).fill(null)
     for (const key of keys[layer]) {
       const sp = sprite(two && PIXELS[`${key}~2`] ? `${key}~2` : key), top = (layer === 'hair' || layer === 'hairBack') && COVER.has(l.hat) ? HAIR_ROW : 0
       sp.cells.forEach((k, i) => {
         const x = sp.x + (i % sp.w), y = sp.y + Math.floor(i / sp.w)
-        if (k && y >= top && x < W && y < H) one[y * W + x] = pal[k] ?? k
+        if (k && y >= top && x < W && y < H) one[y * W + x] = pal[k] ?? dye?.(k) ?? k
       })
     }
     if (layer === 'bg') { one.forEach((k, i) => { bg[i] = k }); continue }

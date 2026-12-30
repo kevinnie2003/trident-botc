@@ -204,6 +204,7 @@ export const FX_SETS = {
   neon: { bg: 'neoncity', back: 'holowings', wear: 'neonjacket', hat: 'neonvisor', hand: 'lightblade' },
   immortal: { bg: 'cloudpeaks', back: 'swordarray', wear: 'immortalrobe', hat: 'jadecrown', hand: 'immortalsword' },
   thunder: { bg: 'thundertemple', back: 'thunderdrums', wear: 'thunderarmor', hat: 'thunderhelm', hand: 'thunderhammer' },
+  summer: { bg: 'lagoon', back: 'surfwave', wear: 'swimsuit', hat: 'sunhat', hand: 'watergun' },
   phoenix: { bg: 'phoenixsky', back: 'phoenixwings', wear: 'phoenixrobe', hat: 'phoenixcrown', hand: 'phoenixstaff' },
 } as const
 export type FxSet = keyof typeof FX_SETS

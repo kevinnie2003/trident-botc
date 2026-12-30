@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest'
 import type { PlayRecord } from '../net/protocol'
 import { ROLES } from '../game/roleNames'
 import { BADGES } from './achievements'
-import { COLORS, DEFAULT_LOOK, decodeLook, encodeLook, HAIR_COLORS, isLook, LOOK_ITEMS, LOOK_SLOTS, SKINS } from './look'
-import { hasArt, dollSvg } from './lookArt'
+import { clampCrop, COLORS, DEFAULT_LOOK, decodeLook, encodeLook, HAIR_COLORS, isLook, LOOK_ITEMS, LOOK_SLOTS, SKINS, TINT } from './look'
+import { artOf, colorKind, dollSvg, hasArt } from './lookArt'
+import { TINT_MAIN } from './lookTint'
 import { pixelSvg } from './lookPixel'
 import { PIXELS } from './lookPixels'
 import { canWear, lookRecord, newLooks, unlockProgress } from './lookUnlock'
@@ -43,6 +44,24 @@ describe('装扮', () => {
     expect(dollSvg(l, 'u')).not.toMatch(/[@$][a-zA-Z]?["\s;)]|undefined|NaN/)
     expect(pixelSvg(l)).not.toMatch(/@|undefined|NaN/)
   })
+  it('每件衣服、帽子都能换色：画里留了颜色，或者写了主色而且真的画着；没换过的还是原色', () => {
+    for (const slot of ['wear', 'hat'] as const) for (const { id } of LOOK_ITEMS[slot]) {
+      if (id === 'none') continue
+      const kind = colorKind(slot, id), l = { ...DEFAULT_LOOK, [slot]: id }, key = `${slot}Color` as const
+      expect(kind, `${slot}.${id}`).not.toBeNull()
+      if (kind !== 'tint') continue
+      expect(artOf(slot, id).toLowerCase(), `${slot}.${id}`).toContain(TINT_MAIN[`${slot}.${id}`])
+      expect(dollSvg({ ...l, [key]: 3 }, 'u', ['body', 'hat'])).toBe(dollSvg({ ...l, [key]: 5 }, 'u', ['body', 'hat']))
+      for (const draw of [(x: typeof l) => dollSvg(x, 'u', ['body', 'hat']), (x: typeof l) => pixelSvg(x, ['body', 'hat'])]) {
+        const [a, b] = [3, 5].map((n) => draw({ ...l, [key]: n + TINT }))
+        expect(a === b, `${slot}.${id}`).toBe(false)
+        expect(a + b).not.toMatch(/undefined|NaN/)
+      }
+    }
+    const dyed = { ...DEFAULT_LOOK, wear: 'chef', wearColor: 3 + TINT }
+    expect(decodeLook(encodeLook(dyed), true)).toEqual(dyed)
+    expect(decodeLook(encodeLook({ ...dyed, wearColor: 14 + TINT }), true)).toBeNull()
+  })
   it('稀有度：免费的是普通，要解锁的至少稀有；四档都有', () => {
     const seen = new Set<number>()
     for (const s of LOOK_SLOTS) for (const { id, unlock } of LOOK_ITEMS[s]) {
@@ -51,6 +70,19 @@ describe('装扮', () => {
       expect(r > 0, `${s}.${id}`).toBe(!!unlock)
     }
     expect([...seen].sort()).toEqual([0, 1, 2, 3])
+  })
+  it('头像范围：存了读出来一样；出了边的收回来，乱写的存不上；没选过的和以前一样', () => {
+    const plain = encodeLook(DEFAULT_LOOK)
+    expect(decodeLook(plain, true)).toEqual(DEFAULT_LOOK)
+    for (const c of [{ x: 34, y: 14, s: 132 }, { x: 0, y: -26, s: 60 }, { x: 999, y: 999, s: 75 }, { x: -9, y: -99, s: 201 }, { x: 0, y: 0, s: 255 }, { x: 0, y: 0, s: 999 }]) {
+      const look = { ...DEFAULT_LOOK, crop: clampCrop(c) }
+      expect(encodeLook(look).startsWith(plain)).toBe(true)
+      expect(decodeLook(encodeLook(look), true)).toEqual(look)
+    }
+    for (const bad of ['zzzzzz', '000001', '5k0060', '00']) {
+      expect(decodeLook(plain + bad, true)).toBeNull()
+      expect(decodeLook(plain + bad)).toEqual(DEFAULT_LOOK)
+    }
   })
   it('解锁条件里的成就、级数、角色都是有的', () => {
     for (const s of LOOK_SLOTS) for (const { id, unlock: u } of LOOK_ITEMS[s]) {

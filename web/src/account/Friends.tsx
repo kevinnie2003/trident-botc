@@ -1,7 +1,7 @@
 // 好友：账号页里的“好友”一节（谁在哪个房间、能直接进去）和点开好友看他的战绩。
 // 一起玩过一局的人（说书人和登录了的玩家）自动互相加上；也能把自己的好友链接发给别人（me/?friend=<随机码>，见 friendLink.ts）
 import { useEffect, useState } from 'react'
-import { DoorOpen, EyeOff, UserPlus } from 'lucide-react'
+import { DoorOpen, EyeOff, UserPlus, Maximize2 } from 'lucide-react'
 import type { FriendInfo, FriendRequest, FriendStats } from '../net/protocol'
 import { answerFriendRequest, fetchFriendRequests, fetchFriends, fetchFriendStats, friendLink, inviteFriend, refreshAccount, removeFriend, setPrivateStats, useAccount } from '../net/account'
 import { showAlert } from '../ui/Alert'
@@ -12,6 +12,7 @@ import { LoadState } from '../ui/LoadState'
 import { Section, StatsBody, type OpenAchievements } from './StatsView'
 import { Avatar } from './avatars'
 import { isLook } from './look'
+import { AvatarZoom } from './AvatarZoom'
 import { LookFigure } from './LookFigure'
 import { t } from '../i18n'
 
@@ -101,7 +102,7 @@ export function InviteFriends({ code }: { code: string }) {
     const load = () => fetchFriends().then((l) => { if (alive) { loaded = true; setList(l); setError('') } }).catch((e: Error) => { if (alive && !loaded) setError(e.message) })
     void load()
     // 邀请的好友进来了要变成“已经在这个房间里”：前台时每 20 秒再看一次，切回来也看一次
-    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void load() }, 20_000)
+    const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void load() }, 60_000)
     const onVisible = () => { if (document.visibilityState === 'visible') void load() }
     document.addEventListener('visibilitychange', onVisible)
     return () => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) }
@@ -245,6 +246,7 @@ export function FriendPage({ friend, onBack, onJoin, onAchievements }: {
 }) {
   const compact = useCompact()
   const [stats, setStats] = useState<FriendStats | null>(null)
+  const [big, setBig] = useState(false)
   const [error, setError] = useState('')
   const [tries, setTries] = useState(0)
   useEffect(() => {
@@ -282,13 +284,14 @@ export function FriendPage({ friend, onBack, onJoin, onAchievements }: {
         >
           <SFIcon name="chevron.left" size={16} weight="bold" />{t('返回')}
         </button>
-        {isLook(friend.avatar) ? null : <Avatar avatar={friend.avatar} name={friend.name} size={34} />}
+        {isLook(friend.avatar) ? null : <button aria-label={t('全屏查看')} onClick={() => setBig(true)} style={{ padding: 0, borderRadius: '50%', flexShrink: 0, cursor: 'zoom-in' }}><Avatar avatar={friend.avatar} name={friend.name} size={34} /></button>}
+        {big ? <AvatarZoom avatar={friend.avatar} name={friend.name} onClose={() => setBig(false)} /> : null}
         <div style={{ ...rounded(compact ? 20 : 26, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{friend.name}</div>
         <button style={pill} onClick={remove}>{t('删除好友')}</button>
       </div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: compact ? 20 : 26, paddingBottom: 30 }}>
         {/* 穿了装扮的好友：最上面画全身 */}
-        {isLook(friend.avatar) ? <div style={{ alignSelf: 'center' }}><LookFigure live code={friend.avatar!} size={130} radius={18} /></div> : null}
+        {isLook(friend.avatar) ? <button aria-label={t('全屏查看')} onClick={() => setBig(true)} style={{ position: 'relative', alignSelf: 'center', padding: 0, borderRadius: 18, cursor: 'zoom-in', flexShrink: 0 }}><LookFigure live code={friend.avatar!} size={130} radius={18} /><span style={{ position: 'absolute', right: 8, bottom: 8, width: 28, height: 28, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'rgba(0,0,0,.45)', color: '#fff' }}><Maximize2 size={14} strokeWidth={2.6} /></span></button> : null}
         {friend.room ? (
           <div style={{ ...card, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <DoorOpen size={26} strokeWidth={2.2} style={{ flexShrink: 0 }} />

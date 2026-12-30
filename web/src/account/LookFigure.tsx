@@ -1,6 +1,6 @@
 // 装扮的小人：全身和头像两种，Q 版、像素两种画风（用户 2026-12-30 选的）。画在 lookArt.ts、lookPixel.ts，都是自己手写的 SVG
 import { memo, useId } from 'react'
-import { decodeLook, DEFAULT_LOOK, type Look, type LookSlot } from './look'
+import { decodeLook, DEFAULT_LOOK, type Crop, type Look, type LookSlot } from './look'
 import './lookFx.css'
 import { dollSvg, fxLayer, fxSet, hasFx, LAYERS, type Layer } from './lookArt'
 import { FRAMES } from './lookPoolArt'
@@ -8,7 +8,10 @@ import { pixelSvg } from './lookPixel'
 
 const HEAD_LAYERS = LAYERS.filter((x) => x !== 'hand' && x !== 'pet')
 /** 头像取哪一块：戴了帽子的往外让一点，帽子露全 */
-const headBox = (l: Look) => (l.hat === 'none' ? '34 14 132 132' : '22 -18 156 156')
+export const headCrop = (l: Look): Crop => l.crop ?? (l.hat === 'none' ? { x: 34, y: 14, s: 132 } : { x: 22, y: -18, s: 156 })
+const headBox = (l: Look) => { const c = headCrop(l); return `${c.x} ${c.y} ${c.s} ${c.s}` }
+/** 范围比全身图还宽：背景放大铺满，人照常画 */
+const wideBg = (bg: string, c: Crop) => { const k = c.s / 200; return `<g transform="translate(${c.x} ${c.y + c.s / 2 - 117 * k}) scale(${k})">${bg}</g>` }
 
 const BOX: Record<LookSlot, string> = {
   hair: '16 -8 168 168', face: '42 28 116 116', wear: '20 98 160 160', hat: '14 -26 172 172', back: '0 -4 200 200', hand: '56 70 144 144', pet: '0 96 160 160', bg: '0 -26 200 200',
@@ -34,9 +37,12 @@ export const LookFigure = memo(function LookFigure({ code, size, crop = 'full', 
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
   const look = decodeLook(code)
   if (!look) return null
-  const full = crop === 'full' && !slot, all = full ? LAYERS : slot === 'hand' ? LAYERS.filter((x) => x !== 'pet') : slot === 'pet' ? LAYERS.filter((x) => x !== 'hand') : HEAD_LAYERS, layers = bare ? all.filter((x) => x !== 'bg') : all
+  const full = crop === 'full' && !slot, own = !full && !slot ? look.crop : undefined, all = full ? LAYERS : slot === 'hand' ? LAYERS.filter((x) => x !== 'pet') : slot === 'pet' ? LAYERS.filter((x) => x !== 'hand') : own ? LAYERS : HEAD_LAYERS, layers = bare ? all.filter((x) => x !== 'bg') : all
   // 只有自己表里的编号能画出来，没有别人写的字
-  const moves = !!live && hasFx(look), html = look.style === 'p' ? (moves ? livePixel(look, layers) : pixelSvg(look, layers)) : dollSvg(look, uid, layers, moves)
+  const moves = !!live && hasFx(look)
+  const paint = (part: Layer[]) => (look.style === 'p' ? (moves ? livePixel(look, part) : pixelSvg(look, part)) : dollSvg(look, uid, part, moves))
+  const wide = own && own.s > 200 && !bare
+  const html = wide ? wideBg(paint(['bg']), own) + paint(layers.filter((x) => x !== 'bg')) : paint(layers)
   const set = crop === 'round' ? fxSet(look) : undefined
   const figure = (
     <svg

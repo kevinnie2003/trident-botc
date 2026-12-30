@@ -33,12 +33,14 @@
 //   POST   /admin/plays/<gameId>/logs {logs}         换掉整局记录、按它重算每个人的表现：logs 是说书人存档里改好的整份 allLogs（漏记了一次提名时用）
 //   POST   /admin/plays/<gameId>/winner {winner}     改胜负（good、evil），每个人的输赢按座位的阵营重算（判错了时用）；房间还开着就连房间一起改，战绩按现在的写法重记
 //   GET    /admin/users                              所有账号的编号和名字（对昵称用）
+//   POST   /admin/users/<账号编号>/gift {prize}      送这个账号一份抽卡装扮（drawPool.ts 的编号，如 pet.cabbage），已经有了就不动
 //   DELETE /admin/users/<账号编号>                    删掉一个没人用的账号和它的存档（重复注册、登录不了的旧账号）；
 //                                                    站长、记了战绩的不删。改不回来，先问用户
 //   GET    /admin/hosting?uid=<账号编号>              这个账号正在说书的房间：是哪一局、结束了没有、谁坐哪、谁中途离开了
 //   POST   /admin/hosting/<gameId>/final?uid=<账号编号> {FinalInfo}  替说书人补上结束（结束的结果没送到中转时），和说书人点结束一样；已经结束了的不收
 // 重算时角色、输赢、死活、个人表现、AI 复盘的 MVP、同桌按实际座位重新算；昵称、玩家评选 MVP 跟着人走不变；
 // 复盘里的座位昵称、评选票数也换到实际座位上（map 里没写的座位清空）；“看过魔典”按座位发的，对不上就去掉
+import { prizeOf } from '../../web/src/account/drawPool'
 import { NEWS } from './news'
 import type { Env } from './index'
 import { removeAccount } from './accountRoutes'
@@ -135,6 +137,12 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
   if (parts[1] === 'stats' && method === 'GET') return json({ ...(await accounts.stats()), daily: await accounts.getMeta('dailyProgress') ?? null, backup: !!env.BACKUP, backupUsage: await accounts.getMeta('backupUsage') ?? null })
   if (parts[1] === 'errors' && parts.length === 2 && method === 'GET') return json(await accounts.clientErrors())
   if (parts[1] === 'users' && parts.length === 2 && method === 'GET') return json((await accounts.allUsers()).map((u) => ({ id: u.id, name: u.name })))
+  if (parts[1] === 'users' && parts.length === 4 && parts[3] === 'gift' && method === 'POST') {
+    const id = decodeURIComponent(parts[2]), b = await request.json().catch(() => null) as { prize?: unknown } | null
+    if (!(await accounts.allUsers()).some((u) => u.id === id)) return json({ error: '没有这个账号' }, 404)
+    if (typeof b?.prize !== 'string' || !prizeOf(b.prize)) return json({ error: '没有这份装扮' }, 400)
+    return json({ given: await env.USERDATA.get(env.USERDATA.idFromName(id)).givePrize(b.prize) })
+  }
   if (parts[1] === 'users' && parts.length === 3 && method === 'DELETE') {
     const id = decodeURIComponent(parts[2])
     const name = await accounts.userName(id)

@@ -1189,6 +1189,12 @@ export class UserData extends DurableObject<object> {
       return { got, state: this.drawState() }
     })
   }
+  /** 送一份装扮（管理接口用），不花券、不动保底。已经有了的是 false */
+  async givePrize(id: string): Promise<boolean> {
+    if (!prizeOf(id) || this.drawState().owned.includes(id)) return false
+    this.sql.exec('INSERT INTO draws (at, prize, paid, shards) VALUES (?, ?, 0, 0)', Date.now(), id)
+    return true
+  }
   /** 用碎片兑换指定的一份 */
   async exchangePrize(id: string): Promise<Result<DrawState>> {
     const p = prizeOf(id)

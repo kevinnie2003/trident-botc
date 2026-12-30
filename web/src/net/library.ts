@@ -18,7 +18,7 @@ export const fetchUnable = () => accountAPI<{ ids: string[] }>('/library/unable'
 /** 角色总表里的图标：嵌在剧本里的（@剧本编号/第几项）换成中转的网址 */
 export function catalogImage(image: string | undefined): string {
   const m = /^@([^/]+)\/(\d+)$/.exec(image ?? '')
-  return m ? `${relayURL()}/library/${encodeURIComponent(m[1])}/item/${m[2]}` : image ?? ''
+  return m ? `${relayURL()}/library/${encodeURIComponent(m[1])}/item/${m[2]}?v=1` : image ?? ''
 }
 /** 直接嵌在剧本里的恶魔图标，第几个恶魔的。at 是上传时间，改版了就重新取 */
 export const libraryIcon = (id: string, n: number, at: number) => `${relayURL()}/library/${encodeURIComponent(id)}/icon/${n}?v=${at}`

@@ -14,8 +14,8 @@ const n = (rows: TicketRow[], id: string) => rows.find((r) => r.id === id)?.n
 const old = Array.from({ length: 3 }, (_, i) => play(`o${i}`, DRAW_SINCE - (i + 1) * 24 * HOUR))
 
 describe('抽卡', () => {
-  it('卡池：十二套传说各五件，都有价，成就解锁的不在里面', () => {
-    expect(POOL.filter((p) => p.rarity === 3).map((p) => p.items.length)).toEqual(Array(12).fill(5))
+  it('卡池：十三套传说各五件，都有价，成就解锁的不在里面', () => {
+    expect(POOL.filter((p) => p.rarity === 3).map((p) => p.items.length)).toEqual(Array(13).fill(5))
     expect(POOL.reduce((s, p) => s + p.items.length, 0)).toBe(LOOK_SLOTS.flatMap((s) => LOOK_ITEMS[s]).filter((x) => x.unlock?.by === 'draw').length)
     expect(ODDS[1] + ODDS[2] + ODDS[3]).toBe(100)
     for (const k of [1, 2, 3] as const) { expect(POOL.some((p) => p.rarity === k)).toBe(true); expect(PRICE[k]).toBeGreaterThan(SHARDS[k]) }
@@ -29,7 +29,7 @@ describe('抽卡', () => {
     expect(drawOne(seq(0.99), EPIC_PITY - 1, 0, new Set()).rarity).toBe(2)
     expect(drawOne(seq(0.99), 0, LEGEND_PITY - 1, new Set()).rarity).toBe(3)
     const sets = POOL.filter((p) => p.rarity === 3).map((p) => p.id)
-    expect(drawOne(seq(0, 0.5), 0, 0, new Set(sets.slice(0, 11))).id).toBe(sets[11])
+    expect(drawOne(seq(0, 0.5), 0, 0, new Set(sets.slice(0, 12))).id).toBe(sets[12])
     expect(drawOne(seq(0, 0), 0, 0, new Set(sets)).id).toBe(sets[0])
   })
   it('新手 20 张只送一次；上线前的局合成一笔，那时达成的成就也补，有上限', () => {

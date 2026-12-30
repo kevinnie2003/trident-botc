@@ -34,6 +34,12 @@ const HAIR: LookItem[] = [
   it('ghost', () => t('幽魂长发'), badge('ghostVote')),
   // 抽卡
   it('rainbow', () => t('彩虹长发'), draw(1, 'hair.rainbow')), it('frost', () => t('霜雪卷发'), draw(1, 'hair.frost')),
+  // 第二批
+  it('center', () => t('中分')), it('buzz', () => t('寸头')), it('hime', () => t('公主切')), it('wolf', () => t('狼尾')), it('mushroom', () => t('蘑菇头')), it('topknot', () => t('束发')), it('sidepony', () => t('侧马尾')),
+  it('dreads', () => t('脏辫')), it('afro', () => t('爆炸头')), it('sidebraid', () => t('侧编发')), it('halfup', () => t('半扎长发')), it('flip', () => t('外翘中发')), it('updo', () => t('低盘发')), it('drills', () => t('公主卷')),
+  it('cloudpuff', () => t('云朵发'), count('games', 10)), it('vines', () => t('藤蔓发'), team('townsfolk', 5)), it('octopus', () => t('章鱼头'), role('利维坦')), // i18n-ignore
+  it('sakuratails', () => t('樱花双马尾'), draw(1, 'hair.sakuratails')), it('seawave', () => t('海浪长发'), draw(1, 'hair.seawave')), it('cottoncandy', () => t('棉花糖丸子头'), draw(1, 'hair.cottoncandy')),
+  it('neonstreak', () => t('霓虹挑染'), draw(1, 'hair.neonstreak')), it('goldlocks', () => t('鎏金长发'), draw(1, 'hair.goldlocks')),
 ]
 const FACE: LookItem[] = [
   it('calm', () => t('平静')), it('smile', () => t('微笑')), it('sly', () => t('坏笑')), it('shy', () => t('害羞')), it('shock', () => t('惊讶')),
@@ -68,7 +74,7 @@ const WEAR: LookItem[] = [
   it('general', () => t('将军铠甲'), draw(1, 'wear.general')), it('fairy', () => t('精灵短裙'), draw(1, 'wear.fairy')), it('rocker', () => t('铆钉皮衣'), draw(1, 'wear.rocker')),
   it('starpajama', () => t('星星睡衣'), draw(1, 'wear.starpajama')), it('witchgown', () => t('魔女礼裙'), draw(1, 'wear.witchgown')), it('spacesuit', () => t('宇航服'), draw(1, 'wear.spacesuit')),
   it('seraphrobe', () => t('炽天使圣袍'), draw(3, 'set.seraph')), it('reaperrobe', () => t('死神长袍'), draw(3, 'set.reaper')), it('neonjacket', () => t('霓虹夹克'), draw(3, 'set.neon')),
-  it('immortalrobe', () => t('流云仙袍'), draw(3, 'set.immortal')), it('thunderarmor', () => t('雷霆战甲'), draw(3, 'set.thunder')),
+  it('immortalrobe', () => t('流云仙袍'), draw(3, 'set.immortal')), it('thunderarmor', () => t('雷霆战甲'), draw(3, 'set.thunder')), it('swimsuit', () => t('条纹泳装'), draw(3, 'set.summer')),
 ]
 const HAT: LookItem[] = [
   none, it('top', () => t('礼帽')), it('beret', () => t('贝雷帽')), it('straw', () => t('草帽')), it('beanie', () => t('毛线帽')), it('hood', () => t('兜帽')),
@@ -97,7 +103,7 @@ const HAT: LookItem[] = [
   it('spacehelmet', () => t('宇航头盔'), draw(1, 'hat.spacehelmet')), it('partyhat', () => t('派对帽'), draw(1, 'hat.partyhat')), it('foxears', () => t('狐耳'), draw(1, 'hat.foxears')),
   it('kabuto', () => t('武士头盔'), draw(1, 'hat.kabuto')), it('thorns', () => t('荆棘冠'), draw(1, 'hat.thorns')), it('headphones', () => t('耳机'), draw(1, 'hat.headphones')),
   it('seraphcrown', () => t('圣光冠'), draw(3, 'set.seraph')), it('skullcrown', () => t('骷髅冠'), draw(3, 'set.reaper')), it('neonvisor', () => t('霓虹目镜'), draw(3, 'set.neon')),
-  it('jadecrown', () => t('白玉冠'), draw(3, 'set.immortal')), it('thunderhelm', () => t('羽翼战盔'), draw(3, 'set.thunder')),
+  it('jadecrown', () => t('白玉冠'), draw(3, 'set.immortal')), it('thunderhelm', () => t('羽翼战盔'), draw(3, 'set.thunder')), it('sunhat', () => t('扶桑花草帽'), draw(3, 'set.summer')),
 ]
 const BACK: LookItem[] = [
   it('none', () => t('不背')), it('scarf', () => t('长围巾')), it('pack', () => t('背包')),
@@ -118,7 +124,7 @@ const BACK: LookItem[] = [
   it('silkribbon', () => t('流光飘带'), draw(2, 'back.silkribbon')), it('greatsword', () => t('巨剑'), draw(1, 'back.greatsword')), it('foxtail', () => t('狐尾'), draw(1, 'back.foxtail')),
   it('jetpack', () => t('喷气背包'), draw(1, 'back.jetpack')), it('rosewreath', () => t('玫瑰花环'), draw(1, 'back.rosewreath')),
   it('seraphwings', () => t('六翼'), draw(3, 'set.seraph')), it('bonewings', () => t('骸骨之翼'), draw(3, 'set.reaper')), it('holowings', () => t('全息光翼'), draw(3, 'set.neon')),
-  it('swordarray', () => t('御剑阵'), draw(3, 'set.immortal')), it('thunderdrums', () => t('雷鼓'), draw(3, 'set.thunder')),
+  it('swordarray', () => t('御剑阵'), draw(3, 'set.immortal')), it('thunderdrums', () => t('雷鼓'), draw(3, 'set.thunder')), it('surfwave', () => t('冲浪板'), draw(3, 'set.summer')),
 ]
 const HAND: LookItem[] = [
   it('none', () => t('空手')), it('lantern', () => t('提灯')), it('umbrella', () => t('雨伞')), it('book', () => t('旧书')), it('candle', () => t('烛台')),
@@ -150,7 +156,7 @@ const HAND: LookItem[] = [
   it('lollipop', () => t('棒棒糖'), draw(1, 'hand.lollipop')), it('potion', () => t('魔药'), draw(1, 'hand.potion')), it('holyshield', () => t('圣盾'), draw(1, 'hand.holyshield')),
   it('icecream', () => t('冰淇淋'), draw(1, 'hand.icecream')), it('oilparasol', () => t('油纸伞'), draw(1, 'hand.oilparasol')),
   it('holyspear', () => t('圣光长枪'), draw(3, 'set.seraph')), it('bonestaff', () => t('冥火骨杖'), draw(3, 'set.reaper')), it('lightblade', () => t('光刃'), draw(3, 'set.neon')),
-  it('immortalsword', () => t('青锋剑'), draw(3, 'set.immortal')), it('thunderhammer', () => t('雷霆战锤'), draw(3, 'set.thunder')),
+  it('immortalsword', () => t('青锋剑'), draw(3, 'set.immortal')), it('thunderhammer', () => t('雷霆战锤'), draw(3, 'set.thunder')), it('watergun', () => t('水枪'), draw(3, 'set.summer')),
 ]
 const PET: LookItem[] = [
   it('none', () => t('不带')), it('cat', () => t('黑猫')), it('dog', () => t('小狗')), it('frog', () => t('青蛙')),
@@ -166,6 +172,13 @@ const PET: LookItem[] = [
   // 抽卡第二批
   it('ninetails', () => t('九尾灵狐'), draw(2, 'pet.ninetails')), it('skywhale', () => t('空中小鲸'), draw(2, 'pet.skywhale')), it('panda', () => t('熊猫'), draw(1, 'pet.panda')),
   it('penguin', () => t('企鹅'), draw(1, 'pet.penguin')), it('unicorn', () => t('独角兽'), draw(1, 'pet.unicorn')), it('robot', () => t('机器人'), draw(1, 'pet.robot')),
+  // 按大家的昵称做的（用户 2026-12-30 要的）
+  it('cabbage', () => t('卷心菜'), draw(2, 'pet.cabbage')), it('tendinos', () => t('十只恐龙'), draw(2, 'pet.tendinos')), it('cory', () => t('鼠鱼'), draw(2, 'pet.cory')),
+  it('duckling', () => t('小鸭鸭'), draw(1, 'pet.duckling')), it('tangyuan', () => t('汤圆'), draw(1, 'pet.tangyuan')), it('noodles', () => t('冷面'), draw(1, 'pet.noodles')), it('leafling', () => t('小叶子'), draw(1, 'pet.leafling')),
+  it('blossom', () => t('小花朵'), draw(1, 'pet.blossom')), it('scholarbin', () => t('学术垃圾桶'), draw(1, 'pet.scholarbin')), it('pony', () => t('小骏马'), draw(1, 'pet.pony')), it('sheep', () => t('小绵羊'), draw(1, 'pet.sheep')),
+  it('lemonade', () => t('柠檬汽水'), draw(1, 'pet.lemonade')), it('hedgehog', () => t('秋叶刺猬'), draw(1, 'pet.hedgehog')), it('pearl', () => t('珍珠贝'), draw(1, 'pet.pearl')), it('snail', () => t('旅行蜗牛'), draw(1, 'pet.snail')),
+  it('gostones', () => t('围棋子'), draw(1, 'pet.gostones')), it('bao', () => t('小笼包'), draw(1, 'pet.bao')), it('swissroll', () => t('瑞士卷'), draw(1, 'pet.swissroll')), it('toycar', () => t('玩具车'), draw(1, 'pet.toycar')),
+  it('peach', () => t('水蜜桃'), draw(1, 'pet.peach')),
 ]
 const BG: LookItem[] = [
   it('night', () => t('夜空')), it('dusk', () => t('黄昏')), it('fog', () => t('晨雾')), it('violet', () => t('紫夜')), it('snow', () => t('雪夜')), it('plain', () => t('素色')),
@@ -186,12 +199,12 @@ const BG: LookItem[] = [
   it('fireflies', () => t('萤火草原'), draw(2, 'bg.fireflies')), it('lavender', () => t('薰衣草田'), draw(1, 'bg.lavender')), it('beach', () => t('海滩落日'), draw(1, 'bg.beach')),
   it('arcanelibrary', () => t('魔法书房'), draw(1, 'bg.arcanelibrary')), it('candyland', () => t('糖果屋'), draw(1, 'bg.candyland')), it('snowcabin', () => t('雪夜木屋'), draw(1, 'bg.snowcabin')),
   it('heaven', () => t('天国之门'), draw(3, 'set.seraph')), it('styx', () => t('冥河'), draw(3, 'set.reaper')), it('neoncity', () => t('霓虹都市'), draw(3, 'set.neon')),
-  it('cloudpeaks', () => t('云海仙山'), draw(3, 'set.immortal')), it('thundertemple', () => t('雷霆神殿'), draw(3, 'set.thunder')),
+  it('cloudpeaks', () => t('云海仙山'), draw(3, 'set.immortal')), it('thundertemple', () => t('雷霆神殿'), draw(3, 'set.thunder')), it('lagoon', () => t('碧海沙滩'), draw(3, 'set.summer')),
 ]
 
 /** 传说套装的名字，键是抽到的那一份的编号 */
 export const FX_SET_NAMES: Record<string, () => string> = { 'set.fiend': () => t('血月恶魔'), 'set.seer': () => t('星空占卜师'), 'set.lord': () => t('钟楼之主##装扮'), 'set.abyss': () => t('深海君王'), 'set.frost': () => t('冰雪女王'), 'set.forest': () => t('森林女神'),
-  'set.phoenix': () => t('浴火凤凰'), 'set.seraph': () => t('炽天使'), 'set.reaper': () => t('幽冥死神'), 'set.neon': () => t('霓虹骇客'), 'set.immortal': () => t('云海剑仙'), 'set.thunder': () => t('雷霆战神') }
+  'set.phoenix': () => t('浴火凤凰'), 'set.seraph': () => t('炽天使'), 'set.reaper': () => t('幽冥死神'), 'set.neon': () => t('霓虹骇客'), 'set.immortal': () => t('云海剑仙'), 'set.thunder': () => t('雷霆战神'), 'set.summer': () => t('夏日泳装') }
 
 /** 要挑的部位和里面的东西 */
 export const LOOK_ITEMS = { hair: HAIR, face: FACE, wear: WEAR, hat: HAT, back: BACK, hand: HAND, pet: PET, bg: BG }
@@ -199,34 +212,54 @@ export type LookSlot = keyof typeof LOOK_ITEMS
 export const LOOK_SLOTS = Object.keys(LOOK_ITEMS) as LookSlot[]
 
 /** 一个人的样子。style：q 是 Q 版，p 是像素；颜色是上面三个颜色表里的第几个 */
-export interface Look extends Record<LookSlot, string> { style: 'q' | 'p'; skin: number; hairColor: number; wearColor: number; hatColor: number }
+/** 头像取哪一块：左上角和边长，按全身图的格子算（宽 0 到 200，高 -26 到 260） */
+export interface Crop { x: number; y: number; s: number }
+export interface Look extends Record<LookSlot, string> { style: 'q' | 'p'; skin: number; hairColor: number; wearColor: number; hatColor: number; /** 自己选的头像范围，没选过就照着头 */ crop?: Crop }
 export const DEFAULT_LOOK: Look = { style: 'q', skin: 0, hair: 'short', hairColor: 1, face: 'calm', wear: 'shirt', wearColor: 0, hat: 'none', hatColor: 1, back: 'none', hand: 'lantern', pet: 'none', bg: 'night' }
 
 // 存的顺序，只能往后加
 const ORDER: (LookSlot | 'skin' | 'hairColor' | 'wearColor' | 'hatColor')[] = ['skin', 'hair', 'hairColor', 'face', 'wear', 'wearColor', 'hat', 'hatColor', 'back', 'hand', 'pet', 'bg']
 const PALETTES = { skin: SKINS, hairColor: HAIR_COLORS, wearColor: COLORS, hatColor: COLORS }
+/** 颜色画死的衣服、帽子（lookTint.ts）换过颜色的，存的是第几个颜色加这个数；没加的是原色。以前存的都没加，样子不变 */
+export const TINT = 500
+export const tinted = (n: number) => n >= TINT
 const isColor = (k: string): k is keyof typeof PALETTES => k in PALETTES
+
+export const MIN_CROP = 60, MAX_CROP = 286
+const TOP = -26
+/** 不出全身图；比图还宽时左右居中，两边由背景铺满 */
+export function clampCrop({ x, y, s }: Crop): Crop {
+  const size = Math.round(Math.min(MAX_CROP, Math.max(MIN_CROP, s))), room = 200 - size
+  return { x: room <= 0 ? room / 2 : Math.round(Math.min(room, Math.max(0, x))), y: Math.round(Math.min(TOP + MAX_CROP - size, Math.max(TOP, y))), s: size }
+}
 const LOOK_RE = /^look-([qp])((?:[0-9a-z]{2})+)$/
 
 export const isLook = (avatar?: string | null): boolean => !!avatar && LOOK_RE.test(avatar)
-/** 存成一串字：look- 加画风，后面每个部位两位 */
+const two = (n: number) => n.toString(36).padStart(2, '0')
+/** 存成一串字：look- 加画风，后面每个部位两位，最后是头像范围（选过才有）。以后加部位要接在范围后面 */
 export const encodeLook = (l: Look): string => `look-${l.style}${ORDER.map((k) => {
   const i = isColor(k) ? l[k] : LOOK_ITEMS[k].findIndex((x) => x.id === l[k])
-  return Math.max(0, i).toString(36).padStart(2, '0')
-}).join('')}`
+  return two(Math.max(0, i))
+}).join('')}${l.crop ? [Math.max(0, l.crop.x), l.crop.y - TOP, l.crop.s].map(two).join('') : ''}`
 /** 读出来；有认不出的编号（新版才有的东西）就用默认的。strict：有认不出的就返回 null，存的时候用 */
 export function decodeLook(avatar?: string | null, strict = false): Look | null {
   const m = LOOK_RE.exec(avatar ?? '')
-  if (!m || (strict && m[2].length !== ORDER.length * 2)) return null
+  const len = ORDER.length * 2
+  if (!m || (strict && m[2].length !== len && m[2].length !== len + 6)) return null
   const out = { ...DEFAULT_LOOK, style: m[1] as Look['style'] }
   for (const [i, k] of ORDER.entries()) {
     const code = m[2].slice(i * 2, i * 2 + 2)
     if (!code) break
     const n = parseInt(code, 36)
-    const ok = n < (isColor(k) ? PALETTES[k].length : LOOK_ITEMS[k].length)
+    const ok = k === 'wearColor' || k === 'hatColor' ? n < TINT * 2 && n % TINT < COLORS.length : n < (isColor(k) ? PALETTES[k].length : LOOK_ITEMS[k].length)
     if (!ok) { if (strict) return null; continue }
     if (isColor(k)) out[k] = n
     else out[k] = LOOK_ITEMS[k][n].id
+  }
+  if (m[2].length >= len + 6) {
+    const [x, y, size] = [0, 2, 4].map((i) => parseInt(m[2].slice(len + i, len + i + 2), 36)), crop = clampCrop({ x, y: y + TOP, s: size })
+    if (crop.s === size && Math.max(0, crop.x) === x && crop.y - TOP === y) out.crop = crop
+    else if (strict) return null
   }
   return out
 }

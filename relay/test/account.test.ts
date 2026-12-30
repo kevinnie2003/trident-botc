@@ -2102,5 +2102,21 @@ describe('2026-12-22 检查出来的', () => {
     expect((await call('/me/draw')).status).toBe(401)
   })
 
+  it('送装扮：不花券、不动保底，送了就能穿，再送一次不变；头像范围跟着存', async () => {
+    const { token, user } = await register()
+    const gift = (id: string, prize: string, as = 'test-admin') => call<{ given: boolean }>(`/admin/users/${id}/gift`, { token: as, body: { prize } })
+    const look = { ...DEFAULT_LOOK, pet: 'cabbage' }, save = (l: typeof look & { crop?: { x: number; y: number; s: number } }) => call('/me/prefs', { token, body: { avatar: encodeLook(l), tz: 480 } })
+    expect((await save(look)).status).toBe(400)
+    expect((await gift(user.id, 'pet.cabbage', token)).status).not.toBe(200)
+    expect((await gift(user.id, 'pet.nope')).status).toBe(400)
+    expect((await gift('nobody', 'pet.cabbage')).status).toBe(404)
+    expect((await gift(user.id, 'pet.cabbage')).body).toEqual({ given: true })
+    expect((await gift(user.id, 'pet.cabbage')).body).toEqual({ given: false })
+    expect((await call('/me/draw', { token })).body).toMatchObject({ tickets: 20, shards: 0, owned: ['pet.cabbage'], sinceEpic: 0, sinceLegend: 0 })
+    const crop = { x: 10, y: 20, s: 100 }
+    expect((await save({ ...look, crop })).status).toBe(200)
+    expect((await call<{ avatar: string }>('/me', { token })).body.avatar).toBe(encodeLook({ ...look, crop }))
+  })
+
 })
 

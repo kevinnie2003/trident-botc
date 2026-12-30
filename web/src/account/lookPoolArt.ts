@@ -4,6 +4,7 @@ import { AURA_ART, AWARD_ART } from './lookAwardArt'
 import { MORE_FRAMES, MORE_SETS } from './lookSetArt'
 import { MORE_FRAMES2, MORE_SETS2 } from './lookSetArt2'
 import { MORE_POOL } from './lookPoolArt2'
+import { POOL3, SUMMER_FRAME } from './lookPoolArt3'
 
 const GOLD = '#f0c558', PALE = '#ffe9a8', INK = '#1a1724'
 const lantern = p('#c8502c', 'M-13 -16Q0 -24 13 -16L10 16H-10Z') + p('#ffb03a', 'M-9 -13Q0 -19 9 -13L7 14H-7Z') + p('#ffe9a8', 'M-4 14Q-6 2 0 -4 6 2 4 14Z') + r('#7a3418', -10, 15, 20, 3)
@@ -166,6 +167,6 @@ function m5(x: string) { return x + `<g transform="matrix(-1 0 0 1 294 0)">${x}<
 function m6(x: string) { return x + `<g transform="matrix(-1 0 0 1 8 0)">${x}</g>` }
 
 /** 所有会动的装扮。art 是空的：静止的样子画在 lookArt.ts，这里只有特效 */
-export const FX_ART: Record<string, Partial<FxArt>> = { ...SET_ART, ...MORE_SETS, ...MORE_SETS2, ...MORE_POOL, ...RARE, ...EPIC, ...AWARD_ART, ...AURA_ART }
+export const FX_ART: Record<string, Partial<FxArt>> = { ...SET_ART, ...MORE_SETS, ...MORE_SETS2, ...MORE_POOL, ...POOL3, ...RARE, ...EPIC, ...AWARD_ART, ...AURA_ART }
 /** 整套的头像框 */
-export const FRAMES: Record<FxSet, string> = { ...SET_FRAMES, ...MORE_FRAMES, ...MORE_FRAMES2 }
+export const FRAMES: Record<FxSet, string> = { ...SET_FRAMES, ...MORE_FRAMES, ...MORE_FRAMES2, summer: SUMMER_FRAME }
