@@ -12,7 +12,7 @@ import { shrinkLogo } from '../game/shrinkLogo'
 import { LibraryPick } from '../ai/LibraryPick'
 import { OPEN_PICK } from '../ai/openPick'
 import { useAccount } from '../net/account'
-import { unableRoles } from '../aist/unable'
+import { cannotOpen, unableRoles } from '../aist/unable'
 import { clearLinkedScript, deleteMyScript, fetchLibrary, fetchUnable, rememberShelf, fetchLibraryScript, fetchMyLibrary, libraryLogo, rateScript, scriptLink, sendFeedback, syncFavorites, uploadScript } from '../net/library'
 import { CharacterInfosBody } from '../overlays/AllCharacterInfos'
 import { showAlert } from '../ui/Alert'
@@ -307,7 +307,7 @@ export function LibraryContent({ openId, startPicking, startQuery = '', startTea
           onScroll={(e) => { const el = e.currentTarget; if (shown < found.length && el.scrollTop + el.clientHeight > el.scrollHeight - 900) setShown((n) => n + PAGE) }}
           style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: `2px ${side}px 24px` }}
         >
-          {ai && all && list && all.length > list.length ? <div style={{ ...rounded(14, 700), color: dim(65), lineHeight: 1.5, marginBottom: 14 }}>{t('已隐藏 {n} 份含疯狂等角色的剧本，AI 说书暂不支持。', { n: all.length - list.length })}</div> : null}
+          {ai && all && list && all.length > list.length ? <div style={{ ...rounded(14, 700), color: dim(65), lineHeight: 1.5, marginBottom: 14 }}>{t('已隐藏 {n} 份 AI 说书无法开局的剧本。', { n: all.length - list.length })}</div> : null}
           {!desktop && !tag && !only && !query.trim() ? head : null}
           {error && !list ? (
             <LoadState error={error} onRetry={() => { void loadLinked() }} />
@@ -479,7 +479,7 @@ function ScriptPage({ aside = false, ai, entry, mine, myStars, canRate, onLogin,
     }
   }
   const data = script?.data
-  const cannot = ai && data ? unableRoles(data.playableCharacters) : []
+  const cannot = ai && data ? unableRoles(data.playableCharacters) : [], none = !!ai && !!data && cannotOpen(data.playableCharacters)
   const round = (icon: 'chevron.left' | 'xmark' | 'trash', label: string, onClick: () => void, side: React.CSSProperties) => (
     <button aria-label={label} onClick={onClick} style={{
       position: 'absolute', top: 10, zIndex: 3, width: 42, height: 42, borderRadius: '50%', background: 'var(--paper)', color: 'var(--ink)', border: '1px solid var(--line)',
@@ -554,7 +554,7 @@ function ScriptPage({ aside = false, ai, entry, mine, myStars, canRate, onLogin,
             </button>
             </div>
           ) : null}
-          {cannot.length ? <div style={{ ...rounded(15, 800), lineHeight: 1.45, color: 'var(--warningRed)', textAlign: 'center' }}>{t('AI 说书暂不支持这些角色：{roles}', { roles: cannot.join(t('、')) })}</div> : null}
+          {cannot.length ? <div style={{ ...rounded(15, 800), lineHeight: 1.45, textAlign: 'center' }}>{t('AI 说书暂不支持以下角色，本局不会出现：{roles}', { roles: cannot.join(t('、')) })}</div> : null}
           {data ? (
             /* 剧本里没写的官方旅行者不列 */
             <CharacterInfosBody data={{
@@ -570,7 +570,7 @@ function ScriptPage({ aside = false, ai, entry, mine, myStars, canRate, onLogin,
       <div style={{ flexShrink: 0, padding: '10px 16px 14px', display: 'flex', gap: 10, justifyContent: 'center', borderTop: `2px solid ${dim(15)}` }}>
         {tool(starred ? 'star.fill' : 'star', starred ? t('取消收藏') : t('收藏'), onStar)}
         {tool('square.and.arrow.up', t('分享'), () => shareScript(entry))}
-        <STBigButton title={cannot.length ? t('AI 说书暂不支持此剧本') : t('用这个剧本开始')} systemImage={cannot.length ? undefined : 'play.fill'} filled onClick={() => { if (script && !cannot.length) onUse(script.items) }} style={{ maxWidth: 420, opacity: script && !cannot.length ? 1 : 0.4 }} />
+        <STBigButton title={none ? t('AI 说书暂不支持此剧本') : t('用这个剧本开始')} systemImage={none ? undefined : 'play.fill'} filled onClick={() => { if (script && !none) onUse(script.items) }} style={{ maxWidth: 420, opacity: script && !none ? 1 : 0.4 }} />
       </div>
     </div>
   </>)

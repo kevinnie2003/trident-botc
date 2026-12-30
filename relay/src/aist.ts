@@ -8,7 +8,7 @@ import { inputFrom } from '../../web/src/aist/public'
 import { dealGame, makePlans } from '../../web/src/aist/setup'
 import { canJoin, cannotRoles } from '../../web/src/aist/table'
 import type { Game, RolePlan, Script } from '../../web/src/aist/types'
-import { canTravel } from '../../web/src/aist/unable'
+import { canTravel, cannotOpen } from '../../web/src/aist/unable'
 import { aiExtractJSON, JSON_AGAIN } from '../../web/src/ai/json'
 import { recapFrom, type RecapData } from '../../web/src/ai/recapData'
 import { contextFromSave, recapSystem } from '../../web/src/ai/recapPrompt'
@@ -183,8 +183,7 @@ export class Aist {
   async open(b: Record<string, unknown>): Promise<RoomError | AistRoom> {
     const script = readScript(b.script)
     if (!script) return { error: '剧本内容不正确' }
-    const cannot = cannotRoles(script)
-    if (cannot.length) return { error: 'AI 说书暂不支持此剧本' }
+    if (cannotOpen(script.characters)) return { error: 'AI 说书暂不支持此剧本' }
     const key = await this.keyFrom(b)
     if ('error' in key) return key
     const plans = Array.isArray(b.plans) && b.plans.length <= 160 && b.plans.every((p) => isObj(p) && (script.characters.some((c) => c.name === p.role) || script.rules.some((r) => r.name === p.role))) ? b.plans as RolePlan[] : null
@@ -194,7 +193,7 @@ export class Aist {
     const old = this.host.room()
     if (plans) this.host.table(script, plans)
     else queueMicrotask(() => void this.read().catch(this.broke))
-    return { stage: plans ? 'lobby' : 'read', ...(plans ? {} : { read: [0, script.characters.length] as [number, number] }), gameId: id, script: id, calls: old?.calls ?? 0, max: MAX_CALLS, ...cannotOf(plans ?? []) }
+    return { stage: plans ? 'lobby' : 'read', ...(plans ? {} : { read: [0, script.characters.length - cannotRoles(script).length] as [number, number] }), gameId: id, script: id, calls: old?.calls ?? 0, max: MAX_CALLS, ...cannotOf(plans ?? []) }
   }
 
   /** 用谁的 Key。借来的只记是谁借的，每次请求时再去拿 */
@@ -215,7 +214,7 @@ export class Aist {
     const set = await this.loaded()
     if (!set || set.plans) return
     const here = () => { const r = this.host.room(); return r?.stage === 'read' && r.script === set.id ? r : null }
-    const total = set.script.characters.length
+    const total = set.script.characters.length - cannotRoles(set.script).length
     const plans = await makePlans((q) => this.ask(q, set.id), set.script, set.part, (part) => {
       const r = here()
       if (!r) return

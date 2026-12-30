@@ -171,12 +171,15 @@ export function STBigButton({ title, subtitle, systemImage, filled, onClick, sty
   )
 }
 
-export function STPageHeader({ title, onClose, closeLabel = t('完成') }: { title: string; onClose: () => void; closeLabel?: string }) {
+/** mark 放在标题前面，extra 放在“完成”左边 */
+export function STPageHeader({ title, onClose, closeLabel = t('完成'), mark, extra }: { title: string; onClose: () => void; closeLabel?: string; mark?: React.ReactNode; extra?: React.ReactNode }) {
   const compact = useCompact()
   if (compact) {
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+        {mark}
         <div style={{ ...rounded(22, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
+        {extra}
         <button
           data-close onClick={onClose}
           style={{ ...rounded(16, 900), color: 'var(--paper)', background: 'var(--ink)', padding: '0 18px', height: 38, borderRadius: 999, flexShrink: 0 }}
@@ -185,9 +188,11 @@ export function STPageHeader({ title, onClose, closeLabel = t('完成') }: { tit
     )
   }
   return (
-    <div style={{ display: 'flex', alignItems: 'center' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+      {mark}
       <div style={rounded(34, 900)}>{title}</div>
       <div style={{ flex: 1 }} />
+      {extra}
       <button
         data-close onClick={onClose}
         style={{ ...rounded(19, 900), color: 'var(--paper)', background: 'var(--ink)', padding: '10px 22px', borderRadius: 999 }}

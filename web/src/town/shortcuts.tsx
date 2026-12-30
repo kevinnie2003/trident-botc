@@ -22,6 +22,8 @@ export const openShortcuts = () => useSheet.setState({ open: true })
 const closeSheet = () => useSheet.setState({ open: false })
 
 const online = () => !!useHost.getState().code
+/** 聊天开在小窗里：不算占着屏幕，按别的键不关它 */
+const floating = () => { const h = useHost.getState(); return settings().chatFloat && h.showPanel && (h.chatList || !!h.openGroup || h.openWatch || (h.chatSeat >= 0 && !h.chatInPanel)) }
 
 /** 数字键打开的页面：现在开着没有、打开、关掉 */
 const SCREENS: Record<string, { on: () => boolean; open: () => void; close: () => void }> = {
@@ -35,7 +37,7 @@ const SCREENS: Record<string, { on: () => boolean; open: () => void; close: () =
   },
   5: { on: () => game().showMenu, open: () => setGame({ showMenu: true }), close: () => setGame({ showMenu: false }) },
   6: {
-    on: () => useHost.getState().showPanel && !useHost.getState().chatList,
+    on: () => useHost.getState().showPanel && !useHost.getState().chatList && !floating(),
     open: () => useHost.setState({ showPanel: true }),
     close: () => useHost.setState({ showPanel: false, chatList: false, chatSeat: -1, openGroup: '', openWatch: false }),
   },
@@ -44,7 +46,7 @@ const SCREENS: Record<string, { on: () => boolean; open: () => void; close: () =
 
 function closeAll() {
   closeSheet(); closeNightSheet()
-  for (const s of Object.values(SCREENS)) if (s.on()) s.close()
+  for (const [k, s] of Object.entries(SCREENS)) if (s.on() && !(k === '4' && floating())) s.close()
 }
 
 /** 配板、选角色、选标记这些页面开着：数字键不把它们换掉，免得选到一半丢了 */
@@ -78,7 +80,7 @@ export function pressKey(key: string): boolean {
     if (picking()) return false
     const on = screen.on()
     closeAll()
-    if (!on) screen.open()
+    if (!on) screen.open(); else if (screen.on()) screen.close()
     return true
   }
   const s = game()

@@ -59,6 +59,17 @@ export interface Settings {
   defaultPlayerCount: number
   notepadTags: string[]
   houseRules: string
+  /** 房间规则：开着房间时玩家都能看，下次开房间自动带上 */
+  roomRules: string
+  /** 几种摆法各自的座位大小（1 是默认），setSeatScale 改 */
+  scaleCards: number
+  scaleRing: number
+  scaleLedger: number
+  scaleToken: number
+  /** 聊天用小窗，不盖住魔典 */
+  chatFloat: boolean
+  /** 聊天里回车直接发送；关掉后回车换行 */
+  enterSends: boolean
   /** 配板页上开不开 AI：在那一页右上角改，下次打开照旧（2026-12-22） */
   setupAI: boolean
   /** 入夜后自动让 AI 写好要发的信息：会花说书人的额度，第一次先问（ask） */
@@ -85,6 +96,13 @@ const keys: Record<string, string> = {
   defaultPlayerCount: 'settings.defaultPlayerCount',
   notepadTags: 'settings.notepadTags',
   houseRules: 'settings.houseRules',
+  roomRules: 'settings.roomRules',
+  scaleCards: 'settings.scaleCards',
+  scaleRing: 'settings.scaleRing',
+  scaleLedger: 'settings.scaleLedger',
+  scaleToken: 'settings.scaleToken',
+  chatFloat: 'settings.chatFloat',
+  enterSends: 'settings.enterSends',
   setupAI: 'settings.setupAI',
   nightAI: 'settings.nightAI',
   hideTeamColors: 'hideTeamColors',
@@ -107,6 +125,13 @@ export const useSettings = create<Settings>((set) => ({
   defaultPlayerCount: read('settings.defaultPlayerCount', 0),
   notepadTags: upToDateTags(read('settings.notepadTags', defaultNotepadTags)),
   houseRules: read('settings.houseRules', ''),
+  roomRules: read('settings.roomRules', ''),
+  scaleCards: read('settings.scaleCards', 1),
+  scaleRing: read('settings.scaleRing', 1),
+  scaleLedger: read('settings.scaleLedger', 1),
+  scaleToken: read('settings.scaleToken', 1),
+  chatFloat: read('settings.chatFloat', false),
+  enterSends: read('settings.enterSends', true),
   setupAI: read('settings.setupAI', false),
   nightAI: read<Settings['nightAI']>('settings.nightAI', 'ask'),
   hideTeamColors: read('hideTeamColors', false),
@@ -129,6 +154,16 @@ export function setSeatMode(mode: SeatMode) {
   const { set } = settings()
   if (mode === 'ring' || mode === 'token') set('ringToken', mode === 'token')
   set('seatLayout', mode === 'token' ? 'ring' : mode)
+}
+
+/** 座位大小能调的范围（百分数） */
+export const seatScaleRange = { min: 70, max: 150, step: 5 }
+const scaleKey = { cards: 'scaleCards', ring: 'scaleRing', ledger: 'scaleLedger', token: 'scaleToken' } as const
+/** 现在这种摆法的座位放大几倍。每种各记各的（2026-12-30 用户定的） */
+export const seatScale = (s: Settings) => s[scaleKey[seatMode(s)]]
+export function stepSeatScale(by: 1 | -1) {
+  const s = settings(), { min, max, step } = seatScaleRange
+  s.set(scaleKey[seatMode(s)], Math.min(max, Math.max(min, Math.round(seatScale(s) * 100) + by * step)) / 100)
 }
 
 /** 现在该用深色吗 */

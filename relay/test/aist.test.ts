@@ -170,11 +170,29 @@ describe('AI 说书：开房和开始', () => {
     await phones[0].until(() => phones[0].room.aist?.stage === 'lobby', '读完剧本')
   })
 
-  it('要听玩家说话的剧本不收', async () => {
+  it('要听玩家说话的角色不配进本局，读剧本时就告诉大家；去掉以后不够配的才不收', async () => {
     const { code, hostToken } = await open(5, 0)
     const mad = { ...script, characters: [...script.characters, c('洗脑师', 'minion', 18, 8, '每个夜晚，你要选择一名玩家和一个善良角色。他明天白天和夜晚需要“疯狂”地证明自己是这个角色，不然他可能被处决。')] }
-    expect(await order(code, hostToken, { op: 'open', script: mad, ai: KEY })).toMatchObject({ error: 'AI 说书暂不支持此剧本' })
+    const only = { ...mad, characters: mad.characters.filter((x) => x.name !== '投毒者') }
+    expect(await order(code, hostToken, { op: 'open', script: only, ai: KEY })).toMatchObject({ error: 'AI 说书暂不支持此剧本' })
+    const g = await open(5, 5, { op: 'open', script: mad, ai: KEY }), [p] = g.phones
+    await p.until(() => p.room.aist?.stage === 'lobby', '读完剧本')
+    expect(p.room.aist!.cannot).toEqual(['洗脑师'])
+    expect(await order(g.code, g.hostToken, { op: 'start' })).toMatchObject({ ok: true })
+    await p.until(() => p.view, '发牌')
+    expect(p.view!.excluded).toEqual(['洗脑师'])
+    expect(JSON.stringify((await gameOf(g.code)).script.characters)).not.toContain('洗脑师')
     expect(await order(code, hostToken, { op: 'open', script, ai: { ...KEY, base: 'http://ai.test' } })).toMatchObject({ error: 'AI 设置不正确，请检查接口地址、模型和 Key' })
+  })
+
+  it('去掉做不到的角色以后，人数配不够不能开始', async () => {
+    // 两个爪牙里只剩一个，10 人局要两个
+    const list = [...script.characters.filter((x) => x.team !== 'townsfolk'), ...Array.from({ length: 8 }, (_, i) => c(`镇民${i}`, 'townsfolk', 0, 0, '恶魔的负面能力对你无效。')), c('洗脑师', 'minion', 18, 8, '他明天需要“疯狂”地证明自己是这个角色。')]
+    const { code, hostToken, phones } = await open(10, 1, { op: 'open', script: { ...script, characters: list }, ai: KEY })
+    await phones[0].until(() => phones[0].room.aist?.stage === 'lobby', '读完剧本')
+    expect(await order(code, hostToken, { op: 'start' })).toMatchObject({ error: '可用角色不足，请减少人数或更换剧本' })
+    await order(code, hostToken, { op: 'seats', count: 7 })
+    expect(await order(code, hostToken, { op: 'start' })).toMatchObject({ error: '仍有座位空缺，请等待玩家入座或减少人数' })
   })
 
   it('房主口令不能用说书人的身份连上来，也看不到别人的身份', async () => {
@@ -294,7 +312,9 @@ describe('AI 说书：结束后写复盘', () => {
     const url = `/me/plays/${play.gameId}`
     // 存的比说书人带的局全：写复盘要的角色能力、伪装都在
     const saved = (await api<FinalInfo>(url, me.token)).body, game = saved.game as GameSaveData
-    expect(saved).toMatchObject({ aist: true, noHost: true })
+    expect(saved).toMatchObject({ aist: true, noHost: true, count: { yes: 3, no: 0 } })
+    // 判定跟着战绩存，房间没了也看得到
+    expect(saved.rulings!.length).toBeGreaterThan(0)
     expect(game.playableCharacters.map((c) => c.ability)).toEqual(script.characters.map((c) => c.ability))
 
     // 站长后台的列表认得出是 AI 说书的
@@ -675,6 +695,16 @@ describe('AI 说书：计不计入战绩', () => {
     await g.phones[0].until(() => g.phones[0].room.ended!.recapBy, '复盘')
     expect(g.count()).toEqual({ voted: 3, total: 5, yes: 0, no: 3, result: false })
     expect(await g.kept()).toEqual(none)
+    // 站长在“房间”里看得到整局，别人不行
+    const boss = await login()
+    expect((await api(`/me/owner/rooms/${g.code}/aist`, boss.token)).status).toBe(403)
+    await api('/admin/owners', 'test-admin', { id: boss.user.id, on: true })
+    const row = (await api<{ code: string; ended: unknown; aist?: unknown; seats: unknown[] }[]>('/me/owner/rooms', boss.token)).body.find((x) => x.code === g.code)
+    expect(row).toMatchObject({ aist: { stage: 'over' }, ended: { winner: 'evil' } })
+    const got = (await api<FinalInfo>(`/me/owner/rooms/${g.code}/aist`, boss.token)).body
+    expect(got).toMatchObject({ aist: true, winner: 'evil', count: { yes: 0, no: 3 }, mvp: { winners: [1] } })
+    expect(got.rulings!.length).toBeGreaterThan(0)
+    await api('/admin/owners', 'test-admin', { id: boss.user.id, on: false })
   }, 30_000)
 
   it('房主提前公布 MVP 和赞踩：不等大家投完，结束以前、别人都不行', async () => {

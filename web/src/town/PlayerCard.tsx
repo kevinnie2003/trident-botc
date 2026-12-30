@@ -84,17 +84,17 @@ function CompactPlayerCard({ index }: { index: number }) {
   const aliveKnown = useGame((s) => index < s.playersIsAlive.length)
   const alive = useSeen(index), seem = useSeem(index)
   const hide = useSettings((s) => s.hideTeamColors)
-  const fontScale = useSettings((s) => s.cardFontScale)
+  const size = useSettings((s) => s.scaleCards), fontScale = useSettings((s) => s.cardFontScale) * size
   const awake = useGame((s) => s.currentlyAwakePlayerIndex === index && (s.gameState === 1 || s.gameState === 3))
   if (!character) return <div style={{ flex: 1 }} />
   return (
     <CompactSeatCard
       index={index} name={character.name} nickname={nickname} team={character.team} imageURL={character.imageURL}
-      alive={alive} aliveKnown={aliveKnown} seem={seemText(seem)} hide={hide} fontScale={fontScale} first={index === 0} awake={awake}
+      alive={alive} aliveKnown={aliveKnown} seem={seemText(seem)} hide={hide} fontScale={fontScale} size={size} first={index === 0} awake={awake}
       onNumber={() => showSeat(index, nickname)}
       onName={() => showSeat(index, nickname)}
       onIcon={() => openCharacterSelection(index)}
-      extra={<PlusButton index={index} />}
+      extra={<PlusButton index={index} size={Math.round(26 * Math.max(0.85, size))} />}
       chips={(reminders ?? []).map((r, i) => (
         <ReminderChip key={`${i}-${r.from}-${r.effect}`} index={index} reminderIndex={i} reminder={r} fontScale={fontScale} compact />
       ))}
@@ -110,18 +110,18 @@ function FullPlayerCard({ index }: { index: number }) {
   const aliveKnown = useGame((s) => index < s.playersIsAlive.length)
   const alive = useSeen(index), seem = useSeem(index)
   const hide = useSettings((s) => s.hideTeamColors)
-  const fontScale = useSettings((s) => s.cardFontScale)
+  const size = useSettings((s) => s.scaleCards), fontScale = useSettings((s) => s.cardFontScale) * size
   const awake = useGame((s) => s.currentlyAwakePlayerIndex === index && (s.gameState === 1 || s.gameState === 3))
   if (!character) return <div style={{ flex: 1 }} />
   return (
     <CompactSeatCard
       big ability={character.ability}
       index={index} name={character.name} nickname={nickname} team={character.team} imageURL={character.imageURL}
-      alive={alive} aliveKnown={aliveKnown} seem={seemText(seem)} hide={hide} fontScale={fontScale} first={index === 0} awake={awake}
+      alive={alive} aliveKnown={aliveKnown} seem={seemText(seem)} hide={hide} fontScale={fontScale} size={size} first={index === 0} awake={awake}
       onNumber={() => showSeat(index, nickname)}
       onName={() => showSeat(index, nickname)}
       onIcon={() => openCharacterSelection(index)}
-      extra={<PlusButton index={index} size={32} />}
+      extra={<PlusButton index={index} size={Math.round(32 * size)} />}
       chips={(reminders ?? []).map((r, i) => (
         <ReminderChip key={`${i}-${r.from}-${r.effect}`} index={index} reminderIndex={i} reminder={r} fontScale={fontScale} compact />
       ))}

@@ -2,7 +2,7 @@
 import { useState, useRef, Suspense, useMemo, useEffect, Fragment } from 'react'
 import { phaseText } from '../game/phase'
 import { t } from '../i18n'
-import { askGrimoire, leaveRoom, react, sayToWatchers, stopWatching, usePlayer } from '../net/player'
+import { askGrimoire, leaveRoom, react, sayToWatchers, stopWatching, useCanSendImage, usePlayer } from '../net/player'
 import { rounded, STChoice } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { SpectatorOrder, SpectatorLog } from './lazyParts'
@@ -13,12 +13,15 @@ import { StatusDot } from './bars'
 import { NextRoomBar } from './bars'
 import { RecordingNotice } from './bars'
 import { ScriptPage } from './pages'
+import { RulesButton } from './RoomRules'
 import { PlayersList } from './pages'
 import { PlayersPage } from './pages'
 import { page, headerButton, field } from './styles'
 import type { WatchMessage } from '../net/protocol'
 import { chatStamps, chatTimeText } from '../online/gameTime'
 import { ChatInput } from '../online/ChatInput'
+import { ChatPicture } from '../online/ChatPicture'
+import { useSendImage } from '../online/chatImage'
 import { emojiStyle, Reactable } from '../online/Reactions'
 import { useBackLayer } from '../ui/backLayer'
 import { SendingBubbles } from '../online/SendingBubbles'
@@ -58,6 +61,7 @@ export function WatchScreen() {
         </div>
         {hasTalk ? <button onClick={() => setShowTalk(true)} style={{ ...rounded(14, 800), padding: '7px 12px', borderRadius: 999, background: 'var(--panel2)', flexShrink: 0 }}>{t('录音')}</button> : null}
         <WatchChatButton onClick={() => setShowChat(true)} />
+        <RulesButton round />
         {/* 没被允许看魔典时玩家列表就在页面上，不再放按钮 */}
         {live || ended ? <button aria-label={t('玩家列表')} onClick={() => setShowPlayers(true)} style={headerButton}><SFIcon name="person.2" size={20} /></button> : null}
         <button aria-label={t('全部角色')} onClick={() => setShowScript(true)} style={headerButton}><SFIcon name="doc.on.doc" size={20} /></button>
@@ -232,7 +236,9 @@ export function WatchChatPage({ onClose }: { onClose: () => void }) {
   const chat = usePlayer((s) => s.watchChat)
   const [text, setText] = useDraft('watch')
   const saying = usePlayer((s) => s.saying)
-  const sending = saying.filter((m) => !m.group)
+  const canSend = useCanSendImage()
+  const { sendPic, uploading } = useSendImage((img) => sayToWatchers('', img))
+  const sending = [...saying.filter((m) => !m.group), ...uploading]
   const scroller = useRef<HTMLDivElement>(null)
   const last = chat.at(-1)?.at ?? 0
   // 打开着就算看过了；新消息来了滑到最下面
@@ -272,11 +278,11 @@ export function WatchChatPage({ onClose }: { onClose: () => void }) {
               {stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', paddingTop: 4 }}>{chatTimeText(m.at)}</div> : null}
               <div style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: mine ? 'flex-end' : 'flex-start' }}>
                 {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{who(m)}</span> : null}
-                <Reactable mine={mine} text={m.text} reacts={m.reacts} me={me} nameOf={(r) => who({ from: r.by, name: r.name ?? '' })} onReact={(e) => react(m.id, e, { watch: true })}>
-                  <span className="selectable-text" style={{
+                <Reactable mine={mine} text={m.img ? '' : m.text} reacts={m.reacts} me={me} nameOf={(r) => who({ from: r.by, name: r.name ?? '' })} onReact={(e) => react(m.id, e, { watch: true })}>
+                  {m.img ? <ChatPicture img={m.img} /> : <span className="selectable-text" style={{
                     ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
                     background: mine ? 'var(--ink)' : m.from === 'host' ? 'var(--paper)' : 'transparent', color: mine ? 'var(--paper)' : 'var(--ink)', border: '1px solid var(--line)', ...emojiStyle(m.text),
-                  }}>{m.text}</span>
+                  }}>{m.text}</span>}
                 </Reactable>
               </div>
             </Fragment>
@@ -285,7 +291,7 @@ export function WatchChatPage({ onClose }: { onClose: () => void }) {
         <SendingBubbles list={sending} />
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0 }}>
-        <ChatInput value={text} onChange={setText} onSend={send} placeholder={t('说点什么')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
+        <ChatInput value={text} onChange={setText} onSend={send} onImage={canSend ? sendPic : undefined} placeholder={t('说点什么')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
         <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
       </div>
     </div>

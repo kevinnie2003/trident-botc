@@ -22,7 +22,10 @@ import type { TableCount } from '../game/voting'
 import { uuid } from '../game/uuid'
 import { embeddedIcons, iconsKey, type IconMap } from './icons'
 import { announceNextRoom, createRoom, encodeForRelay, fitsRelay, relayURL, RoomSocket, type SocketStatus } from './relay'
-import type { ClientMessage, FinalInfo, TalkDone, TalkErrorCode, TalkSetup, TalkStat, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, HostRoom, TakenRoom, TimerReport, WatchMessage, Whisper } from './protocol'
+import { setImageAccess } from './imageAccess'
+import { IMAGE_WORD } from './protocol'
+import { showGift } from './gifts'
+import type { ChatImage, ClientMessage, FinalInfo, TalkDone, TalkErrorCode, TalkSetup, TalkStat, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, HostRoom, TakenRoom, TimerReport, WatchMessage, Whisper } from './protocol'
 import { dealtFrom, loggedResponses, loggedWhispers } from './takeover'
 import { settings } from '../settings/store'
 import { timerClock, timerElapsedNow, timerState, useTimerVersion } from '../town/timer'
@@ -78,11 +81,11 @@ interface HostState {
   /** 收到过几次“转不了”：同一种错又来一次也看得出来（online/talkSync.ts） */
   talkErrors: number
   /** 发给座位的文字里还没等到中转回音的（私信里显示“发送中”） */
-  sending: { id: string; seat: number; text: string }[]
+  sending: { id: string; seat: number; text: string; img?: ChatImage }[]
   /** 刚发给所有人的场上情况的编号（“发送中”“已发送”用），几秒后清空 */
   noticeId: string
   /** 在群里（group 是群的编号）、旁观聊天室（group 是空的）发的，还没等到回音 */
-  saying: { id: string; group: string; text: string }[]
+  saying: { id: string; group: string; text: string; img?: ChatImage }[]
 }
 
 const SAVE_KEY = 'RoomHost'
@@ -152,6 +155,12 @@ function seatName(seat: number): string {
 }
 
 /** 通知里怎么称呼这个座位：“3号 小红 · 占卜师”；同座位时 by 是发消息的那个人 */
+/** “3号 小鱼”，不写角色（道具飞过去时写） */
+export function seatWho(seat: number): string {
+  const nick = useHost.getState().room?.seats[seat]?.name ?? ''
+  return `${t('{n}号', { n: seat + 1 })}${nick ? ` ${nick}` : ''}`
+}
+
 function who(seat: number, by?: string): string {
   const nick = by || (useHost.getState().room?.seats[seat]?.name ?? '')
   const role = seatName(seat)
@@ -215,7 +224,7 @@ function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
 export const whisperLabel: Record<Whisper['kind'], string> = { ability: t('申请发动能力'), talk: t('申请私聊'), text: t('私信') }
 
 /** 一条私信写成一行：“申请发动能力：……” */
-export const whisperText = (w: Whisper) => (w.text ? t('{label}：{text}', { label: whisperLabel[w.kind], text: w.text }) : whisperLabel[w.kind])
+export const whisperText = (w: Whisper) => (w.img ? t('{label}：{text}', { label: whisperLabel[w.kind], text: t('[图片]') }) : w.text ? t('{label}：{text}', { label: whisperLabel[w.kind], text: w.text }) : whisperLabel[w.kind])
 
 /**
  * 打开和某个座位的私信：上面是这一局的往来，下面直接写、直接发。
@@ -223,6 +232,8 @@ export const whisperText = (w: Whisper) => (w.text ? t('{label}：{text}', { lab
  */
 export function openWhisper(seat: number, inPanel = false, row?: OrderInfo) {
   if (seat < 0) { openWhisperList(); return }
+  // 他的通知条不用留着，会挡住标题栏
+  dismissToast(`whisper-seat-${seat}`)
   useHost.setState({ showPanel: true, chatSeat: seat, chatInPanel: inPanel, chatRow: row, chatFollow: undefined, openGroup: '', openWatch: false })
 }
 
@@ -279,9 +290,10 @@ function announceWhispers(next: Whisper[], logged: string[] = []) {
     showToast({
       id: `whisper-${w.id}`,
       group: `whisper-seat-${w.seat}`,
+      tone: 'var(--chatPrivate)',
       title: t('{label}：{text}', { label: who(w.seat, w.by), text: whisperLabel[w.kind] }),
       titleFor: (n) => t('{who}：{n} 条私信', { who: who(w.seat), n }),
-      message: w.text || (w.kind === 'talk' ? t('他想单独和你说话') : w.kind === 'ability' ? t('他想发动能力') : ''),
+      message: w.img ? t('[图片]') : w.text || (w.kind === 'talk' ? t('他想单独和你说话') : w.kind === 'ability' ? t('他想发动能力') : ''),
       onReply: () => openWhisper(w.seat),
       markRead: () => markWhispersRead([w.id]),
       onSeen: () => markWhispersRead([w.id]),
@@ -311,9 +323,10 @@ function announceGroups(groups: GroupInfo[]) {
     showToast({
       id: `group-${m.id}`,
       group: `group-${g.id}`,
+      tone: 'var(--chatGroup)',
       title: t('{group}：{who}', { group: name, who: who(m.from) }),
       titleFor: (n) => t('{group}：{n} 条新消息', { group: name, n }),
-      message: m.text,
+      message: m.img ? t('[图片]') : m.text,
       onReply: () => openGroupChat(g.id),
     })
   }
@@ -370,7 +383,7 @@ function announceWatch(chat: WatchMessage[]) {
       group: 'watch',
       title: t('旁观聊天：{who}', { who: m.name || t('旁观的人') }),
       titleFor: (n) => t('旁观聊天：{n} 条新消息', { n }),
-      message: m.text,
+      message: m.img ? t('[图片]') : m.text,
       onReply: openWatchChat,
     })
   }
@@ -384,8 +397,8 @@ export function openWatchChat() {
 }
 
 /** 在旁观聊天室发言 */
-export function sayToWatchers(text: string): boolean {
-  return say({ type: 'watchSay', id: uuid(), text })
+export function sayToWatchers(text: string, img?: ChatImage): boolean {
+  return say({ type: 'watchSay', id: uuid(), text }, img)
 }
 
 /**
@@ -393,13 +406,14 @@ export function sayToWatchers(text: string): boolean {
  * 重新连上后还没有的自动再发一次（中转按编号认，不会多出一条）
  */
 type Say = Extract<ClientMessage, { type: 'groupSay' | 'watchSay' }>
-let said: { msg: Say; connection: number }[] = []
+let said: { msg: Say; connection: number; img?: ChatImage }[] = []
 const setSaid = (list: typeof said) => {
   said = list
-  set({ saying: list.map(({ msg }) => ({ id: msg.id, group: msg.type === 'groupSay' ? msg.group : '', text: msg.text })) })
+  set({ saying: list.map(({ msg, img }) => ({ id: msg.id, group: msg.type === 'groupSay' ? msg.group : '', text: msg.text, img })) })
 }
-function say(msg: Say): boolean {
-  setSaid([...said, { msg, connection }])
+function say(words: Say, img?: ChatImage): boolean {
+  const msg = img ? { ...words, img: img.id } : words
+  setSaid([...said, { msg, connection, img }])
   if (!userSend(msg)) { setSaid(said.filter((x) => x.msg !== msg)); return false }
   socket?.expectReply?.()
   return true
@@ -421,6 +435,7 @@ export function answerGroupAsk(id: string, ok: boolean): boolean {
 
 /** 打开联机面板里某个群的聊天 */
 export function openGroupChat(id: string) {
+  dismissToast(`group-${id}`)
   set({ showPanel: true, openGroup: id, chatSeat: -1, openWatch: false })
 }
 
@@ -468,6 +483,10 @@ function onMessage(msg: ServerMessage) {
     case 'room': {
       const before = useHost.getState().room?.watchGrimoire
       set({ room: msg.room, error: '' })
+      if (freshRoom === msg.room.code) {
+        const rules = settings().roomRules.trim()
+        if (!rules || msg.room.rules || socket?.send({ type: 'rules', text: rules })) freshRoom = ''
+      }
       announceGrimoireAsks(msg.room)
       syncIcons()
       if (msg.room.watchGrimoire && !before) { lastLive = ''; scheduleLive(true) }
@@ -484,6 +503,9 @@ function onMessage(msg: ServerMessage) {
     case 'groupAsks':
       announceAsks(msg.asks)
       set({ groupAsks: msg.asks })
+      return
+    case 'gift':
+      showGift(msg.gift)
       return
     case 'talkQueue':
       set({ talkQueue: msg.n })
@@ -713,6 +735,7 @@ function connect(code: string, hostToken: string, demo = false) {
     window.setTimeout(() => { if (socket === mine) { stopHost(); set({ error: t('该房间已开始新对局') }) } }, 0)
     return false
   }
+  setImageAccess(() => ({ code, token: hostToken }))
   socket = demo ? startDemoSocket(onMessage, onStatus) : new RoomSocket(code, () => ({ type: 'hello', hostToken, gameId: game().gameID }), onMessage, onStatus, canConnect)
   mine = socket
 }
@@ -741,6 +764,9 @@ export async function syncHostPush(): Promise<boolean> {
 // 沿用上一局的房间（“接着用这个房间”）2026-12-12 删掉了：旧页面连回来会把上一局的状态发给玩家，好友列表里点一下就能进新房间，不值得。
 // 中转那边的 reset 还留着，给没更新的旧版网页用
 
+/** 刚开的房间：连上后把上次写的房间规则带过去 */
+let freshRoom = ''
+
 /** 开一个新房间 */
 export async function openRoom() {
   const s = game()
@@ -753,6 +779,7 @@ export async function openRoom() {
     const prev = readSaved()
     if (prev && prev.gameID !== s.gameID && prev.code !== code) void announceNextRoom(prev.code, prev.hostToken, code)
     writeSaved({ code, hostToken, gameID: s.gameID })
+    freshRoom = code
     connect(code, hostToken)
   } catch (e) {
     set({ status: 'off', error: (e as Error).message })
@@ -925,8 +952,8 @@ export function deleteGroup(id: string) {
   userSend({ type: 'groupDelete', id })
 }
 
-export function sayInGroup(group: string, text: string): boolean {
-  return say({ type: 'groupSay', group, id: uuid(), text })
+export function sayInGroup(group: string, text: string, img?: ChatImage): boolean {
+  return say({ type: 'groupSay', group, id: uuid(), text }, img)
 }
 
 /** 给一条消息加表情回应，空的是去掉；where 是哪个群、旁观聊天，不写是私信 */
@@ -943,6 +970,13 @@ export function setMuteGroups(on: boolean) {
 /** 允许两个人坐同一个座位（存在房间里） */
 export function setShareSeats(on: boolean) {
   userSend({ type: 'shareSeats', on })
+}
+
+/** 改房间规则：发给所有人，下次开房间也带上。空的是不要了 */
+export function saveRules(text: string): boolean {
+  if (!userSend({ type: 'rules', text })) return false
+  settings().set('roomRules', text)
+  return true
 }
 
 /** 开始、停止录公聊：房间里记着，玩家手机上一直写着“说书人正在录音”（online/recorder.ts） */
@@ -1121,7 +1155,7 @@ function sendStep(targets: Outgoing | Outgoing[], confirm: () => void, resend: (
   const step = `${tag}${uuid()}`
   const list: Outgoing[] = (Array.isArray(targets) ? targets : [targets]).map((x) => ({ ...x, step }))
   const p: Pending = {
-    ids: list.map((x) => x.id), seats: list.map((x) => x.seat), texts: list.filter((x) => x.kind === 'text').map((x) => ({ id: x.id, seat: x.seat, text: x.text })),
+    ids: list.map((x) => x.id), seats: list.map((x) => x.seat), texts: list.filter((x) => x.kind === 'text').map((x) => ({ id: x.id, seat: x.seat, text: x.text, img: x.img })),
     connection, gameID: game().gameID, confirm, resend,
   }
   // 先记着再发：演示房间一发就回
@@ -1153,6 +1187,12 @@ const addLogs = (logs: GameLogEntry[]) => setGame((s) => ({ allLogs: [...s.allLo
 export function sendText(seat: number, text: string): boolean {
   const log = sentLog(seat, text, 'text')
   return sendStep({ id: uuid(), seat, kind: 'text', text }, () => addLogs([log]), () => sendText(seat, text))
+}
+
+/** 发一张图到他手机（已经传到房间里了） */
+export function sendPicture(seat: number, img: ChatImage): boolean {
+  const log = sentLog(seat, t('[图片]'), 'text')
+  return sendStep({ id: uuid(), seat, kind: 'text', text: IMAGE_WORD, img }, () => addLogs([log]), () => sendPicture(seat, img))
 }
 
 /** 让他在手机上选：几个人、几个角色（从剧本里选），能不能选自己、死人，能不能不发动、附带一句话 */

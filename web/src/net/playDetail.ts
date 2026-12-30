@@ -4,6 +4,7 @@
 // 没有说书人存着的局（noHost）多留写 AI 复盘要的（recapFields）：退出房间以后玩家还能在战绩里补复盘。
 // 测试在 relay/test/account.test.ts
 import type { FinalInfo, TalkLine } from './protocol'
+import type { Ruling } from '../aist/types'
 import type { TalkPart } from '../game/transcript'
 import { mvpWinners } from './mvpVotes'
 import { realRoles, seatInText } from './playMetrics'
@@ -82,6 +83,10 @@ function slimTalk(v: unknown): TalkLine[] {
   })
 }
 
+/** AI 说书的判定：什么都没发生的不存，核对时的问答（asked）也不存 */
+const slimRulings = (v: unknown): Ruling[] => (list(v) as Ruling[]).filter((r) => r?.event?.k && (r.why || r.ops?.length || r.wakes?.length || r.failed)).slice(-600)
+  .map((r) => ({ at: r.at, event: r.event, why: r.why, ...(r.wakes ? { wakes: r.wakes } : {}), ops: r.ops ?? [], asked: [], ...(r.failed ? { failed: true } : {}) }))
+
 /** 中途换掉的角色（现在没人拿着了）：复盘长图前面几夜要画它的图标 */
 function goneCards(g: Obj) {
   const had = new Set(list(g.allLogs).flatMap((e) => (obj(e).type === 0 ? list(obj(e).playerCharacters) : [])))
@@ -103,6 +108,9 @@ export function slimFinal(final: FinalInfo): FinalInfo {
     // 录下来转成的文字（公聊、私聊）：战绩里点开一局的“录音”分页
     ...(final.talk?.length ? { talk: slimTalk(final.talk) } : {}),
     ...(final.aist ? { aist: true } : {}),
+    ...(final.rating ? { rating: { up: Number(final.rating.up) || 0, down: Number(final.rating.down) || 0 } } : {}),
+    ...(final.count ? { count: { yes: Number(final.count.yes) || 0, no: Number(final.count.no) || 0 } } : {}),
+    ...(list(final.rulings).length ? { rulings: slimRulings(final.rulings) } : {}),
     ...(final.noHost ? { noHost: true } : {}),
     game: {
       playName: g.playName ?? '', gameID: g.gameID ?? '', winner: g.winner ?? '', aliveCount: g.aliveCount ?? 0,

@@ -58,7 +58,7 @@ export function ringShape(count: number, w: number, h: number, size: number, box
   return { cx, cy, rx, ry, seats: ringSeats(count, cx, cy, rx, ry) }
 }
 
-const overlaps = (seats: Point[], size: number, box: SeatBox) => seats.length > 2 && seats.some((p, i) => {
+export const overlaps = (seats: Point[], size: number, box: SeatBox) => seats.length > 2 && seats.some((p, i) => {
   const q = seats[(i + 1) % seats.length]
   return Math.abs(p.x - q.x) < size + box.gapX && Math.abs(p.y - q.y) < size + box.gapY
 })
@@ -98,6 +98,18 @@ export function wideRingHeight(count: number, w: number, room: number, size: num
   let h = Math.max(Math.floor(room), 420)
   while (h < full && overlap(h)) h += 20
   return Math.min(h, full)
+}
+
+/** 座位调大以后圆桌多高：从原来的高度往上加，到相邻的座位不叠、中间还留得下东西；最多加到两倍 */
+export function roomyHeight(count: number, w: number, h: number, size: number, box: SeatBox): number {
+  if (w <= 0) return h
+  const crowded = (x: number) => {
+    const { ry, seats } = ringShape(count, w, x, size, box)
+    return ry < size * 1.5 || (box === TOKEN_BOX ? tokensOverlap(seats, size) : overlaps(seats, size, box))
+  }
+  let to = h
+  while (to < h * 2 && crowded(to)) to += 20
+  return to
 }
 
 /** 圆心在 p、半径 r 的圆片压到东西多深：座位（自己的只算两边的顺序号）、名牌、已经放下的标记。others 里的圆片按半径 tagR 算 */

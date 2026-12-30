@@ -3,7 +3,10 @@ import { lang, t } from '../i18n'
 import { create } from 'zustand'
 import { relayURL, RoomSocket, type SocketStatus } from './relay'
 import { fillIcons, type IconMap } from './icons'
-import type { AchievementNote, ClientMessage, FinalInfo, GrimoireInfo, GroupAsk, GroupInfo, LiveStory, RoomError, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, TalkLine, TalkStat, WatchMessage, Whisper, WhisperKind } from './protocol'
+import { setImageAccess } from './imageAccess'
+import { showGift } from './gifts'
+import { GIFT_GAP_MS, type GiftKind } from './protocol'
+import type { AchievementNote, ChatImage, ClientMessage, FinalInfo, GrimoireInfo, GroupAsk, GroupInfo, LiveStory, RoomError, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, TalkLine, TalkStat, WatchMessage, Whisper, WhisperKind } from './protocol'
 import { uuid } from '../game/uuid'
 import { getSubscription } from './push'
 import { noteRoom } from './roomState'
@@ -27,9 +30,9 @@ interface PlayerState {
   /** 自己发给说书人的 */
   sent: Whisper[]
   /** 发了还没确认送到的私信（网不好时），显示“发送中” */
-  sending: { id: string; kind: WhisperKind; text: string }[]
+  sending: { id: string; kind: WhisperKind; text: string; img?: ChatImage }[]
   /** 群聊里（group 是群的编号）、旁观聊天里（group 是空的）发的，还没确认送到 */
-  saying: { id: string; group: string; text: string }[]
+  saying: { id: string; group: string; text: string; img?: ChatImage }[]
   /** 这一局的剧本（看全部角色能力） */
   script: ScriptInfo | null
   /** 游戏结束后的复盘（整局记录和 AI 复盘） */
@@ -282,6 +285,9 @@ function onMessage(msg: ServerMessage) {
       set({ talk: [...have, ...msg.lines] })
       return
     }
+    case 'gift':
+      showGift(msg.gift)
+      return
     case 'talkStat':
       set({ talkStat: msg.stat })
       return
@@ -383,6 +389,7 @@ export function joinRoom(code: string) {
   if (!isPlayerDemo()) for (const [key, m] of loadOutbox(code, seatToken || watchToken)) outbox.set(key, m)
   syncSending()
   set({ code, room: null, seat: -1, talkStat: null, inbox: [], sent: [], script: null, view: null, table: null, final: null, lastSeat: readLastSeat(code), groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [], error: '' })
+  setImageAccess(() => ({ code: usePlayer.getState().code, token: seatToken || watchToken }))
   socket = code === PLAYER_DEMO_CODE && isPlayerDemo() ? startPlayerDemo(onMessage, (status) => set({ status })) : new RoomSocket(
     code,
     () => (seatToken ? { type: 'hello', seatToken } : watchToken ? { type: 'hello', watchToken } : { type: 'hello' }),
@@ -445,15 +452,15 @@ export function stopWatching() {
 }
 
 /** 在旁观聊天室发言 */
-export function sayToWatchers(text: string): boolean {
+export function sayToWatchers(text: string, img?: ChatImage): boolean {
   const id = uuid()
-  return sendSure(`w:${id}`, { type: 'watchSay', id, text })
+  return sendSure(`w:${id}`, { type: 'watchSay', id, text, ...pic(img) })
 }
 
 /** 在群里发言 */
-export function sayInGroup(group: string, text: string): boolean {
+export function sayInGroup(group: string, text: string, img?: ChatImage): boolean {
   const id = uuid()
-  return sendSure(`g:${id}`, { type: 'groupSay', group, id, text })
+  return sendSure(`g:${id}`, { type: 'groupSay', group, id, text, ...pic(img) })
 }
 
 /** 给一条消息加表情回应，空的是去掉；where 是哪个群、旁观聊天，不写是私信。没发出去返回 false */
@@ -603,6 +610,9 @@ export async function uploadTalk(audio: string, type: string, seconds: number, p
   }
 }
 
+/** 能不能发图片：AI 说书的房间（说书人看不了图）和演示房间不能 */
+export const useCanSendImage = () => usePlayer((s) => !!s.room && !s.room.aist && !isPlayerDemo())
+
 export function voteMvp(seat: number): boolean {
   const ok = !!socket?.send({ type: 'mvpVote', seat })
   if (ok) socket?.expectReply?.()
@@ -610,9 +620,17 @@ export function voteMvp(seat: number): boolean {
 }
 
 /** 发私信：返回 true 是已经发出去了，false 是现在没连上，记着等连上再发 */
-export function sendWhisper(kind: WhisperKind, text: string): boolean {
+export function sendWhisper(kind: WhisperKind, text: string, img?: ChatImage): boolean {
   const id = uuid()
-  return sendSure(`w:${id}`, { type: 'whisper', id, kind, text })
+  return sendSure(`w:${id}`, { type: 'whisper', id, kind, text, ...pic(img) })
+}
+
+/** 扔道具给几号。扔出去就算，没连上、扔得太快就不扔 */
+let giftAt = 0
+export function throwGift(to: number, what: GiftKind): boolean {
+  if (Date.now() - giftAt < GIFT_GAP_MS || !socket?.send({ type: 'gift', to, what })) return false
+  giftAt = Date.now()
+  return true
 }
 
 /** 回复说书人“请你发动能力”，空字符串就是这次不发动 */
@@ -631,11 +649,15 @@ export function respondMessage(id: string, picks: number[], extra: { roles?: str
  * 同一条信息的确认、回复、选人用同一个键，后发的替换先发的
  */
 const outbox = new Map<string, ClientMessage>()
+/** 发出去的图片多大（消息里只带编号），“发送中”的气泡用；刷新过就按方的画 */
+const pics = new Map<string, ChatImage>()
+const pic = (img?: ChatImage) => { if (img) pics.set(img.id, img); return img ? { img: img.id } : {} }
+const picOf = (id?: string) => (id ? { img: pics.get(id) ?? { id, w: 200, h: 200 } } : {})
 function syncSending() {
   const all = [...outbox.values()]
   set({
-    sending: all.flatMap((m) => (m.type === 'whisper' ? [{ id: m.id, kind: m.kind, text: m.text }] : [])),
-    saying: all.flatMap((m) => (m.type === 'groupSay' ? [{ id: m.id, group: m.group, text: m.text }] : m.type === 'watchSay' ? [{ id: m.id, group: '', text: m.text }] : [])),
+    sending: all.flatMap((m) => (m.type === 'whisper' ? [{ id: m.id, kind: m.kind, text: m.text, ...picOf(m.img) }] : [])),
+    saying: all.flatMap((m) => (m.type === 'groupSay' ? [{ id: m.id, group: m.group, text: m.text, ...picOf(m.img) }] : m.type === 'watchSay' ? [{ id: m.id, group: '', text: m.text, ...picOf(m.img) }] : [])),
   })
 }
 const keepOutbox = () => { if (!isPlayerDemo()) saveOutbox(usePlayer.getState().code, seatToken || watchToken, outbox) }

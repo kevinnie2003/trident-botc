@@ -75,7 +75,6 @@ export default {
   '上传过于频繁': 'Uploading too frequently.',
   '待转写队列已满，请稍后重试': 'Transcription queue is full. Please try again later.',
   '好友链接已失效，请对方重新发送': 'This friend link has expired. Ask them to send a new one.',
-  '图片过大': 'Image is too large.',
   '对方未公开战绩': 'Stats are private.',
   '该座位已被占用': 'This seat is already taken.',
   '借用已停止': 'This AI is no longer shared with you',
@@ -83,4 +82,10 @@ export default {
   '借用的模型已更换，请重试': 'The shared model has changed. Please try again.',
   '借用的 Key 已失效，请联系站长': 'The shared key no longer works. Please contact the site owner.',
   'AI 服务连接失败，请稍后重试': 'Could not reach the AI service. Please try again later.',
+  '此房间不支持发送图片': 'This room does not support images',
+  '图片过大': 'Image is too large',
+  '图片格式不正确': 'Unsupported image format',
+  '本局图片数量已达上限': 'Image limit reached for this game',
+  '发送过于频繁，请稍后重试': 'Sending too often. Please try again shortly.',
+  '图片不存在': 'Image not found',
 } satisfies Record<string, string>

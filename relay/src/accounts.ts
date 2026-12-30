@@ -650,6 +650,14 @@ export class Accounts extends DurableObject<object> {
       .map((r) => ({ userId: r.user_id, room: r.room, at: r.at }))
   }
 
+  /** AI 说书的房间没有说书人的账号，另外记着，站长后台的“房间”里列出来。房间一天后就没了，跟着去掉 */
+  async noteAistRoom(room: string, now = Date.now()): Promise<void> {
+    await this.setMeta('aistRooms', [{ room, at: now }, ...(await this.aistRooms(now)).filter((r) => r.room !== room)].slice(0, 100))
+  }
+  async aistRooms(now = Date.now()): Promise<{ room: string; at: number }[]> {
+    return ((await this.getMeta('aistRooms')) as { room: string; at: number }[] | undefined ?? []).filter((r) => r.at > now - 2 * 24 * 60 * 60 * 1000)
+  }
+
   /** 离开了这个房间（离开座位、被请出去是 player，换了人带是 host）；已经去了别的房间的、同时在带这个房间的不动 */
   async clearPresence(userId: string, room: string, role: 'host' | 'player'): Promise<void> {
     this.sql.exec('DELETE FROM presence WHERE user_id = ? AND room = ? AND role = ?', userId, room, role)

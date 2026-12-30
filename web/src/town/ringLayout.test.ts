@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fitToken, nightDot, nightDotAt, placePlus, placeReminders, ringSeats, ringShape, TOKEN_BOX, tokensOverlap, wideRingHeight } from './ringLayout'
+import { fitToken, nightDot, nightDotAt, overlaps, placePlus, placeReminders, ringSeats, ringShape, roomyHeight, SEAT_BOX, TOKEN_BOX, tokensOverlap, wideRingHeight } from './ringLayout'
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y)
 
@@ -122,4 +122,16 @@ describe('fitToken（官方魔典样式在大屏上多大）', () => {
     expect(tokensOverlap([{ x: 0, y: 0 }, { x: 0, y: 125 }], 100)).toBe(true)
     expect(tokensOverlap([{ x: 0, y: 0 }, { x: 0, y: 140 }], 100)).toBe(false)
   })
+})
+
+describe('调大座位以后的圆桌高度', () => {
+  it('5 到 20 人、放大到 150%：座位不叠在一起；放不下时最多加到两倍', () => {
+    for (const box of [SEAT_BOX, TOKEN_BOX]) for (let n = 5; n <= 20; n++) {
+      const w = 1000, size = 100, h = roomyHeight(n, w, 600, size, box)
+      expect(h).toBeGreaterThanOrEqual(600)
+      expect(h).toBeLessThanOrEqual(1220)
+      if (h < 1200) { const { seats } = ringShape(n, w, h, size, box); expect(box === TOKEN_BOX ? tokensOverlap(seats, size) : overlaps(seats, size, box)).toBe(false) }
+    }
+  })
+  it('本来就放得下的不加高', () => expect(roomyHeight(5, 1000, 900, 60, SEAT_BOX)).toBe(900))
 })

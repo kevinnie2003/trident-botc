@@ -17,6 +17,8 @@ import { useBackLayer } from '../ui/backLayer'
 import { phaseText } from '../game/phase'
 import { PhaseBanner } from './PhaseBanner'
 import { NoticeBanner } from './NoticeBanner'
+import { GiftLayer } from '../ui/GiftLayer'
+import { playerLabel, RulesButton, RulesPageButton } from './RoomRules'
 import { isEnglish, t } from '../i18n'
 import { HOME } from '../site'
 import { bigButton, field, page, SETUP_PHASE, shownKind, tabButton } from './styles'
@@ -126,6 +128,7 @@ export function PlayerApp() {
       {!code ? <BackHome /> : seat >= 0 && ai ? <Suspense fallback={<div style={page} />}><OnlineTable /></Suspense> : seat >= 0 ? <SeatedScreen /> : watching ? <WatchScreen /> : <SeatScreen />}
       {code && (watching || (!ai && seat >= 0)) ? <><PhaseBanner /><NoticeBanner /></> : null}
       {code === PLAYER_DEMO_CODE ? <Suspense fallback={null}><PlayerTour /></Suspense> : null}
+      {seat >= 0 || watching ? <GiftLayer me={seat} nameOf={playerLabel} /> : null}
       <YearReviewHost />
       <AlertHost />
       <ToastHost />
@@ -202,6 +205,7 @@ function SeatScreen() {
             <button style={bigButton(true, !named)} disabled={!named} onClick={() => pick(lastSeat)}>{t('坐回 {n}号', { n: lastSeat + 1 })}</button>
           ) : null}
           <AccountLine when="seat" />
+          <RulesPageButton />
           <div style={rounded(17, 800)}>{named ? t('点你坐的座位号') : t('先填昵称，再点座位号')}</div>
           {room.shareSeats ? <div style={{ ...rounded(14, 600), opacity: 0.6, marginTop: -8 }}>{t('虚线框的座位已经坐了一个人，点它可以和他一起坐。')}</div> : null}
           {room.seats.length === 0 ? (
@@ -372,6 +376,7 @@ function SeatedScreen() {
         <button aria-label={t('全部角色')} onClick={() => setShowScript(true)} className="player-tab" style={tabButton}>
           <SFIcon name="doc.on.doc" size={18} /><span>{t('角色')}</span>
         </button>
+        <RulesButton closeOn={pendingId} />
         {/* 账号：游戏中途也能登录，这局结束时就会记进战绩；换座位、离开座位也在这里 */}
         <button data-tour="account-tab" aria-label={accountName ? t('账号：{name}', { name: accountName }) : t('账号')} onClick={() => setShowAccount(true)} className="player-tab" style={tabButton}>
           <SFIcon name="person.crop.circle" size={18} /><span>{t('账号')}</span>

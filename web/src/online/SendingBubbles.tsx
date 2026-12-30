@@ -2,14 +2,16 @@
 // 说书人的私信、群聊、旁观聊天，玩家的群聊、旁观聊天都用它；玩家的私信页自己有一份一样的
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
+import type { ChatImage } from '../net/protocol'
+import { ChatPicture } from './ChatPicture'
 
-export function SendingBubbles({ list }: { list: { id: string; text: string }[] }) {
+export function SendingBubbles({ list }: { list: { id: string; text: string; img?: ChatImage }[] }) {
   return list.map((m) => (
     <div key={m.id} style={{ alignSelf: 'flex-end', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: 'flex-end' }}>
-      <span className="selectable-text" style={{
+      {m.img ? <span style={{ opacity: 0.6 }}><ChatPicture img={m.img} /></span> : <span className="selectable-text" style={{
         ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
         border: '1.5px dashed var(--muted)', color: 'var(--ink)',
-      }}>{m.text}</span>
+      }}>{m.text}</span>}
       <span style={{ ...rounded(12, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('发送中…')}</span>
     </div>
   ))

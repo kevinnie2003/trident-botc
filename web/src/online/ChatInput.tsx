@@ -1,15 +1,27 @@
-// 聊天的输入框（私信、群聊、旁观聊天）：回车直接发送，Shift+回车换行；电脑上左边多一个表情按钮，手机用自己键盘上的表情
+// 聊天的输入框（私信、群聊、旁观聊天）：回车直接发送，Shift+回车换行，设置里能改成回车换行；左边是发图片，电脑上再多一个表情按钮，手机用自己键盘上的表情。
+// 电脑上也能直接粘贴图片
 import { useRef, useState } from 'react'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { SFIcon } from '../ui/SFIcon'
 import { EmojiGrid } from './Reactions'
+import { useSettings } from '../settings/store'
 import { t } from '../i18n'
 
-export function ChatInput({ value, onChange, onSend, placeholder, style }: { value: string; onChange: (v: string) => void; onSend: () => void; placeholder: string; style: React.CSSProperties }) {
+export function ChatInput({ value, onChange, onSend, onImage, placeholder, style }: { value: string; onChange: (v: string) => void; onSend: () => void; /** 发图片，不给就没有这个按钮（AI 说书的房间、演示房间） */ onImage?: (file: Blob) => void; placeholder: string; style: React.CSSProperties }) {
+  const files = useRef<HTMLInputElement>(null)
   const input = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
+  const enterSends = useSettings((s) => s.enterSends)
   return (
     <>
+      {onImage ? (
+        <>
+          <input ref={files} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onImage(f) }} />
+          <button aria-label={t('发送图片')} title={t('发送图片')} onClick={() => files.current?.click()} style={{ width: 30, height: style.minHeight as number, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ink)', flexShrink: 0 }}>
+            <SFIcon name="photo" size={24} />
+          </button>
+        </>
+      ) : null}
       <div className="mouse-only" style={{ position: 'relative', flexShrink: 0 }}>
         <button aria-label={t('表情##输入')} aria-expanded={open} onMouseDown={(e) => e.preventDefault()} onClick={() => { setOpen(!open); input.current?.focus() }} style={{ width: 34, height: style.minHeight as number, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ink)' }}>
           <SFIcon name="face.smiling" size={24} />
@@ -24,7 +36,7 @@ export function ChatInput({ value, onChange, onSend, placeholder, style }: { val
           </>
         ) : null}
       </div>
-      <PlainTextArea ref={input} value={value} onChange={onChange} maxLength={500} placeholder={placeholder} enterKeyHint="send" onEnter={() => { setOpen(false); onSend() }} style={style} />
+      <PlainTextArea ref={input} value={value} onChange={onChange} maxLength={500} placeholder={placeholder} enterKeyHint={enterSends ? 'send' : 'enter'} onEnter={enterSends ? () => { setOpen(false); onSend() } : undefined} onImage={onImage} style={style} />
     </>
   )
 }

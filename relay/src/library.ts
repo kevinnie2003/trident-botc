@@ -5,7 +5,7 @@
 //   GET    /library/<id>/logo       剧本的 logo（直接存着的那种）
 //   GET    /library/<id>/item/<n>  剧本里第 n 项直接嵌着的图标（角色总表里写 @<id>/<n> 的）
 //   GET    /library/roles           角色总表 {roles, jinxes}（剧本工坊挑角色、角色大全用，web/src/game/roleCatalog.ts 汇总，库变了才重算）；?common=1 只要常见的角色
-//   GET    /library/unable          AI 说书开不了的剧本 {ids}（用了要听玩家说话、看现场这类角色，web/src/aist/unable.ts）
+//   GET    /library/unable          AI 说书开不了的剧本 {ids}（去掉要听玩家说话、看现场的角色以后不够配一局，web/src/aist/unable.ts）
 //   POST   /library/<id>/feedback {kind, text, contact}  反馈这个剧本（要下架、署名不对、内容写错），不用登录。只有管理接口看得到
 //   POST   /library/played {key, ended: true}  有人用这个剧本玩完了一局，次数加一（最热排序用）。没有 ended 的是旧网页开局时发的，不记。key 是角色和能力的哈希（scriptKey），库里没有的不记；不用登录，不记是谁
 //   GET    /library/find/<key>      库里和这份一模一样的剧本 {id}，没有是空的（结算页打分用，key 同上）
@@ -22,7 +22,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { expandOfficialRoles } from '../../web/src/game/officialRoles'
 import deadIcons from './deadIcons.json'
-import { unableRoles } from '../../web/src/aist/unable'
+import { cannotOpen } from '../../web/src/aist/unable'
 import type { Team } from '../../web/src/game/types'
 import { buildRoleCatalog, commonCatalog, type RoleCatalog } from '../../web/src/game/roleCatalog'
 import { cleanScript, cleanTags, EMBEDDED, FEEDBACK_KINDS, MAX_AUTHOR, MAX_FEEDBACK_CONTACT, MAX_FEEDBACK_TEXT, MAX_LOGO, MAX_NAME, MAX_SCRIPT, scriptKey, scriptSummary, UPLOAD_TAGS, type LibraryEntry, type MyLibrary, type ScriptRating } from '../../web/src/game/scriptLibrary'
@@ -65,8 +65,8 @@ export async function noteScriptPlayed(env: { LIBRARY: DurableObjectNamespace<Li
   if (id) await lib.playedBy(id, users)
 }
 
-/** 剧本里 AI 说书做不到的角色 */
-const unableOf = (items: unknown[]) => unableRoles(items.flatMap((x) => {
+/** 去掉做不到的角色以后，AI 说书配不出一局的剧本 */
+const unableOf = (items: unknown[]) => cannotOpen(items.flatMap((x) => {
   const r = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>
   return typeof r.name === 'string' && typeof r.team === 'string' && typeof r.ability === 'string' ? [{ name: r.name, team: r.team as Team, ability: r.ability }] : []
 }))
@@ -104,7 +104,7 @@ export class Library extends DurableObject<object> {
       for (const r of rows) scripts.push({ id: r.id, items: expandOfficialRoles(JSON.parse(await gunzip(r.data))).items })
       const pack = async (what: RoleCatalog | { ids: string[] }) => { const text = JSON.stringify(what); return { text, tag: `"${(await hash(text)).slice(0, 16)}"` } }
       const catalog = buildRoleCatalog(scripts, new Set(deadIcons))
-      this.rolesCache = { all: await pack(catalog), common: await pack(commonCatalog(catalog)), unable: await pack({ ids: scripts.filter((s) => unableOf(s.items).length).map((s) => s.id) }) }
+      this.rolesCache = { all: await pack(catalog), common: await pack(commonCatalog(catalog)), unable: await pack({ ids: scripts.filter((s) => unableOf(s.items)).map((s) => s.id) }) }
     }
     return this.rolesCache[which]
   }

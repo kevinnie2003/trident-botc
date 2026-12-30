@@ -20,7 +20,7 @@ function roleLines(s: Script, more?: (c: Character) => string): string {
     return list.length ? `【${TEAM[team]}】\n${list.map((c) => `- ${c.name}：${c.ability}${more?.(c) ?? ''}`).join('\n')}` : ''
   }).filter(Boolean).join('\n')
 }
-const rulesText = (s: Script) => (s.rules.length ? `\n\n【相克和特殊规则】\n${s.rules.map((r) => `- ${r.name}：${r.text}`).join('\n')}` : '')
+const rulesText = (s: Script) => (s.rules.length ? `\n\n【相克和特殊规则】\n${s.rules.map((r) => `- ${r.name}${r.fabled ? '（传奇）' : ''}：${r.text}`).join('\n')}` : '')
 const tips = (s: Script) => { const t = tipsText(usable(s)); return t ? `\n\n【部分角色的带法】按官方版本写的，剧本改过能力的，以剧本的文字为准。\n${t}` : '' }
 
 const JSON_ONLY = '只输出一个 JSON 对象，不要别的文字。字符串里需要引号时用中文引号“”，不要用英文双引号。'
@@ -61,7 +61,7 @@ ${JSON_ONLY}要你写的角色每个都要写，不要写别的角色，角色�
   {"role": "占卜师", "first": {"seats": 2, "line": "选择两名玩家，得知其中有没有恶魔"}, "other": {"seats": 2, "line": "选择两名玩家，得知其中有没有恶魔"}, "dead": "no", "day": "no", "on": [], "note": "开局会定一名善良玩家，一直被当作恶魔。", "unclear": false, "cannot": false},
   {"role": "猎手", "first": "no", "other": "no", "dead": "no", "day": "public", "dayAsk": {"seats": 1, "line": "选择一名玩家，如果他是恶魔，他死亡"}, "on": [], "note": "", "unclear": false, "cannot": false}
 ], "rules_cannot": [], "rules_day": []}
-rules_cannot 写【相克和特殊规则】里同样办不到、而且每局都会用到的那几条的名字，没有就空着。小提琴手由程序处理，不算办不到。
+rules_cannot 写【相克和特殊规则】里同样办不到、而且每局都会用到的那几条的名字，没有就空着。小提琴手由程序处理，不算办不到；说书人可以选择不用的传奇、奇遇角色（天使、佛教徒这类）也不算，配板时会定为不在场。
 rules_day 写【相克和特殊规则】里要玩家在白天自己来用的，没有就空着。每条写 role（规则的名字）、day、dayAsk、note，写法和角色一样，例如公爵夫人：{"role": "公爵夫人", "day": "private", "dayAsk": {"seats": 2, "line": "选择一起拜访的另外两名玩家"}, "note": ""}。`
 
 /** 几个角色一组分开读：roles 是这一组，rules 是这一组要不要管特殊规则 */
@@ -91,7 +91,20 @@ ${roleLines(s)}${rulesText(s)}${unclear ? `\n\n【已经定好的读法】\n${un
 ${players} 名玩家，标准配置是镇民 ${a}、外来者 ${b}、爪牙 ${c}、恶魔 ${d}。bag 要正好 ${players} 张。${s.characters.filter((x) => noEvil(x.ability)).map((x) => `\n放了${x.name}就没有邪恶角色：爪牙和恶魔一张都不放，外来者放几个由你定，其余都是镇民。要让大家看起来像一局有恶魔的普通对局。`).join('')}
 
 【这一局从这几个角色配起】${starters.map((x) => `${x}（${TEAM[teamOf(s, x)] ?? ''}）`).join('、')}
-它们是随机抽的，每局不一样，免得玩家猜得到配板。围绕它们把剩下的配齐，剩下的也不要总挑最稳妥的。只有违反配置规则、或者在这个人数下明显不平衡时才换掉其中的，并在 why 里写明换了谁、为什么。`
+它们是随机抽的，每局不一样，免得玩家猜得到配板。围绕它们把剩下的配齐，剩下的也不要总挑最稳妥的。只有违反配置规则、或者在这个人数下明显不平衡时才换掉其中的，并在 why 里写明换了谁、为什么。${fabledAsk(s)}`
+}
+/** 剧本带了传奇、奇遇角色的：默认都在场，只有 AI 做不到的不在场（2026-12-30 用户定的） */
+const fabledAsk = (s: Script): string => {
+  const list = s.rules.filter((r) => r.fabled)
+  return list.length ? `
+
+【传奇、奇遇角色】剧本带了${list.map((r) => r.name).join('、')}。写进剧本的默认都在场，在 JSON 里多写一项 fabled，程序会在玩家看到自己的角色之前当众公布：
+"fabled": [{"name": "${list[0].name}", "on": true, "say": ""}]
+- 一律写 "on": true（哨兵、圣洁之魂、公爵夫人、灯神、剧本自己写的规则都是）。只有一种例外：要听玩家说话、看现场、认识玩家才能执行的（天使、佛教徒这类），你做不到，写 "on": false, "cannot": true。
+- 在场的规则生效，配板要照它来。不在场的整局当作没有，不能用它的效果。
+- 哨兵在场，外来者增加一个、减少一个、不变都可以，由你按这一局定，不要每局都一样。
+- say 只写能力要求当众说出来的内容（例如探戈指定的角色），没有就空着。不要写它改了什么、为什么放：哨兵在场，不能说外来者有没有增减。
+- 只是署名或者说明、没有规则的，写 "skip": true，不公布。` : ''
 }
 
 export const dealSystem = `你是血染钟楼（Blood on the Clocktower）的说书人，这一局没有人类说书人，由你来带。牌已经随机发到座位上，玩家还没有看到。现在把首夜开始前必须定下来的事定好。

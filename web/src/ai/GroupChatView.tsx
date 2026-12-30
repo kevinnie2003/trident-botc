@@ -1,6 +1,6 @@
 // 复盘页的“群聊”：这一局各个群里说过的话（game/groupChat.ts），一个群一段，按第几夜、第几天分开。
 // 只有说书人的存档里有，玩家的结算页、战绩里都没有
-import type { GroupInfo } from '../net/protocol'
+import { IMAGE_WORD, type GroupInfo } from '../net/protocol'
 import type { Character, GameLogEntry } from '../game/types'
 import { phaseAt } from '../game/groupChat'
 import { teamInk } from '../game/teams'
@@ -34,7 +34,7 @@ export function GroupChatView({ groups, logs, players, names }: { groups: GroupI
                     <span style={{ ...rounded(13, 800), color: role ? teamInk(role.team) : 'color-mix(in srgb, var(--ink) 60%, transparent)' }}>
                       {m.from < 0 ? t('说书人') : [m.by ? t('{n}号 {name}', { n: m.from + 1, name: m.by }) : who(m.from), role?.name].filter(Boolean).join(' · ')}
                     </span>
-                    <span style={{ ...rounded(15, 500), lineHeight: 1.5, overflowWrap: 'anywhere' }}>{m.text}</span>
+                    <span style={{ ...rounded(15, 500), lineHeight: 1.5, overflowWrap: 'anywhere' }}>{m.text === IMAGE_WORD ? t('[图片]') : m.text}</span>
                   </span>
                 </div>
               </div>

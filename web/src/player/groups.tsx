@@ -4,7 +4,7 @@
 
 import { useState, useEffect, useMemo, useRef, Fragment } from 'react'
 import { t } from '../i18n'
-import { askGroup, clearGroupAsk, groupsMuted, react, sayInGroup, setGroupsMuted, usePlayer } from '../net/player'
+import { askGroup, clearGroupAsk, groupsMuted, react, sayInGroup, setGroupsMuted, useCanSendImage, usePlayer } from '../net/player'
 import { pushState } from '../net/push'
 import type { GroupInfo } from '../net/protocol'
 import { rounded } from '../ui/kit'
@@ -12,6 +12,8 @@ import { bigButton, page, field, tabButton } from './styles'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { useBackLayer } from '../ui/backLayer'
 import { ChatInput } from '../online/ChatInput'
+import { ChatPicture } from '../online/ChatPicture'
+import { useSendImage } from '../online/chatImage'
 import { emojiStyle, Reactable } from '../online/Reactions'
 import { SendingBubbles } from '../online/SendingBubbles'
 import { useDraft } from './drafts'
@@ -164,7 +166,9 @@ export function GroupPage({ onClose, direct }: { onClose: () => void; direct?: b
   const g = groups.find((x) => x.id === current) ?? groups[0]
   const [text, setText] = useDraft(g?.id ?? '')
   const saying = usePlayer((s) => s.saying)
-  const sending = saying.filter((m) => m.group === g?.id)
+  const canSend = useCanSendImage()
+  const { sendPic, uploading } = useSendImage((img) => { if (g) sayInGroup(g.id, '', img) })
+  const sending = [...saying.filter((m) => m.group === g?.id), ...uploading]
   const scroller = useRef<HTMLDivElement>(null)
   const last = g?.messages.at(-1)?.at ?? 0
   // 打开着就算看过了；新消息来了滑到最下面
@@ -245,11 +249,11 @@ export function GroupPage({ onClose, direct }: { onClose: () => void; direct?: b
               {stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', paddingTop: 4 }}>{chatTimeText(m.at)}</div> : null}
             <div style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: me ? 'flex-end' : 'flex-start' }}>
               {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{mate ? m.by : who(m.from, m.by)}</span> : null}
-              <Reactable mine={me} text={m.text} reacts={m.reacts} me={String(seat)} nameOf={(r) => (r.by === 'host' ? t('说书人') : who(Number(r.by)))} onReact={(e) => react(m.id, e, { group: g.id })}>
-                <span className="selectable-text" style={{
+              <Reactable mine={me} text={m.img ? '' : m.text} reacts={m.reacts} me={String(seat)} nameOf={(r) => (r.by === 'host' ? t('说书人') : who(Number(r.by)))} onReact={(e) => react(m.id, e, { group: g.id })}>
+                {m.img ? <ChatPicture img={m.img} /> : <span className="selectable-text" style={{
                   ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
                   background: me ? 'var(--ink)' : m.from < 0 ? 'var(--paper)' : 'transparent', color: me ? 'var(--paper)' : 'var(--ink)', border: '1px solid var(--line)', ...emojiStyle(m.text),
-                }}>{m.text}</span>
+                }}>{m.text}</span>}
               </Reactable>
             </div>
             </Fragment>
@@ -258,7 +262,7 @@ export function GroupPage({ onClose, direct }: { onClose: () => void; direct?: b
         <SendingBubbles list={sending} />
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0 }}>
-        <ChatInput key={g.id} value={text} onChange={setText} onSend={send} placeholder={t('发到群里')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
+        <ChatInput key={g.id} value={text} onChange={setText} onSend={send} onImage={canSend ? sendPic : undefined} placeholder={t('发到群里')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
         <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
       </div>
       {asking ? <GroupAskPage direct={direct} onClose={() => setAsking(false)} /> : null}

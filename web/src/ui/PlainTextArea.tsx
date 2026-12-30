@@ -16,6 +16,8 @@ export interface PlainTextAreaProps {
   singleLine?: boolean
   /** 按回车（输入法选字时的回车不算） */
   onEnter?: () => void
+  /** 粘贴进来的是图片（聊天框） */
+  onImage?: (file: Blob) => void
   inputMode?: React.HTMLAttributes<HTMLDivElement>['inputMode']
   enterKeyHint?: React.HTMLAttributes<HTMLDivElement>['enterKeyHint']
 }
@@ -32,7 +34,7 @@ function caretToEnd(el: HTMLElement) {
 }
 
 export const PlainTextArea = forwardRef<HTMLDivElement, PlainTextAreaProps>(function PlainTextArea(
-  { value, onChange, placeholder, style, className, maxLength, autoFocus, singleLine, onEnter, inputMode, enterKeyHint },
+  { value, onChange, placeholder, style, className, maxLength, autoFocus, singleLine, onEnter, onImage, inputMode, enterKeyHint },
   outer,
 ) {
   const ref = useRef<HTMLDivElement>(null)
@@ -107,6 +109,11 @@ export const PlainTextArea = forwardRef<HTMLDivElement, PlainTextAreaProps>(func
       onCompositionStart={() => { composing.current = true }}
       onCompositionEnd={() => { composing.current = false; read() }}
       onKeyDown={onKeyDown}
+      onPaste={(e) => {
+        // 从网页、文档里复制的字有时也带一张图，有字就照字粘贴
+        const file = onImage && !e.clipboardData.getData('text/plain') ? [...e.clipboardData.files].find((f) => f.type.startsWith('image/')) : undefined
+        if (file) { e.preventDefault(); onImage!(file) }
+      }}
       style={singleLine
         // overflow: hidden 的单行框在竖排里会被压扁（min-height 变成 0），所以默认不缩
         ? { whiteSpace: 'pre', overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none', cursor: 'text', flexShrink: 0, ...style }

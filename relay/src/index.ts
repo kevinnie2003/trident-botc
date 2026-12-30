@@ -3,8 +3,8 @@
 // 用 WebSocket 推给说书人和玩家。消息格式见 web/src/net/protocol.ts
 import { DurableObject } from 'cloudflare:workers'
 import {
-  CODE_CHARS, CODE_LENGTH, normalizeCode,
-  type AchievementNote, type ClientMessage, type TableNotice, type CountInfo, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type RecapBy, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type WatchMessage, type Whisper,
+  CODE_CHARS, CODE_LENGTH, GIFT_GAP_MS, GIFT_MAX, GIFTS, IMAGE_WORD, normalizeCode, RULES_MAX, type Gift,
+  type AchievementNote, type ChatImage, type ClientMessage, type TableNotice, type CountInfo, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type RecapBy, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type WatchMessage, type Whisper,
   HostRoom, TakenRoom, type TalkLine, type TalkChunk, type TalkDone, type TalkSetup, type TalkStat, type TalkErrorCode, type RoomError, type RoomErrorCode
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
@@ -13,7 +13,9 @@ import { publicState, scriptInfo } from '../../web/src/aist/public'
 import type { Refused } from '../../web/src/aist/engine'
 import { liveOf } from '../../web/src/aist/live'
 import { finalOf } from '../../web/src/aist/record'
-import { canJoin } from '../../web/src/aist/table'
+import { canJoin, counts } from '../../web/src/aist/table'
+import { lacking } from '../../web/src/aist/unable'
+import type { Team } from '../../web/src/game/types'
 import { viewOf, type View } from '../../web/src/aist/view'
 import type { Game } from '../../web/src/aist/types'
 import { Accounts, UserData, cleanNotes } from './accounts'
@@ -29,6 +31,7 @@ import { applyFixes, cleanTranscript, dropEcho, editLine, talkContext } from '..
 import { isEmoji, putReaction } from '../../web/src/game/emoji'
 import { withoutGroups } from '../../web/src/game/groupChat'
 import { MAX_ICONS, MAX_ICONS_TEXT, type IconMap } from '../../web/src/net/icons'
+import { cleanImage, IMAGE_TEXT, MAX_IMAGES } from '../../web/src/net/images'
 import { playIcon, slimFinal, slimParts, withWinner } from '../../web/src/net/playDetail'
 import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
 import { mvpWinners } from '../../web/src/net/mvpVotes'
@@ -174,6 +177,8 @@ const MAX_TALK_CHUNKS = 120
 const MAX_TALK_AUDIO = 1_800_000
 /** 同一个人两段之间至少隔多久（一段 30 秒，防止脚本狂传） */
 const TALK_GAP_MS = 8_000
+/** 同一个人连着发图片至少隔多久 */
+const IMAGE_GAP_MS = 1_500
 /** 发给旁观的人的公聊文字最多存几段 */
 const MAX_TALK_LINES = 3000
 /** 一段没转成（太忙、连不上）隔几秒再试：试完这几次还不行就放弃、告诉说书人；认不出格式的只再试一次 */
@@ -309,6 +314,17 @@ export default {
         }
         return json((await stub.getIcons()) ?? {})
       }
+      // 聊天里发的图片（web/src/net/images.ts）：先 POST 上来拿到编号对应的图，再发带编号的消息；GET 只给看得到那条消息的人。
+      // 只存在这个房间里，跟房间一起删，不进账号、存档和备份
+      if (parts[2] === 'img') {
+        const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
+        if (request.method === 'POST') {
+          const res = await stub.putImage(token, await request.text())
+          return res === 'ok' ? json({ ok: true }) : roomError(res)
+        }
+        const res = await stub.getImage(token, String(parts[3] ?? ''))
+        return 'error' in res ? roomError(res) : json(res)
+      }
       // 说书人没生成 AI 复盘：结束时坐在桌上的玩家用自己的 AI 生成了传上来（带座位口令）
       // GET 先问能不能传（生成之前问，免得白花钱），POST 传上来
       if (parts[2] === 'recap') {
@@ -408,6 +424,8 @@ interface RoomData {
   seats: SeatData[]
   /** 剧本里嵌着的角色小图的编号（图另存在 icons 键下） */
   icons?: string
+  /** 聊天里发过的图片（图另存在 img:<编号> 键下） */
+  images?: ChatImage[]
   phase: string
   night: boolean
   script?: ScriptInfo
@@ -459,6 +477,8 @@ interface RoomData {
   watchGrimoire?: boolean
   /** 说书人允许两个人坐同一个座位（见 SeatData 的 mates） */
   shareSeats?: boolean
+  /** 房间规则：说书人写的，所有人都看得到，新的一局照旧 */
+  rules?: string
   /** 说书人正在录公聊转文字：玩家手机上一直写着（transcribe.ts） */
   recording?: boolean
   /**
@@ -921,6 +941,35 @@ export class Room extends DurableObject<Env> {
     return firsts[base] !== endId ? `${base}-${endId.slice(0, 8)}` : base
   }
 
+  /** 战绩、站长后台里点开一局看的复盘：录音、MVP、赞踩、AI 说书的判定都在里面 */
+  private async detailOf(data: RoomData, final: FinalInfo, results: boolean[]): Promise<string> {
+    const counts = data.mvp?.result?.counts, mvp = counts?.some((c) => c > 0) ? { counts, winners: mvpWinners(counts) } : undefined
+    const rating = data.ratingClosed ? data.ratingResult ?? this.countRatings(data) : undefined
+    const talk = (await this.ctx.storage.get<TalkLine[]>('talkText')) ?? []
+    return JSON.stringify(slimFinal({
+      ...final, results, names: (data.endSeats?.seats ?? data.seats).map((s) => (s.token !== null ? seatNameOf(s) ?? '' : '')),
+      ...(mvp ? { mvp } : {}), ...(talk.length ? { talk } : {}), ...(rating && rating.up + rating.down ? { rating } : {}),
+      ...(data.count?.result !== undefined ? { count: { yes: data.count.yes ?? 0, no: data.count.no ?? 0 } } : {}),
+      ...(data.aist ? { aist: true, rulings: (await this.aist.game())?.rulings } : {}), ...(data.hostUserId ? {} : { noHost: true }),
+    }))
+  }
+
+  /** 站长后台：AI 说书的房间现在什么样。没结束时不带身份和判定，站长自己可能就在这一局里 */
+  async aistInfo() {
+    const data = await this.load(), r = data?.aist
+    if (!data || !r) return null
+    return {
+      code: data.code, gameId: data.ended?.playId ?? data.ended?.gameId ?? r.gameId, playName: data.script?.name ?? '', online: this.seatedPlayers(data).length > 0, phase: r.stage === 'play' || r.stage === 'over' ? data.phase : '', updatedAt: data.updatedAt,
+      ended: data.ended ?? null, aist: { stage: r.stage, ...(r.stuck ? { stuck: r.stuck } : {}) }, seats: data.seats.map((s) => peopleOf(s).map((p) => ({ name: p.name }))),
+      leavers: (data.leavers ?? []).map((l) => ({ seat: l.seat, name: l.name })),
+    }
+  }
+  /** 站长后台：结束了的看整局，投了不计入、没有人登录的也看得到 */
+  async aistFinal(): Promise<string | null> {
+    const data = await this.load(), raw = await this.ctx.storage.get<string>('final')
+    return data?.aist && data.ended && raw ? this.detailOf(data, JSON.parse(raw) as FinalInfo, data.ended.results) : null
+  }
+
   private async recordPlays(data: RoomData, final: FinalInfo, results: boolean[], only?: number) {
     const game = (final.game ?? {}) as { gameID?: unknown; playName?: unknown; endedAt?: unknown }
     const known = { ...(data.endIds ?? {}) }
@@ -937,9 +986,7 @@ export class Room extends DurableObject<Env> {
     const mvpResult = counted?.some((c) => c > 0) ? { counts: counted, winners: mvpWinners(counted) } : undefined
     // 按结束时的座位名单记（以前的房间没有名单，按现在的座位）
     const seats = data.endSeats?.seats ?? data.seats
-    const names = seats.map((s) => (s.token !== null ? seatNameOf(s) ?? '' : ''))
-    const talk = (await this.ctx.storage.get<TalkLine[]>('talkText')) ?? []
-    const detail = JSON.stringify(slimFinal({ ...final, results, names, ...(mvpResult ? { mvp: mvpResult } : {}), ...(talk.length ? { talk } : {}), ...(data.aist ? { aist: true } : {}), ...(data.hostUserId ? {} : { noHost: true }) }))
+    const detail = await this.detailOf(data, final, results)
     const alive = (final.game as { playersIsAlive?: unknown } | null)?.playersIsAlive
     // 一个座位坐了两个人：两个人的战绩都记这个座位
     const people = seats.flatMap((s, seat) => peopleOf(s).map((p) => ({ p, seat })))
@@ -1094,6 +1141,7 @@ export class Room extends DurableObject<Env> {
       spectators: (data.spectators ?? []).map((s) => ({ id: s.id, name: s.name, online: watching.has(s.id), ...(s.ask ? { ask: s.ask } : {}) })),
       watchGrimoire: showsLive(data),
       ...(data.shareSeats ? { shareSeats: true } : {}),
+      ...(data.rules ? { rules: data.rules } : {}),
       ...(data.recording ? { recording: true } : {}),
       ...(data.privateTalk ? { privateTalk: true } : {}),
       ...(data.talkKey ? {} : { talkWav: true }),
@@ -1181,6 +1229,7 @@ export class Room extends DurableObject<Env> {
     this.closeRating(data)
     await this.save()
     this.broadcastRoom(data)
+    if (this.ratings(data).length) await this.recordAgain(data)
   }
 
   /** 还坐着的人都给说书人评过了（都走了的话，有人评过就算） */
@@ -1372,6 +1421,7 @@ export class Room extends DurableObject<Env> {
       const got = await this.aist.open(b)
       if ('error' in got) return got
       data.aist = got
+      try { await this.accounts.noteAistRoom(data.code) } catch (e) { console.log('note aist room failed', String(e)) }
       data.script = scriptInfo(b.script as Parameters<typeof scriptInfo>[0])
       for (const c of [...data.script.characters, ...(data.script.travelers ?? [])]) if (!String(c.imageURL).startsWith('https://')) c.imageURL = ''
       this.aist.release()
@@ -1395,8 +1445,8 @@ export class Room extends DurableObject<Env> {
       case 'start': {
         if (!waiting) return { error: '对局已开始' }
         if (r.stage !== 'lobby') return { error: '正在读取剧本，请稍候' }
-        if (r.cannot?.length) return { error: 'AI 说书暂不支持此剧本' }
         if (data.seats.length < MIN_PLAYERS || data.seats.length > MAX_PLAYERS) return { error: 'AI 说书支持 5 至 15 人' }
+        if (r.cannot && lacking((data.script?.characters ?? []) as { name: string; team: Team }[], r.cannot, counts(data.seats.length))) return { error: '可用角色不足，请减少人数或更换剧本' }
         if (data.seats.some((s) => s.token === null)) return { error: '仍有座位空缺，请等待玩家入座或减少人数' }
         r.stage = 'deal'
         data.privateTalk = true
@@ -1686,6 +1736,64 @@ export class Room extends DurableObject<Env> {
   /** 今天（UTC）免费额度用完了 */
   private async quotaGone(): Promise<boolean> {
     return (await this.ctx.storage.get<string>('talkQuota')) === new Date().toISOString().slice(0, 10)
+  }
+
+  /** 口令是谁的：说书人、哪个座位、旁观的人 */
+  private ownerOf(data: RoomData, token: string): Who {
+    if (!token) return { role: 'guest' }
+    if (token === data.hostToken) return { role: 'host' }
+    const seat = data.seats.findIndex((s) => peopleOf(s).some((p) => p.token === token))
+    if (seat >= 0) return { role: 'player', seat, token }
+    const s = (data.spectators ?? []).find((x) => x.token === token)
+    return s ? { role: 'spectator', id: s.id } : { role: 'guest' }
+  }
+
+  /** 每个座位口令上次扔道具的时刻、这一局扔了几个（只记在内存里，休眠了从头算） */
+  private gifts = new Map<string, { at: number; n: number }>()
+  /** 每个人上次发图片的时刻 */
+  private imageAt = new Map<string, number>()
+
+  /** 存一张聊天图片。AI 说书的房间不收：说书人是 AI，看不了图 */
+  async putImage(token: string, body: string): Promise<'ok' | RoomError> {
+    const data = await this.load()
+    if (!data) return { error: '房间不存在' }
+    if (this.ownerOf(data, token).role === 'guest') return { error: '当前未入座此房间', code: 'not-seated' }
+    if (data.aist) return { error: '此房间不支持发送图片' }
+    if (body.length > IMAGE_TEXT + 1000) return { error: '图片过大' }
+    let raw: unknown
+    try { raw = JSON.parse(body) } catch { return { error: '格式不正确' } }
+    const img = cleanImage(raw)
+    if (!img) return { error: '图片格式不正确' }
+    const images = data.images ?? (data.images = [])
+    if (images.some((x) => x.id === img.id)) return 'ok'
+    if (images.length >= MAX_IMAGES) return { error: '本局图片数量已达上限' }
+    const now = Date.now()
+    if (now - (this.imageAt.get(token) ?? 0) < IMAGE_GAP_MS) return { error: '发送过于频繁，请稍后重试', code: 'too-fast' }
+    this.imageAt.set(token, now)
+    images.push({ id: img.id, w: img.w, h: img.h })
+    await this.ctx.storage.put(`img:${img.id}`, img.data)
+    await this.save(false)
+    return 'ok'
+  }
+
+  /** 取一张图：说书人都能看；玩家要是自己私信、自己群里的，旁观的人要是旁观聊天里的 */
+  async getImage(token: string, id: string): Promise<{ data: string } | RoomError> {
+    const data = await this.load()
+    if (!data) return { error: '房间不存在' }
+    const who = this.ownerOf(data, token)
+    const has = (list: { img?: ChatImage }[] | undefined) => !!list?.some((m) => m.img?.id === id)
+    const ok = who.role === 'host'
+      || (who.role === 'player' && (has(data.messages.filter((m) => m.seat === who.seat && !m.cancelled)) || has(data.whispers?.filter((w) => w.seat === who.seat))
+        || !!data.groups?.some((g) => g.seats.includes(who.seat) && has(g.messages))))
+      || (who.role === 'spectator' && has(data.watchChat))
+    const found = ok && data.images?.some((x) => x.id === id) ? await this.ctx.storage.get<string>(`img:${id}`) : undefined
+    return found ? { data: found } : { error: '图片不存在' }
+  }
+
+  /** 消息里带的图：传上来过的才算 */
+  private imageOf(data: RoomData, id: unknown): { img?: ChatImage } {
+    const img = typeof id === 'string' && id ? data.images?.find((x) => x.id === id) : undefined
+    return img ? { img } : {}
   }
 
   /**
@@ -2170,6 +2278,9 @@ export class Room extends DurableObject<Env> {
     data.groupAsks = []
     for (const s of data.spectators ?? []) delete s.ask
     delete data.watchChat
+    if (data.images?.length) await Promise.all(data.images.map((x) => this.ctx.storage.delete(`img:${x.id}`)))
+    delete data.images
+    this.gifts.clear()
     data.timer = null
     await this.ctx.storage.delete('final')
     await this.clearTalk()
@@ -2493,7 +2604,9 @@ export class Room extends DurableObject<Env> {
         if (list.some((w) => w.id === msg.id)) { this.pushInbox(data, who.seat); return }
         const kind = msg.kind === 'ability' || msg.kind === 'talk' ? msg.kind : 'text'
         const by = this.sharedBy(data, who)
-        list.push({ id: String(msg.id).slice(0, 64), seat: who.seat, kind, text: String(msg.text ?? '').slice(0, 500), phase: data.phase, sentAt: Date.now(), ...(by ? { by } : {}) })
+        const pic = this.imageOf(data, msg.img)
+        if (msg.img && !pic.img) { this.pushInbox(data, who.seat); return }
+        list.push({ id: String(msg.id).slice(0, 64), seat: who.seat, kind, text: pic.img ? IMAGE_WORD : String(msg.text ?? '').slice(0, 500), phase: data.phase, sentAt: Date.now(), ...(by ? { by } : {}), ...pic })
         if (list.length > MAX_MESSAGES) data.whispers = list.slice(-MAX_MESSAGES)
         await this.save()
         this.pushInbox(data, who.seat)
@@ -2726,11 +2839,12 @@ export class Room extends DurableObject<Env> {
         if (who.role !== 'host' && who.role !== 'player') return
         const from = who.role === 'host' ? -1 : who.seat
         const g = (data.groups ?? []).find((x) => x.id === msg.group)
-        const text = String(msg.text ?? '').trim().slice(0, 500)
+        const pic = this.imageOf(data, msg.img)
+        const text = pic.img ? IMAGE_WORD : msg.img ? '' : String(msg.text ?? '').trim().slice(0, 500)
         const id = String(msg.id ?? '').slice(0, 64)
         if (!g || !text || !id || (from >= 0 && !g.seats.includes(from)) || g.messages.some((m) => m.id === id)) return
         const by = who.role === 'player' ? this.sharedBy(data, who) : undefined
-        g.messages.push({ id, from, text, at: Date.now(), ...(by ? { by } : {}) })
+        g.messages.push({ id, from, text, at: Date.now(), ...(by ? { by } : {}), ...pic })
         if (g.messages.length > MAX_GROUP_MESSAGES) g.messages = g.messages.slice(-MAX_GROUP_MESSAGES)
         await this.save()
         this.pushGroups(data)
@@ -2773,11 +2887,12 @@ export class Room extends DurableObject<Env> {
         if (who.role !== 'host' && who.role !== 'spectator') return
         const me = who.role === 'spectator' ? (data.spectators ?? []).find((x) => x.id === who.id) : null
         if (who.role === 'spectator' && !me) return
-        const text = String(msg.text ?? '').trim().slice(0, 500)
+        const pic = this.imageOf(data, msg.img)
+        const text = pic.img ? IMAGE_WORD : msg.img ? '' : String(msg.text ?? '').trim().slice(0, 500)
         const id = String(msg.id ?? '').slice(0, 64)
         const chat = data.watchChat ?? (data.watchChat = [])
         if (!text || !id || chat.some((m) => m.id === id)) return
-        chat.push({ id, from: me ? me.id : 'host', name: me ? me.name : '', text, at: Date.now() })
+        chat.push({ id, from: me ? me.id : 'host', name: me ? me.name : '', text, at: Date.now(), ...pic })
         if (chat.length > MAX_WATCH_MESSAGES) data.watchChat = chat.slice(-MAX_WATCH_MESSAGES)
         await this.save()
         this.pushWatchChat(data)
@@ -2792,6 +2907,30 @@ export class Room extends DurableObject<Env> {
         else delete data.shareSeats
         await this.save(false)
         this.broadcastRoom(data)
+        return
+      }
+
+      case 'rules': {
+        if (who.role !== 'host' || typeof msg.text !== 'string') return
+        const text = msg.text.trim().slice(0, RULES_MAX)
+        if ((data.rules ?? '') === text) return
+        if (text) data.rules = text
+        else delete data.rules
+        await this.save(false)
+        this.broadcastRoom(data)
+        return
+      }
+
+      // 扔道具：只在白天和配板、结束后，夜里手机不能亮。不存、不推送，刷屏的多出来的直接丢掉
+      case 'gift': {
+        if (who.role !== 'player' || (data.night && !data.ended) || !GIFTS.includes(msg.what)) return
+        const to = Number(msg.to), key = who.token ?? ''
+        if (!Number.isInteger(to) || to === who.seat || !data.seats[to]?.token) return
+        const last = this.gifts.get(key), now = Date.now()
+        if (last && (now - last.at < GIFT_GAP_MS - 200 || last.n >= GIFT_MAX)) return
+        this.gifts.set(key, { at: now, n: (last?.n ?? 0) + 1 })
+        const gift: Gift = { id: crypto.randomUUID(), from: who.seat, to, what: msg.what }
+        for (const s of this.sockets()) if (this.who(s).role !== 'guest') this.send(s, { type: 'gift', gift })
         return
       }
 
@@ -3018,7 +3157,7 @@ export class Room extends DurableObject<Env> {
             this.revokeGrimoires(data, m.seat)
           }
           data.messages.push({
-            id: String(m.id).slice(0, 64), seat: m.seat, kind: m.kind, text: String(m.text ?? '').slice(0, 2000),
+            id: String(m.id).slice(0, 64), seat: m.seat, kind: m.kind, text: String(m.text ?? '').slice(0, 2000), ...(m.kind === 'text' ? this.imageOf(data, m.img?.id) : {}),
             count: m.count, role: m.role, step: m.step, phase: data.phase, sentAt: now, ...(grimoire ? { grimoire } : {}),
             ...(m.kind === 'choose' ? chooseOptions(m) : {}),
           })

@@ -2,7 +2,7 @@
 // 点角色名在中间看这个座位的全部标签、能力，在那里加标签。大屏也用它。摆法选了“官方魔典”的，座位和标签由 RingTokens.tsx 画
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useGame } from '../game/store'
-import { useSettings } from '../settings/store'
+import { seatScale, useSettings } from '../settings/store'
 import { isPlayerTeam, teamIdInk, teamInk } from '../game/teams'
 import { getImageURL, openCharacterSelection, lifeButtons, openTagPicker } from '../game/actions'
 import { CachedImage } from '../ui/CachedImage'
@@ -10,7 +10,7 @@ import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
 import { openWhisper, useHost, useSeatNickname } from '../net/host'
 import { useChipPress } from './chipMenu'
-import { fitToken, ringShape, SEAT_BOX, TOKEN_BOX, tokenRingHeight, wideRingHeight } from './ringLayout'
+import { fitToken, ringShape, roomyHeight, SEAT_BOX, TOKEN_BOX, tokenRingHeight, wideRingHeight } from './ringLayout'
 import { useCover } from '../ui/cover'
 import { canNominate, nominateFrom } from '../game/nominate'
 import { RingTokens, tokenSize } from './RingTokens'
@@ -27,7 +27,8 @@ function seatSize(count: number) {
   return count <= 8 ? 58 : count <= 10 ? 52 : count <= 12 ? 46 : 40
 }
 
-function RingSeat({ index, size, selected, onSelect }: { index: number; size: number; selected: boolean; onSelect: () => void }) {
+/** k：设置里调的大小，字跟着变 */
+function RingSeat({ index, size, k, selected, onSelect }: { index: number; size: number; k: number; selected: boolean; onSelect: () => void }) {
   const character = useGame((s) => s.playersAssignedCharacters[index])
   const nickname = useSeatNickname(index)
   const alive = useSeen(index), seem = useSeem(index)
@@ -38,7 +39,7 @@ function RingSeat({ index, size, selected, onSelect }: { index: number; size: nu
   const first = index === 0
   return (
     <div style={{ width: size + 34, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      <div style={{ position: 'relative', width: size, height: size, opacity: alive ? 1 : 0.45 }}>
+      <div style={{ position: 'relative', width: size, height: size, opacity: alive ? 1 : 0.4 }}>
         <div
           onClick={() => openCharacterSelection(index)}
           data-tour={first ? 'card.icon' : undefined}
@@ -55,9 +56,10 @@ function RingSeat({ index, size, selected, onSelect }: { index: number; size: nu
           onClick={() => showSeat(index, nickname)}
           data-tour={first ? 'card.number' : undefined}
           style={{
-            ...rounded(14, 900), position: 'absolute', left: -12, top: -5, width: 28, height: 28, borderRadius: '50%',
-            background: awake ? 'var(--accent)' : 'var(--mainbg)', color: awake ? 'var(--accentInk)' : 'var(--ink)',
-            boxShadow: awake ? undefined : 'inset 0 0 0 1.5px var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+            ...rounded(Math.max(12, 14 * k), 900), position: 'absolute', left: -12, top: -5, width: Math.max(26, 28 * k), height: Math.max(26, 28 * k), borderRadius: '50%',
+            // 活着的实心，死了的空心划掉
+            background: alive ? 'var(--accent)' : 'var(--mainbg)', color: alive ? 'var(--accentInk)' : 'var(--ink)',
+            boxShadow: alive ? undefined : 'inset 0 0 0 1.5px var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center',
             textDecoration: alive ? undefined : 'line-through',
           }}
         >{index + 1}</button>
@@ -82,15 +84,18 @@ function RingSeat({ index, size, selected, onSelect }: { index: number; size: nu
         data-tour={first ? 'card.name' : undefined}
         style={{
           // 一个词很长的（Washerwoman）字小一点，免得从中间断开
-          ...rounded(longWord(character.name) ? 11.5 : 13, 800), marginTop: -8, position: 'relative', maxWidth: size + 56, padding: '2px 8px', borderRadius: 7,
-          background: ink, color: '#fff', lineHeight: 1.2, textAlign: 'center', overflowWrap: 'break-word', ...twoLines,
+          ...rounded((longWord(character.name) ? 11.5 : 13) * fontK(k), 800), marginTop: -8, position: 'relative', maxWidth: size + 56, padding: '2px 8px', borderRadius: 7,
+          background: alive ? ink : 'var(--muted)', color: '#fff', lineHeight: 1.2, textAlign: 'center', overflowWrap: 'break-word', ...twoLines,
           boxShadow: selected ? '0 0 0 2px var(--mainbg), 0 0 0 4px var(--ink)' : undefined, opacity: alive ? 1 : 0.6,
         }}
       >{character.name || t('未分配')}</button>
-      {nickname ? <div style={{ ...rounded(11.5, 700), color: 'var(--muted)', marginTop: 2, maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nickname}</div> : null}
+      {nickname ? <div style={{ ...rounded(11.5 * fontK(k), 700), color: 'var(--muted)', marginTop: 2, maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nickname}</div> : null}
     </div>
   )
 }
+
+/** 缩小时字少缩一点，免得看不清 */
+const fontK = (k: number) => (k < 1 ? 1 - (1 - k) * 0.4 : k)
 
 /** 圆桌上位置窄：长的角色名、标签（英文的 Red Herring、Fortune Teller）在空格处折成最多两行，不截成省略号；
  *  角色名可以比座位宽一点，标签也留够一个英文单词的宽度，免得单词从中间断开 */
@@ -99,40 +104,40 @@ const twoLines: React.CSSProperties = { display: '-webkit-box', WebkitBoxOrient:
 const longWord = (text: string) => text.split(/\s+/).some((w) => /^[\x20-\x7e]{10,}$/.test(w))
 
 /** 挂在座位朝圈里那一侧的一个标签：来源角色的小图标加字，白底、阵营色的圈，暗处也看得清。点一下出菜单（移除、倒置） */
-function RingTag({ index, i, reminder }: { index: number; i: number; reminder: Reminder }) {
+function RingTag({ index, i, reminder, k }: { index: number; i: number; reminder: Reminder; k: number }) {
   const hide = useSettings((s) => s.hideTeamColors)
   const characters = useGame((s) => s.characters)
   const press = useChipPress(index, i)
   const ink = hide ? 'var(--muted)' : teamIdInk(reminder.team)
   // 英文的长单词（Poisoned、Townsfolk）放不下：省掉来源的小图标，字小一点，号码照留着
   const tight = /[A-Za-z]{7,}/.test(reminder.effect)
-  const imageURL = tight ? '' : getImageURL(reminder.from, characters)
+  const imageURL = tight ? '' : getImageURL(reminder.from, characters), f = fontK(k), icon = Math.round(22 * f)
   return (
     <div
       {...press}
       style={{
-        display: 'flex', alignItems: 'center', gap: 2, minHeight: 26, maxWidth: '100%', padding: imageURL ? '2px 8px 2px 2px' : '2px 8px', borderRadius: 13,
+        display: 'flex', alignItems: 'center', gap: 2, minHeight: 26 * f, maxWidth: '100%', padding: imageURL ? '2px 8px 2px 2px' : '2px 8px', borderRadius: 13 * f,
         background: 'var(--paper)', boxShadow: `inset 0 0 0 1.5px ${ink}, 0 2px 6px rgba(0,0,0,.22)`, cursor: 'pointer',
         transform: reminder.isReversed ? 'rotate(180deg)' : undefined,
       }}
     >
-      {reminder.playerId >= 0 ? <span style={{ ...rounded(12, 900), color: ink, flexShrink: 0, padding: imageURL ? '0 1px 0 6px' : undefined }}>{reminder.playerId + 1}</span> : null}
+      {reminder.playerId >= 0 ? <span style={{ ...rounded(12 * f, 900), color: ink, flexShrink: 0, padding: imageURL ? '0 1px 0 6px' : undefined }}>{reminder.playerId + 1}</span> : null}
       {imageURL ? (
-        <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--disc)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, overflow: 'hidden' }}>
-          <CachedImage url={imageURL} size={20} grayscale={hide} />
+        <span style={{ width: icon, height: icon, borderRadius: '50%', background: 'var(--disc)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, overflow: 'hidden' }}>
+          <CachedImage url={imageURL} size={icon - 2} grayscale={hide} />
         </span>
       ) : null}
-      <span style={{ ...rounded(tight ? 12 : 13, 800), color: ink, lineHeight: 1.15, minWidth: 0, overflowWrap: 'break-word', ...twoLines }}>{reminder.effect}</span>
+      <span style={{ ...rounded((tight ? 12 : 13) * f, 800), color: ink, lineHeight: 1.15, minWidth: 0, overflowWrap: 'break-word', ...twoLines }}>{reminder.effect}</span>
     </div>
   )
 }
 
-function SeatTags({ index, width, align, onMore }: { index: number; width: number; align: 'start' | 'end' | 'center'; onMore: () => void }) {
+function SeatTags({ index, width, align, k, onMore }: { index: number; width: number; k: number; align: 'start' | 'end' | 'center'; onMore: () => void }) {
   const reminders = useGame((s) => s.playersStates[index]) ?? []
   if (!reminders.length) return null
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: align === 'center' ? 'center' : `flex-${align}`, gap: 3, maxWidth: width }}>
-      {reminders.slice(0, SHOWN).map((r, i) => <RingTag key={`${i}-${r.from}-${r.effect}`} index={index} i={i} reminder={r} />)}
+      {reminders.slice(0, SHOWN).map((r, i) => <RingTag key={`${i}-${r.from}-${r.effect}`} index={index} i={i} reminder={r} k={k} />)}
       {reminders.length > SHOWN ? (
         <button onClick={onMore} style={{ ...rounded(13, 800), height: 24, padding: '0 9px', borderRadius: 999, background: 'var(--paper)', color: 'var(--ink)', boxShadow: 'inset 0 0 0 1.5px var(--line), 0 2px 6px rgba(0,0,0,.22)' }}>+{reminders.length - SHOWN}</button>
       ) : null}
@@ -219,7 +224,7 @@ export function RingView() {
   const count = useGame((s) => Math.min(s.playersAssignedCharacters.length, s.playersStates.length, s.playersIsAlive.length))
   const [selected, setSelected] = useState<number | null>(null)
   const covered = useCover((s) => s.on)
-  const token = useSettings((s) => s.ringToken), box = token ? TOKEN_BOX : SEAT_BOX
+  const token = useSettings((s) => s.ringToken), box = token ? TOKEN_BOX : SEAT_BOX, scale = useSettings(seatScale)
   // 哪些座位身上有标签（拼成字符串，选择器不返回新数组）
   const tagged = useGame((s) => s.playersStates.map((x) => (x.length ? 1 : 0)).join('')).split('').map((x) => x === '1')
   const ref = useRef<HTMLDivElement>(null)
@@ -254,10 +259,14 @@ export function RingView() {
   }, [compact])
   // 大屏座位大一点
   const least = Math.round(tokenSize(count) * 1.1), tall = tokenRingHeight(w, room)
-  const size = Math.round(token ? (compact ? tokenSize(count) : fitToken(count, w, tall, least)) : seatSize(count) * (compact ? 1 : 1.2))
+  const base = token ? (compact ? tokenSize(count) : fitToken(count, w, tall, least)) : seatSize(count) * (compact ? 1 : 1.2)
+  // 设置里调的大小，最大不让两边的座位碰到一起
+  const size = Math.round(Math.min(base * scale, w ? w * 0.36 : base * scale))
   const seatW = size + box.side
   // 手机屏幕是竖的，用竖着的长椭圆，圈里多留地方挂标签；大屏是横的，扁一点
-  const h = Math.round(compact ? Math.max(w * 1.6, 520) : token && size > least ? tall : wideRingHeight(count, w, room, size, box))
+  // 调大了的跟着加高到座位不叠，多的往下滑
+  const plain = compact ? Math.max(w * 1.6, 520) : token && base > least ? tall : wideRingHeight(count, w, room, size, box)
+  const h = Math.round(scale > 1 ? roomyHeight(count, w, plain, size, box) : plain)
   // 座位图标的圆心在椭圆上：上面留号码，下面留名字和昵称
   const { cx, cy, rx, ry, seats: positions } = ringShape(count, w, h, size, box)
   // 标签最宽多少：横着往里的不过圈中线，竖着的不比两个座位的间距宽
@@ -282,13 +291,13 @@ export function RingView() {
             return (
               // 宽度按内容算：不写的话，右边座位的标签按离屏幕右边还剩多少算，两个字的也会折行
               <div key={`tag${i}`} style={{ position: 'absolute', left: place.left, top: place.top, width: 'max-content', transform: `translate(${place.tx}, ${place.ty})`, zIndex: 3 }}>
-                <SeatTags index={i} width={width} align={place.align} onMore={() => setSelected(i)} />
+                <SeatTags index={i} width={width * Math.max(1, scale)} align={place.align} k={scale} onMore={() => setSelected(i)} />
               </div>
             )
           })}
           {positions.map((p, i) => (
             <div key={i} data-seat={i} style={{ position: 'absolute', left: p.x, top: p.y - size / 2 - 5, transform: 'translateX(-50%)', zIndex: 2 }}>
-              <RingSeat index={i} size={size} selected={selected === i} onSelect={() => setSelected(selected === i ? null : i)} />
+              <RingSeat index={i} size={size} k={scale} selected={selected === i} onSelect={() => setSelected(selected === i ? null : i)} />
             </div>
           ))}
           </>}

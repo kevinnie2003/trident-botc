@@ -15,7 +15,7 @@ export interface OwnerStats {
 export interface ClientError { key: string; page: string; msg: string; stack: string; ua: string; ver: string; firstAt: number; lastAt: number; count: number }
 export interface OwnerHosted extends HostedGame { uid: string; host: string }
 export interface OwnerPlay { gameId: string; playName: string; endedAt: number; winner: Winner; players: number; aist?: boolean; people: { uid: string; name: string; seat: number }[] }
-export interface OwnerRoom { code: string; gameId: string; online: boolean; uid: string; host: string; phase: string; updatedAt: number; ended: { winner: Winner; recapBy?: unknown } | null; seats: { name: string }[][]; leavers: { seat: number; name: string }[] }
+export interface OwnerRoom { code: string; gameId: string; online: boolean; uid: string; host: string; phase: string; updatedAt: number; ended: { winner: Winner; recapBy?: unknown } | null; /** AI 说书的房间才有 */ aist?: Pick<NonNullable<RoomInfo['aist']>, 'stage' | 'stuck'>; playName?: string; seats: { name: string }[][]; leavers: { seat: number; name: string }[] }
 export interface Feedback { n: number; id: string; name: string; author: string; kind: string; text: string; contact: string; at: number }
 
 /** 是不是站长：同一个账号只问一次 */
@@ -39,6 +39,8 @@ const path = (uid: string, gameId: string) => `/me/owner/games/${encodeURICompon
 export const ownerGame = (uid: string, gameId: string) => accountAPI<{ savedAt: number; game: GameSaveData; recap: unknown; room: RoomInfo | null }>(path(uid, gameId))
 export const ownerRecap = (uid: string, gameId: string, recap: unknown) => accountAPI<{ ok: true; room?: string; plays?: number }>(`${path(uid, gameId)}/recap`, { body: { recap } })
 export const ownerPlay = (gameId: string, uid: string) => accountAPI<FinalInfo>(`/me/owner/plays/${encodeURIComponent(gameId)}?uid=${encodeURIComponent(uid)}`)
+/** AI 说书的房间结束后的整局：判定、录音、赞踩都在 */
+export const ownerAistFinal = (code: string) => accountAPI<FinalInfo>(`/me/owner/rooms/${encodeURIComponent(code)}/aist`)
 export const ownerRooms = () => accountAPI<OwnerRoom[]>('/me/owner/rooms')
 export const ownerFinal = (uid: string, gameId: string, final: FinalInfo) =>
   accountAPI<{ ok: true; room: string }>(`/me/owner/rooms/${encodeURIComponent(uid)}/${encodeURIComponent(gameId)}/final`, { body: final })

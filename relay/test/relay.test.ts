@@ -1762,3 +1762,71 @@ describe('2026-12-22 检查出来的', () => {
     expect((await host.waitFor('room', (m) => !m.room.seats[1].taken, host.log.length)).room.ended?.achievements?.[1]).toBeNull()
   })
 })
+
+describe('聊天图片、房间规则、道具', () => {
+  const token = async (p: Client) => (await p.waitFor('seated')).seatToken
+  const upload = (code: string, by: string, id: string, data = '/9j/4AAQSkZJRg==') => exports.default.fetch(`${BASE}/rooms/${code}/img`, {
+    method: 'POST', headers: { Authorization: `Bearer ${by}` }, body: JSON.stringify({ id, w: 800, h: 600, data }),
+  })
+  const read = (code: string, by: string, id: string) => exports.default.fetch(`${BASE}/rooms/${code}/img/${id}`, { headers: { Authorization: `Bearer ${by}` } })
+
+  it('图片：没入座的不能传；私信里的图只有说书人和本人能取，群里的只有群里的人能取', async () => {
+    const { code, hostToken, host, players } = await openRoom(3)
+    const [t1, t2, t3] = await Promise.all(players.map(token))
+    expect((await upload(code, 'nobody', 'pic-nobody')).ok).toBe(false)
+    expect((await upload(code, t1, 'pic-bad-1', 'iVBORw0KGgo=')).ok).toBe(false)
+    expect((await upload(code, t1, 'pic-one-1')).status).toBe(200)
+    // 连着传太快不收，另一个人不受影响
+    expect((await upload(code, t1, 'pic-two-1')).status).toBe(429)
+    // 传了还没发出去：别人拿不到
+    expect((await read(code, t2, 'pic-one-1')).ok).toBe(false)
+    players[0].send({ type: 'whisper', id: 'w-1', kind: 'text', text: '', img: 'pic-one-1' })
+    await host.waitFor('host', (m) => JSON.stringify(m).includes('pic-one-1'))
+    expect((await read(code, hostToken, 'pic-one-1')).status).toBe(200)
+    expect((await read(code, t1, 'pic-one-1')).status).toBe(200)
+    expect((await read(code, t2, 'pic-one-1')).ok).toBe(false)
+    host.send({ type: 'group', id: 'g-1', name: '邪恶', seats: [0, 1] })
+    await players[1].waitFor('groups', (m) => m.groups.length === 1)
+    expect((await upload(code, t2, 'pic-group-1')).status).toBe(200)
+    players[1].send({ type: 'groupSay', group: 'g-1', id: 'm-1', text: '', img: 'pic-group-1' })
+    await players[0].waitFor('groups', (m) => JSON.stringify(m).includes('pic-group-1'))
+    expect((await read(code, t1, 'pic-group-1')).status).toBe(200)
+    expect((await read(code, t3, 'pic-group-1')).ok).toBe(false)
+    expect((await read(code, hostToken, 'nothing-here')).ok).toBe(false)
+  })
+
+  it('房间规则：只有说书人能改，太长截掉，玩家、还没入座的都收得到，清空就没有', async () => {
+    const { code, host, players } = await openRoom(2, 1)
+    players[0].send({ type: 'rules', text: '玩家写的' })
+    host.send({ type: 'rules', text: `  夜晚请勿交谈${'。'.repeat(2000)}` })
+    const r = await players[0].waitFor('room', (m) => !!m.room.rules)
+    expect(r.room.rules!.startsWith('夜晚请勿交谈')).toBe(true)
+    expect(r.room.rules!.length).toBe(1000)
+    const guest = await connect(code)
+    guest.send({ type: 'hello' })
+    await guest.waitFor('room', (m) => !!m.room.rules)
+    host.send({ type: 'rules', text: ' ' })
+    await players[0].waitFor('room', (m) => !m.room.rules, players[0].log.length)
+  })
+
+  it('道具：在座的人都看得到；不能扔自己、空座位，不能连着扔，夜里不能扔，没入座的不能扔', async () => {
+    const { code, host, players } = await openRoom(4, 3)
+    const gifts = (c: Client) => c.log.filter((m) => m.type === 'gift').map((m) => (m as Extract<ServerMessage, { type: 'gift' }>).gift)
+    const guest = await connect(code)
+    guest.send({ type: 'hello' })
+    guest.send({ type: 'gift', to: 0, what: 'egg' })
+    players[0].send({ type: 'gift', to: 0, what: 'egg' })
+    players[0].send({ type: 'gift', to: 3, what: 'egg' })
+    players[0].send({ type: 'gift', to: 1, what: 'bomb' as never })
+    players[0].send({ type: 'gift', to: 1, what: 'tomato' })
+    players[0].send({ type: 'gift', to: 2, what: 'egg' })
+    await players[2].waitFor('gift')
+    await host.settle()
+    for (const c of [host, ...players]) expect(gifts(c)).toMatchObject([{ from: 0, to: 1, what: 'tomato' }])
+    host.send({ type: 'phase', phase: '第1夜', night: true })
+    await players[1].waitFor('room', (m) => !!m.room.night)
+    players[1].send({ type: 'gift', to: 0, what: 'egg' })
+    await host.settle()
+    expect(gifts(host)).toHaveLength(1)
+  })
+})

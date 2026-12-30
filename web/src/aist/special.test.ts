@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { MAIL_A_PHASE, NOMS_GAP, VOTE_LEAD, VOTE_STEP, type AI } from './engine'
 import { readWakes } from './night'
 import { apply, consults, onceADay, plainList, readOps, readPlans, review, trial } from './ops'
-import { dealGame, reviewBag } from './setup'
+import { dealGame, readFabled, reviewBag, withFabled } from './setup'
 import { seeded } from './simulate'
 import { cannotRoles, guessPlan, offstage, rowsLeft, showsFirst, standing } from './table'
 import { c, desk, mark, plans, script, table8 } from './desk.test-helper'
@@ -409,10 +409,29 @@ test('传奇角色开局当众公布；要玩家自己来用的特殊规则能�
   const d = desk(table8, () => [], undefined, undefined, { on: s })
   d.g.plans = read
   await d.t.start()
-  expect(viewOf(d.g, 3).log).toContainEqual(expect.objectContaining({ k: 'say', text: '本局有传奇角色：公爵夫人' }))
+  expect(viewOf(d.g, 3).log).toContainEqual(expect.objectContaining({ k: 'say', text: '传奇、奇遇角色：公爵夫人在场' }))
   await d.toDay()
   expect(await d.go({ t: 'consult', seat: 0, role: '公爵夫人', reply: { ...noReply, seats: [1, 2] } })).toBeNull()
   expect(d.asked.at(-1)).toMatchObject({ k: 'consult', role: '公爵夫人' })
+})
+
+test('写进剧本的传奇、奇遇角色默认在场，只有做不到的不在场：不在场的整局当作没有，说书人要当众说的写在规则后面', async () => {
+  const s: Script = { ...script, rules: [
+    { name: '哨兵', text: '初始设置时，可能会额外增加或减少一个外来者。', fabled: true }, { name: '探戈', text: '指定两个角色。', fabled: true },
+    { name: '圣洁之魂', text: '邪恶玩家的总数最多能多一名。', fabled: true }, { name: '天使', text: '对新玩家的死亡负最大责任的人，可能会遭遇一些不好的事情。', fabled: true }, { name: '某某', text: '剧本作者。', fabled: true }, { name: '猎手&小恶魔', text: '相克' }] }
+  const said = [{ name: '哨兵', on: false }, { name: '探戈', on: true, say: '1号的朋友' }, { name: '圣洁之魂', on: false }, { name: '天使', on: false, cannot: true }, { name: '某某', skip: true }]
+  const { list, bad } = readFabled(said, s)
+  expect(bad).toEqual([])
+  expect(list).toEqual([{ name: '哨兵', on: true }, { name: '探戈', on: true, say: '1号的朋友' }, { name: '圣洁之魂', on: true }, { name: '天使', on: false }])
+  expect(withFabled(s, list).rules.map((r) => r.name)).toEqual(['哨兵', '探戈', '圣洁之魂', '猎手&小恶魔'])
+  expect(withFabled(s, list).rules[1].text).toContain('1号的朋友')
+  // 漏写的要再问，问不出来算在场
+  expect(readFabled(said.slice(1), s)).toMatchObject({ bad: [expect.stringContaining('哨兵')], list: [{ name: '哨兵', on: true }, {}, {}, {}] })
+
+  const out = s.characters.filter((x) => x.team === 'townsfolk' && !table8.includes(x.name)).slice(0, 3).map((x) => x.name)
+  const g = await dealGame(async (q) => JSON.stringify(q.kind === 'bag' ? { bag: table8, extras: [], why: '', fabled: said } : { swaps: [], bluffs: out, why: '' }), s, s.characters.map(guessPlan), 8, seeded(120))
+  expect(viewOf(g, 0).fabled).toEqual(list)
+  expect(g.script.rules.map((r) => r.name)).toEqual(['哨兵', '探戈', '圣洁之魂', '猎手&小恶魔'])
 })
 
 test('能力没写次数的，同一天能一直来问；写了每个白天、每局一次的只能一次', async () => {

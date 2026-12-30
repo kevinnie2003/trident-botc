@@ -2,7 +2,7 @@
 import type { TalkEdit, TalkPart } from '../game/transcript'
 import type { TableCount } from '../game/voting'
 import type { Input, Refused } from '../aist/engine'
-import type { RolePlan, Script } from '../aist/types'
+import type { RolePlan, Ruling, Script } from '../aist/types'
 import type { View } from '../aist/view'
 
 /** 发给玩家的一条东西 */
@@ -105,8 +105,13 @@ export interface Reaction {
   name?: string
 }
 
+/** 聊天里的一张图：图存在房间里，按编号取（net/images.ts）。带图的消息 text 固定是“[图片]”，看不懂 img 的旧网页也有字看 */
+export interface ChatImage { id: string; w: number; h: number }
+export const IMAGE_WORD = '[图片]' // i18n-ignore 存下来的，显示时翻
+
 export interface RoomMessage {
   id: string
+  img?: ChatImage
   reacts?: Reaction[]
   seat: number
   kind: MessageKind
@@ -164,6 +169,7 @@ export type WhisperKind = 'text' | 'ability' | 'talk'
 
 export interface Whisper {
   id: string
+  img?: ChatImage
   reacts?: Reaction[]
   seat: number
   kind: WhisperKind
@@ -264,6 +270,7 @@ export interface SpectatorInfo {
 /** 旁观聊天室的一条：旁观的人和说书人都能发，玩家看不到（2026-12-13） */
 export interface WatchMessage {
   id: string
+  img?: ChatImage
   reacts?: Reaction[]
   /** 旁观的人的 id，说书人是 'host' */
   from: string
@@ -296,6 +303,7 @@ export interface GroupAsk {
 
 export interface GroupMessage {
   id: string
+  img?: ChatImage
   reacts?: Reaction[]
   /** 谁发的：座位号，说书人是 -1 */
   from: number
@@ -344,6 +352,11 @@ export interface FinalInfo {
   talk?: TalkLine[]
   /** AI 说书的局（中转记战绩时加上） */
   aist?: boolean
+  /** AI 说书的每一次判定和理由（中转记战绩时加上）：战绩、站长后台里点开一局能看 */
+  rulings?: Ruling[]
+  /** 给说书人的赞和踩、计不计入战绩的票数：定下来以后才有 */
+  rating?: { up: number; down: number }
+  count?: { yes: number; no: number }
   /** 没有哪个说书人的账号存着这一局（AI 说书、说书人没登录）：战绩里存得全一些，玩过的人能在战绩里用自己的 AI 补复盘 */
   noHost?: boolean
 }
@@ -1098,11 +1111,23 @@ export interface RoomInfo {
   talking?: number[]
   /** 说书人发给所有人的场上情况，换阶段后没有了 */
   notice?: TableNotice
+  /** 房间规则：说书人写的，所有人随时能看 */
+  rules?: string
   /** 说书人为下一局开的新房间（还停在这个房间的人点一下就过去） */
   nextRoom?: string
   /** AI 说书的房间：没有说书人 */
   aist?: AistInfo
 }
+
+/** 玩家互相扔着玩的道具。名单中转也用 */
+export const GIFTS = ['egg', 'tomato', 'flower'] as const
+export type GiftKind = (typeof GIFTS)[number]
+export interface Gift { id: string; from: number; to: number; what: GiftKind }
+/** 同一个人隔多久才能再扔、一局最多扔几个 */
+export const GIFT_GAP_MS = 2_000
+export const GIFT_MAX = 30
+/** 房间规则最多几个字 */
+export const RULES_MAX = 1000
 
 // ——— AI 说书的房间（relay/src/aist.ts、aist/）———
 /**
@@ -1118,7 +1143,7 @@ export interface AistInfo {
   stuck?: AistStuck
   /** 结束后用房主的 AI 写复盘：正在写、没写成 */
   recap?: 'busy' | 'failed'
-  /** 读剧本时发现做不到的角色、特殊规则：不能开始，要换剧本 */
+  /** 做不到的角色、特殊规则：不会配进本局 */
   cannot?: string[]
   /** 开始以后还能不能加入（当旅行者） */
   join?: true
@@ -1279,8 +1304,10 @@ export type ClientMessage =
   /** 这条已经显示在玩家手机上、他在看（选人、发动能力要想一会儿，说书人知道他收到了） */
   | { type: 'seen'; id: string }
   | { type: 'respond'; id: string; picks: number[]; roles?: string[]; skip?: boolean; note?: string }
-  | { type: 'whisper'; id: string; kind: WhisperKind; text: string }
+  | { type: 'whisper'; id: string; kind: WhisperKind; text: string; /** 发的是图片：传上去的编号 */ img?: string }
   | { type: 'reply'; id: string; text: string }
+  /** 扔道具给几号 */
+  | { type: 'gift'; to: number; what: GiftKind }
   | { type: 'leave' }
   /** 游戏结束后投全场 MVP（座位从 0 开始，null 是撤回） */
   | { type: 'mvpVote'; seat: number | null }
@@ -1297,11 +1324,11 @@ export type ClientMessage =
   /** AI 说书的局结束后：这局计不计入战绩。没定下来以前可以改 */
   | { type: 'countVote'; yes: boolean }
   /** 在群里发言（成员和说书人） */
-  | { type: 'groupSay'; group: string; id: string; text: string }
+  | { type: 'groupSay'; group: string; id: string; text: string; img?: string }
   /** 给一条消息加表情回应，emoji 是空的就是去掉。写了 group 是群里的，watch 是旁观聊天的，都不写是私信 */
   | { type: 'react'; to: string; emoji: string; group?: string; watch?: true }
   /** 旁观聊天室发一句（说书人或旁观的人） */
-  | { type: 'watchSay'; id: string; text: string }
+  | { type: 'watchSay'; id: string; text: string; img?: string }
   /** 玩家申请拉群（seats 是要拉进来的其他座位）；再发一个就换掉原来的，null 是撤回或者看过了“没同意” */
   | { type: 'groupAsk'; ask: { id: string; name: string; seats: number[] } | null }
   /** 玩家开始、停止录私聊（说书人那边看得到谁在录） */
@@ -1335,6 +1362,8 @@ export type ClientMessage =
   | { type: 'watchRefuse'; id: string }
   /** 允许两个人坐同一个座位（人多时两个人玩同一个角色）；关掉以后已经一起坐的不动 */
   | { type: 'shareSeats'; on: boolean }
+  /** 房间规则，空的是不要了 */
+  | { type: 'rules'; text: string }
   /** 开始、停止录公聊转文字 */
   | { type: 'recording'; on: boolean }
   /** 允许、不允许玩家录私聊（关掉时还在录的玩家手机自己停） */
@@ -1388,6 +1417,8 @@ export type ServerMessage =
   | { type: 'watching'; id: string; name: string; watchToken: string }
   /** 旁观聊天室的全部消息（说书人和旁观的人收到） */
   | { type: 'watchChat'; messages: WatchMessage[] }
+  /** 有人扔了道具：所有人都收到，不存 */
+  | { type: 'gift'; gift: Gift }
   /** 说书人允许看魔典时是魔典、夜晚顺序和记录，不允许是 null */
   | { type: 'live'; grimoire: GrimoireInfo | null; story?: LiveStory | null }
   /** 录音转出来的文字（说书人允许看魔典的旁观、结束后的玩家和旁观收到）：reset 是整份重来，不然接在后面 */

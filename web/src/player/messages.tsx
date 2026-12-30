@@ -14,6 +14,7 @@ import { SFIcon } from '../ui/SFIcon'
 import { useRoleLock, setRoleLocked } from './roleLock'
 import { ReminderChipView, CompactSeatCard, secondaryColor } from '../town/SeatCardView'
 import { showAlert } from '../ui/Alert'
+import { ChatPicture } from '../online/ChatPicture'
 
 /** 一条要处理的：信息、选人、角色、发动能力 */
 export function PendingMessage({ message: m }: { message: RoomMessage }) {
@@ -37,16 +38,7 @@ export function PendingMessage({ message: m }: { message: RoomMessage }) {
   if (m.kind === 'choose') return <ChooseMessage m={m} seats={seats} seatNames={seatNames} alive={alive} mySeat={mySeat} />
 
   if (m.kind === 'role' && m.role) {
-    return (
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16, justifyContent: 'center' }}>
-        <div style={{ ...rounded(24, 900), textAlign: 'center' }}>{renewed ? t('你的角色变了') : t('说书人发来了你的角色')}</div>
-        {renewed ? <div style={{ ...rounded(16, 800), textAlign: 'center' }}>{t('说书人发来了你现在的角色，以这个为准')}</div> : null}
-        <div style={{ ...rounded(15, 600), textAlign: 'center', opacity: 0.65, lineHeight: 1.4 }}>{t('长按至进度条满后显示，松手自动隐藏。请注意遮挡屏幕。')}</div>
-        <RoleHold role={m.role} />
-        <OffTableNote />
-        <button style={bigButton()} onClick={() => ackMessage(m.id)}>{t('记住了')}</button>
-      </div>
-    )
+    return <RoleArrived role={m.role} renewed={renewed} onDone={() => ackMessage(m.id)} />
   }
 
   if (m.kind === 'grimoire' && m.grimoire) {
@@ -86,12 +78,25 @@ export function PendingMessage({ message: m }: { message: RoomMessage }) {
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ ...rounded(16, 800), textAlign: 'center', opacity: 0.6, marginTop: 6 }}>{t('说书人给你的信息')}</div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ ...rounded(m.text.length > 40 ? 26 : m.text.length > 16 ? 34 : 46, 900), textAlign: 'center', lineHeight: 1.3, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+        {m.img ? <ChatPicture img={m.img} large /> : <div style={{ ...rounded(m.text.length > 40 ? 26 : m.text.length > 16 ? 34 : 46, 900), textAlign: 'center', lineHeight: 1.3, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
           {m.text}
-        </div>
+        </div>}
       </div>
       <OffTableNote />
       <button style={bigButton()} onClick={() => ackMessage(m.id)}>{t('知道了')}</button>
+    </div>
+  )
+}
+/** 发来了角色：长按才看得到，看完点“记住了”（联机和 AI 说书一样）。extra 是跟角色一起看的字：换了阵营、得到的能力 */
+export function RoleArrived({ role, renewed, extra, onDone }: { role: NonNullable<RoomMessage['role']>; renewed?: boolean; extra?: string; onDone: () => void }) {
+  return (
+    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16, justifyContent: 'center' }}>
+      <div style={{ ...rounded(24, 900), textAlign: 'center' }}>{renewed ? t('你的角色变了') : t('说书人发来了你的角色')}</div>
+      {renewed ? <div style={{ ...rounded(16, 800), textAlign: 'center' }}>{t('说书人发来了你现在的角色，以这个为准')}</div> : null}
+      <div style={{ ...rounded(15, 600), textAlign: 'center', opacity: 0.65, lineHeight: 1.4 }}>{t('长按至进度条满后显示，松手自动隐藏。请注意遮挡屏幕。')}</div>
+      <RoleHold role={role} extra={extra} />
+      <OffTableNote />
+      <button style={bigButton()} onClick={onDone}>{t('记住了')}</button>
     </div>
   )
 }
@@ -109,7 +114,7 @@ export function OffTableNote() {
     </div>
   )
 }
-export function RoleCard({ role }: { role: NonNullable<RoomMessage['role']> }) {
+function RoleCard({ role }: { role: NonNullable<RoomMessage['role']> }) {
   // 2026-12-19 改版：浅浅的阵营色底，一圈阵营色细框，角色名用阵营色
   const ink = inkOf(teamColor[role.team] ?? 'var(--neutralTeam)')
   return (
@@ -128,7 +133,7 @@ export function RoleCard({ role }: { role: NonNullable<RoomMessage['role']> }) {
 }
 export const HOLD_MS = 800
 /** 长按满进度条才显示自己的角色，松手就藏起来；碰一下不会显示 */
-export function RoleHold({ role, label = t('长按查看我的角色'), lockable = false }: { role: NonNullable<RoomMessage['role']>; label?: string; lockable?: boolean }) {
+export function RoleHold({ role, label = t('长按查看我的角色'), lockable = false, extra }: { role: NonNullable<RoomMessage['role']>; label?: string; lockable?: boolean; extra?: string }) {
   const [holding, setHolding] = useState(false)
   const [show, setShow] = useState(false)
   const locked = useRoleLock((s) => s.locked)
@@ -186,6 +191,7 @@ export function RoleHold({ role, label = t('长按查看我的角色'), lockable
       {show ? (
         <div style={{ position: 'fixed', inset: 0, zIndex: 50, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 14, padding: 20, pointerEvents: 'none' }}>
           <RoleCard role={role} />
+          {extra ? <div style={{ ...rounded(18, 800), textAlign: 'center', lineHeight: 1.45, whiteSpace: 'pre-wrap' }}>{extra}</div> : null}
           <div style={{ ...rounded(15, 700), opacity: 0.6, textAlign: 'center' }}>{t('松手就会藏起来')}</div>
         </div>
       ) : null}

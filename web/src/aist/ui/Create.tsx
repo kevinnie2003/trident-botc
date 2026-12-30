@@ -14,7 +14,8 @@ import { useCompact } from '../../ui/compact'
 import { bigButton } from '../../player/styles'
 import { rounded } from '../../ui/kit'
 import { Sheet } from '../../ui/Sheet'
-import { unableRoles } from '../unable'
+import { cannotOpen, lacking, unableRoles } from '../unable'
+import { counts } from '../table'
 import { toScript } from '../setup'
 import { MAX_PLAYERS, MIN_PLAYERS } from './limits'
 
@@ -27,8 +28,9 @@ export function CreateAist({ items, room, onClose }: { items: Record<string, unk
   const [settings, setSettings] = useState(false)
   useAISettings((s) => s.version)
   const cannot = unableRoles(script.characters), ready = AISettings.isConfigured
+  const none = cannotOpen(script.characters), short = none || (!room && lacking(script.characters, cannot, counts(seats)))
   const { provider, model, lent } = AISettings.config
-  const off = busy || !ready || cannot.length > 0
+  const off = busy || !ready || short
   const go = async () => {
     setBusy(true)
     let error: string | null
@@ -44,7 +46,7 @@ export function CreateAist({ items, room, onClose }: { items: Record<string, unk
           <CloseButton onClick={onClose} />
         </div>
         <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 20, padding: compact ? '8px 16px 20px' : '8px 24px 24px' }}>
-          <SetGroup title={t('剧本')} footer={cannot.length ? <span style={{ color: 'var(--warningRed)' }}>{t('AI 说书暂不支持这些角色：{roles}', { roles: cannot.join(t('、')) })}</span> : undefined}>
+          <SetGroup title={t('剧本')} footer={cannot.length ? <>{t('AI 说书暂不支持以下角色，本局不会出现：{roles}', { roles: cannot.join(t('、')) })}{short ? <span style={{ display: 'block', color: 'var(--warningRed)' }}>{none ? t('其余角色不足以开局，请更换剧本。') : t('其余角色不足 {n} 人局，请减少人数或更换剧本。', { n: seats })}</span> : null}</> : undefined}>
             <SetRow title={script.name || t('无名剧本')} />
           </SetGroup>
           {room ? null : <SetGroup title={t('对局##一局')} footer={t('讨论当面进行，夜晚信息和提名投票在手机上完成。')}>

@@ -10,7 +10,7 @@ import { rounded, STPageHeader } from '../ui/kit'
 import { SetButton, SetGroup, SetRow, SetSegments, SetStepper, SetSwitch } from './SettingsKit'
 import { AISettingsView } from '../ai/AISettingsView'
 import { useAISettings } from '../ai/providers'
-import { cardFontRange, defaultNotepadTags, seatMode, setSeatMode, useSettings, type SeatMode } from './store'
+import { cardFontRange, defaultNotepadTags, seatMode, setSeatMode, useSettings, type SeatMode, seatScale, seatScaleRange, stepSeatScale } from './store'
 import { aiSettingsHint } from './aiHint'
 import { clearIconCache, iconCacheUsage } from '../pwa'
 import { useAccount } from '../net/account'
@@ -102,7 +102,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
 
   const lang = savedLang() ?? 'zh'
   const n = s.defaultPlayerCount
-  const fontPercent = Math.round(s.cardFontScale * 100)
+  const fontPercent = Math.round(s.cardFontScale * 100), scalePercent = Math.round(seatScale(s) * 100)
   const stepFont = (by: 1 | -1) => {
     const { min, max, step } = cardFontRange
     set('cardFontScale', Math.min(max, Math.max(min, fontPercent + by * step)) / 100)
@@ -171,6 +171,13 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
                 </div>
               </SetRow>
             ) : null}
+            <SetRow title={t('座位大小')} hint={t('仅调整当前摆法')} right={
+              <SetStepper
+                text={`${scalePercent}%`}
+                minusOff={scalePercent <= seatScaleRange.min} plusOff={scalePercent >= seatScaleRange.max}
+                onMinus={() => stepSeatScale(-1)} onPlus={() => stepSeatScale(1)}
+              />
+            } />
             {/* 只有卡片时显示（2026-12-30 用户定的）；名册沿用调好的大小 */}
             {s.seatLayout === 'cards' ? <SetRow title={t('卡片字号')} hint={t('调整座位上角色名、昵称与标记的显示大小')} right={
               <SetStepper
@@ -186,6 +193,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
           <SetGroup title={t('带局习惯')}>
             <SetRow title={t('处决先确认')} hint={t('点击“处决”时弹出二次确认，防止误触')} right={<SetSwitch on={s.confirmDeath} onChange={(v) => set('confirmDeath', v)} label={t('处决先确认')} />} />
             <SetRow title={t('显示撤销')} hint={t('死亡、复活、移除标记后，底下显示“撤销”')} right={<SetSwitch on={s.undoEnabled} onChange={(v) => set('undoEnabled', v)} label={t('显示撤销')} />} />
+            <SetRow title={t('回车发送消息')} hint={s.enterSends ? t('Shift+回车换行') : t('回车换行，点击发送按钮发送')} right={<SetSwitch on={s.enterSends} onChange={(v) => set('enterSends', v)} label={t('回车发送消息')} />} />
             <SetRow title={t('默认玩家人数')} right={
               <SetStepper
                 text={n ? t('{n} 人', { n }) : t('和上一局一样')}

@@ -90,7 +90,7 @@ function mvpOfFinal(final: FinalInfo | null): (MvpInfo & { counts: number[] }) |
 /** 存图分享：和说书人存的一样有全场成就 */
 function ShareFinal({ final, playName, gameId, endedAt }: { final: FinalInfo; playName: string; gameId: string; endedAt: number }) {
   const game = final.game as { startedAt?: number; endedAt?: number } | null
-  return <ShareEnd playName={playName} winner={final.winner} final={final} names={final.names ?? []} mvp={mvpOfFinal(final)} startedAt={game?.startedAt} endedAt={game?.endedAt ?? endedAt} playId={gameId} />
+  return <ShareEnd playName={playName} winner={final.winner} final={final} names={final.names ?? []} mvp={mvpOfFinal(final)} rating={final.rating} startedAt={game?.startedAt} endedAt={game?.endedAt ?? endedAt} playId={gameId} />
 }
 
 /**

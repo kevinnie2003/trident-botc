@@ -20,7 +20,7 @@ function LedgerRow({ index, wide }: { index: number; wide: boolean }) {
   const alive = useSeen(index), seem = useSeem(index)
   const awake = useGame((s) => s.currentlyAwakePlayerIndex === index && (s.gameState === 1 || s.gameState === 3))
   const hide = useSettings((s) => s.hideTeamColors)
-  const fontScale = useSettings((s) => s.cardFontScale)
+  const size = useSettings((s) => s.scaleLedger), fontScale = useSettings((s) => s.cardFontScale) * size, px = (n: number) => Math.round(n * size)
   if (!character) return null
   const ink = hide && isPlayerTeam(character.team) ? 'var(--muted)' : teamInk(character.team)
   const dead = aliveKnown && !alive
@@ -30,8 +30,9 @@ function LedgerRow({ index, wide }: { index: number; wide: boolean }) {
       data-tour={first ? 'card' : undefined}
       data-seat={index}
       style={{
-        display: 'flex', alignItems: 'stretch', minHeight: 54, borderRadius: 13, overflow: 'hidden',
-        background: awake ? 'color-mix(in srgb, var(--accent) 9%, var(--paper))' : 'var(--paper)',
+        display: 'flex', alignItems: 'stretch', minHeight: px(54), borderRadius: 13, overflow: 'hidden',
+        // 死了的沉到底色里，和卡片一样
+        background: awake ? 'color-mix(in srgb, var(--accent) 9%, var(--paper))' : dead ? 'color-mix(in srgb, var(--paper) 40%, var(--mainbg))' : 'var(--paper)',
         boxShadow: awake ? '0 0 0 2.5px var(--accent)' : undefined, opacity: aliveKnown ? 1 : 0,
       }}
     >
@@ -40,22 +41,22 @@ function LedgerRow({ index, wide }: { index: number; wide: boolean }) {
         onClick={() => showSeat(index, nickname)}
         data-tour={first ? 'card.number' : undefined}
         style={{
-          ...rounded(20, 800), width: 42, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: awake ? 'var(--accent)' : `color-mix(in srgb, ${ink} 14%, var(--paper))`, color: awake ? 'var(--accentInk)' : ink,
+          ...rounded(20 * size, 800), width: px(42), flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+          background: awake ? 'var(--accent)' : dead ? 'transparent' : `color-mix(in srgb, ${ink} 14%, var(--paper))`, color: awake ? 'var(--accentInk)' : dead ? 'var(--muted)' : ink,
           textDecoration: dead ? 'line-through' : undefined,
         }}
       >{index + 1}</button>
       <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px 8px', padding: '7px 10px 7px 8px' }}>
-        <div style={{ flex: wide ? '0 0 190px' : '1 1 120px', minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, opacity: dead ? 0.45 : 1 }}>
+        <div style={{ flex: wide ? `0 0 ${px(190)}px` : `1 1 ${px(120)}px`, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, opacity: dead ? 0.45 : 1 }}>
           <div
             onClick={() => openCharacterSelection(index)}
             data-tour={first ? 'card.icon' : undefined}
             style={{
-              width: 36, height: 36, flexShrink: 0, borderRadius: '50%', background: 'var(--disc)', boxShadow: `inset 0 0 0 2px ${ink}`,
+              width: px(36), height: px(36), flexShrink: 0, borderRadius: '50%', background: 'var(--disc)', boxShadow: `inset 0 0 0 2px ${ink}`,
               display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
             }}
           >
-            <CachedImage url={character.imageURL} size={30} grayscale={hide || dead} />
+            <CachedImage url={character.imageURL} size={px(30)} grayscale={hide || dead} />
           </div>
           <div
             onClick={() => showSeat(index, nickname)}
@@ -85,7 +86,7 @@ function LedgerRow({ index, wide }: { index: number; wide: boolean }) {
         ) : null}
         <div data-tour={first ? 'card.tags' : undefined} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', gap: 5, marginLeft: 'auto', maxWidth: '100%' }}>
           {reminders.map((r, i) => <ReminderChip key={`${i}-${r.from}-${r.effect}`} index={index} reminderIndex={i} reminder={r} fontScale={fontScale} compact />)}
-          <PlusButton index={index} />
+          <PlusButton index={index} size={px(26)} />
         </div>
       </div>
     </div>

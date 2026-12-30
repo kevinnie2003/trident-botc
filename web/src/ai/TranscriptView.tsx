@@ -77,10 +77,10 @@ export function TranscriptView({ lines: all, note, tools, edit }: { lines: Trans
             <SFIcon name="sun.max.fill" size={17} weight="black" />{phaseText(d.phase)}
           </div>
           {d.lines.map((l) => (
-            <div key={`${l.at}-${l.private?.seat ?? ''}`} className="selectable-text" style={{ display: 'flex', gap: 10, padding: '8px 12px', borderRadius: 12, background: l.private ? 'color-mix(in srgb, #7a5cc0 10%, var(--paper))' : 'var(--paper)' }}>
+            <div key={`${l.at}-${l.private?.seat ?? ''}`} className="selectable-text" style={{ display: 'flex', gap: 10, padding: '8px 12px', borderRadius: 12, background: l.private ? 'color-mix(in srgb, var(--chatPrivate) 10%, var(--paper))' : 'var(--paper)' }}>
               <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, var(--ink) 55%, transparent)', flexShrink: 0, paddingTop: 2 }}>{time(l.at)}</span>
               <span style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0, flex: 1 }}>
-                {l.private ? <span style={{ ...rounded(12, 800), color: '#7a5cc0' }}>{l.private.with?.length
+                {l.private ? <span style={{ ...rounded(12, 800), color: 'var(--chatPrivate)' }}>{l.private.with?.length
                   ? t('私聊 · {name} 和 {who}', { name: recorder(l.private), who: talkWhoAll(l.private.with) })
                   : t('私聊 · {name} 的手机', { name: recorder(l.private) })}</span> : null}
                 <span style={{ ...rounded(15, 500), lineHeight: 1.5 }}><LineText line={l} compare={compare} /></span>

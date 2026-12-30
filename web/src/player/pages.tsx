@@ -6,19 +6,25 @@ import { OffTableNote } from './messages'
 import { CloseButton } from './groups'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { ChatInput } from '../online/ChatInput'
+import { ChatPicture } from '../online/ChatPicture'
+import { useSendImage } from '../online/chatImage'
 import { emojiStyle, Reactable } from '../online/Reactions'
 import { useBackLayer } from '../ui/backLayer'
 import { rounded, STChoice } from '../ui/kit'
 import { PhaseDivider } from '../online/PhaseDivider'
 import { chatStamps, chatTimeText } from '../online/gameTime'
-import { usePlayer, ackMessage, react, sendWhisper } from '../net/player'
+import { usePlayer, ackMessage, react, sendWhisper, throwGift, useCanSendImage } from '../net/player'
+import { isPlayerDemo } from '../net/playerDemo'
+import { GIFT_GAP_MS, GIFTS } from '../net/protocol'
+import { GiftIcon } from '../ui/GiftArt'
+import { giftName } from '../ui/GiftLayer'
 import { isTextChoose, chooseWhat, chooseResult } from '../net/choose'
 import { SFIcon } from '../ui/SFIcon'
 import { LazyAvatar } from '../account/LazyAvatar'
 import { defaultSetup } from '../game/defaultSetup'
 import { deathCauseText } from './PhaseBanner'
 import { makeCharacter, type Team } from '../game/types'
-import type { Reaction, ScriptCharacter } from '../net/protocol'
+import type { ChatImage, Reaction, ScriptCharacter } from '../net/protocol'
 import type { LayoutData } from '../overlays/AllCharacterInfos'
 import { CharacterInfosPage, SeatNotes } from './lazyParts'
 import { showAlert } from '../ui/Alert'
@@ -30,7 +36,10 @@ export const whisperLabel = { ability: t('申请发动能力'), talk: t('申请�
 export function WhisperPage({ onClose, top }: { onClose: () => void; /** 放在往来上面的（AI 说书的局） */ top?: React.ReactNode }) {
   useBackLayer(true, onClose)
   const sent = usePlayer((s) => s.sent)
-  const sending = usePlayer((s) => s.sending)
+  const waiting = usePlayer((s) => s.sending)
+  const canSend = useCanSendImage()
+  const { sendPic, uploading } = useSendImage((img) => sendWhisper('text', '', img))
+  const sending: { id: string; text: string; img?: ChatImage }[] = [...waiting, ...uploading]
   const myName = usePlayer((s) => s.name)
   const [text, setText] = useDraft('whisper')
   const inbox = usePlayer((s) => s.inbox)
@@ -39,7 +48,8 @@ export function WhisperPage({ onClose, top }: { onClose: () => void; /** 放在�
   const lines = useMemo(() => {
     /** 同座位时，和我一起坐的人发的：写上是他发的 */
     const byMate = (by: string | undefined, state?: string) => (by && by !== myName ? [t('{name} 发的', { name: by }), state].filter(Boolean).join(' · ') : state)
-    const out: { id: string; at: number; phase: string; mine: boolean; body: string; state?: string; note?: boolean; /** 能加表情回应的 */ reacts?: Reaction[] }[] = sent.map((w) => ({
+    const out: { id: string; at: number; phase: string; mine: boolean; body: string; state?: string; note?: boolean; /** 能加表情回应的 */ reacts?: Reaction[]; img?: ChatImage }[] = sent.map((w) => ({
+      img: w.img,
       reacts: w.reacts ?? [],
       id: w.id, at: w.sentAt, phase: w.phase, mine: true, state: byMate(w.by, w.readAt ? t('说书人已读') : t('未读')),
       body: w.kind !== 'text' && w.text ? t('{label}：{text}', { label: whisperLabel[w.kind], text: w.text }) : whisperLabel[w.kind] || w.text,
@@ -47,7 +57,7 @@ export function WhisperPage({ onClose, top }: { onClose: () => void; /** 放在�
     for (const m of inbox) {
       if (m.cancelled) continue
       const said = { id: m.id, at: m.sentAt, phase: m.phase, mine: false }
-      if (m.kind === 'text') out.push({ ...said, body: m.text, reacts: m.reacts ?? [] })
+      if (m.kind === 'text') out.push({ ...said, body: m.text, reacts: m.reacts ?? [], img: m.img })
       else if (m.kind === 'role') out.push({ ...said, note: true, body: t('说书人发来了你的角色') })
       else if (m.kind === 'grimoire') out.push({ ...said, note: true, body: t('说书人给你看了魔典') })
       else if (m.kind === 'choose' || m.kind === 'ask') {
@@ -85,8 +95,8 @@ export function WhisperPage({ onClose, top }: { onClose: () => void; /** 放在�
   const seat = usePlayer((s) => String(s.seat))
   // AI 说书的局里说书人是 AI，不加回应
   const aist = usePlayer((s) => !!s.room?.aist)
-  const bubble = (id: string, body: string, mine: boolean, state?: string, pending = false, reacts?: Reaction[]) => {
-    const words = (
+  const bubble = (id: string, body: string, mine: boolean, state?: string, pending = false, reacts?: Reaction[], img?: ChatImage) => {
+    const words = img ? <span style={{ opacity: pending ? 0.6 : 1 }}><ChatPicture img={img} /></span> : (
       <span className="selectable-text" style={{
         ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
         ...(pending ? { border: '1.5px dashed var(--muted)', color: 'var(--ink)' } : !mine ? { border: '1px solid var(--line)', color: 'var(--ink)' } : { border: '1px solid var(--line)', background: 'var(--ink)', color: 'var(--paper)' }),
@@ -95,7 +105,7 @@ export function WhisperPage({ onClose, top }: { onClose: () => void; /** 放在�
     )
     return (
     <div key={id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: mine ? 'flex-end' : 'flex-start' }}>
-      {reacts && !aist ? <Reactable mine={mine} text={body} reacts={reacts} me={seat} nameOf={(r) => (r.by === 'host' ? t('说书人') : t('我'))} onReact={(e) => react(id, e)}>{words}</Reactable> : words}
+      {reacts && !aist ? <Reactable mine={mine} text={img ? '' : body} reacts={reacts} me={seat} nameOf={(r) => (r.by === 'host' ? t('说书人') : t('我'))} onReact={(e) => react(id, e)}>{words}</Reactable> : words}
       {state ? <span style={note}>{state}</span> : null}
     </div>
     )
@@ -115,12 +125,12 @@ export function WhisperPage({ onClose, top }: { onClose: () => void; /** 放在�
           const newPhase = !!w.phase && w.phase !== lines[i - 1]?.phase
           const time = newPhase ? <PhaseDivider key={`${w.id}-phase`} phase={w.phase} at={w.at} />
             : stamps[i] ? <span key={`${w.id}-time`} style={{ ...note, alignSelf: 'center', paddingTop: 4 }}>{chatTimeText(w.at)}</span> : null
-          return [time, w.note ? <span key={w.id} style={{ ...note, alignSelf: 'center' }}>{w.body}</span> : bubble(w.id, w.body, w.mine, w.state, false, w.reacts)]
+          return [time, w.note ? <span key={w.id} style={{ ...note, alignSelf: 'center' }}>{w.body}</span> : bubble(w.id, w.body, w.mine, w.state, false, w.reacts, w.img)]
         })}
-        {sending.map((w) => bubble(w.id, w.text, true, t('发送中…'), true))}
+        {sending.map((w) => bubble(w.id, w.text, true, t('发送中…'), true, undefined, w.img))}
       </div>
       <div data-tour="whisper-input" style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0 }}>
-        <ChatInput value={text} onChange={setText} onSend={send} placeholder={t('输入消息内容')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
+        <ChatInput value={text} onChange={setText} onSend={send} onImage={canSend ? sendPic : undefined} placeholder={t('输入消息内容')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
         <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
       </div>
     </div>
@@ -167,6 +177,25 @@ export function SpectatorList() {
     </div>
   )
 }
+/** 三样道具，扔出去后隔两秒才能再扔 */
+function GiftRow({ to }: { to: number }) {
+  const [wait, setWait] = useState(false)
+  useEffect(() => {
+    if (!wait) return
+    const timer = window.setTimeout(() => setWait(false), GIFT_GAP_MS)
+    return () => window.clearTimeout(timer)
+  }, [wait])
+  return (
+    <div style={{ display: 'flex', gap: 8, padding: '2px 12px 10px' }}>
+      {GIFTS.map((what) => (
+        <button key={what} disabled={wait} onClick={() => { if (throwGift(to, what)) setWait(true) }} style={{
+          ...rounded(14, 800), flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, height: 42, borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)', opacity: wait ? 0.45 : 1,
+        }}><GiftIcon what={what} size={24} />{giftName[what]}</button>
+      ))}
+    </div>
+  )
+}
+
 /** 玩家列表的内容：活着几个、默认配置，下面每个座位一行（谁坐着、死了没、死人票）。玩家列表页和没被允许看魔典的旁观页共用 */
 export function PlayersList() {
   const room = usePlayer((s) => s.room)
@@ -176,6 +205,10 @@ export function PlayersList() {
   // 场上活着几个（说书人还没同步死活时 alive 是空的，算全活）
   const alive = seats.filter((_, i) => room?.alive?.[i] !== false).length
   const setup = defaultSetup(seats.length - travelers)
+  // 点一个人，下面展开三样道具；夜里手机不能亮，不给扔
+  const night = usePlayer((s) => !!s.room?.night && !s.room.ended)
+  const canGift = mySeat >= 0 && !night && !isPlayerDemo() && seats.some((s, i) => s.taken && i !== mySeat)
+  const [giftTo, setGiftTo] = useState(-1)
   return (
     <>
       <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
@@ -212,11 +245,13 @@ export function PlayersList() {
           const dead = room?.alive?.[i] === false
           const vote = room?.deadVote?.[i] !== false
           const cause = deathCauseText(room?.deaths?.find((d) => d.seat === i))
+          const giftable = canGift && s.taken && i !== mySeat
           return (
-            <div key={i} style={{
-              display: 'flex', alignItems: 'center', gap: 10, minHeight: 43, padding: '5px 14px 5px 10px',
-              borderTop: i || room?.host ? '1px solid var(--line)' : undefined,
-            }}>
+            <div key={i} style={{ borderTop: i || room?.host ? '1px solid var(--line)' : undefined }}>
+            <div
+              role={giftable ? 'button' : undefined} aria-expanded={giftable ? giftTo === i : undefined} onClick={giftable ? () => setGiftTo(giftTo === i ? -1 : i) : undefined}
+              style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 43, padding: '5px 14px 5px 10px', cursor: giftable ? 'pointer' : undefined }}
+            >
               {/* 没人坐的座位（没人用手机）：号码空心虚线圈，名字处淡淡写“空座位”，和真的昵称分开 */}
               <span style={{
                 width: 32, height: 32, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box',
@@ -236,14 +271,17 @@ export function PlayersList() {
               )}
               {dead ? <span style={{ ...rounded(13.5, 700), flexShrink: 0, color: 'var(--muted)' }}>{vote ? t('{cause} · 有死人票', { cause }) : t('{cause} · 票已用', { cause })}</span> : null}
             </div>
+            {giftable && giftTo === i ? <GiftRow to={i} /> : null}
+            </div>
           )
         })}
       </div>
+      {canGift ? <div style={{ ...rounded(13, 700), color: 'var(--muted)', textAlign: 'center', flexShrink: 0 }}>{t('点击玩家可扔道具，所有人可见')}</div> : null}
     </>
   )
 }
 /** 这一局剧本的全部角色能力和夜晚顺序：和说书人手机上的“全部角色能力”是同一页 */
-export function ScriptPage({ onClose, notes }: { onClose: () => void; notes?: Record<string, string> }) {
+export function ScriptPage({ onClose, notes, tags }: { onClose: () => void; notes?: Record<string, string>; tags?: Record<string, string> }) {
   useBackLayer(true, onClose)
   const script = usePlayer((s) => s.script)
   const data = useMemo<LayoutData>(() => {
@@ -253,7 +291,7 @@ export function ScriptPage({ onClose, notes }: { onClose: () => void; notes?: Re
     }))
     return { playableCharacters: toChars(script?.characters), travelersInPlay: toChars(script?.travelers), fabledInPlay: toChars(script?.fabled), jinxes: script?.jinxes ?? [], infoOrder: script?.infoOrder }
   }, [script])
-  return <Suspense fallback={null}><CharacterInfosPage data={data} name={script?.name ?? ''} notes={notes} onClose={onClose} /></Suspense>
+  return <Suspense fallback={null}><CharacterInfosPage data={data} name={script?.name ?? ''} notes={notes} tags={tags} onClose={onClose} /></Suspense>
 }
 /** 第一次入座弹出的使用说明（看过存在 RoomIntroSeen，以前的 RoomFirstHint 是一行小字版）；账号页“使用说明”能再打开 */
 export const INTRO_KEY = 'RoomIntroSeen'

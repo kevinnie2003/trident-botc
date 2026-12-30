@@ -100,7 +100,7 @@ export function Nickname({ name, color, size }: { name: string; color: string; s
  * 没有标签时 ⊕ 放在第一行右边（卡片高度和以前一样）。
  * 点哪里做什么由外面给：说书人能切死活、换角色、加标签，旁观的人只能点角色名看能力
  */
-export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, aliveKnown = true, hide = false, fontScale, chips, first = false, awake = false, onNumber, onName, onIcon, extra, below, ability, seem = '', big = false }: {
+export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, aliveKnown = true, hide = false, fontScale, chips, first = false, awake = false, onNumber, onName, onIcon, extra, below, ability, seem = '', size = 1, big = false }: {
   index: number
   name: string
   nickname: string
@@ -128,18 +128,21 @@ export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, 
   ability?: string
   /** “假死”“活尸”（只有说书人和看魔典的人看得到） */
   seem?: string
+  /** 设置里调的大小：图标、号码、留白一起放大，字由 fontScale 管 */
+  size?: number
 }) {
   const ink = hide && isPlayerTeam(team) ? 'var(--muted)' : teamInk(team)
-  const token = big ? 48 : 36
+  const token = Math.round((big ? 48 : 36) * size), box = Math.round((big ? 40 : 30) * size)
   const dead = aliveKnown && !alive
   // 字调大以后 ⊕ 也放到下面一行，不然没标签的卡片名字被它挤小，和旁边的不一样大
-  const plusBelow = big || fontScale > 1.15
+  const plusBelow = big || fontScale > 1.15 || size > 1.15
   return (
     <div
       data-tour={first ? 'card' : undefined}
       style={{
         position: 'relative', display: 'flex', flexDirection: 'column', gap: big ? 8 : 6, width: '100%', padding: big ? '11px 10px 10px' : '6px 6px 6px 7px', borderRadius: big ? 18 : 14,
-        background: awake ? 'color-mix(in srgb, var(--accent) 9%, var(--paper))' : 'var(--paper)',
+        // 死了的沉到底色里，活着的卡片一眼看得出
+        background: awake ? 'color-mix(in srgb, var(--accent) 9%, var(--paper))' : dead ? 'color-mix(in srgb, var(--paper) 40%, var(--mainbg))' : 'var(--paper)',
         boxShadow: awake ? '0 0 0 2.5px var(--accent)' : undefined, transition: 'box-shadow .2s, background .2s',
       }}
     >
@@ -154,7 +157,7 @@ export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, 
             style={{ flexShrink: 0, alignSelf: 'stretch', display: 'flex', alignItems: 'center', margin: big ? '-11px -4px -4px -10px' : '-6px -3px -3px -7px', padding: big ? '11px 4px 4px 10px' : '6px 3px 3px 7px' }}
           >
             <span style={{
-              ...rounded(big ? 21 : 17, 900), width: big ? 40 : 30, height: token, borderRadius: big ? 12 : 10, display: 'flex', alignItems: 'center', justifyContent: 'center',
+              ...rounded((big ? 21 : 17) * size, 900), width: box, height: token, borderRadius: big ? 12 : 10, display: 'flex', alignItems: 'center', justifyContent: 'center',
               background: dead ? 'transparent' : 'var(--panel2)', boxShadow: dead ? 'inset 0 0 0 1.5px var(--line)' : undefined,
               color: dead ? 'var(--muted)' : 'var(--ink)', textDecoration: dead ? 'line-through' : undefined,
             }}>{index + 1}</span>

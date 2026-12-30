@@ -6,6 +6,9 @@ import { fakeAI, play, seeded, usualWakes } from './simulate'
 import { c, desk, mark, plans, script, table8 } from './desk.test-helper'
 import { active, guessPlan, readyNeed, rightsOf, rowsLeft, standing, cannotRoles } from './table'
 import { noReply, type Event, type Game, type Mark } from './types'
+import type { Character } from '../game/types'
+import { saveOf } from './record'
+import { cannotOpen, lacking } from './unable'
 import { inboxOf, inputOf, roomInfo } from './ui/room'
 import { openLog, viewOf } from './view'
 
@@ -482,13 +485,38 @@ test('读剧本：分几组同时读，漏了的再问一次，读过的不重�
   }
   const plans = await makePlans(ai, script, [], (d) => steps.push(d.length))
   expect(plans.map((p) => p.role)).toEqual(script.characters.map((c) => c.name))
-  expect(plans.every((p) => p.note === `读过${p.role}`)).toBe(true)
+  // 能力文字就看得出做不到的不用读
+  expect(plans.filter((p) => p.note !== `读过${p.role}`).map((p) => p.role)).toEqual(['洗脑师'])
+  expect(plans.find((p) => p.role === '洗脑师')!.cannot).toBe(true)
   expect(asked.every((x) => x.length <= 5)).toBe(true)
   expect(asked).toHaveLength(steps.length + 1)
-  expect(steps.at(-1)).toBe(plans.length)
+  expect(steps.at(-1)).toBe(plans.length - 1)
   asked.length = 0
   expect(await makePlans(ai, script, plans)).toEqual(plans)
   expect(asked).toEqual([])
+})
+
+test('做不到的角色不配进本局：提示词里没有，开局当众说，存战绩时角色列表还是全的', async () => {
+  const plans = await makePlans(async () => '{}', script), seen: string[] = [], s = { ...script, rules: [...script.rules, { name: '洗脑师&占卜师', text: '相克' }] }
+  const g = await dealGame(async (q) => { seen.push(q.messages[0].text); return '{}' }, s, plans, 9, seeded(120))
+  expect(g.excluded).toEqual(['洗脑师'])
+  expect(seen.join('')).not.toContain('洗脑师')
+  expect(g.script.characters.some((x) => x.name === '洗脑师') || g.script.rules.some((r) => r.name.includes('洗脑师')) || g.plans.some((p) => p.cannot)).toBe(false)
+  const t = new Table(g, async () => '{}')
+  await t.start()
+  expect(JSON.stringify(g.log)).toContain('本局不会出现：洗脑师')
+  expect(viewOf(g, 0).excluded).toEqual(['洗脑师'])
+  expect(saveOf(g, 'x', []).playableCharacters.map((x) => x.name).sort()).toEqual(script.characters.map((x) => x.name).sort())
+})
+
+test('去掉做不到的角色以后不够配的才开不了，剧本自己没写够的不管', () => {
+  const role = (name: string, team: string, ability = '') => ({ name, team, ability }) as Pick<Character, 'name' | 'team' | 'ability'>
+  const mad = '他需要“疯狂”地证明自己是某个角色。', base = [...'甲乙丙'].map((x) => role(x, 'townsfolk')).concat(role('丁', 'demon'))
+  expect(cannotOpen([...base, role('戊', 'minion', mad)])).toBe(true)
+  expect(cannotOpen([...base, role('戊', 'minion', mad), role('己', 'minion')])).toBe(false)
+  expect(cannotOpen(base)).toBe(false)
+  expect(lacking([...base, role('庚', 'outsider')], ['庚'], [3, 0, 1, 1])).toBe(false)
+  expect(lacking([...base, role('庚', 'outsider')], ['庚'], [3, 1, 1, 1])).toBe(true)
 })
 
 test('AI 配不出能用的，代码随机配一套，人数对、伪装不在场', async () => {

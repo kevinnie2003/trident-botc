@@ -169,7 +169,7 @@ function statesOf(g: Game, x: Seat): Reminder[] {
 /** talk 是录下来的公聊（试玩局是打字说的），AI 复盘要看 */
 export function saveOf(g: Game, id: string, talk: readonly TranscriptLine[] = []): GameSaveData {
   const cards = (name: string): Character => roleOf(g.script, name) ?? makeCharacter({ id: name, name })
-  const all = g.script.characters
+  const all = [...g.script.characters, ...(g.script.banned ?? [])]
   return {
     playName: g.script.name, playAuthor: '', gameState: 2, characters: all, playableCharacters: all, travelers: [...(g.script.travelers ?? [])], fabled: [],
     playersAssignedCharacters: g.seats.map((x) => cards(x.card)), playersIsAlive: g.seats.map((x) => x.alive), playersHasDeathVote: g.seats.map((x) => x.ghost),

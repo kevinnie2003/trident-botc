@@ -20,9 +20,10 @@ import { rounded, STChoice, STSection } from '../../ui/kit'
 import { LoadState } from '../../ui/LoadState'
 import { SFIcon } from '../../ui/SFIcon'
 import { showToast } from '../../ui/Toasts'
-import { roleOf } from '../table'
+import { counts, roleOf } from '../table'
 import { MAX_PLAYERS, MIN_PLAYERS } from './limits'
-import { PlayTable } from './PlayTable'
+import { lacking } from '../unable'
+import { PlayTable, rulingTags } from './PlayTable'
 import { groupsOf, inboxOf } from './room'
 import { stuckText } from './stuck'
 import { refusedText } from './words'
@@ -182,7 +183,8 @@ function Lobby({ owner, onAccount }: { owner: boolean; onAccount: () => void }) 
   const { busy, run } = useOrder(code)
   const r = room?.aist, seats = room?.seats ?? [], n = seats.length, taken = seats.filter((s) => s.taken).length
   const dealing = r?.stage === 'deal', cannot = r?.cannot ?? [], reading = r?.stage === 'read' ? r.read ?? [0, 0] : null
-  const why = cannot.length ? t('请更换剧本') : reading ? (r?.stuck ? t('已暂停') : reading[0] ? t('正在读取剧本 {a}/{b}', { a: reading[0], b: reading[1] }) : t('正在读取剧本…')) : taken < n ? t('等待玩家入座 {a}/{b}', { a: taken, b: n }) : ''
+  const short = !reading && lacking(script?.characters ?? [], cannot, counts(n))
+  const why = short ? t('可用角色不足') : reading ? (r?.stuck ? t('已暂停') : reading[0] ? t('正在读取剧本 {a}/{b}', { a: reading[0], b: reading[1] }) : t('正在读取剧本…')) : taken < n ? t('等待玩家入座 {a}/{b}', { a: taken, b: n }) : ''
   const kick = (i: number) => showAlert({
     title: t('移出 {n}号 {name}？', { n: i + 1, name: seats[i].name }), message: t('座位会空出来，对方需重新选座位。'),
     buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('移出'), role: 'destructive', action: () => void run({ op: 'kick', seat: i }) }],
@@ -210,7 +212,13 @@ function Lobby({ owner, onAccount }: { owner: boolean; onAccount: () => void }) 
           <div style={{ ...rounded(19, 900), lineHeight: 1.3, marginTop: 10, overflowWrap: 'anywhere' }}>{script?.name || t('无名剧本')}</div>
           <div style={{ ...faint, marginTop: 1 }}>{t('AI 说书 · {n} 人', { n })}</div>
         </div>
-        {cannot.length ? <div style={{ ...rounded(15, 800), lineHeight: 1.45, color: 'var(--warningRed)', textAlign: 'center' }}>{t('AI 说书暂不支持这些角色：{roles}', { roles: cannot.join(t('、')) })}</div> : null}
+        {cannot.length && !dealing ? (
+          <div style={{ padding: '10px 14px', borderRadius: 16, background: 'var(--paper)', display: 'flex', flexDirection: 'column', gap: 2, flexShrink: 0 }}>
+            <span style={{ ...rounded(13, 800), color: 'var(--muted)' }}>{t('AI 说书暂不支持，本局不会出现')}</span>
+            <span style={{ ...rounded(16, 800), lineHeight: 1.4 }}>{cannot.join(t('、'))}</span>
+            {short ? <span style={{ ...rounded(14, 700), color: 'var(--warningRed)', lineHeight: 1.4 }}>{t('其余角色不足 {n} 人局，请减少人数或更换剧本。', { n })}</span> : null}
+          </div>
+        ) : null}
         {dealing ? (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
             <SFIcon name="moon" size={52} />
@@ -248,7 +256,7 @@ function Lobby({ owner, onAccount }: { owner: boolean; onAccount: () => void }) 
           <button style={{ ...bigButton(true, !!why || busy), flex: 1.8, ...rounded(16, 900) }} disabled={!!why || busy} onClick={() => void run({ op: 'start' })}>{why || t('开始')}</button>
         </div>
       ) : <div style={{ ...rounded(16, 800), textAlign: 'center', padding: '14px 0', flexShrink: 0 }}>{why || t('等待房主开始')}</div>}
-      {roles ? <ScriptPage notes={table ? Object.fromEntries(table.plans.flatMap((x) => (x.note && x.note !== roleOf(table.script, x.role)?.ability ? [[x.role, x.note]] : []))) : undefined} onClose={() => setRoles(false)} /> : null}
+      {roles ? <ScriptPage notes={table ? Object.fromEntries(table.plans.flatMap((x) => (x.note && x.note !== roleOf(table.script, x.role)?.ability ? [[x.role, x.note]] : []))) : undefined} tags={rulingTags(cannot)} onClose={() => setRoles(false)} /> : null}
     </div>
   )
 }

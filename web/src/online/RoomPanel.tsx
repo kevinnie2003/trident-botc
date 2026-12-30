@@ -4,7 +4,10 @@ import { chatStamps, chatTimeText, listTimeText } from './gameTime'
 import { PhaseDivider } from './PhaseDivider'
 import { SendingBubbles } from './SendingBubbles'
 import { ChatInput } from './ChatInput'
+import { ChatPicture } from './ChatPicture'
+import { useSendImage } from './chatImage'
 import { emojiStyle, Reactable } from './Reactions'
+import { CHAT_TINT, ChatFloat, ChatHeader, useFloating } from './ChatFloat'
 import { createPortal } from 'react-dom'
 import { wakeFollow, wakeIfTonight } from '../game/actions'
 import { useGame } from '../game/store'
@@ -19,12 +22,13 @@ import { LazyAvatar } from '../account/LazyAvatar'
 import { useAccount } from '../net/account'
 // 邀请好友：点开才下载
 const InviteFriends = lazyPart(() => import('../account/Friends').then((m) => m.InviteFriends))
-import { answerGroupAsk, changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, openWatchChat, react, refuseGrimoire, sayToWatchers, roomElsewhere, takeRoom, openWhisper, closeWhisper, closeWhisperList, roleInfo, saveGroup, sayInGroup, sendRoles, sendText, setMuteGroups, setShareSeats, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
+import { answerGroupAsk, changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, openWatchChat, react, refuseGrimoire, sayToWatchers, roomElsewhere, takeRoom, openWhisper, closeWhisper, closeWhisperList, roleInfo, saveGroup, saveRules, sayInGroup, sendPicture, sendRoles, sendText, setMuteGroups, setShareSeats, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
 import { useDraft, useSeatDraft } from './drafts'
 import { NightNote, useNightText } from './NightAI'
 import { nightSent } from '../ai/nightAuto'
 import { chooseWhat, isTextChoose } from '../net/choose'
-import type { GroupInfo, Reaction, RoomInfo, RoomMessage, Whisper } from '../net/protocol'
+import { RULES_MAX } from '../net/protocol'
+import type { ChatImage, GroupInfo, Reaction, RoomInfo, RoomMessage, Whisper } from '../net/protocol'
 import type { Character } from '../game/types'
 import { uuid } from '../game/uuid'
 import { PlainTextArea } from '../ui/PlainTextArea'
@@ -42,10 +46,73 @@ import { allowPrivateTalk } from './talkSync'
 export function RoomPanel() {
   const open = useHost((s) => s.showPanel)
   const close = () => useHost.setState({ showPanel: false, chatSeat: -1, chatList: false })
+  // 从联机面板里点开的私信还在面板里看，别处点开的才放进小窗；教程里不用小窗
+  const chatting = useHost((s) => s.chatList || (s.chatSeat >= 0 && !s.chatInPanel) || !!s.openGroup || s.openWatch)
+  const float = useSettings((s) => s.chatFloat), demo = useNav((s) => s.demo)
+  if (float && !demo) {
+    return <>
+      <ChatFloat open={open && chatting}><ChatLayers /></ChatFloat>
+      {open && !chatting ? <Sheet open onClose={close} width="min(calc(100vw - 48px), 720px)"><RoomContent onClose={close} /></Sheet> : null}
+    </>
+  }
   return (
     <Sheet open={open} onClose={close} width="min(calc(100vw - 48px), 720px)">
       {open ? <RoomContent onClose={close} /> : null}
     </Sheet>
+  )
+}
+
+/** 点开的私信列表、私信、群聊、旁观聊天：铺满外面那一层（联机面板，或者小窗 ChatFloat） */
+function ChatLayers() {
+  const players = useGame((s) => s.playersAssignedCharacters.length)
+  /** 正在和哪个座位私信（-1 是没打开） */
+  const chatSeat = useHost((s) => s.chatSeat)
+  const chatList = useHost((s) => s.chatList)
+  /** 正在拉群（new）或者改哪个群 */
+  const [editing, setEditing] = useState<GroupInfo | 'new' | null>(null)
+  const openGroup = useHost((s) => s.openGroup)
+  const openWatch = useHost((s) => s.openWatch)
+  const floating = useFloating()
+  // 小窗里从通知条点开的，关掉就都关掉，不露出后面的联机面板
+  const back = (part: { openGroup: '' } | { openWatch: false }) => useHost.setState({ ...part, ...(floating && !chatList ? { showPanel: false } : {}) })
+  return (
+    <>
+      {chatList ? <WhisperList onClose={closeWhisperList} onNewGroup={() => setEditing('new')} /> : null}
+      {chatSeat >= 0 && chatSeat < players ? <SeatChat key={chatSeat} seat={chatSeat} onClose={closeWhisper} /> : null}
+      {editing ? <GroupEditor group={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}
+      {openGroup ? <GroupChat key={openGroup} id={openGroup} onClose={() => back({ openGroup: '' })} onEdit={setEditing} /> : null}
+      {openWatch ? <WatchChat onClose={() => back({ openWatch: false })} /> : null}
+    </>
+  )
+}
+
+/** 房间规则：写了玩家手机上才有“房规”，下次开房间自动带上 */
+function RoomRules() {
+  const saved = useHost((s) => s.room?.rules ?? '')
+  const local = useSettings((s) => s.roomRules)
+  const [draft, setDraft] = useState<string | null>(null)
+  const small: React.CSSProperties = { ...rounded(15), opacity: 0.6 }
+  return (
+    <STSection title={t('房间规则')}>
+      {draft === null ? (
+        <>
+          {saved ? <div className="selectable-text" style={{ ...rounded(16, 600), lineHeight: 1.5, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 200, overflowY: 'auto' }}>{saved}</div>
+            : <div style={small}>{t('填写后，玩家与旁观者可随时在手机上查看。')}</div>}
+          <div><STChoice selected={false} onClick={() => setDraft(saved || local)}><span style={rounded(16, 800)}>{saved ? t('编辑规则') : t('填写规则')}</span></STChoice></div>
+        </>
+      ) : (
+        <>
+          <PlainTextArea
+            value={draft} onChange={setDraft} maxLength={RULES_MAX} placeholder={t('例如：夜晚请勿交谈；私聊每次不超过 5 分钟')}
+            style={{ ...rounded(16, 600), minHeight: 150, maxHeight: 320, overflowY: 'auto', padding: '12px 14px', borderRadius: 14, background: 'var(--mainbg)', color: 'var(--ink)', outline: 'none', lineHeight: 1.5 }}
+          />
+          <div style={{ display: 'flex', gap: 10 }}>
+            <STChoice selected onClick={() => { if (saveRules(draft.trim())) setDraft(null) }}><span style={rounded(16, 800)}>{t('保存并同步')}</span></STChoice>
+            <STChoice selected={false} onClick={() => setDraft(null)}><span style={rounded(16, 800)}>{t('取消')}</span></STChoice>
+          </div>
+        </>
+      )}
+    </STSection>
   )
 }
 
@@ -72,13 +139,6 @@ function RoomContent({ onClose }: { onClose: () => void }) {
   const [direct] = useState(dealing)
   /** 正在给哪个座位另挑角色（-1 是没有） */
   const [pickSeat, setPickSeat] = useState(-1)
-  /** 正在和哪个座位私信（-1 是没打开） */
-  const chatSeat = useHost((s) => s.chatSeat)
-  const chatList = useHost((s) => s.chatList)
-  /** 正在拉群（new）或者改哪个群 */
-  const [editing, setEditing] = useState<GroupInfo | 'new' | null>(null)
-  const openGroup = useHost((s) => s.openGroup)
-  const openWatch = useHost((s) => s.openWatch)
   const changed = new Set(changedRoleSeats(dealt, players, room))
   const [copied, setCopied] = useState(false)
   // 登录了账号的说书人能邀请好友进这个房间（推送到好友手机上）
@@ -251,6 +311,8 @@ function RoomContent({ onClose }: { onClose: () => void }) {
               </div>
             </STSection>
 
+            <RoomRules />
+
             <ShareSeats />
 
             <PrivateTalk />
@@ -276,11 +338,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
       ) : null}
       {dealing ? <DealRoles onClose={() => { if (direct) onClose(); else setDealing(false) }} /> : null}
       {pickSeat >= 0 && pickSeat < players.length ? <PickRole seat={pickSeat} onClose={() => setPickSeat(-1)} /> : null}
-      {chatList ? <WhisperList onClose={closeWhisperList} onNewGroup={() => setEditing('new')} /> : null}
-      {chatSeat >= 0 && chatSeat < players.length ? <SeatChat key={chatSeat} seat={chatSeat} onClose={closeWhisper} /> : null}
-      {editing ? <GroupEditor group={editing === 'new' ? null : editing} onClose={() => setEditing(null)} /> : null}
-      {openGroup ? <GroupChat key={openGroup} id={openGroup} onClose={() => useHost.setState({ openGroup: '' })} onEdit={setEditing} /> : null}
-      {openWatch ? <WatchChat onClose={() => useHost.setState({ openWatch: false })} /> : null}
+      <ChatLayers />
     </div>
   )
 
@@ -325,6 +383,7 @@ interface HistoryLine {
   note: string
   /** 同座位时是谁发的 */
   by?: string
+  img?: ChatImage
   /** 能加表情回应的：这条消息的编号和现有的回应 */
   id?: string
   reacts?: Reaction[]
@@ -343,19 +402,19 @@ function historyFor(seat: number, messages: RoomMessage[], whispers: Whisper[]):
       : m.kind === 'ask' || (m.kind === 'choose' && isTextChoose(m)) ? t('要他发动：{text}', { text: m.text })
       : m.kind === 'choose' ? (m.text ? t('让他选 {what}：{text}', { what: chooseWhat(m), text: m.text }) : t('让他选 {what}', { what: chooseWhat(m) }))
       : m.kind === 'grimoire' ? t('发魔典')
-      : m.text
+      : m.img ? t('[图片]') : m.text
     const answered = !m.cancelled && ((m.kind === 'choose' && !!m.picks) || (m.kind === 'ask' && m.reply !== undefined))
     const status = m.cancelled ? t('已收回') : answered ? '' : messageStatus(m)
     // 同座位时写上是谁看的
     const note = m.by && !m.cancelled && status ? t('{status} · {name}', { status, name: m.by }) : status
-    lines.push({ at: m.sentAt, phase: m.phase, fromPlayer: false, text, note, ...(m.kind === 'text' && !m.cancelled ? { id: m.id, reacts: m.reacts } : {}) })
+    lines.push({ at: m.sentAt, phase: m.phase, fromPlayer: false, text, note, ...(m.kind === 'text' && !m.cancelled ? { id: m.id, reacts: m.reacts, img: m.img } : {}) })
     if (!answered) continue
     const typed = m.kind === 'ask' || isTextChoose(m)
     lines.push({ at: Math.max(m.readAt ?? 0, m.sentAt), phase: m.phase, fromPlayer: true, text: m.skipped || (typed && !m.reply) ? t('这次不发动') : typed ? m.reply! : messageStatus(m), note: '', by: m.by })
   }
   for (const w of whispers) {
     if (w.seat !== seat) continue
-    lines.push({ at: w.sentAt, phase: w.phase, fromPlayer: true, text: w.kind === 'text' && w.text ? w.text : whisperText(w), note: w.readAt ? '' : t('未读'), by: w.by, id: w.id, reacts: w.reacts })
+    lines.push({ at: w.sentAt, phase: w.phase, fromPlayer: true, img: w.img, text: w.img ? t('[图片]') : w.kind === 'text' && w.text ? w.text : whisperText(w), note: w.readAt ? '' : t('未读'), by: w.by, id: w.id, reacts: w.reacts })
   }
   return lines.sort((a, b) => a.at - b.at)
 }
@@ -376,7 +435,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
   const member = (x: number) => `${seatLabel(x, roomSeats?.[x]?.name)}${players[x]?.name ? ` · ${players[x].name}` : ''}`
   return (
     <div data-tour="room.whispers" style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 12, zIndex: 4 }}>
-      <STPageHeader title={t('私信')} onClose={onClose} />
+      <ChatHeader title={t('私信')} onClose={onClose} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
         {/* 玩家的拉群申请：同意了才建群，群里的人才看得到 */}
         {asks.map((a) => (
@@ -409,7 +468,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
           const last = g.messages.at(-1)
           return (
             <button key={g.id} onClick={() => openGroupChat(g.id)} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', textAlign: 'left', color: 'var(--ink)', borderBottom: divider }}>
-              <span style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--ink)', color: 'var(--paper)' }}>
+              <span style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'color-mix(in srgb, var(--chatGroup) 20%, var(--paper))', color: 'var(--chatGroup)' }}>
                 <SFIcon name="bubble.left.and.bubble.right" size={17} />
               </span>
               <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.3 }}>
@@ -417,7 +476,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
                   {g.name || t('群聊')}<span style={{ color: 'color-mix(in srgb, currentColor 55%, transparent)', fontWeight: 700 }}> · {t('{n} 人', { n: g.seats.length })}</span>
                 </span>
                 <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {last ? `${last.from < 0 ? t('你') : seatLabel(last.from, last.by || roomSeats?.[last.from]?.name)}：${last.text}` : g.seats.map((x) => seatLabel(x, roomSeats?.[x]?.name)).join(t('、'))}
+                  {last ? `${last.from < 0 ? t('你') : seatLabel(last.from, last.by || roomSeats?.[last.from]?.name)}：${last.img ? t('[图片]') : last.text}` : g.seats.map((x) => seatLabel(x, roomSeats?.[x]?.name)).join(t('、'))}
                 </span>
               </span>
               {last ? <span style={listTime}>{listTimeText(last.at)}</span> : null}
@@ -436,7 +495,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
                 {t('旁观聊天')}<span style={{ color: 'color-mix(in srgb, currentColor 55%, transparent)', fontWeight: 700 }}> · {t('{n} 人', { n: spectators.length })}</span>
               </span>
               <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {watchLast ? `${watchLast.from === 'host' ? t('你') : watchLast.name || t('旁观的人')}：${watchLast.text}` : t('只有旁观的人和你看得到')}
+                {watchLast ? `${watchLast.from === 'host' ? t('你') : watchLast.name || t('旁观的人')}：${watchLast.img ? t('[图片]') : watchLast.text}` : t('只有旁观的人和你看得到')}
               </span>
             </span>
             {watchLast ? <span style={listTime}>{listTimeText(watchLast.at)}</span> : null}
@@ -525,7 +584,10 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
   const lines = historyFor(seat, messages, whispers)
   // 发出去了、还没等到回音的：先写在最下面，免得以为没发、再发一遍
   const waiting = useHost((s) => s.sending)
-  const sending = waiting.filter((m) => m.seat === seat)
+  const { sendPic, uploading } = useSendImage((img) => sendPicture(seat, img))
+  const demo = useNav((s) => s.demo)
+  const floating = useFloating(), inList = useHost((s) => s.chatList)
+  const sending = [...waiting.filter((m) => m.seat === seat), ...uploading]
   // 打开着就算看过了：他发来的私信标成已读
   const unread = whispers.filter((w) => w.seat === seat && !w.readAt).map((w) => w.id).join(',')
   useEffect(() => { if (unread) markWhispersRead(unread.split(',')) }, [unread])
@@ -566,8 +628,8 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
   }
   return (
     <div data-tour="room.chat" style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 12, zIndex: 5 }}>
-      <STPageHeader title={t('私信 · {who}', { who: seatLabel(seat, nickname) })} onClose={onClose} />
-      <div style={{ ...rounded(14, 700), opacity: 0.6, marginTop: -6 }}>{character ? `${character} · ` : ''}{t('发出的消息也记进整局记录')}</div>
+      <ChatHeader kind="private" back={inList} title={t('私信 · {who}', { who: seatLabel(seat, nickname) })} onClose={onClose} />
+      {floating && !character ? null : <div style={{ ...rounded(14, 700), opacity: 0.6, marginTop: -6 }}>{floating ? character : `${character ? `${character} · ` : ''}${t('发出的消息也记进整局记录')}`}</div>}
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
         {groups.length === 0 && !sending.length ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('还没有往来')}</div> : null}
         {groups.map((g, gi) => (
@@ -578,11 +640,11 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
                 {l.stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', padding: '2px 0 6px' }}>{chatTimeText(l.at)}</div> : null}
                 {l.by ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)', marginBottom: 2 }}>{l.by}</span> : null}
                 <div style={{ maxWidth: '85%' }}>
-                  <MaybeReact id={l.id} mine={!l.fromPlayer} text={l.text} reacts={l.reacts} me="host" nameOf={() => seatLabel(seat, nickname)} onReact={(e) => { react(l.id!, e) }}>
-                    <div className="selectable-text" style={{
+                  <MaybeReact id={l.id} mine={!l.fromPlayer} text={l.img ? '' : l.text} reacts={l.reacts} me="host" nameOf={() => seatLabel(seat, nickname)} onReact={(e) => { react(l.id!, e) }}>
+                    {l.img ? <ChatPicture img={l.img} /> : <div className="selectable-text" style={{
                       ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, lineHeight: 1.35, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-                      background: l.fromPlayer ? 'var(--panel2)' : 'var(--ink)', color: l.fromPlayer ? 'var(--ink)' : 'var(--paper)', ...emojiStyle(l.text),
-                    }}>{l.text}</div>
+                      background: l.fromPlayer ? CHAT_TINT.private : 'var(--ink)', color: l.fromPlayer ? 'var(--ink)' : 'var(--paper)', ...emojiStyle(l.text),
+                    }}>{l.text}</div>}
                   </MaybeReact>
                 </div>
                 {l.note ? <div style={{ ...rounded(12, 700), opacity: 0.6, marginTop: 2 }}>{l.note}</div> : null}
@@ -621,10 +683,11 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
           value={text}
           onChange={setText}
           onSend={() => { if (taken) send() }}
+          onImage={taken && !demo ? sendPic : undefined}
           placeholder={taken ? t('发给 {who}', { who: seatLabel(seat, nickname) }) : t('这个座位还没人入座')}
           style={{ ...rounded(16, 700), flex: 1, minWidth: 0, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }}
         />
-        <STChoice selected={false} disabled={!text.trim()} onClick={() => setShowing(true)}><span style={rounded(16, 900)}>{t('展示')}</span></STChoice>
+        {floating ? null : <STChoice selected={false} disabled={!text.trim()} onClick={() => setShowing(true)}><span style={rounded(16, 900)}>{t('展示')}</span></STChoice>}
         <STChoice selected disabled={!text.trim() || !taken} onClick={send}><span style={rounded(16, 900)}>{t('发送')}</span></STChoice>
       </div>
       {showing ? <ShowBigText text={text.trim()} onClose={() => setShowing(false)} /> : null}
@@ -845,7 +908,7 @@ function GroupEditor({ group, onClose }: { group: GroupInfo | null; onClose: () 
   return (
     // 从群聊里点“编辑”打开的，要盖在群聊（6）上面
     <div style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 14, zIndex: 7 }}>
-      <STPageHeader title={group ? t('编辑群') : t('拉群')} onClose={onClose} />
+      <ChatHeader kind="group" back title={group ? t('编辑群') : t('拉群')} onClose={onClose} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14, paddingBottom: 20 }}>
         <PlainTextArea
           singleLine
@@ -918,7 +981,10 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
   const [text, setText] = useDraft(`group${id}`)
   const scroller = useRef<HTMLDivElement>(null)
   const saying = useHost((s) => s.saying)
-  const sending = saying.filter((m) => m.group === id)
+  const { sendPic, uploading } = useSendImage((img) => sayInGroup(id, '', img))
+  const demo = useNav((s) => s.demo)
+  const inList = useHost((s) => s.chatList)
+  const sending = [...saying.filter((m) => m.group === id), ...uploading]
   const count = (g?.messages.length ?? 0) + sending.length
   useEffect(() => {
     const el = scroller.current
@@ -931,7 +997,7 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
   const stamps = chatStamps(g.messages.map((m) => m.at))
   return (
     <div style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 12, zIndex: 6 }}>
-      <STPageHeader title={g.name || t('群聊')} onClose={onClose} />
+      <ChatHeader kind="group" back={inList} title={g.name || t('群聊')} onClose={onClose} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: -6 }}>
         <div style={{ ...rounded(14, 700), opacity: 0.6, flex: 1, minWidth: 0 }}>{t('成员：{names}', { names: g.seats.map((s) => seatLabel(s, roomSeats?.[s]?.name)).join(t('、')) || t('（没有人）') })}</div>
         <MuteGroups />
@@ -950,11 +1016,11 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
               {stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', paddingTop: 4 }}>{chatTimeText(m.at)}</div> : null}
             <div style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: me ? 'flex-end' : 'flex-start' }}>
               {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{seatLabel(m.from, m.by || roomSeats?.[m.from]?.name)}</span> : null}
-              <Reactable mine={me} text={m.text} reacts={m.reacts} me="host" nameOf={(r) => seatLabel(Number(r.by), roomSeats?.[Number(r.by)]?.name)} onReact={(e) => { react(m.id, e, { group: g.id }) }}>
-                <span className="selectable-text" style={{
+              <Reactable mine={me} text={m.img ? '' : m.text} reacts={m.reacts} me="host" nameOf={(r) => seatLabel(Number(r.by), roomSeats?.[Number(r.by)]?.name)} onReact={(e) => { react(m.id, e, { group: g.id }) }}>
+                {m.img ? <ChatPicture img={m.img} /> : <span className="selectable-text" style={{
                   ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
-                  background: me ? 'var(--ink)' : 'var(--panel2)', color: me ? 'var(--paper)' : 'var(--ink)', ...emojiStyle(m.text),
-                }}>{m.text}</span>
+                  background: me ? 'var(--ink)' : CHAT_TINT.group, color: me ? 'var(--paper)' : 'var(--ink)', ...emojiStyle(m.text),
+                }}>{m.text}</span>}
               </Reactable>
             </div>
             </Fragment>
@@ -963,7 +1029,7 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
         <SendingBubbles list={sending} />
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
-        <ChatInput value={text} onChange={setText} onSend={send} placeholder={t('发到群里')} style={{ ...rounded(16, 700), flex: 1, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }} />
+        <ChatInput value={text} onChange={setText} onSend={send} onImage={demo ? undefined : sendPic} placeholder={t('发到群里')} style={{ ...rounded(16, 700), flex: 1, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }} />
         <STChoice selected disabled={!text.trim()} onClick={send}><span style={rounded(16, 900)}>{t('发送')}</span></STChoice>
       </div>
     </div>
@@ -976,7 +1042,9 @@ function WatchChat({ onClose }: { onClose: () => void }) {
   const spectators = useHost((s) => s.room?.spectators ?? NO_SPECTATORS)
   const [text, setText] = useDraft('watch')
   const saying = useHost((s) => s.saying)
-  const sending = saying.filter((m) => !m.group)
+  const { sendPic, uploading } = useSendImage((img) => sayToWatchers('', img))
+  const sending = [...saying.filter((m) => !m.group), ...uploading]
+  const inList = useHost((s) => s.chatList)
   const scroller = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = scroller.current
@@ -986,7 +1054,7 @@ function WatchChat({ onClose }: { onClose: () => void }) {
   const stamps = chatStamps(chat.map((m) => m.at))
   return (
     <div style={{ position: 'absolute', inset: 0, background: 'var(--mainbg)', display: 'flex', flexDirection: 'column', padding: 'inherit', gap: 12, zIndex: 6 }}>
-      <STPageHeader title={t('旁观聊天')} onClose={onClose} />
+      <ChatHeader back={inList} title={t('旁观聊天')} onClose={onClose} />
       <div style={{ ...rounded(14, 700), opacity: 0.6, marginTop: -6 }}>
         {spectators.length ? t('旁观的人：{names}。玩家看不到这里。', { names: spectators.map((x) => x.name || t('（没填昵称）')).join(t('、')) }) : t('现在没有人旁观。玩家看不到这里。')}
       </div>
@@ -1001,11 +1069,11 @@ function WatchChat({ onClose }: { onClose: () => void }) {
               {stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', paddingTop: 4 }}>{chatTimeText(m.at)}</div> : null}
               <div style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: me ? 'flex-end' : 'flex-start' }}>
                 {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{m.name || t('旁观的人')}</span> : null}
-                <Reactable mine={me} text={m.text} reacts={m.reacts} me="host" nameOf={(r) => r.name || t('旁观的人')} onReact={(e) => { react(m.id, e, { watch: true }) }}>
-                  <span className="selectable-text" style={{
+                <Reactable mine={me} text={m.img ? '' : m.text} reacts={m.reacts} me="host" nameOf={(r) => r.name || t('旁观的人')} onReact={(e) => { react(m.id, e, { watch: true }) }}>
+                  {m.img ? <ChatPicture img={m.img} /> : <span className="selectable-text" style={{
                     ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
                     background: me ? 'var(--ink)' : 'var(--panel2)', color: me ? 'var(--paper)' : 'var(--ink)', ...emojiStyle(m.text),
-                  }}>{m.text}</span>
+                  }}>{m.text}</span>}
                 </Reactable>
               </div>
             </Fragment>
@@ -1014,7 +1082,7 @@ function WatchChat({ onClose }: { onClose: () => void }) {
         <SendingBubbles list={sending} />
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
-        <ChatInput value={text} onChange={setText} onSend={send} placeholder={t('发给旁观的人')} style={{ ...rounded(16, 700), flex: 1, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }} />
+        <ChatInput value={text} onChange={setText} onSend={send} onImage={sendPic} placeholder={t('发给旁观的人')} style={{ ...rounded(16, 700), flex: 1, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }} />
         <STChoice selected disabled={!text.trim()} onClick={send}><span style={rounded(16, 900)}>{t('发送')}</span></STChoice>
       </div>
     </div>

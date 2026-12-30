@@ -132,4 +132,9 @@ export default {
   '选好了': 'Done',
   "已抽": "Taken",
   '和上一局一样': 'Same as last game',
+  '座位大小': 'Seat size',
+  '回车发送消息': 'Enter sends messages',
+  'Shift+回车换行': 'Shift+Enter for a new line',
+  '回车换行，点击发送按钮发送': 'Enter adds a new line. Use the Send button to send.',
+  '仅调整当前摆法': 'Applies to the current layout only.',
 } satisfies Record<string, string>

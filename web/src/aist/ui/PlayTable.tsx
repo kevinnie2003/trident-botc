@@ -2,12 +2,12 @@
 // 玩家、角色、私信、群聊、笔记就是联机玩家页的那几页，读 usePlayer 里的房间数据（room.ts 从 view 换过去）。
 // 要他回答的、发给他的信息先占满中间；没有的时候按阶段显示讨论、提名、投票
 import { useEffect, useState } from 'react'
-import { Hand } from 'lucide-react'
+import { Hand, Megaphone } from 'lucide-react'
 import { isEnglish, t } from '../../i18n'
 import { TimerBar } from '../../player/bars'
 import { ChoosePanel } from '../../player/choose'
 import { GroupButton, GroupPage } from '../../player/groups'
-import { OffTableNote, RoleCard, RoleHold } from '../../player/messages'
+import { OffTableNote, RoleArrived, RoleHold } from '../../player/messages'
 import { NotesPage, PlayersPage, ScriptPage, WhisperPage } from '../../player/pages'
 import { PhaseBanner, PopCard } from '../../player/PhaseBanner'
 import { autoClearNotes, autoLock, useNotesEpoch } from '../../player/roleLock'
@@ -87,6 +87,8 @@ export function PlayTable(p: TableProps) {
   // 结束了直接到结算页，没看完的在记录里
   const card = view.phase === 'over' ? null : seen === 0 ? (role ? 'role' : null) : cards[seen - 1] ?? null
   const see = () => setSeen(seen + 1)
+  // 中途换了角色：和刚发角色一样长按才看
+  const changed = card && card !== 'role' && card.k === 'became' && card.role ? roleOf(script, card.role) : undefined
   useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(''), 2600); return () => window.clearTimeout(timer) }, [toast])
   const send = (i: Input) => { void p.send(i).then((r) => { if (r) setToast(refusedText(r)) }) }
   // 轮到自己了、来了信息、开始提名、有人被提名、要全体投票或表决：把打开的页面关掉，写到一半的都存着
@@ -151,13 +153,9 @@ export function PlayTable(p: TableProps) {
       {over ? null : <TimerBar plain />}
       {p.notice?.(calm, busy)}
       {over ? <EndView ai={{ ...p.end, rulings: { label: t('判定'), view: <Rulings list={view.reveal?.rulings ?? []} /> } }} />
-        : card === 'role' && role ? (
-          <>
-            <div style={{ ...center, alignItems: 'stretch' }}><RoleCard role={role} /></div>
-            <OffTableNote />
-            <button style={bigButton()} onClick={see}>{t('记住了')}</button>
-          </>
-        ) : card && card !== 'role' ? <Told e={card} onDone={see} />
+        : card === 'role' && role ? <RoleArrived role={role} onDone={see} />
+        : changed && card && card !== 'role' ? <RoleArrived key={seen} role={changed} renewed extra={privateText(card).text.split('\n').slice(1).join('\n')} onDone={see} />
+        : card && card !== 'role' ? <Told e={card} onDone={see} />
         : view.ask ? <AskPanel key={`${view.phase}${view.n}${view.mine.length}`} view={view} script={script} names={names} me={me} send={send} />
         : view.joining ? (
           <div style={center}>
@@ -182,7 +180,7 @@ export function PlayTable(p: TableProps) {
         </div>
       ) : null}
       {open === 'players' ? <PlayersPage onClose={close} /> : null}
-      {open === 'roles' ? <ScriptPage notes={Object.fromEntries(plans.flatMap((x) => (x.note && x.note !== roleOf(script, x.role)?.ability ? [[x.role, x.note]] : [])))} onClose={close} /> : null}
+      {open === 'roles' ? <ScriptPage notes={Object.fromEntries(plans.flatMap((x) => (x.note && x.note !== roleOf(script, x.role)?.ability ? [[x.role, x.note]] : [])))} tags={rulingTags(view.excluded, view.fabled)} onClose={close} /> : null}
       {open === 'log' ? <LogPage view={view} names={names} me={me} onClose={close} /> : null}
       {open === 'whisper' ? <WhisperPage onClose={close} top={<>
         <div style={{ ...rounded(13, 600), color: 'var(--muted)', lineHeight: 1.45, flexShrink: 0 }}>{t('可以询问规则，或指出判定错误。核实有误时，说书人会公开更正。')}</div>
@@ -192,9 +190,39 @@ export function PlayTable(p: TableProps) {
       {open === 'notes' ? <NotesPage key={notesEpoch} onClose={close} /> : null}
       {open === 'act' ? <ActPage view={view} script={script} names={names} me={me} onClose={close} plans={plans} send={send} /> : null}
       {/* 还没看自己的角色时不盖上来 */}
+      {over ? null : <OpeningCard id={id} view={view} script={script} />}
       {over || seen === 0 ? null : <><PhaseBanner /><NomsBanner view={view} /></>}
       {toast ? <div style={{ position: 'fixed', left: 20, right: 20, bottom: 'max(90px, calc(env(safe-area-inset-bottom) + 80px))', zIndex: 60, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}><span style={{ ...rounded(15, 800), padding: '10px 16px', borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)', textAlign: 'center' }}>{toast}</span></div> : null}
     </div>
+  )
+}
+
+/** 角色页里写在名字后面的：做不到的角色不在本局，传奇、奇遇角色在不在场 */
+export const rulingTags = (excluded: readonly string[] = [], fabled: View['fabled'] = []): Record<string, string> => ({
+  ...Object.fromEntries(excluded.map((x) => [x, t('不在本局')])), ...Object.fromEntries(fabled.map((f) => [f.name, f.on ? t('在场') : t('不在场')])),
+})
+
+/** 看自己的角色之前先公布：传奇、奇遇角色在不在场，哪些角色不会出现。每局看一次，点了才关 */
+function OpeningCard({ id, view, script }: Pick<TableProps, 'id' | 'view' | 'script'>) {
+  const [seen, setSeen] = useSeen('AistOpeningSeen', id)
+  const fabled = view.fabled ?? [], off = fabled.filter((f) => !f.on)
+  if (seen || (!fabled.length && !view.excluded?.length)) return null
+  const head: React.CSSProperties = { ...rounded(13, 800), color: 'var(--muted)' }, box: React.CSSProperties = { alignSelf: 'stretch', display: 'flex', flexDirection: 'column', gap: 4 }
+  return (
+    <PopCard icon={Megaphone} title={t('开局公布')} at={script.name} onClose={() => setSeen(1)}>
+      {fabled.some((f) => f.on) ? <div style={{ ...box, gap: 10 }}>
+        <div style={head}>{t('传奇、奇遇角色：在场')}</div>
+        {fabled.filter((f) => f.on).map((f) => (
+          <div key={f.name} style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <span style={rounded(17, 900)}>{f.name}</span>
+            <span style={{ ...rounded(14, 600), lineHeight: 1.45 }}>{script.rules.find((r) => r.name === f.name)?.text}</span>
+            {f.say ? <span style={{ ...rounded(14, 800), lineHeight: 1.45 }}>{f.say}</span> : null}
+          </div>
+        ))}
+      </div> : null}
+      {off.length ? <div style={box}><div style={head}>{t('传奇、奇遇角色：不在场')}</div><div style={{ ...rounded(16, 800), lineHeight: 1.4 }}>{off.map((f) => f.name).join(t('、'))}</div></div> : null}
+      {view.excluded?.length ? <div style={box}><div style={head}>{t('AI 说书暂不支持，本局不会出现')}</div><div style={{ ...rounded(16, 800), lineHeight: 1.4 }}>{view.excluded.join(t('、'))}</div></div> : null}
+    </PopCard>
   )
 }
 
@@ -264,7 +292,7 @@ function AskPanel({ view, script, names, me, send }: Pick<TableProps, 'view' | '
   return (
     <ChoosePanel
       m={{ ...a.ask, id: `${view.phase}${view.n}${a.role}`, text: line === a.role ? line : `${a.role}${t('：')}${line}`, notSeats: last?.k === 'mine' ? last.reply.seats : undefined }}
-      characters={script.characters} seats={view.seats.length} seatNames={[...names]} alive={view.seats.map((s) => s.alive)} mySeat={me} noteNeeded={a.ask.withNote}
+      characters={script.characters.filter((c) => !view.excluded?.includes(c.name))} seats={view.seats.length} seatNames={[...names]} alive={view.seats.map((s) => s.alive)} mySeat={me} noteNeeded={a.ask.withNote}
       onSend={(x) => reply({ seats: x.picks, roles: x.roles, text: x.note, skipped: x.skip })}
     />
   )

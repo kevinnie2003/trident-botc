@@ -13,6 +13,8 @@ export interface Toast {
   /** 同一组（比如同一个座位的私信）合并成一条：显示最新的内容，标题按条数写 */
   group?: string
   title: string
+  /** 标题前面的色点：私信紫、群聊蓝 */
+  tone?: string
   /** 合并了好几条时的标题 */
   titleFor?: (count: number) => string
   message?: string
@@ -99,6 +101,7 @@ export function ToastHost() {
           {item.onSeen && !covered ? <SeenTimer key={item.id} onSeen={item.onSeen} /> : null}
           <div style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
             <div style={{ ...rounded(15, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {item.tone ? <span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', marginRight: 7, background: item.tone }} /> : null}
               {item.count > 1 && item.titleFor ? item.titleFor(item.count) : item.title}
             </div>
             {item.message && !covered ? (

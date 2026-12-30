@@ -10,10 +10,12 @@ export type { Side } from '../game/side'
 export interface Script {
   name: string
   characters: Character[]
+  /** 这一局不用的角色：AI 说书做不到的（unable.ts）。只在存战绩时用，好认出是哪份剧本 */
+  banned?: Character[]
   /** 中途加入的人能拿到的旅行者：剧本自己写的，没写就是官方的。手机上走不了的不在里面 */
   travelers?: Character[]
   /** 相克、传奇角色、剧本自己的规则。night 是夜里也有事的（暴风捕手），首夜和其他夜晚的顺序 */
-  rules: { name: string; text: string; night?: [number, number]; /** 传奇角色，开局要告诉大家 */ fabled?: true }[]
+  rules: { name: string; text: string; night?: [number, number]; /** 传奇、奇遇角色：默认在场，开局当众公布 */ fabled?: true }[]
   /** “所有爪牙”“恶魔”在首夜顺序里的位置 */
   infoOrder: [number, number]
 }
@@ -50,7 +52,7 @@ export interface RolePlan {
   note: string
   /** 能力写得不清楚，按 note 定的来 */
   unclear: boolean
-  /** 这一局做不到的（要听玩家说了什么、要看现场），unable.ts 的能力文字判断看不出来、AI 读剧本才发现的也写在这里。有就不能开局 */
+  /** 这一局做不到的（要听玩家说了什么、要看现场），unable.ts 的能力文字判断看不出来、AI 读剧本才发现的也写在这里。这一局不用它 */
   cannot: boolean
 }
 
@@ -198,8 +200,10 @@ export type Entry = { at: string; time?: number } & (
   | { k: 'over'; side: Side; seats: number[] }
 )
 
-/** 一次判定：结束后所有人能看到，也能说哪条判错了 */
-/** wakes 是 AI 安排今晚叫谁、不叫谁 */
+/** 剧本带的传奇、奇遇角色这一局在不在场，玩家看自己的角色之前公布。say 是能力要求当众说的（探戈指定的角色） */
+export interface FabledState { name: string; on: boolean; say?: string }
+
+/** 一次判定：结束后所有人能看到，也能说哪条判错了。wakes 是 AI 安排今晚叫谁、不叫谁 */
 export interface Ruling { at: string; event: Event; why: string; wakes?: Wake[]; ops: Op[]; /** 代码核对时提过的问题 */ asked: string[]; failed?: boolean }
 
 /** 在等什么 */
@@ -285,6 +289,10 @@ export interface Game {
   paused: Wait | null
   /** 谁申请了小提琴手，等到能表决的时候（讨论、提名间隙）再问大家 */
   fiddle?: number
+  /** 不会在本局出现的角色和规则，开局前告诉过大家 */
+  excluded?: string[]
+  /** 传奇、奇遇角色在不在场。不在场的已经从 script.rules 里去掉，整局当作没有 */
+  fabled?: FabledState[]
   /** 几个人在等着中途加入，座位接在最后面。讨论、提名间隙才发角色 */
   joins?: number
   /** 接下来依次要判定的 */

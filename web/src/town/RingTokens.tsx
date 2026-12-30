@@ -120,7 +120,7 @@ function RingSeat({ index, size, selected, more, plusHere, left, ranks, onSelect
   const awake = useGame((s) => s.currentlyAwakePlayerIndex === index && (s.gameState === 1 || s.gameState === 3)) && !covered
   const hide = useSettings((s) => s.hideTeamColors)
   if (!character) return null
-  const ink = covered ? 'var(--line)' : hide && isPlayerTeam(character.team) ? 'var(--muted)' : teamInk(character.team)
+  const ink = covered ? 'var(--line)' : !alive || (hide && isPlayerTeam(character.team)) ? 'var(--muted)' : teamInk(character.team)
   const first = index === 0, big = size >= 80, named = !!character.name && !covered
   const ring = selected ? ', 0 0 0 2px var(--mainbg), 0 0 0 4.5px var(--ink)' : awake ? ', 0 0 0 4px var(--accent), 0 0 18px color-mix(in srgb, var(--accent) 55%, transparent)' : ', 0 3px 8px rgba(0,0,0,.25)'
   return (
@@ -134,13 +134,13 @@ function RingSeat({ index, size, selected, more, plusHere, left, ranks, onSelect
           onClick={covered ? undefined : () => { setHint(null); if (picking) nominateTo(index); else openCharacterSelection(index) }}
           data-tour={first ? 'card.icon' : undefined}
           style={{
-            width: size, height: size, borderRadius: '50%', background: 'var(--token)', cursor: covered ? undefined : 'pointer', display: 'flex', justifyContent: 'center',
+            width: size, height: size, borderRadius: '50%', background: alive ? 'var(--token)' : 'color-mix(in srgb, var(--token) 72%, #77777c)', cursor: covered ? undefined : 'pointer', display: 'flex', justifyContent: 'center',
             boxShadow: `inset 0 0 0 2.5px ${ink}${ring}`,
           }}
         >
           {covered ? <TokenBack size={size} /> : (
             /* 还没分配角色的只画问号，放在正中 */
-            <div style={{ marginTop: Math.round(size * (character.name ? 0.1 : 0.2)) }}><CachedImage url={character.imageURL} size={Math.round(size * 0.6)} grayscale={hide} /></div>
+            <div style={{ marginTop: Math.round(size * (character.name ? 0.1 : 0.2)) }}><CachedImage url={character.imageURL} size={Math.round(size * 0.6)} grayscale={hide || !alive} /></div>
           )}
         </div>
         {named ? <CurvedText id={`ring-name-${index}`} text={character.name} size={size} font={Math.min(19, Math.max(11.5, size * 0.165))} pad={size * 0.075} color={ink} /> : null}
@@ -169,7 +169,7 @@ function RingSeat({ index, size, selected, more, plusHere, left, ranks, onSelect
         data-tour={first ? 'card.name' : undefined}
         style={{
           ...rounded(big ? 14.5 : 12, 800), position: 'absolute', left: (size - plateWidth(size)) / 2, width: plateWidth(size), top: size + 4, height: NAME_H - 4, boxSizing: 'border-box', padding: big ? '0 9px' : '0 6px',
-          borderRadius: 7, background: awake ? 'var(--accent)' : '#29292d', color: awake ? 'var(--accentInk)' : '#f4f4f6', display: 'flex', alignItems: 'center', gap: 4, lineHeight: 1.2, cursor: covered ? 'default' : 'pointer',
+          borderRadius: 7, background: awake ? 'var(--accent)' : alive ? '#29292d' : 'var(--panel2)', color: awake ? 'var(--accentInk)' : alive ? '#f4f4f6' : 'var(--muted)', display: 'flex', alignItems: 'center', gap: 4, lineHeight: 1.2, cursor: covered ? 'default' : 'pointer',
         }}
       >
         {nickname ? <span style={{ flexShrink: 0, opacity: 0.7, fontVariantNumeric: 'tabular-nums' }}>{index + 1}.</span> : null}

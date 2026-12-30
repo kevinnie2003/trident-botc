@@ -149,9 +149,13 @@ export class Table {
     const g = this.game
     g.start = structuredClone(g.seats)
     this.nightfall(1)
-    // 传奇角色大家都要知道（2026-12-30 用户提的），作用在“角色”里能看
-    const fabled = g.script.rules.flatMap((r) => (r.fabled ? [r.name] : []))
-    if (fabled.length) this.note({ k: 'op', op: { do: 'say', text: `本局有传奇角色：${fabled.join('、')}` } }) // i18n-ignore 当众宣布的话
+    // 传奇、奇遇角色在不在场大家都要知道（2026-12-30 用户提的）。玩家页另外弹一张卡片，看自己的角色之前先看到
+    const on = g.fabled?.filter((f) => f.on) ?? [], off = g.fabled?.filter((f) => !f.on) ?? []
+    if (g.excluded?.length) this.note({ k: 'op', op: { do: 'say', text: `本局不会出现：${g.excluded.join('、')}` } }) // i18n-ignore 当众宣布的话
+    if (on.length || off.length) {
+      const says = [on.length && `${on.map((f) => f.name).join('、')}在场`, off.length && `${off.map((f) => f.name).join('、')}不在场`].filter(Boolean).join('，') // i18n-ignore 当众宣布的话
+      this.note({ k: 'op', op: { do: 'say', text: [`传奇、奇遇角色：${says}`, ...on.flatMap((f) => (f.say ? [`${f.name}：${f.say}`] : []))].join('。') } }) // i18n-ignore 同上
+    }
     // 开局就另有能力的（炼金术士、科学怪人的恶魔），本人要知道是哪个
     g.seats.forEach((s, seat) => s.gains.forEach((role) => this.note({ k: 'op', op: { do: 'gain', seat, role } })))
   }

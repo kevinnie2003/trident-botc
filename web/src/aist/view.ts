@@ -1,7 +1,7 @@
 // 一名玩家（或旁观的人）能看到什么。服务器只发这个，真实角色、标记、判定理由在结束前不离开服务器
 import type { GroupInfo, PublicDeath } from '../net/protocol'
 import { clock, exileNeed, need, readyNeed, rightsOf, secretVote, teamOf, voteOrder } from './table'
-import type { Ask, Entry, Game, Mail, Ruling, Side } from './types'
+import type { Ask, Entry, FabledState, Game, Mail, Ruling, Side } from './types'
 
 /** traveler 是中途加入的旅行者的角色，大家都知道 */
 export interface PublicSeat { alive: boolean; ghost: boolean; traveler?: string }
@@ -28,6 +28,10 @@ export interface View {
   phase: Game['phase']
   n: number
   seats: PublicSeat[]
+  /** 不会在本局出现的角色 */
+  excluded?: string[]
+  /** 剧本带的传奇、奇遇角色在不在场 */
+  fabled?: FabledState[]
   /** 死了的人是什么时候、怎么死的 */
   deaths: PublicDeath[]
   /** 这一局、这个白天或夜晚是几点开始的 */
@@ -135,6 +139,7 @@ export function viewOf(g: Game, seat: number): View {
   return {
     phase: g.phase, n: g.n,
     seats: g.seats.map((s, i) => ({ alive: s.seen, ghost: s.ghost || (i !== seat && spent.has(i)), ...(s.traveler ? { traveler: s.role } : {}) })),
+    ...(g.excluded?.length ? { excluded: g.excluded } : {}), ...(g.fabled?.length ? { fabled: g.fabled } : {}),
     deaths: deathsOf(g), began: g.log[0]?.time ?? 0, since: log.findLast((e) => e.k === 'phase')?.time ?? 0,
     ...(me ? { card: me.card, ...(me.claim ? { claim: me.claim } : {}), rights: rightsOf(g, seat) } : {}),
     ...(!me && seat >= 0 && seat < g.seats.length + (g.joins ?? 0) ? { joining: true as const } : {}),

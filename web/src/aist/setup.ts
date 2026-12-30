@@ -8,7 +8,7 @@ import { bagSystem, bagUser, dealSystem, dealUser, fixPrompt, planSystem, planUs
 import { counts, deceived, evilTeam, guessPlan, isDemon, noEvil, PLAYED, roleOf, teamOf } from './table'
 import { canTravel } from './unable'
 import type { Character } from '../game/types'
-import type { Game, RolePlan, Script, Seat, Side } from './types'
+import type { FabledState, Game, RolePlan, Script, Seat, Side } from './types'
 
 type Rand = () => number
 
@@ -34,6 +34,11 @@ const shuffled = <T>(list: readonly T[], rand: Rand): T[] => {
   for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [out[i], out[j]] = [out[j], out[i]] }
   return out
 }
+/** 去掉这一局不用的角色、特殊规则，和提到它们的相克 */
+export const without = (s: Script, out: readonly string[]): Script => (out.length ? {
+  ...s, characters: s.characters.filter((c) => !out.includes(c.name)), banned: s.characters.filter((c) => out.includes(c.name)),
+  rules: s.rules.filter((r) => !out.includes(r.name) && !r.name.split(/[&＆]/).some((x) => out.includes(x.trim()))),
+} : s)
 const inTeam = (s: Script, team: string) => s.characters.filter((c) => c.team === team)
 const names = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').map((x) => x.trim()) : [])
 
@@ -55,7 +60,9 @@ async function twice(ai: AI, kind: AskAI['kind'], system: string, user: string, 
 const GROUP = 5
 /** 读剧本：分几组同时读。had 是上次读到一半存下的，got 每读好一组叫一次 */
 export async function makePlans(ai: AI, script: Script, had: readonly RolePlan[] = [], got?: (done: RolePlan[]) => void): Promise<RolePlan[]> {
-  const base = script.characters.filter((c) => PLAYED.includes(c.team)).map(guessPlan)
+  const all = script.characters.filter((c) => PLAYED.includes(c.team)).map(guessPlan)
+  // 能力文字就看得出做不到的，不用再读
+  const base = all.filter((p) => !p.cannot), here = without(script, all.filter((p) => p.cannot).map((p) => p.role))
   const size = Math.ceil(base.length / Math.max(1, Math.ceil(base.length / GROUP)))
   const groups = Array.from({ length: Math.ceil(base.length / (size || 1)) }, (_, i) => base.slice(i * size, (i + 1) * size))
   const done = [...had]
@@ -63,9 +70,9 @@ export async function makePlans(ai: AI, script: Script, had: readonly RolePlan[]
     if (group.every((p) => done.some((x) => x.role === p.role))) return
     let plans = group
     const wrote = new Set<string>()
-    await twice(ai, 'plan', planSystem, planUser(script, group.map((p) => p.role), i === 0), (r) => {
+    await twice(ai, 'plan', planSystem, planUser(here, group.map((p) => p.role), i === 0), (r) => {
       // 第二次只补了漏的也行：上次读到的留着
-      plans = readPlans(i ? { ...r, rules_cannot: [] } : r, script, plans)
+      plans = readPlans(i ? { ...r, rules_cannot: [] } : r, here, plans)
       if (!Array.isArray(r.roles)) return ['没有 roles 数组'] // i18n-ignore 写给 AI 的
       const roles = r.roles.filter(isObj).map((x) => String(x.role).trim()), missed = group.filter((p) => !roles.includes(p.role) && !wrote.has(p.role))
       roles.forEach((x) => wrote.add(x))
@@ -75,7 +82,7 @@ export async function makePlans(ai: AI, script: Script, had: readonly RolePlan[]
     got?.([...done])
   }))
   // 照剧本的顺序排，特殊规则放最后
-  return [...base.map((p) => done.find((x) => x.role === p.role) ?? p), ...done.filter((x) => !base.some((p) => p.role === x.role))]
+  return [...all.map((p) => done.find((x) => x.role === p.role) ?? p), ...done.filter((x) => !all.some((p) => p.role === x.role))]
 }
 
 /** 代码自己配的一套：不碰会改人数、要替牌的角色 */
@@ -88,9 +95,30 @@ export function plainBag(script: Script, players: number, rand: Rand): string[] 
 
 const seatOf = (script: Script, card: string): Seat => ({ card, role: card, side: evilTeam(teamOf(script, card)) ? 'evil' : 'good', alive: true, seen: true, ghost: true, marks: [], gains: [] })
 
+const allFabled = (s: Script): FabledState[] => s.rules.filter((r) => r.fabled).map((r) => ({ name: r.name, on: true }))
+/** 读传奇、奇遇角色在不在场。写进剧本的都在场，AI 只能把做不到的（cannot）写成不在场。没写到的算在场，漏了的、写错的放进 bad */
+export function readFabled(v: unknown, script: Script): { list: FabledState[]; bad: string[] } {
+  const got = Array.isArray(v) ? v.filter(isObj) : [], bad: string[] = []
+  const list = allFabled(script).flatMap((f): FabledState[] => {
+    const x = got.find((r) => typeof r.name === 'string' && r.name.trim() === f.name)
+    if (!x) { bad.push(`fabled 里没有写“${f.name}”在不在场`); return [f] }
+    const say = typeof x.say === 'string' ? x.say.trim().slice(0, 120) : ''
+    const on = x.on !== false || x.cannot !== true
+    return x.skip === true ? [] : [{ name: f.name, on, ...(on && say ? { say } : {}) }]
+  })
+  return { list, bad }
+}
+/** 这一局用的剧本：不在场的、只是署名的传奇角色去掉，当众说过的写在规则后面 */
+export const withFabled = (script: Script, list: readonly FabledState[]): Script => ({
+  ...script, rules: script.rules.flatMap((r) => {
+    const f = list.find((x) => x.name === r.name)
+    return !r.fabled ? [r] : !f?.on ? [] : [f.say ? { ...r, text: `${r.text}（开局已公布：${f.say}）` } : r] // i18n-ignore 写给 AI 的
+  }),
+})
+
 export function blankGame(script: Script, plans: RolePlan[], cards: readonly string[]): Game {
   return {
-    script, plans, seats: cards.map((c) => seatOf(script, c)), bluffs: [], extras: [], odd: false, phase: 'night', n: 1, woken: [], cursor: [-1, -9], tonight: null, declined: [], dusk: cards.map(() => true),
+    script, plans, seats: cards.map((c) => seatOf(script, c)), bluffs: [], extras: [], odd: false, phase: 'night', n: 1, ...(allFabled(script).length ? { fabled: allFabled(script) } : {}), woken: [], cursor: [-1, -9], tonight: null, declined: [], dusk: cards.map(() => true),
     diedToday: [], diedTonight: [], day: blankDay(), wait: null, paused: null, todo: [], held: [], heldAsks: [], mail: [], fixes: [], log: [], rulings: [], groups: [], over: null,
   }
 }
@@ -171,28 +199,40 @@ export function reviewBag(script: Script, bag: readonly string[], extras: readon
   const all = [...bag, ...extras].map((x) => roleOf(script, x)?.ability ?? '')
   const hidden = (team: string) => script.characters.filter((c) => c.team === team && !bag.includes(c.name) && /不知道你是|你以为你是|you think you are/i.test(c.ability)).length // i18n-ignore
   const off = have.some((n, i) => n !== want[i]) && !(have.every((n, i) => n >= want[i] - hidden(TEAMS[i])))
-  if (off && !all.some((a) => /[[【［]/.test(a))) out.push(`标准配置是镇民 ${want[0]}、外来者 ${want[1]}、爪牙 ${want[2]}、恶魔 ${want[3]}，这一套是 ${have.join('、')}，也没有会改变人数的角色，确定吗`)
+  // 哨兵、探戈在场的，外来者可以多一个少一个
+  const ruled = script.rules.some((r) => r.fabled && /外来者|人数|初始设置|outsider/i.test(r.text)) // i18n-ignore 匹配能力文字
+  if (off && !ruled && !all.some((a) => /[[【［]/.test(a))) out.push(`标准配置是镇民 ${want[0]}、外来者 ${want[1]}、爪牙 ${want[2]}、恶魔 ${want[3]}，这一套是 ${have.join('、')}，也没有会改变人数的角色，确定吗`)
   const twice = [...new Set(bag.filter((x, i) => bag.indexOf(x) !== i))].filter((x) => !all.some((a) => a.includes(x) || /重复|多名|多个|都是|半数|复数/.test(a))) // i18n-ignore
   if (twice.length) out.push(`${twice.join('、')} 放了不止一张，能力里没有写可以重复，确定吗`)
   return out
 }
 
-/** 配板、发牌，摆好一桌，等 Table.start 开始第一夜 */
-export async function dealGame(ai: AI, script: Script, plans: RolePlan[], players: number, rand: Rand = Math.random): Promise<Game> {
-  let bag: string[] = [], extras: string[] = [], why = '', sure = false
+/** 配板、发牌，摆好一桌，等 Table.start 开始第一夜。做不到的角色先去掉：配板、伪装、变成别的角色都碰不到它们 */
+export async function dealGame(ai: AI, full: Script, read: RolePlan[], players: number, rand: Rand = Math.random): Promise<Game> {
+  const excluded = read.filter((p) => p.cannot).map((p) => p.role), plans = read.filter((p) => !p.cannot)
+  const g = await dealFrom(ai, without(full, excluded), plans, players, rand)
+  return excluded.length ? { ...g, excluded } : g
+}
+async function dealFrom(ai: AI, script: Script, plans: RolePlan[], players: number, rand: Rand): Promise<Game> {
+  let bag: string[] = [], extras: string[] = [], why = '', sure = false, fabled = allFabled(script)
   const bagged = await twice(ai, 'bag', bagSystem, bagUser(script, players, plans, starters(script, players, rand)), (r) => {
     bag = names(r.bag); extras = names(r.extras); why = typeof r.why === 'string' ? r.why.slice(0, 300) : ''
     const bad = [...bag, ...extras].filter((x) => !PLAYED.includes(teamOf(script, x))).map((x) => `剧本里没有角色“${x}”`)
     if (bag.length !== players) bad.push(`bag 要正好 ${players} 张，现在是 ${bag.length} 张`)
+    const said = readFabled(r.fabled, script)
+    fabled = said.list
     // 只问一次，第二次还这么配就照它的
-    if (!bad.length && !sure) { bad.push(...reviewBag(script, bag, extras, players)); sure = true }
+    if (!bad.length && !sure) { bad.push(...said.bad, ...reviewBag(withFabled(script, fabled), bag, extras, players)); sure = true }
     return bad
   })
   if (bagged) {
     const cards = shuffled(bag, rand)
     let g: Game | null = null
-    const dealt = await twice(ai, 'deal', dealSystem, dealUser(script, cards, extras, why, absent(script, [...cards, ...extras], 5, rand)), (r) => {
-      g = { ...blankGame(script, plans, cards), extras }
+    const all = script.rules.filter((r) => r.fabled).map((r) => r.name), here = withFabled(script, fabled)
+    // 不在场的，白天也不能来用
+    const used = plans.filter((p) => !all.includes(p.role) || here.rules.some((r) => r.name === p.role))
+    const dealt = await twice(ai, 'deal', dealSystem, dealUser(here, cards, extras, why, absent(script, [...cards, ...extras], 5, rand)), (r) => {
+      g = { ...blankGame(here, used, cards), extras, ...(fabled.length ? { fabled } : {}) }
       const bad = arrange(g, r)
       if (!bad.length) g.rulings.push({ at: 'setup', event: { k: 'setup' }, why: [why, typeof r.why === 'string' ? r.why.slice(0, 300) : ''].filter(Boolean).join('\n'), ops: [], asked: [] })
       return bad

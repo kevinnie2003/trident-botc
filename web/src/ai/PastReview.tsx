@@ -5,10 +5,12 @@ import { playRecap } from '../net/account'
 import { lazyPart } from '../ui/lazyPart'
 import { t } from '../i18n'
 import { FinalReview } from './FinalReview'
+import { Rulings } from '../aist/ui/Rulings'
 
 const PlayerRecapMaker = lazyPart(() => import('./PlayerRecap').then((m) => m.PlayerRecapMaker))
 
 /** gameId 是战绩里的编号；onDone：补好了，重新读这一局 */
 export function PastReview({ final, gameId, onDone }: { final: FinalInfo; gameId: string; onDone: () => void }) {
-  return <FinalReview final={final} noRecap={t('该局暂无 AI 复盘')} maker={final.noHost ? <PlayerRecapMaker final={final} ai upload={(recap) => playRecap(gameId, recap)} onDone={onDone} /> : undefined} />
+  return <FinalReview final={final} noRecap={t('该局暂无 AI 复盘')} maker={final.noHost ? <PlayerRecapMaker final={final} ai upload={(recap) => playRecap(gameId, recap)} onDone={onDone} /> : undefined}
+    extra={final.rulings?.length ? { label: t('判定'), view: <Rulings list={final.rulings} /> } : undefined} />
 }

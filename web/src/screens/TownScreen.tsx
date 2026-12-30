@@ -23,10 +23,11 @@ import { useCompact } from '../ui/compact'
 import { MobileTown } from '../mobile/MobileTown'
 import { BigTown } from '../town/BigTown'
 import { RoomPanel } from '../online/RoomPanel'
+import { GiftLayer } from '../ui/GiftLayer'
 import { useOpened } from '../ui/useOpened'
 import { lazyPart } from '../ui/lazyPart'
 import { resendFinal, sendFinal } from '../online/endGame'
-import { useHost } from '../net/host'
+import { seatWho, useHost } from '../net/host'
 import { confirmExit, loadArchive, runTown } from '../town/townLife'
 
 // AI 的页面带着很长的提示词，复盘页里的说书人结算连着战绩、成就的代码：不放进首屏，打开小镇后空闲时再下载
@@ -89,6 +90,7 @@ export function TownScreen() {
       <SettingsView open={showSettings} onClose={() => setGame({ showSettings: false, predefinedTags: settings().notepadTags })} />
       {demo ? <DemoTour /> : <TownShortcuts />}
       <RoomPanel />
+      <GiftLayer me={-1} nameOf={seatWho} />
       <EndReview />
       <ArchiveView open={showArchive} onClose={() => setGame({ showArchive: false })} currentGameID={gameID} onLoad={(id) => { void loadArchive(id) }} />
     </div>

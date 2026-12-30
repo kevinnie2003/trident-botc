@@ -30,7 +30,7 @@ export function EmojiGrid({ onPick, picked }: { onPick: (emoji: string) => void;
 interface Props {
   /** 我这边发的（靠右） */
   mine: boolean
-  /** 消息的字，“复制”用 */
+  /** 消息的字，“复制”用；图片是空的 */
   text: string
   reacts?: readonly Reaction[]
   /** 我在回应里的编号（座位号、host、旁观的编号） */
@@ -127,7 +127,7 @@ function ReactMenu({ mine, text, reacts = [], me, nameOf, onReact, at, onClose, 
             </>
           )}
         </div>
-        <div data-bubble style={{ width: at.width, display: 'flex', justifyContent: mine ? 'flex-end' : 'flex-start', maxHeight: '45vh', overflow: 'hidden', borderRadius: 14, color: 'var(--ink)', background: onlyEmoji(text) ? undefined : 'var(--mainbg)' }}>{children}</div>
+        <div data-bubble style={{ width: at.width, display: 'flex', justifyContent: mine ? 'flex-end' : 'flex-start', maxHeight: '45vh', overflow: 'hidden', borderRadius: 14, color: 'var(--ink)', background: !text || onlyEmoji(text) ? undefined : 'var(--mainbg)' }}>{children}</div>
         <div className="st-raised" onClick={(e) => e.stopPropagation()} style={{ ...card, borderRadius: 16, minWidth: 160, maxWidth: 280, overflow: 'hidden' }}>
           {reacts.length ? (
             <div className="scroll-hidden" style={{ maxHeight: 180, overflowY: 'auto', padding: '6px 0', borderBottom: '1px solid var(--line)' }}>
@@ -139,9 +139,9 @@ function ReactMenu({ mine, text, reacts = [], me, nameOf, onReact, at, onClose, 
               ))}
             </div>
           ) : null}
-          <button onClick={copy} className="hover-fill" style={{ ...rounded(16, 700), width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '11px 14px', color: 'var(--ink)' }}>
+          {text ? <button onClick={copy} className="hover-fill" style={{ ...rounded(16, 700), width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '11px 14px', color: 'var(--ink)' }}>
             {t('复制')}<SFIcon name="doc.on.doc" size={16} />
-          </button>
+          </button> : null}
         </div>
       </div>
     </div>,
