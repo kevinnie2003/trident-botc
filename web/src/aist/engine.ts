@@ -1,7 +1,7 @@
 // AI 说书的流程：什么时候叫谁、问什么、什么时候交给 AI 判定、提名投票怎么走。
 // 整局的状态是 game（能存成 JSON），服务器重启后接着跑。玩家的操作一个个排队处理，AI 判定时进来的操作等它判完
 import { atheist, canJoin, canNominateStoryteller, clock, deceived, doomed, exileNeed, guessPlan, isDemon, isInfoRow, justLearns, living, need, planOf, protects, readyNeed, rightsOf, roleOf, rowKey, secretVote, standing, teamOf, voteOrder, watching } from './table'
-import { EVIL_GROUP, abilityNow, apply, checkReply, expire, fallback, isObj, lastPicks, readOps, readPlans, review, type Read, type ReplyFault } from './ops'
+import { EVIL_GROUP, abilityNow, apply, checkReply, expire, fallback, isObj, lastPicks, readOps, readPlans, review, type Read, type ReplyFault, illNow } from './ops'
 import { arrange, readWakes, reviewMissed, reviewNight, reviewRest, slots, usualNight } from './night'
 import { dmPrompt, dmSystem, eventPrompt, fixPrompt, judgeSystem, understandPrompt, understandSystem } from './prompts'
 import { aiExtractJSON } from '../ai/json'
@@ -124,6 +124,9 @@ export class Table {
     const g = this.game
     g.start = structuredClone(g.seats)
     this.nightfall(1)
+    // 传奇角色大家都要知道（2026-12-30 用户提的），作用在“角色”里能看
+    const fabled = g.script.rules.flatMap((r) => (r.fabled ? [r.name] : []))
+    if (fabled.length) this.note({ k: 'op', op: { do: 'say', text: `本局有传奇角色：${fabled.join('、')}` } }) // i18n-ignore 当众宣布的话
     // 开局就另有能力的（炼金术士、科学怪人的恶魔），本人要知道是哪个
     g.seats.forEach((s, seat) => s.gains.forEach((role) => this.note({ k: 'op', op: { do: 'gain', seat, role } })))
   }
@@ -805,7 +808,7 @@ export class Table {
   }
 
   private async perform(ops: readonly Op[], event?: Event) {
-    const g = this.game
+    const g = this.game, ill = illNow(g)
     const asks: Extract<Wait, { t: 'answer' }>['asks'] = []
     let win: Extract<Op, { do: 'win' }> | undefined
     const about = event?.k === 'answers' ? event.about : event, fixing = about?.k === 'fix' || about?.k === 'missed'
@@ -845,7 +848,7 @@ export class Table {
       g.wait = { t: 'answer', asks, answers: {}, then: event }
       return
     }
-    await this.checkWin()
+    await this.checkWin(ill)
   }
 
   /** 结束以后的更正：只有说明和胜负还能改 */
@@ -868,13 +871,13 @@ export class Table {
   }
 
   /** 每次有变化后看是不是分出胜负了。真的要结束时让 AI 再想一遍，免得漏了猩红女郎这类 */
-  private async checkWin() {
+  private async checkWin(ill = illNow(this.game)) {
     const g = this.game
     const side = standing(g)
     if (!side || this.done()) return
     if (g.rulings.at(-1)?.event.k === 'win') return
     // 说还没结束的就接着打，下次有变化再问
-    await this.judge({ k: 'win', side })
+    await this.judge({ k: 'win', side, ...(ill.length ? { ill } : {}) })
   }
 
   private finish(side: Side, seats?: number[]) {

@@ -122,7 +122,7 @@ export function ActPage({ view, script, plans, names, me, onClose, send }: Of & 
       <div style={note}>{can.length ? t('可以选择自己的角色，也可以伪装成其他角色。') : t('本剧本没有白天发动的能力')}</div>
       <div style={row}>{can.map((p) => <button key={p.role} style={chip(role === p.role)} onClick={() => change(p.role)}>{p.role}</button>)}</div>
       {plan ? <>
-        <div style={{ ...rounded(15, 600), lineHeight: 1.45 }}>{roleOf(script, role)?.ability}</div>
+        <div style={{ ...rounded(15, 600), lineHeight: 1.45 }}>{roleOf(script, role)?.ability ?? script.rules.find((r) => r.name === role)?.text}</div>
         {ask?.count ? <>
           <div style={head}>{t('选玩家')}</div>
           <div style={row}>

@@ -117,3 +117,6 @@ export function aiRepairJSON(text: string): string {
   }
   return cleaned
 }
+
+/** 回的不是合法 JSON 时，把它的回复交回去，再说这一句 */
+export const JSON_AGAIN = '你上面的回复不是合法的 JSON，程序无法读取。请把同样的内容重新输出成一个合法的 JSON 对象：只输出 JSON 本身，不要任何说明文字和代码块标记，字符串里不要出现英文双引号。' // i18n-ignore 给 AI 看的

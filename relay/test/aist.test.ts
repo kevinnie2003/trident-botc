@@ -6,7 +6,7 @@ import { anyReply, seeded } from '../../web/src/aist/simulate'
 import type { Script, Game } from '../../web/src/aist/types'
 import type { View } from '../../web/src/aist/view'
 import { makeCharacter } from '../../web/src/game/types'
-import type { AistOrder, AuthResult, ClientMessage, PlayRecord, RoomInfo, ServerMessage } from '../../web/src/net/protocol'
+import type { AistOrder, AuthResult, ClientMessage, FinalInfo, PlayRecord, RoomInfo, ServerMessage } from '../../web/src/net/protocol'
 import { buildRequest, failure, readAnswer } from '../src/aist'
 import { googleToken } from './googleTestKey'
 
@@ -98,6 +98,9 @@ const stub = (code: string) => env.ROOM.get(env.ROOM.idFromName(code))
 const restart = (code: string) => evictDurableObject(stub(code))
 const gameOf = (code: string) => runInDurableObject(stub(code), async (_, ctx) => JSON.parse((await ctx.storage.get<string>('aistGame'))!) as Game)
 
+const finalOf = async (code: string) => await (await exports.default.fetch(`${BASE}/rooms/${code}/final`)).json() as FinalInfo
+const keyOf = (code: string) => runInDurableObject(stub(code), (_, ctx) => ctx.storage.get('aistKey'))
+
 /** 照自己看到的操作一步，没事可做返回 false */
 async function move(p: Phone, r: () => number): Promise<boolean> {
   const v = p.view!
@@ -186,17 +189,20 @@ describe('AI 说书：玩一局', () => {
     await playOn(phones, seeded(120))
     const p = phones[0], room = await p.until(() => (p.room.ended ? p.room : null), '结算')
     expect(room.aist!.stage).toBe('over')
-    expect(await runInDurableObject(stub(opened[0].code), (_, ctx) => ctx.storage.get('aistKey'))).toBeUndefined()
     expect(room.ended!.results).toHaveLength(7)
     expect(p.view!.reveal!.seats).toHaveLength(7)
     expect(room.seats.every((s) => s.taken)).toBe(true)
     // 评 MVP 和正常的一样
     p.send({ type: 'mvpVote', seat: 2 })
     await p.until(() => p.last('mvpPick')?.seat === 2, 'MVP')
-    // 玩家用自己的 Key 生成复盘，大家都收得到
-    const sent = await exports.default.fetch(`${BASE}/rooms/${opened[0].code}/recap`, { method: 'POST', headers: { Authorization: `Bearer ${p.token}` }, body: JSON.stringify({ summary: '试' }) })
-    expect(sent.status).toBe(200)
-    await phones[1].until(() => phones[1].room.ended?.recapBy, '别人生成的复盘')
+    // 房主的 AI 自动写复盘，大家都收得到，写完 Key 就删了
+    const v = p.room.ended!.version
+    await p.until(() => p.room.aist!.recap === undefined, '复盘写完')
+    const final = await finalOf(opened[0].code)
+    expect(final.recap).toMatchObject({ winner: room.ended!.winner === 'evil' ? '邪恶' : '善良', headline: '测试复盘' })
+    expect(final.recapBy).toBeUndefined()
+    expect(p.room.ended!.version).toBeGreaterThanOrEqual(v)
+    expect(await keyOf(opened[0].code)).toBeUndefined()
   }, 60_000)
 
   it('每走几步就重启一次，照样接着玩到结束', async () => {
@@ -219,6 +225,70 @@ describe('AI 说书：玩一局', () => {
     expect(p.room.ended!.winner).toBe('evil')
     expect(p.room.ended!.results.filter(Boolean)).toHaveLength(2)
     expect(await order(code, hostToken, { op: 'end', side: 'good' })).toMatchObject({ error: '对局未在进行' })
+    // 第一夜就结束的不写复盘，Key 马上删
+    expect(p.room.aist!.recap).toBeUndefined()
+    expect(await keyOf(code)).toBeUndefined()
+  })
+})
+
+describe('AI 说书：结束后写复盘', () => {
+  /** 玩到第一个白天，再由房主结束 */
+  const day = async () => {
+    const g = await start(5), p = g.phones[0]
+    await playOn(g.phones, seeded(120), () => p.view?.phase === 'day')
+    return { ...g, p, end: () => order(g.code, g.hostToken, { op: 'end', side: 'good' }) }
+  }
+  const upload = async (code: string, p: Phone) => (await exports.default.fetch(`${BASE}/rooms/${code}/recap`, { method: 'POST', headers: { Authorization: `Bearer ${p.token}` }, body: JSON.stringify({ summary: '试' }) })).status
+
+  it('没写成：删掉 Key，玩家可以用自己的 AI 生成', async () => {
+    const { code, p, end } = await day()
+    await runInDurableObject(stub(code), (_, ctx) => ctx.storage.put('aistKey', { ...KEY, key: 'bad' }))
+    await end()
+    await p.until(() => p.room.aist!.recap === 'failed', '写失败')
+    expect(p.room.aist!.stuck).toBeUndefined()
+    expect(await keyOf(code)).toBeUndefined()
+    expect(await upload(code, p)).toBe(200)
+    await p.until(() => p.room.ended?.recapBy, '玩家生成的复盘')
+  })
+
+  it('写到一半中转重启：接着写；正在写时玩家不能再传一份', async () => {
+    const { code, p, end } = await day()
+    await runInDurableObject(stub(code), (room) => { (room as unknown as { aist: { write: unknown } }).aist.write = () => new Promise(() => {}) })
+    await end()
+    await p.until(() => p.room.aist!.recap === 'busy', '正在写')
+    expect(await upload(code, p)).not.toBe(200)
+    await restart(code)
+    await runDurableObjectAlarm(stub(code))
+    await p.until(() => p.room.aist!.recap === undefined, '重启后写完')
+    expect((await finalOf(code)).recap).toMatchObject({ winner: '善良' })
+  })
+
+  it('流式收：断了再来，太长先总结录音', async () => {
+    const { code, p, end } = await day()
+    const asks: { stream?: boolean; max_tokens: number; system: string }[] = []
+    const sse = (text: string, stop = 'end_turn') => new Response([
+      { type: 'content_block_delta', delta: { type: 'text_delta', text } }, ...(stop ? [{ type: 'message_delta', delta: { stop_reason: stop } }] : []),
+    ].map((x) => `data: ${JSON.stringify(x)}\n\n`).join(''))
+    const replies = [
+      () => new Response('{"error":{"message":"overloaded"}}', { status: 529 }),
+      () => new Response('{"error":{"message":"prompt is too long: 250000 tokens > 200000 maximum"}}', { status: 400 }),
+      () => sse('1号说自己是厨师'),
+      () => sse('不是 JSON'),
+      () => sse('{"headline":"重写好了"}'),
+    ]
+    await runInDurableObject(stub(code), async (room, ctx) => {
+      (room as unknown as { aist: { fake: unknown } }).aist.fake = null
+      await ctx.storage.put('talkText', [{ at: Date.now(), phase: '第1天 白天', text: '我是厨师' }])
+    })
+    const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_, init) => { asks.push(JSON.parse(String(init!.body))); return replies[asks.length - 1]() })
+    try {
+      await end()
+      await p.until(() => p.room.aist!.recap === undefined && p.room.ended, '写完')
+    } finally { spy.mockRestore() }
+    expect(asks).toHaveLength(5)
+    expect(asks.every((x) => x.stream)).toBe(true)
+    expect(asks.map((x) => x.max_tokens)).toEqual([32000, 32000, 8000, 32000, 32000])
+    expect((await finalOf(code)).recap).toMatchObject({ headline: '重写好了' })
   })
 })
 
@@ -277,6 +347,41 @@ describe('AI 说书：AI 出错', () => {
     expect(await order(code, hostToken, { op: 'open', script: { ...script, name: '另一个' }, ai: KEY })).toMatchObject({ ok: true })
     await p.until(() => p.room.aist?.stage === 'lobby' && !p.room.aist.stuck, '读完剧本')
     expect(p.last('table')!.script.name).toBe('另一个')
+  })
+
+  it('读剧本超时：马上停下来，不默默重试；重启后重试只读没读好的', async () => {
+    const { code, hostToken } = await (await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 5 }) })).json() as { code: string; hostToken: string }
+    opened.push({ code, hostToken })
+    // 这一个房间不用假的 AI，真的发请求，请求由下面回
+    const unfake = () => runInDurableObject(stub(code), (room) => { (room as unknown as { aist: { fake: unknown } }).aist.fake = null })
+    await unfake()
+    const real = globalThis.fetch, asked: string[] = []
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      const text = String((JSON.parse(String(init.body)) as { messages: { content: string }[] }).messages[0].content), mine = /只写这 \d+ 个角色的处理方式：(.*?)。/.exec(text)![1].split('、')
+      asked.push(mine[0])
+      if (asked.length === 2) throw new DOMException('timeout', 'TimeoutError')
+      return Response.json({ content: [{ type: 'text', text: JSON.stringify({ roles: mine.map((role) => ({ role, note: `读过${role}` })) }) }] })
+    }) as typeof fetch
+    try {
+      const p = await phone(code)
+      p.send({ type: 'hello' })
+      p.send({ type: 'claim', seat: 0, name: '房主' })
+      expect(await order(code, hostToken, { op: 'open', script, ai: KEY })).toMatchObject({ ok: true })
+      await p.until(() => p.room.aist?.stuck === 'slow' && p.room.aist.read?.[0], '停住')
+      expect(p.room.aist).toMatchObject({ stage: 'read', read: [5, 10] })
+      expect(asked).toEqual(['厨师', '镇长'])
+      await restart(code)
+      await unfake()
+      await runDurableObjectAlarm(stub(code))
+      expect(asked).toHaveLength(2)
+      expect(await order(code, hostToken, { op: 'retry', ai: KEY })).toMatchObject({ ok: true })
+      await p.until(() => p.room.aist?.stage === 'lobby', '读完剧本')
+      expect(p.room.aist).not.toHaveProperty('read')
+      const plans = p.last('table')!.plans
+      expect(plans.map((x) => x.role)).toEqual(script.characters.map((x) => x.name))
+      expect(plans.every((x) => x.note === `读过${x.role}`)).toBe(true)
+      expect(asked).toEqual(['厨师', '镇长', '镇长'])
+    } finally { globalThis.fetch = real }
   })
 
   it('服务商的错误分得清：Key、余额、模型名、暂时的', () => {

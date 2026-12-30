@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AIError } from './client'
-import { isTooLong } from './recapTalk'
+import { isTooLong } from './recapWrite'
 
 describe('AI 放不下时认得出来', () => {
   it('各家“内容太长”的报错都算', () => {

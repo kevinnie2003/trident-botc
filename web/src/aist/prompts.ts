@@ -2,7 +2,7 @@
 import type { Character } from '../game/types'
 import { postDrawCraft, setupRules, storytellerCraft } from '../ai/craft'
 import { tipsText } from '../ai/knowledge'
-import { abilityNow, planNote } from './ops'
+import { abilityNow, consults, planNote } from './ops'
 import { lifeText, slots } from './night'
 import { active, atheist, canAct, clock, counts, deceived, doingAt, doomed, impairs, isDemon, isInfoRow, lateFirst, living, noEvil, offstage, planOf, swapsRoles, rightsOf, roleOf, rowKey, secretVote, storytellerExecuted, teamOf, watching } from './table'
 import type { Ask, Entry, Event, Game, NightDo, Op, Reply, RolePlan, Script, Wake } from './types'
@@ -51,23 +51,25 @@ export const planSystem = `你是血染钟楼（Blood on the Clocktower）的说
 每个角色写这些：
 ${PLAN_FIELDS}
 - cannot：这一局你听不到玩家说话，也看不到现场，只有手机。能力必须靠这些才能判的写 true：疯狂地证明，说出秘密短语或关键词，公开宣读，对别人的提问有没有回答，表演、鼓掌、游戏比赛，换座位，把房间分成区域。带这种角色的剧本不能开局，所以只在真的办不到时写。公开猜测、公开发动能力、猜拳、写一段话问说书人，这些在手机上能做，不算。
-- note：一两句话说清楚你会怎么判，说书人能决定的地方你打算怎么决定。写给玩家看，不要抄一遍能力。没有要说的写空字符串。
+- note：一两句话说清楚你会怎么判，说书人能决定的地方你打算怎么决定。写给所有玩家看，不要抄一遍能力；拿着这个角色的玩家一律写“他”，不写“你”。没有要说的写空字符串。
 - unclear：能力文字有两种以上读法的写 true，note 里写你按哪一种算。
 
 ${ASK_FORMAT}
 
-${JSON_ONLY}剧本里的镇民、外来者、爪牙、恶魔每个都要写，角色名和剧本完全一样：
+${JSON_ONLY}要你写的角色每个都要写，不要写别的角色，角色名和剧本完全一样：
 {"roles": [
   {"role": "占卜师", "first": {"seats": 2, "line": "选择两名玩家，得知其中有没有恶魔"}, "other": {"seats": 2, "line": "选择两名玩家，得知其中有没有恶魔"}, "dead": "no", "day": "no", "on": [], "note": "开局会定一名善良玩家，一直被当作恶魔。", "unclear": false, "cannot": false},
   {"role": "猎手", "first": "no", "other": "no", "dead": "no", "day": "public", "dayAsk": {"seats": 1, "line": "选择一名玩家，如果他是恶魔，他死亡"}, "on": [], "note": "", "unclear": false, "cannot": false}
-], "rules_cannot": []}
-rules_cannot 写【相克和特殊规则】里同样办不到、而且每局都会用到的那几条的名字，没有就空着。小提琴手由程序处理，不算办不到。`
+], "rules_cannot": [], "rules_day": []}
+rules_cannot 写【相克和特殊规则】里同样办不到、而且每局都会用到的那几条的名字，没有就空着。小提琴手由程序处理，不算办不到。
+rules_day 写【相克和特殊规则】里要玩家在白天自己来用的，没有就空着。每条写 role（规则的名字）、day、dayAsk、note，写法和角色一样，例如公爵夫人：{"role": "公爵夫人", "day": "private", "dayAsk": {"seats": 2, "line": "选择一起拜访的另外两名玩家"}, "note": ""}。`
 
-export const planUser = (s: Script): string => `剧本：${s.name}
+/** 几个角色一组分开读：roles 是这一组，rules 是这一组要不要管特殊规则 */
+export const planUser = (s: Script, roles: readonly string[], rules: boolean): string => `剧本：${s.name}
 
 ${roleLines(s, (c) => `（首夜顺序 ${c.firstNightOrder || '无'}，其他夜晚 ${c.otherNightOrder || '无'}${c.firstNightReminder || c.otherNightReminder ? `；提示：${[c.firstNightReminder && `首夜 ${c.firstNightReminder}`, c.otherNightReminder && `其他夜晚 ${c.otherNightReminder}`].filter(Boolean).join(' / ')}` : ''}）`)}${rulesText(s)}
 
-给每个角色定好处理方式。`
+这次只写这 ${roles.length} 个角色的处理方式：${roles.join('、')}。其他角色另外写，但判断时要考虑到它们。${rules ? '' : 'rules_cannot、rules_day 这次空着。'}`
 
 // MARK: 配板、开局
 
@@ -191,10 +193,13 @@ export function judgeSystem(g: Game): string {
 - 场上有人被能力当作别的角色的（占卜师的干扰项、隐士、间谍），按当成的那个算，写 "fake": false。
 - 下面讲带法的地方说醉酒中毒可以给真的、不必每次都错，这一局不用：一律给假的。
 - 开局就该放好的标记（占卜师的干扰项这类），魔典里没有的，第一次用到时补上，整局不变。
+- 每次选人下毒、上一个中毒的人死亡并恢复健康的（普卡）：恢复健康只解上一次的毒。连续两次选同一个人，他因为上一次的毒死亡，这一次的毒照样在，死后仍然中毒：先拿掉旧标记，再放新的。
 
 【死亡】
 - 夜里写 die 他马上就死。天亮由程序公布谁死了，不用你宣布，也不要说原因。
 - 恶魔、爪牙选了人不等于一定死，先看第 3 条。选了已经死的人，没有事情发生。
+- 一个人死亡的那一刻有没有醉酒中毒，决定他的死亡引出的能力有没有用。因为中毒而死的，死的时候还中着毒，死后才恢复健康。
+- 有人死亡后分出胜负的，游戏就在他死亡的那一刻结束，改变胜负的能力（异端分子）按那一刻有没有醉酒中毒算，之后才恢复健康的来不及。
 - 死亡延迟的（女武神、巫医），靠这次死亡才发生的事也一起延迟，等他真的死亡时再判。方古选中外来者，转化的条件是这名外来者死亡：先给他放“待死亡”，名单上写他；女武神同意，他死亡的那一刻才变成方古、原来的方古代替他死亡；她不同意，他没有死亡，也就没有转化，每局一次的转化没有用掉。
 
 【夜里叫谁】入夜时由你安排今晚叫谁、先后和问法，程序照着一个个叫。叫不叫看能力原文写的条件：
@@ -208,9 +213,10 @@ export function judgeSystem(g: Game): string {
 
 【当众宣布和私下告诉】
 - 可以公开的事要宣布：有人公开发动能力，就宣布他做了什么、看得见的结果是什么。例如“5号 造谣：2号是恶魔”“4号 用猎手的能力选择了 7号，没有事情发生”“3号 声称自己是爪牙，猜 6号 是落难少女，没有猜中”。
-- 有人假装自己是某个角色来发动能力，宣布的话和真的一样，不要露出他是假的。私下来问的也一样，照样给一份像样的回答。
+- 有人假装自己是某个角色来公开发动能力，宣布的话和真的一样，不要露出他是假的。私下来问的不一样，不是谁来问都给，照【现在】写的办。
 - 宣布里不说谁的真实角色、谁醉酒中毒、为什么没有效果。
 - 告诉玩家的话越短越好，能用一个词就不用一句话，不写“你得知”“今晚”，不加句号，不解释：“有”“没有”“2”“善良”“邪恶”“占卜师”“3号”“1号或5号 是 酒鬼”“占卜师 珀”。换了角色、阵营的，程序会告诉他，不用再写。
+- 一次给两条信息的（博学者），写成两行，开头用“1. ”“2. ”，和人自己打字一样，不用带圈的数字和别的符号。
 
 【把握局势】由你决定的事（干扰项、镇长夜里谁替他死、陌客算什么、假信息怎么假、“可能”会不会发生），动手前先看现在几个人活着、哪边占优：
 - 目标是打到只剩三个人活着的最后一个白天，胜负由大家最后那次投票决定。
@@ -320,9 +326,21 @@ export function entryText(e: Entry): string {
   }
 }
 
+/** 白天私下来问的给不给内容，见 ops.ts 的 consults */
+function asksText(g: Game, seat: number, role: string): string {
+  const how = consults(g, seat, role)
+  if (how === 'own') return ''
+  if (how === 'bluff') return `他是邪恶玩家，${role}是恶魔伪装，在装这个角色。照这个能力给他一份能拿去说的内容，写法和真的一样，不写 "info"。不要告诉他内容对不对，也不要暗示。\n`
+  return `他没有${role}的能力，不要给任何内容，只用一个 tell 告诉他“你没有${role}的能力”。只有别的角色的能力让他得到了${role}的能力（食人族、哲学家这类），才照给。\n`
+}
+
+/** 分出胜负的那次判定开始前谁醉酒中毒：人死后标记可能已经拿掉了，能力有没有用要按死的那一刻算 */
+const illText = (ill: Extract<Event, { k: 'win' }>['ill']) => (ill?.length ? `\n分出胜负的那次判定开始前，醉酒中毒的有：${ill.map((x) => `${no(x.seat)}（${x.mark}）`).join('、')}。他们的能力按那个时候算，不按现在的标记算。` : '')
+
 /** 他现在能力有没有用，程序算好写给 AI */
 function standText(g: Game, seat: number, role: string): string {
   const s = g.seats[seat]
+  if (!roleOf(g.script, role)) return '这是这个剧本的特殊规则，谁都能用。'
   const bad = impairs(g, seat), dead = s.alive ? '' : canAct(g, seat) ? '他已经死亡，但这个能力死后还有用。' : `他已经死亡${g.diedTonight.includes(seat) ? '（今晚死的）' : ''}，没有能力，除非能力写明死后也有用。`
   if (deceived(s) && role !== s.role) return `${no(seat)} 真实角色是${s.role}，没有${role}的能力。他的行动没有效果，信息要给假的。`
   if (bad.length) return `${no(seat)} 醉酒或中毒（${bad.map((m) => m.text).join('、')}）。他的行动没有效果，信息要给假的。`
@@ -460,7 +478,7 @@ ${standText(g, e.seat, e.role)}
     case 'consult': return `白天，${no(e.seat)} 以 ${e.role} 的身份私下来找你：${replyText(e.reply)}
 ${about(e.role, e.seat)}
 ${standText(g, e.seat, e.role)}
-${swapsRoles(abilityNow(g, e.seat, e.role)) ? swapText(e.seat, e.reply.seats[0] ?? -1) : ''}用 tell 回答他，不要当众宣布。他不是真的${e.role}也照样回答，像真的一样。`
+${consults(g, e.seat, e.role) !== 'no' && swapsRoles(abilityNow(g, e.seat, e.role)) ? swapText(e.seat, e.reply.seats[0] ?? -1) : ''}${asksText(g, e.seat, e.role)}用 tell 回答他，不要当众宣布。`
     case 'nominate': return `${no(e.from)} 刚刚提名了 ${no(e.to)}，还没有投票。看有没有能力在这时候触发，没有就 ops 写空数组。${inPlay('nominate')}`
     case 'vote': return `${no(e.from)} 提名 ${no(e.to)}，投票结束，举手的是 ${nos(e.voters)}，共 ${e.count} 票${e.count > e.voters.length ? '（一次能投几票的已经算进去了）' : ''}，要 ${e.need} 票。有能力改变票数的，用 votes 写最后算几票；没有就 ops 写空数组。${secretVote(g) ? '这次是闭眼投票，票数保密，不要宣布票数和谁投了票。' : ''}${inPlay('vote')}`
     case 'execute': if (e.seat < 0) { const side = storytellerExecuted(g); return `说书人票数最高（${no(e.by)} 提名的），被处决，游戏结束。${side === 'good' ? `${atheist(g)}在场，善良获胜。` : side ? '场上没有角色能让善良因此获胜，邪恶获胜。' : '看场上写着“说书人被处决”的那个能力，由它决定谁获胜。'}写一个 win。${inPlay('execute')}` }
@@ -481,7 +499,7 @@ ${swapsRoles(abilityNow(g, e.seat, e.role)) ? swapText(e.seat, e.reply.seats[0] 
 - 已经有人照错误的结果提名、处决、公开身份的，不能当作没发生。选对游戏影响最小、对两边都公平的办法，当众说清楚怎么处理，不要暗中偏帮哪一边。玩家当面说过的话你听不到，要靠那些话才能判断的，按记录里有的来。
 - 只改错的地方，别的不动。${g.over ? '\n游戏已经结束，只有 say 和 win 有用：胜负判错了的写 win 改过来，没有影响胜负的只写 say。' : ''}`
     case 'join': return joinText(g, e.seat, e.offer)
-    case 'win': return `按一般规则，现在${e.side === 'good' ? '恶魔都死了，善良获胜' : atheist(g) ? '只剩两个人活着，大家没有处决说书人，善良输了，写邪恶获胜' : '只剩两个人活着，邪恶获胜'}。看场上的能力会不会改变结果：谁赢、哪些人算赢、是不是还没有结束。要结束就写 win；还要接着打就 ops 写空数组。${inPlay('win')}`
+    case 'win': return `按一般规则，现在${e.side === 'good' ? '恶魔都死了，善良获胜' : atheist(g) ? '只剩两个人活着，大家没有处决说书人，善良输了，写邪恶获胜' : '只剩两个人活着，邪恶获胜'}。看场上的能力会不会改变结果：谁赢、哪些人算赢、是不是还没有结束。要结束就写 win；还要接着打就 ops 写空数组。${illText(e.ill)}${inPlay('win')}`
   }
 }
 
@@ -556,7 +574,7 @@ export const dmSystem = (g: Game, seat: number): string => `你是血染钟楼�
 - 没有错：回“核对过了，判定没有错误”，需要的话加一句规则原文。他的信息是假的时，回答要和信息是真的时一模一样。你说的规则始终要是真的，不要为了圆假信息说错规则。
 - 确实错了：mistake 写清楚哪一次、错在哪、正确的应该是什么（只给你自己看，之后你会当众更正并弥补）。reply 写“核对后确实有误，我会当众更正”，不要提前说出不能说的内容。认错会让他猜到一些事，这是允许的。
 
-【通用规则】活着的玩家每天能提名一次，每人每天被提名一次；死亡玩家不能提名，能说话，整局还能投一次票。票数至少要有存活人数的一半，而且比处决台上的多才换人，一样多就都不处决。恶魔死亡善良获胜，只剩两名玩家存活邪恶获胜。${g.script.travelers?.length ? '开局以后加入的人是旅行者，角色公开、阵营不公开，不算进“只剩两名玩家”；不能被处决，只能流放：讨论或提名时任何人都能发起，每名旅行者每天一次，全体玩家（包括死亡的）一半同意就死亡，不用死人票。' : ''}全体玩家过半同意才开始提名，10 秒没有人提名就结束。
+【通用规则】7 人以上的局，首夜爪牙和恶魔互相认识，恶魔得到三个不在场的角色；5、6 人的局不互认，也没有这三个角色。活着的玩家每天能提名一次，每人每天被提名一次；死亡玩家不能提名，能说话，整局还能投一次票。票数至少要有存活人数的一半，而且比处决台上的多才换人，一样多就都不处决。恶魔死亡善良获胜，只剩两名玩家存活邪恶获胜。${g.script.travelers?.length ? '开局以后加入的人是旅行者，角色公开、阵营不公开，不算进“只剩两名玩家”；不能被处决，只能流放：讨论或提名时任何人都能发起，每名旅行者每天一次，全体玩家（包括死亡的）一半同意就死亡，不用死人票。' : ''}全体玩家过半同意才开始提名，10 秒没有人提名就结束。
 
 reply 用平常说话的中文，一两句话说完，不客套，不分点。
 ${JSON_ONLY}

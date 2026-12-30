@@ -20,8 +20,8 @@ const sent = (ok: boolean) => {
   return ok
 }
 const winnerText = (w: string) => (w === 'evil' ? t('邪恶阵营胜利') : t('善良阵营胜利'))
-/** AI 说书的结算和联机一样，再多几样：判定的分页、存图分享（没有说书人替大家存）。试玩局不记战绩，自己生成复盘 */
-export interface AIEnd { rulings: { label: string; view: React.ReactNode }; maker?: React.ReactNode; foot?: React.ReactNode; trial?: boolean }
+/** AI 说书的结算和联机一样，再多几样：判定的分页、存图分享（没有说书人替大家存；owner 是房主，图里和说书人存的一样有全场成就）。试玩局不记战绩，自己生成复盘 */
+export interface AIEnd { owner?: boolean; rulings: { label: string; view: React.ReactNode }; maker?: React.ReactNode; foot?: React.ReactNode; trial?: boolean }
 /** 游戏结束：赢了放礼炮、显示胜利，输了显示失败；下面是复盘（时间线和 AI 复盘） */
 export function EndView({ ai }: { ai?: AIEnd } = {}) {
   const ended = usePlayer((s) => s.room?.ended)
@@ -34,6 +34,8 @@ export function EndView({ ai }: { ai?: AIEnd } = {}) {
   const mine = usePlayer((s) => s.mvpPick)
   // 录音转的文字：结束后中转发过来（公聊和玩家录的私聊）
   const talk = usePlayer((s) => s.talk)
+  // AI 说书的局：结束后中转用房主的 AI 写复盘
+  const recap = usePlayer((s) => s.room?.aist?.recap)
   const [replay, setReplay] = useState(0)
   const game = final?.game as { playName?: string; playableCharacters?: unknown[]; startedAt?: number; endedAt?: number } | null | undefined
   const characters = game?.playableCharacters
@@ -72,6 +74,7 @@ export function EndView({ ai }: { ai?: AIEnd } = {}) {
       {ai && final && game ? <Suspense fallback={null}><ShareEnd
         playName={game.playName ?? ''} winner={ended.winner} final={final} names={names} startedAt={game.startedAt ?? 0} endedAt={game.endedAt ?? 0}
         mvp={ended.mvp?.winners ? ended.mvp : undefined} rating={ended.ratingClosed ? ended.rating : undefined}
+        playId={ai.owner && !held ? gameId : undefined} note={ai.owner && ended.count && ended.count.result === undefined ? t('计入战绩后，图中会显示全场成就') : undefined}
       /></Suspense> : null}
       {ended.count ? <CountVote count={ended.count} canVote={seat >= 0} /> : null}
       {/* 玩家评选 MVP：入座的人投票，公布后显示结果；和给说书人打分一起放在最上面，结束后第一眼就看到 */}
@@ -96,7 +99,7 @@ export function EndView({ ai }: { ai?: AIEnd } = {}) {
       {seat >= 0 && linked && final?.game && fresh && !held ? <Suspense fallback={null}><EndAchievements gameId={gameId} version={ended.version * 2 + (ended.mvp?.winners ? 1 : 0)} onList={sendAchievements} /></Suspense> : null}
       {!final?.game ? (code === PLAYER_DEMO_CODE ? null :
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在读取复盘…')}</div>
-      ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在读取复盘…')}</div>}><FinalReview final={final} talk={talk} noRecap={ai?.maker ? '' : ai ? t('该局暂无 AI 复盘') : undefined} extra={ai?.rulings} maker={ai?.maker ?? (seat >= 0 ? <Suspense fallback={null}><PlayerRecapMaker final={final} ai={!!ai} /></Suspense> : undefined)} /></Suspense>}
+      ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在读取复盘…')}</div>}><FinalReview final={final} talk={talk} noRecap={ai?.maker ? '' : recap === 'busy' ? t('正在生成 AI 复盘…') : recap ? t('AI 复盘生成失败') : ai ? t('该局暂无 AI 复盘') : undefined} extra={ai?.rulings} maker={ai?.maker ?? (seat >= 0 && recap !== 'busy' ? <Suspense fallback={null}><PlayerRecapMaker final={final} ai={!!ai} /></Suspense> : undefined)} /></Suspense>}
       {ai?.foot}
     </div>
   )

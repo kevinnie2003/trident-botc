@@ -9,9 +9,14 @@ import { dealGame, makePlans } from '../../web/src/aist/setup'
 import { canJoin, cannotRoles } from '../../web/src/aist/table'
 import type { Game, RolePlan, Script } from '../../web/src/aist/types'
 import { canTravel } from '../../web/src/aist/unable'
+import { aiExtractJSON, JSON_AGAIN } from '../../web/src/ai/json'
+import { recapFrom, type RecapData } from '../../web/src/ai/recapData'
+import { contextFromSave, recapSystem } from '../../web/src/ai/recapPrompt'
+import { writeRecap } from '../../web/src/ai/recapWrite'
+import { AIError, errorMessage, parseJSON, SSEParser, StreamAccumulator } from '../../web/src/ai/stream'
 import { viewOf, type View } from '../../web/src/aist/view'
-import type { AILendStyle, AistInfo, AistKey, AistStuck, RoomError } from '../../web/src/net/protocol'
-import { makeCharacter } from '../../web/src/game/types'
+import type { AILendStyle, AistInfo, AistKey, AistStuck, FinalInfo, RoomError } from '../../web/src/net/protocol'
+import { makeCharacter, type GameSaveData } from '../../web/src/game/types'
 
 /** 存在房间里的：给大家看的 AistInfo，加上只有中转用的 */
 export interface AistRoom extends AistInfo {
@@ -26,6 +31,8 @@ export interface AistRoom extends AistInfo {
   used?: { in: number; out: number }
   /** 上一次结算时的结果：结束后又更正了胜负，要再结算一次 */
   settled?: string
+  /** 复盘写过几遍：写到一半中转重启了会重来，不能一直重来 */
+  recaps?: number
   /** 刚停下录音的座位：手上最后一段是停了以后才传上来的 */
   heard?: { seat: number; at: number }
 }
@@ -35,7 +42,11 @@ const MAX_CALLS = 400
 const MORE_CALLS = 200
 /** 发的时候出错：过几秒再试，都不行就停下来 */
 const WAITS = [3000, 10_000, 30_000]
-const TIMEOUT = 240_000
+/** 一次最多等多久。平时几秒到二十秒，读剧本一组半分钟左右 */
+const TIMEOUT = 120_000
+const READ_TIMEOUT = 180_000
+/** 复盘最多从头写几遍 */
+const MAX_RECAPS = 2
 /** 等 AI 回话时多久叫醒一次：一直没有人操作，中转会被收走，回话就丢了 */
 const KEEP_MS = 30_000
 /** 开局的人数：和人类说书人的局一样，5 到 15 人。开始以后加入的是旅行者，不算在里面 */
@@ -47,7 +58,8 @@ const MAX_SCRIPT = 600_000
 
 interface OwnKey { style: AILendStyle; base: string; model: string; key: string; maxCompletion?: boolean }
 type Key = OwnKey | { lent: string }
-interface Loaded { id: string; script: Script; plans: RolePlan[] | null }
+/** part 是读到一半的：中转重启、停住重试以后不用从头读 */
+interface Loaded { id: string; script: Script; plans: RolePlan[] | null; part?: RolePlan[] }
 type Failed = { why: AistStuck; now: boolean }
 
 /** 房间那边要做的事 */
@@ -62,6 +74,10 @@ export interface AistHost {
   show(g: Game): void
   /** 剧本和处理方式读好了 */
   table(script: Script, plans: RolePlan[]): void
+  /** 写复盘用的整局：等最后一段录音转好 */
+  ending(g: Game): Promise<FinalInfo | null>
+  /** 复盘写好了：存下，发给所有人 */
+  recap(recap: RecapData): Promise<void>
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -76,7 +92,7 @@ function readScript(v: unknown): Script | null {
   const characters = read(v.characters)
   const travelers = read(Array.isArray(v.travelers) ? v.travelers : []).filter((c) => c.team === 'traveler' && canTravel(c.ability)).slice(0, 40)
   if (characters.length < MIN_PLAYERS || characters.length > 80) return null
-  const rules = (Array.isArray(v.rules) ? v.rules.filter(isObj) : []).map((r) => ({ name: String(r.name ?? '').slice(0, 60), text: String(r.text ?? '').slice(0, 800), ...(Array.isArray(r.night) && r.night.length === 2 && r.night.every((x) => Number.isFinite(x)) ? { night: r.night as [number, number] } : {}) })).slice(0, 80)
+  const rules = (Array.isArray(v.rules) ? v.rules.filter(isObj) : []).map((r) => ({ name: String(r.name ?? '').slice(0, 60), text: String(r.text ?? '').slice(0, 800), ...(Array.isArray(r.night) && r.night.length === 2 && r.night.every((x) => Number.isFinite(x)) ? { night: r.night as [number, number] } : {}), ...(r.fabled === true ? { fabled: true as const } : {}) })).slice(0, 80)
   const order = Array.isArray(v.infoOrder) ? v.infoOrder.map(Number) : []
   return { name: text(v.name, 80) || '', characters, travelers, rules, infoOrder: order.length === 2 && order.every(Number.isFinite) ? [order[0], order[1]] : [0, 0] }
 }
@@ -88,13 +104,13 @@ const readKey = (v: unknown): OwnKey | null => {
   return { style, base, model, key, ...(v.maxCompletion === true ? { maxCompletion: true } : {}) }
 }
 
-/** 拼好发给服务商的请求。写法和网页的 ai/client.ts 一样（那边引用了界面文字，这里用不了） */
-export function buildRequest(k: OwnKey, q: AskAI): { url: string; headers: Record<string, string>; body: Record<string, unknown> } {
+/** 拼好发给服务商的请求。写法和网页的 ai/client.ts 一样（那边引用了界面文字，这里用不了）。more 是写复盘时用的：写得长，流式收 */
+export function buildRequest(k: OwnKey, q: Pick<AskAI, 'system' | 'messages'> & { kind?: AskAI['kind'] }, more?: { max: number; effort: string }): { url: string; headers: Record<string, string>; body: Record<string, unknown> } {
   const messages = q.messages.map((m) => ({ role: m.role, content: m.text }))
   if (k.style === 'openAI') {
     return {
       url: `${k.base}/chat/completions`, headers: { Authorization: `Bearer ${k.key}` },
-      body: { model: k.model, messages: [{ role: 'system', content: q.system }, ...messages], [k.maxCompletion || /(^|\.)openai\.com$/.test(new URL(k.base).hostname) ? 'max_completion_tokens' : 'max_tokens']: 16_000 },
+      body: { model: k.model, messages: [{ role: 'system', content: q.system }, ...messages], [k.maxCompletion || /(^|\.)openai\.com$/.test(new URL(k.base).hostname) ? 'max_completion_tokens' : 'max_tokens']: more?.max ?? 16_000, ...(more ? { stream: true } : {}) },
     }
   }
   const official = new URL(k.base).hostname.endsWith('anthropic.com')
@@ -102,11 +118,11 @@ export function buildRequest(k: OwnKey, q: AskAI): { url: string; headers: Recor
   return {
     url: `${k.base}/v1/messages`, headers: { 'x-api-key': k.key, 'anthropic-version': '2026-10-21' },
     body: {
-      model: k.model, max_tokens: 16_000, messages,
+      model: k.model, max_tokens: more?.max ?? 16_000, messages, ...(more ? { stream: true } : {}),
       // 判定的提示词一局里原样发几十次：让 Claude 记住，便宜也快
-      system: official ? [{ type: 'text', text: q.system, cache_control: { type: 'ephemeral' } }] : q.system,
-      // 读剧本、安排今晚叫谁影响后面每一步，多想一会儿；玩家在等的用平常的
-      ...(effort ? { output_config: { effort: q.kind === 'plan' || q.kind === 'night' ? 'high' : 'medium' } } : {}),
+      system: official && !more ? [{ type: 'text', text: q.system, cache_control: { type: 'ephemeral' } }] : q.system,
+      // 安排今晚叫谁影响后面每一步，多想一会儿；读剧本试过，平常的一样准，快一半
+      ...(effort ? { output_config: { effort: more?.effort ?? (q.kind === 'night' ? 'high' : 'medium') } } : {}),
     },
   }
 }
@@ -176,7 +192,7 @@ export class Aist {
     const old = this.host.room()
     if (plans) this.host.table(script, plans)
     else queueMicrotask(() => void this.read().catch(this.broke))
-    return { stage: plans ? 'lobby' : 'read', gameId: id, script: id, calls: old?.calls ?? 0, max: MAX_CALLS, ...cannotOf(plans ?? []) }
+    return { stage: plans ? 'lobby' : 'read', ...(plans ? {} : { read: [0, script.characters.length] as [number, number] }), gameId: id, script: id, calls: old?.calls ?? 0, max: MAX_CALLS, ...cannotOf(plans ?? []) }
   }
 
   /** 用谁的 Key。借来的只记是谁借的，每次请求时再去拿 */
@@ -196,10 +212,19 @@ export class Aist {
   private async read() {
     const set = await this.loaded()
     if (!set || set.plans) return
-    const plans = await makePlans((q) => this.ask(q, set.id), set.script)
-    const r = this.host.room()
-    if (r?.stage !== 'read' || r.script !== set.id) return
-    await this.ctx.storage.put('aistSet', { ...set, plans } satisfies Loaded)
+    const here = () => { const r = this.host.room(); return r?.stage === 'read' && r.script === set.id ? r : null }
+    const total = set.script.characters.length
+    const plans = await makePlans((q) => this.ask(q, set.id), set.script, set.part, (part) => {
+      const r = here()
+      if (!r) return
+      r.read = [Math.min(total, part.filter((p) => set.script.characters.some((c) => c.name === p.role)).length), total]
+      void this.ctx.storage.put('aistSet', { ...set, part } satisfies Loaded)
+      void this.host.changed()
+    })
+    const r = here()
+    if (!r) return
+    await this.ctx.storage.put('aistSet', { id: set.id, script: set.script, plans } satisfies Loaded)
+    delete r.read
     Object.assign(r, { stage: 'lobby' }, cannotOf(plans))
     this.host.table(set.script, plans)
     await this.host.changed()
@@ -273,6 +298,7 @@ export class Aist {
   wakeAt(): number | null {
     const r = this.host.room()
     if (!r || r.stuck || r.stage === 'lobby') return null
+    if (r.recap === 'busy') return Date.now() + KEEP_MS
     if (this.flight || r.stage === 'read' || r.stage === 'deal') return Date.now() + KEEP_MS
     if (r.stage === 'over') return null
     // 刚重启过，还没读出来
@@ -285,6 +311,7 @@ export class Aist {
   /** 闹钟响了，或者重启后第一次用到 */
   async wake() {
     const r = this.host.room()
+    if (r?.recap === 'busy' && !this.writing) return void this.review()
     if (!r || r.stuck || this.flight) return
     if (r.stage === 'read') return void this.read().catch(this.broke)
     if (r.stage === 'deal') return void this.deal().catch(this.broke)
@@ -374,6 +401,8 @@ export class Aist {
         const got = await this.send(q, r)
         if (stale()) return never()
         if (typeof got === 'string') return got
+        // 已经结束了，只剩回私信：没回成就算了，不用房主处理
+        if (this.host.room()?.stage === 'over') return ''
         if (got.now || bad >= WAITS.length) { bad = 0; await this.stop(got.why); continue }
         await wait(WAITS[bad++] / this.speed)
       }
@@ -396,7 +425,8 @@ export class Aist {
     await this.host.changed()
   }
 
-  private async send(q: AskAI, r: AistRoom): Promise<string | Failed> {
+  /** 房主的 Key，借来的每次记一次用量。fail 是这次没发成时要做的 */
+  private async key(): Promise<Failed | { k: OwnKey; fail: (f: Failed, status?: number) => Promise<Failed> }> {
     const saved = await this.ctx.storage.get<Key>('aistKey')
     if (!saved) return { why: 'key', now: true }
     let k: OwnKey
@@ -411,13 +441,22 @@ export class Aist {
       if ([401, 402, 403, 429].includes(status)) await this.accounts.noteLendError(status)
       return f.why === 'key' ? { ...f, why: 'lent' } : f
     }
+    return { k, fail }
+  }
+
+  private async send(q: AskAI, r: AistRoom): Promise<string | Failed> {
+    const own = await this.key()
+    if ('why' in own) return own
+    const { k, fail } = own
     if (this.fake) {
       await wait(250 / this.speed)
       return k.key === 'bad' ? fail({ why: 'key', now: true }) : this.fake(q)
     }
+    // 不用 AbortSignal.timeout：回来以后它的计时器还挂着，房间几分钟都休眠不了
+    const cut = new AbortController(), late = setTimeout(() => cut.abort(new DOMException('timeout', 'TimeoutError')), q.kind === 'plan' ? READ_TIMEOUT : TIMEOUT)
     try {
       const { url, headers, body } = buildRequest(k, q)
-      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT) })
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: cut.signal })
       const raw = await res.text()
       if (!res.ok) {
         console.error('aist ai', q.kind, res.status, raw.slice(0, 300))
@@ -429,7 +468,104 @@ export class Aist {
       return got.text
     } catch (e) {
       console.error('aist ai', q.kind, String(e).slice(0, 200))
-      return fail({ why: 'down', now: false })
+      // 等了这么久才超时，再默默重试几遍就是十几分钟：马上停下来告诉房主
+      return fail((e as Error)?.name === 'TimeoutError' ? { why: 'slow', now: true } : { why: 'down', now: false })
+    } finally { clearTimeout(late) }
+  }
+
+  // MARK: 复盘
+
+  private writing = false
+  /** 结束了：用房主的 AI 写复盘（2026-12-30 用户要的），写完、写不成都把 Key 删掉。不拦着大家看结算 */
+  async review(): Promise<void> {
+    const r = this.host.room()
+    if (this.writing || r?.recap !== 'busy') return
+    this.writing = true
+    const settled = r.settled
+    let recap: RecapData | null = null
+    try {
+      r.recaps = (r.recaps ?? 0) + 1
+      await this.host.changed()
+      const t = r.recaps > MAX_RECAPS ? null : await this.resume()
+      const final = t && await this.host.ending(t.game)
+      if (final) {
+        const ctx = contextFromSave(final.game as GameSaveData)
+        recap = recapFrom(await writeRecap(recapSystem, ctx, {
+          json: (system, user, max) => this.object(system, user, max),
+          text: (system, user, max) => this.write(system, [{ role: 'user', text: user }], max, 'low'),
+          stopped: () => this.closed,
+        }), ctx.transcript)
+        recap.winner = final.winner === 'evil' ? '邪恶' : '善良'
+      }
+    } catch (e) {
+      console.error('aist recap', String((e as Error)?.stack ?? e).slice(0, 400))
+    } finally { this.writing = false }
+    if (this.closed || this.host.room() !== r) return
+    // 写的时候更正了胜负：照新的结果重写
+    if (r.settled !== settled) return this.review()
+    if (recap) await this.host.recap(recap)
+    if (recap) delete r.recap
+    else r.recap = 'failed'
+    await this.ctx.storage.delete('aistKey')
+    await this.host.changed()
+  }
+
+  /** 要一个 JSON 对象，读不懂就让它重写一次 */
+  private async object(system: string, user: string, max: number): Promise<Record<string, unknown>> {
+    const messages: AskAI['messages'] = [{ role: 'user', text: user }]
+    for (let i = 0; i < 2; i++) {
+      const reply = await this.write(system, messages, max, 'high'), got = aiExtractJSON(reply)
+      if (isObj(got)) return got
+      messages.push({ role: 'assistant', text: reply }, { role: 'user', text: JSON_AGAIN })
     }
+    throw new AIError('badFormat')
+  }
+
+  /** 写长的：流式收，写几分钟也不会被中间的网关掐断。断了、服务商忙就隔一会儿再来 */
+  private async write(system: string, messages: AskAI['messages'], max: number, effort: string): Promise<string> {
+    for (let i = 0; ; i++) {
+      try { return await this.stream(system, messages, max, effort) } catch (e) {
+        const again = e instanceof AIError && (e.kind === 'network' || (e.kind === 'http' && (!e.code || e.code === 429 || e.code >= 500)))
+        if (!again || i >= WAITS.length - 1 || this.closed) throw e
+        await wait(WAITS[i] / this.speed)
+      }
+    }
+  }
+
+  private async stream(system: string, messages: AskAI['messages'], max: number, effort: string): Promise<string> {
+    const own = await this.key()
+    if ('why' in own) throw new AIError('notConfigured')
+    if (this.fake) {
+      await wait(250 / this.speed)
+      if (own.k.key === 'bad') throw new AIError('http', '', 401)
+      return JSON.stringify({ winner: '善良', headline: '测试复盘', phases: [{ when: '第1夜', title: '', text: '测试' }] })
+    }
+    const { url, headers, body } = buildRequest(own.k, { system, messages }, { max, effort })
+    // 一直没有新的内容才算断了，写得久不算
+    const cut = new AbortController()
+    let late = 0
+    const beat = () => { clearTimeout(late); late = setTimeout(() => cut.abort(), READ_TIMEOUT) as unknown as number }
+    beat()
+    try {
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: cut.signal })
+      if (!res.ok || !res.body) {
+        const raw = (await res.text()).slice(0, 20_000)
+        console.error('aist recap', res.status, raw.slice(0, 300))
+        const f = await own.fail(failure(res.status, raw), res.status)
+        throw new AIError('http', errorMessage(parseJSON(raw), raw), f.why === 'money' ? 402 : res.status)
+      }
+      const parser = new SSEParser(), acc = new StreamAccumulator(own.k.style === 'anthropic'), reader = res.body.getReader()
+      for (let end = false; !end && !acc.done;) {
+        const { value, done } = await reader.read()
+        beat()
+        end = done
+        for (const line of parser.push(value ?? new Uint8Array(), done)) acc.handle(line)
+      }
+      return acc.finish()
+    } catch (e) {
+      if (e instanceof AIError) throw e
+      await own.fail({ why: 'down', now: false })
+      throw new AIError('network', String(e).slice(0, 200))
+    } finally { clearTimeout(late) }
   }
 }

@@ -1,22 +1,24 @@
-// 结算页的“存图分享”：把胜负、MVP、全场表现画成一张图。说书人的结算页和 AI 说书的结算页（没有说书人替大家存图）都用
+// 结算页的“存图分享”：把胜负、MVP、全场表现画成一张图。说书人的结算页和 AI 说书的结算页（没有说书人替大家存图）都用。
+// playId：AI 说书的房主也要能看到全场成就（2026-12-30 用户要的），存图时按各玩家的战绩现取；note 写在按钮旁边
 import { useState } from 'react'
 import { Share2 } from 'lucide-react'
 import { ImagePreview } from '../account/ShareStats'
+import { fetchEndNotes } from '../net/account'
 import { showAlert } from '../ui/Alert'
 import { Sheet } from '../ui/Sheet'
 import { rounded, STChoice } from '../ui/kit'
 import { t } from '../i18n'
 import type { EndPosterData } from './EndPoster'
 
-export function ShareEnd(data: EndPosterData) {
+export function ShareEnd({ playId, note, ...data }: EndPosterData & { playId?: string; note?: string }) {
   const [busy, setBusy] = useState(false)
   const [image, setImage] = useState<Blob | null>(null)
   const share = async () => {
     if (busy) return
     setBusy(true)
     try {
-      const { renderEndPoster } = await import('./EndPoster')
-      const blob = await renderEndPoster(data)
+      const [{ renderEndPoster }, notes] = await Promise.all([import('./EndPoster'), playId ? fetchEndNotes(playId) : null])
+      const blob = await renderEndPoster(notes ? { ...data, achievements: data.names.map((_, i) => notes.seats[i] ?? null) } : data)
       if (blob) setImage(blob)
       else throw new Error('empty')
     } catch {
@@ -26,12 +28,13 @@ export function ShareEnd(data: EndPosterData) {
   }
   return (
     <>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, flexShrink: 0 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 12px', flexShrink: 0 }}>
         <STChoice selected={false} onClick={() => { void share() }} disabled={busy}>
           <span style={{ ...rounded(16, 800), display: 'flex', alignItems: 'center', gap: 6 }}>
             <Share2 size={16} strokeWidth={2.4} />{busy ? t('正在画…') : t('存图分享')}
           </span>
         </STChoice>
+        {note ? <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)', flex: 1, minWidth: 150, lineHeight: 1.35 }}>{note}</span> : null}
       </div>
       <Sheet open={!!image} onClose={() => setImage(null)} width="min(calc(100vw - 48px), 560px)">
         {image ? <ImagePreview image={image} name={t('{name}结算.png', { name: data.playName || t('说书人') })} title={t('结算图')} shareTitle={t('结算')} onClose={() => setImage(null)} /> : null}

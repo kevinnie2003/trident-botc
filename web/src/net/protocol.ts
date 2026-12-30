@@ -1078,11 +1078,15 @@ export interface RoomInfo {
  * AI 停住了，要房主处理：key Key 无效，money 余额不足，bad 服务商不认这个请求（多半是模型名不对），lent 借用停了，
  * limit 今天借用的次数用完了，many 这一局的请求次数到上限了，down 一直连不上
  */
-export type AistStuck = 'key' | 'money' | 'bad' | 'lent' | 'limit' | 'many' | 'down'
+export type AistStuck = 'key' | 'money' | 'bad' | 'lent' | 'limit' | 'many' | 'slow' | 'down'
 /** read 正在读剧本，lobby 可以开始了，deal 正在配板发牌 */
 export interface AistInfo {
   stage: 'read' | 'lobby' | 'deal' | 'play' | 'over'
+  /** 正在读剧本：读好几个角色、一共几个 */
+  read?: [number, number]
   stuck?: AistStuck
+  /** 结束后用房主的 AI 写复盘：正在写、没写成 */
+  recap?: 'busy' | 'failed'
   /** 读剧本时发现做不到的角色、特殊规则：不能开始，要换剧本 */
   cannot?: string[]
   /** 开始以后还能不能加入（当旅行者） */

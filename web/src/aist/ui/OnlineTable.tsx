@@ -134,7 +134,7 @@ export function OnlineTable() {
           {calm ? <PushPrompt /> : null}
           {stage === 'over' ? <NextRoomBar /> : <TalkBar quiet={!calm} />}
         </>}
-        end={{ foot: owner && !room.nextRoom ? <Again code={code} /> : null }}
+        end={{ owner, foot: owner && !room.nextRoom ? <Again code={code} /> : null }}
       />
       {accountPage}
     </>
@@ -163,8 +163,8 @@ function Lobby({ owner, onAccount }: { owner: boolean; onAccount: () => void }) 
   const [roles, setRoles] = useState(false)
   const { busy, run } = useOrder(code)
   const r = room?.aist, seats = room?.seats ?? [], n = seats.length, taken = seats.filter((s) => s.taken).length
-  const dealing = r?.stage === 'deal', cannot = r?.cannot ?? []
-  const why = cannot.length ? t('请更换剧本') : r?.stage === 'read' ? t('正在读取剧本…') : taken < n ? t('等待玩家入座 {a}/{b}', { a: taken, b: n }) : ''
+  const dealing = r?.stage === 'deal', cannot = r?.cannot ?? [], reading = r?.stage === 'read' ? r.read ?? [0, 0] : null
+  const why = cannot.length ? t('请更换剧本') : reading ? (r?.stuck ? t('已暂停') : reading[0] ? t('正在读取剧本 {a}/{b}', { a: reading[0], b: reading[1] }) : t('正在读取剧本…')) : taken < n ? t('等待玩家入座 {a}/{b}', { a: taken, b: n }) : ''
   const kick = (i: number) => showAlert({
     title: t('移出 {n}号 {name}？', { n: i + 1, name: seats[i].name }), message: t('座位会空出来，对方需重新选座位。'),
     buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('移出'), role: 'destructive', action: () => void run({ op: 'kick', seat: i }) }],
@@ -219,7 +219,7 @@ function Lobby({ owner, onAccount }: { owner: boolean; onAccount: () => void }) 
                 <SetStepper text={n} onMinus={() => void run({ op: 'seats', count: n - 1 })} onPlus={() => void run({ op: 'seats', count: n + 1 })} minusOff={busy || n <= MIN_PLAYERS} plusOff={busy || n >= MAX_PLAYERS} />
               </div>
             ) : null}
-            <div style={{ ...faint, textAlign: 'center' }}>{t('讨论当面进行，夜晚信息和提名投票在手机上完成。')}</div>
+            <div style={{ ...faint, textAlign: 'center' }}>{reading && !r?.stuck ? t('AI 正在读取剧本，约需 1 分钟，可先邀请玩家入座。') : t('讨论当面进行，夜晚信息和提名投票在手机上完成。')}</div>
           </>
         )}
       </div>

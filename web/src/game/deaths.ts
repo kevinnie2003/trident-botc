@@ -1,7 +1,7 @@
 // 从整局记录里看出谁是被处决、被流放死的，以及投票写成文字。整局记录、复盘时间线和给 AI 的记录文字共用
 import type { GameLogEntry } from './types'
 import type { PublicDeath } from '../net/protocol'
-import { t } from '../i18n'
+import { t } from '../i18n/core'
 
 export { STORYTELLER_SEAT, executionOf, isExile, voteCount } from './deathRules'
 import { STORYTELLER_SEAT, executionOf, exileNeed, isExile, virginAfter, voteCount } from './deathRules'

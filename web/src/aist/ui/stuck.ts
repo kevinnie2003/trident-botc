@@ -10,6 +10,7 @@ export function stuckText(why: AistStuck): string {
     case 'lent': return t('借用已停止')
     case 'limit': return t('今日借用次数已用完')
     case 'many': return t('本局 AI 请求次数已达上限')
+    case 'slow': return t('AI 回复超时，请重试或更换更快的模型')
     case 'down': return t('AI 服务连接失败')
   }
 }

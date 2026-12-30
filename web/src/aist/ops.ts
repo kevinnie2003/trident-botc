@@ -62,7 +62,7 @@ export function readPlans(reply: unknown, script: Script, fallback: RolePlan[]):
       // 能力文字里看得出来的，AI 漏了也算
       cannot: x.cannot === true || base.cannot,
     }
-  }).concat(isObj(reply) ? badRules(reply.rules_cannot, script) : [])
+  }).concat(isObj(reply) ? [...badRules(reply.rules_cannot, script), ...dayRules(reply.rules_day, script).filter((p) => !list(reply.rules_cannot).includes(p.role))] : [])
 }
 /** 白天发动时要填什么：写了 null 的是什么都不用填，没写的照猜的 */
 function dayAskOf(x: Obj, base: RolePlan): Pick<RolePlan, 'dayAsk'> {
@@ -72,10 +72,31 @@ function dayAskOf(x: Obj, base: RolePlan): Pick<RolePlan, 'dayAsk'> {
 }
 /** 做不到的特殊规则也当成一条写着 cannot 的处理方式，开房时一起列出来 */
 const badRules = (v: unknown, script: Script): RolePlan[] => script.rules.filter((r) => list(v).includes(r.name))
-  .map((r) => ({ role: r.name, first: 'no', other: 'no', dead: 'no', day: 'no', on: [], note: '', unclear: false, cannot: true }))
+  .map((r) => ({ ...rulePlan(r.name), cannot: true }))
+const rulePlan = (role: string): RolePlan => ({ role, first: 'no', other: 'no', dead: 'no', day: 'no', on: [], note: '', unclear: false, cannot: false })
+/** 要玩家白天自己来用的特殊规则（公爵夫人的三人拜访）：在“发动能力”里和角色一样能选 */
+const dayRules = (v: unknown, script: Script): RolePlan[] => script.rules.flatMap((r) => {
+  const x = list(v).filter(isObj).find((l) => str(l.role, 60) === r.name)
+  if (!x || (x.day !== 'public' && x.day !== 'private') || roleOf(script, r.name)) return []
+  return [{ ...rulePlan(r.name), day: x.day, ...dayAskOf(x, rulePlan(r.name)), note: str(x.note, 200) }]
+})
 
 /** 一次判定读出来的：动作、理由，bad 是读不懂的地方（写给 AI 看，让它改） */
 export interface Read { ops: Op[]; why: string; bad: string[] }
+
+/** 带圈的数字没人会用手机打出来，一看就知道是说书人给的（2026-12-30 用户提的）：换成平常打的“1. ”，一条一行 */
+export const plainList = (text: string) => text.replace(/[；;]?\s*([①-⑨])\s*/g, (_, c: string) => `\n${c.charCodeAt(0) - 0x245f}. `).replace(/[；;]\s*(?=[2-9][.．、]\s*\D)/g, '\n').trim()
+
+/** 同一个人身上先放新标记、再拿掉同名的旧标记：拿掉的是旧的，换成先拿再放，免得把新的也拿掉 */
+function oldFirst(ops: Op[]): Op[] {
+  const out: Op[] = []
+  for (const op of ops) {
+    const at = op.do === 'unmark' ? out.findIndex((x) => x.do === 'mark' && x.seat === op.seat && x.mark.text === op.text) : -1
+    if (at < 0) out.push(op)
+    else out.splice(at, 0, op)
+  }
+  return out
+}
 
 /** by 是这次判定里行动的人：放标记的人没写就是他 */
 export function readOps(reply: unknown, g: Game, by: number, role: string): Read {
@@ -115,7 +136,7 @@ export function readOps(reply: unknown, g: Game, by: number, role: string): Read
       case 'tell': {
         // 看魔典的：真的由程序写，免得抄错抄漏
         if (x.grimoire === true && x.fake !== true) { ops.push({ do: 'tell', seat, text: grimoireText(g), info: true, fake: false, grimoire: true }); break }
-        const text = str(x.text, 900)
+        const text = plainList(str(x.text, 900))
         if (!text) return say('没有写告诉他什么')
         ops.push({ do: 'tell', seat, text, info: x.info === true, fake: x.fake === true })
         break
@@ -140,7 +161,7 @@ export function readOps(reply: unknown, g: Game, by: number, role: string): Read
       default: say(`不认识的动作“${str(x.do, 20)}”`)
     }
   })
-  return { ops, why: str(reply.why, 300), bad }
+  return { ops: oldFirst(ops), why: str(reply.why, 300), bad }
 }
 
 const no = (seat: number) => `${seat + 1}号`
@@ -166,6 +187,17 @@ export function review(g: Game, event: Event, ops: Op[]): string[] {
   if (act.k === 'wake' && act.seat >= 0 && off(act.seat) && ops.some((x) => ['die', 'role', 'gain', 'side', 'revive', 'win'].includes(x.do) || (x.do === 'mark' && x.mark.by === act.seat && x.mark.kind !== 'used' && x.mark.kind !== 'note'))) {
     out.push(`${no(act.seat)}${why(act.seat)}，他的行动不应该有实际效果`)
   }
+  // 连着两晚选同一个人的（普卡）：旧的毒解了，今晚新下的还在
+  if (act.k === 'wake' && act.reply) for (const op of ops) {
+    const old = op.do === 'unmark' && act.reply.seats.includes(op.seat) && g.seats[op.seat].marks.find((m) => m.text === op.text && m.kind === 'impair' && m.by === act.seat)
+    if (old && op.do === 'unmark' && !ops.some((x) => x.do === 'mark' && x.seat === op.seat && x.mark.kind === 'impair')) out.push(`${no(act.seat)}今晚又选了${no(op.seat)}，拿掉的“${old.text}”是上一次的，这一次新下的还要不要放`)
+  }
+  // 白天私下来问的：没有这个能力的人不给内容，在装的邪恶玩家不告诉他对不对
+  if (act.k === 'consult') {
+    const how = consults(g, act.seat, act.role), said = ops.flatMap((x) => (x.do === 'tell' && x.seat === act.seat ? [x] : []))
+    if (how === 'no' && said.some((x) => x.info || /^\s*[1-9][.．、]/m.test(x.text))) out.push(`${no(act.seat)}没有${act.role}的能力，不要给他内容，除非有别的角色的能力让他得到了这个能力`)
+    if (how === 'bluff' && said.some((x) => /(?:是|为|都|全)(?:真|假|对|错)的|正确|错误|仅供|瞎编|伪装/.test(x.text))) out.push(`不要告诉${no(act.seat)}这些内容对不对，也不要提他在伪装`)
+  }
   for (const op of ops) {
     if (op.do === 'die' || (op.do === 'execute' && op.dies)) {
       if (!g.seats[op.seat].alive && op.do === 'die') out.push(`${no(op.seat)}已经死了，不能再死一次`)
@@ -188,7 +220,9 @@ export function review(g: Game, event: Event, ops: Op[]): string[] {
       if (side && side !== op.side) out.push(side === 'good' ? `${atheist(g)}在场，说书人被处决是善良获胜` : '场上没有角色让说书人被处决时善良获胜，应该是邪恶获胜')
     } else if (op.do === 'win') {
       const usual = standing(trial(g, ops.filter((x) => x.do !== 'win')))
-      if (usual !== op.side && event.k !== 'win') out.push(usual ? `按一般规则这时是${usual === 'good' ? '善良' : '邪恶'}获胜` : '按一般规则游戏还没有结束，是哪个角色的能力让游戏现在结束的')
+      // 胜负按人死亡的那一刻算：死的人那时候醉酒中毒，他改变胜负的能力就没有用
+      const ill = event.k === 'win' ? event.ill ?? [] : illNow(g), then = ill.length ? `判定开始前醉酒中毒的有 ${ill.map((x) => `${no(x.seat)} ${g.seats[x.seat].role}（${x.mark}）`).join('、')}，` : ''
+      if (usual !== op.side && (event.k !== 'win' || then)) out.push(usual ? `按一般规则这时是${usual === 'good' ? '善良' : '邪恶'}获胜。${then}改变结果的那个能力，在分出胜负的那一刻有没有因为醉酒中毒失效` : '按一般规则游戏还没有结束，是哪个角色的能力让游戏现在结束的')
     }
   }
   // 夜里不叫死了的人，除非他的能力死后还有用
@@ -200,6 +234,16 @@ export function review(g: Game, event: Event, ops: Op[]): string[] {
   // 首夜没有人死
   if (g.phase === 'night' && g.n === 1 && dying.size) out.push('首夜一般不会有人死亡')
   return [...new Set(out)]
+}
+
+/** 现在醉酒中毒的人和标记 */
+export const illNow = (g: Game): { seat: number; mark: string }[] => g.seats.flatMap((_, seat) => { const m = impairs(g, seat)[0]; return m ? [{ seat, mark: m.text }] : [] })
+
+/** 白天私下来问的给不给内容（2026-12-30 用户定的）：有这个能力的、以为自己有的给；邪恶玩家在用恶魔伪装的给，不说对不对；别人不给 */
+export function consults(g: Game, seat: number, role: string): 'own' | 'bluff' | 'no' {
+  const s = g.seats[seat]
+  if (!roleOf(g.script, role) || [s.role, s.card, ...s.gains].includes(role)) return 'own'
+  return s.side === 'evil' && g.bluffs.includes(role) ? 'bluff' : 'no'
 }
 
 /** 在一份抄下来的局上试着执行，看会变成什么样 */

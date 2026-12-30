@@ -460,6 +460,27 @@ test('会改变胜负的角色在场，胜负让 AI 定', async () => {
   expect(g.over).toMatchObject({ side: 'evil', seats: [1, 4] })
 })
 
+test('读剧本：分几组同时读，漏了的再问一次，读过的不重读，顺序照剧本', async () => {
+  const asked: string[][] = [], steps: number[] = []
+  const ai: AI = async (q) => {
+    const mine = /只写这 \d+ 个角色的处理方式：(.*?)。/.exec(q.messages[0].text)![1].split('、')
+    asked.push(mine)
+    // 第一组头一次漏一个，再问时只补漏的
+    const first = mine.includes(script.characters[0].name), again = q.messages.length > 1
+    if (again) expect(q.messages.at(-1)!.text).toContain(`漏了 ${mine[1]}`)
+    return JSON.stringify({ roles: (again ? [mine[1]] : first ? mine.filter((_, i) => i !== 1) : mine).map((role) => ({ role, note: `读过${role}` })), rules_cannot: [] })
+  }
+  const plans = await makePlans(ai, script, [], (d) => steps.push(d.length))
+  expect(plans.map((p) => p.role)).toEqual(script.characters.map((c) => c.name))
+  expect(plans.every((p) => p.note === `读过${p.role}`)).toBe(true)
+  expect(asked.every((x) => x.length <= 5)).toBe(true)
+  expect(asked).toHaveLength(steps.length + 1)
+  expect(steps.at(-1)).toBe(plans.length)
+  asked.length = 0
+  expect(await makePlans(ai, script, plans)).toEqual(plans)
+  expect(asked).toEqual([])
+})
+
 test('AI 配不出能用的，代码随机配一套，人数对、伪装不在场', async () => {
   const ai: AI = async () => '我不知道'
   const g = await dealGame(ai, script, await makePlans(ai, script), 9, seeded(120))

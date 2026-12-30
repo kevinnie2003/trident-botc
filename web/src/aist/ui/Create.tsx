@@ -50,7 +50,7 @@ export function CreateAist({ items, room, onClose }: { items: Record<string, unk
           {room ? null : <SetGroup title={t('对局##一局')} footer={t('讨论当面进行，夜晚信息和提名投票在手机上完成。')}>
             <SetRow title={t('人数')} right={<SetStepper text={seats} onMinus={() => setSeats(seats - 1)} onPlus={() => setSeats(seats + 1)} minusOff={seats <= MIN_PLAYERS} plusOff={seats >= MAX_PLAYERS} />} />
           </SetGroup>}
-          <SetGroup title={t('AI')} footer={!ready ? undefined : lent ? t('由 {name} 提供，计入每日借用次数。', { name: lent.from }) : t('7 人局约 30 至 60 次请求，费用由你的 Key 承担。对局期间 Key 暂存于房间，结束后删除。')}>
+          <SetGroup title={t('AI')} footer={!ready ? undefined : lent ? t('由 {name} 提供，计入每日借用次数。', { name: lent.from }) : t('7 人局约 30 至 60 次请求，结束后自动生成 AI 复盘，费用由你的 Key 承担。Key 暂存于房间，复盘完成后删除。')}>
             <SetRow title={ready ? provider.name : t('尚未配置 AI')} hint={ready ? model : undefined} detail={ready ? undefined : t('AI 设置')} chevron onClick={() => setSettings(true)} />
           </SetGroup>
         </div>

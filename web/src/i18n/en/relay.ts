@@ -43,6 +43,7 @@ export default {
   '该局暂无复盘': 'No recap was saved for this game.',
   '当前未入座此房间': 'You are not seated in this room.',
   '对局尚未结束': 'The game has not ended yet.',
+  '正在生成 AI 复盘': 'The AI recap is already being generated.',
   '已存在 AI 复盘': 'An AI recap already exists.',
   '网络连接失败': 'Network connection failed.',
   '无法添加自己为好友': 'Cannot add yourself as a friend.',

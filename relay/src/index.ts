@@ -524,6 +524,8 @@ export class Room extends DurableObject<Env> {
       changed: async () => { if (this.data) { await this.save(); this.broadcastRoom(this.data) } },
       arm: () => this.arm(),
       show: (g) => this.showTable(g),
+      ending: (g) => this.aistEnding(g),
+      recap: (recap) => this.aistRecap(recap),
       table: (script, plans) => { for (const ws of this.sockets()) if (this.who(ws).role === 'player') this.send(ws, { type: 'table', script, plans }) },
     } satisfies AistHost)
   }
@@ -797,6 +799,7 @@ export class Room extends DurableObject<Env> {
   private async recapTarget(data: RoomData | null, token: string): Promise<RoomError | { final: FinalInfo; by: RecapBy }> {
     if (!data) return { error: '房间不存在' }
     if (!data.ended) return { error: '对局尚未结束' }
+    if (data.aist?.recap === 'busy') return { error: '正在生成 AI 复盘' }
     const ends = data.endSeats?.seats ?? []
     const find = (list: SeatData[]) => {
       for (let i = 0; i < list.length; i++) {
@@ -831,14 +834,20 @@ export class Room extends DurableObject<Env> {
     let recap: unknown
     try { recap = JSON.parse(body) } catch { return { error: '格式不正确' } }
     if (!recap || typeof recap !== 'object' || Array.isArray(recap)) return { error: '格式不正确' }
-    const recapBy = target.by
-    const final: FinalInfo = { ...target.final, recap, recapBy }
+    await this.putRecap(data, target.final, recap, target.by)
+    return 'ok'
+  }
+
+  /** 存下 AI 复盘，发给所有人，记进战绩。by 是哪个玩家生成的 */
+  private async putRecap(data: RoomData, old: FinalInfo, recap: unknown, by?: RecapBy) {
+    if (!data.ended) return
+    const more = by ? { recapBy: by } : {}
+    const final: FinalInfo = { ...old, recap, ...more }
     await this.ctx.storage.put('final', JSON.stringify(final))
-    data.ended = { ...data.ended, recapBy, version: (data.endedSeq = (data.endedSeq ?? data.ended.version) + 1) }
+    data.ended = { ...data.ended, ...more, version: (data.endedSeq = (data.endedSeq ?? data.ended.version) + 1) }
     await this.save()
     this.broadcastRoom(data)
     await this.recordPlays(data, final, data.ended.results)
-    return 'ok'
   }
 
   /** 登录了账号的玩家：把这一局记进他的战绩（同一局再传一次就更新） */
@@ -1037,7 +1046,7 @@ export class Room extends DurableObject<Env> {
       ...(data.talkKey ? {} : { talkWav: true }),
       ...(data.talking?.length ? { talking: data.talking } : {}),
       ...(data.nextRoom ? { nextRoom: data.nextRoom } : {}),
-      ...(data.aist ? { aist: { stage: data.aist.stage, ...(data.aist.stuck ? { stuck: data.aist.stuck } : {}), ...(data.aist.cannot ? { cannot: data.aist.cannot } : {}), ...(data.aist.join ? { join: true as const } : {}), ...(data.aist.recorder === undefined ? {} : { recorder: data.aist.recorder }) } } : {}),
+      ...(data.aist ? { aist: { stage: data.aist.stage, ...(data.aist.read ? { read: data.aist.read } : {}), ...(data.aist.stuck ? { stuck: data.aist.stuck } : {}), ...(data.aist.cannot ? { cannot: data.aist.cannot } : {}), ...(data.aist.join ? { join: true as const } : {}), ...(data.aist.recap ? { recap: data.aist.recap } : {}), ...(data.aist.recorder === undefined ? {} : { recorder: data.aist.recorder }) } } : {}),
     }
   }
 
@@ -1423,13 +1432,36 @@ export class Room extends DurableObject<Env> {
     r.settled = result
     r.stage = 'over'
     this.stopRecorder(r)
-    // 用不到了，不留着房主的 Key
-    await this.ctx.storage.delete('aistKey')
+    // 第一夜就结束的（开错了、试一下）没什么可讲，不写复盘。复盘写完才删房主的 Key，不写的现在就删
+    if (g.log.some((e) => e.k === 'phase' && e.at[0] === 'D') && await this.ctx.storage.get('aistKey')) { r.recap = 'busy'; delete r.recaps }
+    else { delete r.recap; await this.ctx.storage.delete('aistKey') }
     if (r.used) console.log('aist game', JSON.stringify({ calls: r.calls, ...r.used, seats: g.seats.length, n: g.n }))
-    const names = (data.endSeats?.seats ?? this.withLeavers(data)).map((s) => (s.token !== null ? seatNameOf(s) : ''))
-    const final = finalOf(g, r.gameId, names, (await this.ctx.storage.get<TalkLine[]>('talkText')) ?? [])
+    const final = await this.finalNow(data, r, g)
     const done = final && await this.setFinal(data.hostToken, JSON.stringify(final))
     if (done && done !== 'ok') console.error('aist final', done.error)
+    void this.aist.review()
+  }
+
+  private async finalNow(data: RoomData, r: AistRoom, g: Game): Promise<FinalInfo | null> {
+    const names = (data.endSeats?.seats ?? this.withLeavers(data)).map((s) => (s.token !== null ? seatNameOf(s) : ''))
+    return finalOf(g, r.gameId, names, (await this.ctx.storage.get<TalkLine[]>('talkText')) ?? [])
+  }
+
+  /** 写复盘用的整局。录过音的先等手机传完最后一段、都转好，最多等一分半 */
+  private async aistEnding(g: Game): Promise<FinalInfo | null> {
+    const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms / (Number(this.env.AI_FAKE) || 1)))
+    if (this.data?.aist?.heard) await pause(10_000)
+    for (let i = 0; i < 16 && (await this.talkIndex()).length && !(await this.ctx.storage.get('talkBadKey')); i++) await pause(5000)
+    const data = await this.load()
+    return data?.ended && data.aist ? this.finalNow(data, data.aist, g) : null
+  }
+
+  /** AI 说书自动写好的复盘。玩家已经先传了一份的不换 */
+  private async aistRecap(recap: unknown): Promise<void> {
+    const data = await this.load(), raw = await this.ctx.storage.get<string>('final')
+    if (!data?.ended || !raw) return
+    const final = JSON.parse(raw) as FinalInfo
+    if (!final.recap) await this.putRecap(data, final, recap)
   }
 
   /** 手机发来的操作做得怎么样了，按座位和编号 */

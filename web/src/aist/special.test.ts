@@ -2,14 +2,14 @@
 import { expect, test } from 'vitest'
 import { NOMS_GAP, VOTE_LEAD, VOTE_STEP, type AI } from './engine'
 import { readWakes } from './night'
-import { apply, readPlans } from './ops'
+import { apply, consults, plainList, readOps, readPlans, review, trial } from './ops'
 import { dealGame, reviewBag } from './setup'
 import { seeded } from './simulate'
 import { cannotRoles, guessPlan, offstage, rowsLeft, showsFirst, standing } from './table'
-import { c, desk, plans, script, table8 } from './desk.test-helper'
+import { c, desk, mark, plans, script, table8 } from './desk.test-helper'
 import { isUnable } from './unable'
 import { viewOf } from './view'
-import type { Event, Script } from './types'
+import { noReply, type Event, type Script } from './types'
 
 const more = (...add: Script['characters']): Script => ({ ...script, characters: [...script.characters, ...add] })
 const kills = (e: Event) => (e.k === 'wake' && e.role === '小恶魔' ? e.reply!.seats.map((s) => ({ do: 'die', seat: s + 1 })) : [])
@@ -356,4 +356,60 @@ test('许愿的（巫师）做不到，失忆者可以', () => {
   // 镇民版的谜语人只是来听一条谜语，不用听他说话
   expect(isUnable('每个白天，你可以从说书人处得知一条谜语。谜语的谜底指向一个在场角色。')).toBe(false)
   expect(isUnable('你不知道你的能力是什么。每个白天你可以找说书人猜测一次，你会得知你的猜测有多准确。')).toBe(false)
+})
+
+const say = (ops: unknown[], g: Parameters<typeof readOps>[1], by = 0) => readOps({ ops, why: '' }, g, by, '').ops
+
+test('普卡连着两晚选同一个人：先放新毒再解旧毒，新的还在；忘了放新的会被问', async () => {
+  const { t } = desk(['普卡', '厨师', '僧侣', '投毒者', '士兵', '守鸦人', '共情者', '占卜师'], () => [], undefined, undefined, { on: more(c('普卡', 'demon', 30, 30, '每个夜晚，你要选择一名玩家：他中毒。上个因你的能力中毒的玩家会死亡并恢复健康。')) })
+  const g = t.game
+  g.phase = 'night'; g.n = 3
+  const poison = { do: 'mark', seat: 5, mark: '普卡中毒', kind: 'impair', by: 1 }
+  apply(g, say([poison], g))
+  const next = trial(g, say([poison, { do: 'die', seat: 5 }, { do: 'unmark', seat: 5, mark: '普卡中毒' }], g))
+  expect(next.seats[4]).toMatchObject({ alive: false, marks: [{ text: '普卡中毒' }] })
+  const e: Event = { k: 'wake', seat: 0, role: '普卡', reply: { ...noReply, seats: [4] } }
+  expect(review(g, e, say([{ do: 'die', seat: 5 }, { do: 'unmark', seat: 5, mark: '普卡中毒' }], g)).join()).toContain('这一次新下的还要不要放')
+  expect(review(g, e, say([poison, { do: 'die', seat: 5 }, { do: 'unmark', seat: 5, mark: '普卡中毒' }], g))).toEqual([])
+})
+
+test('分出胜负时，死的人那一刻醉酒中毒，会告诉 AI；改了一般结果的再问一次', async () => {
+  const d = desk(table8, (e) => (e.k === 'execute' ? [{ do: 'unmark', seat: 5, mark: '中毒' }, { do: 'execute', seat: 5 }] : e.k === 'win' ? [{ do: 'win', side: 'evil' }] : []))
+  await d.t.start(); await d.toDay()
+  d.g.seats[4].marks.push(mark({}))
+  await d.open(); await d.vote(0, 4, [0, 1, 2, 3, 5])
+  await d.wait(NOMS_GAP)
+  const last = d.g.rulings.findLast((r) => r.event.k === 'win')!
+  expect(last.event).toMatchObject({ side: 'good', ill: [{ seat: 4, mark: '中毒' }] })
+  expect(last.asked.join()).toContain('5号 小恶魔（中毒）')
+})
+
+test('博学者：真的、醉酒的给内容，邪恶玩家拿到恶魔伪装的给，别人不给；编号写成 1. 2.', () => {
+  const g = desk(table8).t.game
+  g.bluffs = ['博学者', '士兵', '洗衣妇']
+  const ask = (seat: number, text: string, info = true) => review(g, { k: 'consult', seat, role: '博学者', reply: noReply }, say([{ do: 'tell', seat: seat + 1, text, info }], g))
+  expect(consults(g, 0, '博学者')).toBe('no')
+  expect(ask(0, '1. 1号和2号里有恶魔\n2. 3号是外来者')).toHaveLength(1)
+  expect(ask(0, '你没有博学者的能力', false)).toEqual([])
+  expect(consults(g, 4, '博学者')).toBe('bluff')
+  expect(ask(4, '1. 1号和2号里有恶魔\n2. 3号是外来者', false)).toEqual([])
+  expect(ask(4, '1. 甲\n2. 乙\n这两条都是假的', false)).toHaveLength(1)
+  g.seats[0].gains.push('博学者')
+  expect(consults(g, 0, '博学者')).toBe('own')
+  expect(plainList('①恶魔和外来者相邻；②恰好两名邪恶玩家相邻')).toBe('1. 恶魔和外来者相邻\n2. 恰好两名邪恶玩家相邻')
+  expect(plainList('1. 甲；2. 乙')).toBe('1. 甲\n2. 乙')
+  expect(plainList('3号；2、5号')).toBe('3号；2、5号')
+})
+
+test('传奇角色开局当众公布；要玩家自己来用的特殊规则能在白天发动', async () => {
+  const s: Script = { ...script, rules: [{ name: '公爵夫人', text: '每个白天，三名玩家可以一起拜访你。', fabled: true }, { name: '猎手&小恶魔', text: '相克' }] }
+  const read = readPlans({ roles: [], rules_day: [{ role: '公爵夫人', day: 'private', dayAsk: { seats: 2, line: '选择一起拜访的另外两名玩家' }, note: '' }, { role: '没有的', day: 'private' }] }, s, plans)
+  expect(read.slice(plans.length)).toMatchObject([{ role: '公爵夫人', day: 'private', dayAsk: { count: 2 }, cannot: false }])
+  const d = desk(table8, () => [], undefined, undefined, { on: s })
+  d.g.plans = read
+  await d.t.start()
+  expect(viewOf(d.g, 3).log).toContainEqual(expect.objectContaining({ k: 'say', text: '本局有传奇角色：公爵夫人' }))
+  await d.toDay()
+  expect(await d.go({ t: 'consult', seat: 0, role: '公爵夫人', reply: { ...noReply, seats: [1, 2] } })).toBeNull()
+  expect(d.asked.at(-1)).toMatchObject({ k: 'consult', role: '公爵夫人' })
 })

@@ -22,7 +22,7 @@ export const toScript = (d: { playName: string; characters: Character[]; travele
   characters: d.characters.filter((c, i) => PLAYED.includes(c.team) && !isPseudoRole(c.name) && d.characters.findIndex((x) => x.name === c.name) === i),
   travelers: travelersOf(d.travelers ?? []) ?? travelersOf(d.characters) ?? [],
   // 相克写了夜晚顺序的，读剧本时留在角色里（team 不是玩家的四种）
-  rules: [...d.fabled.map((c) => ({ name: c.name, text: c.ability })), ...d.jinxList.map((j) => ({ name: j.name, text: j.description }))].filter((r) => r.text).map((r) => {
+  rules: [...d.fabled.map((c) => ({ name: c.name, text: c.ability, fabled: true as const })), ...d.jinxList.map((j) => ({ name: j.name, text: j.description }))].filter((r) => r.text).map((r) => {
     const c = [...d.fabled, ...d.characters].find((x) => x.name === r.name && !PLAYED.includes(x.team) && (x.firstNightOrder || x.otherNightOrder))
     return c ? { ...r, night: [c.firstNightOrder, c.otherNightOrder] as [number, number] } : r
   }),
@@ -51,12 +51,31 @@ async function twice(ai: AI, kind: AskAI['kind'], system: string, user: string, 
   return false
 }
 
-/** 读剧本。玩家看过、改过 note 以后再配板 */
-export async function makePlans(ai: AI, script: Script): Promise<RolePlan[]> {
+/** 一组最多几个角色。整份一次读要一两分钟，还容易写到一半被截断 */
+const GROUP = 5
+/** 读剧本：分几组同时读。had 是上次读到一半存下的，got 每读好一组叫一次 */
+export async function makePlans(ai: AI, script: Script, had: readonly RolePlan[] = [], got?: (done: RolePlan[]) => void): Promise<RolePlan[]> {
   const base = script.characters.filter((c) => PLAYED.includes(c.team)).map(guessPlan)
-  let plans = base
-  await twice(ai, 'plan', planSystem, planUser(script), (r) => { plans = readPlans(r, script, base); return Array.isArray(r.roles) ? [] : ['没有 roles 数组'] }) // i18n-ignore 写给 AI 的
-  return plans
+  const size = Math.ceil(base.length / Math.max(1, Math.ceil(base.length / GROUP)))
+  const groups = Array.from({ length: Math.ceil(base.length / (size || 1)) }, (_, i) => base.slice(i * size, (i + 1) * size))
+  const done = [...had]
+  await Promise.all(groups.map(async (group, i) => {
+    if (group.every((p) => done.some((x) => x.role === p.role))) return
+    let plans = group
+    const wrote = new Set<string>()
+    await twice(ai, 'plan', planSystem, planUser(script, group.map((p) => p.role), i === 0), (r) => {
+      // 第二次只补了漏的也行：上次读到的留着
+      plans = readPlans(i ? { ...r, rules_cannot: [] } : r, script, plans)
+      if (!Array.isArray(r.roles)) return ['没有 roles 数组'] // i18n-ignore 写给 AI 的
+      const roles = r.roles.filter(isObj).map((x) => String(x.role).trim()), missed = group.filter((p) => !roles.includes(p.role) && !wrote.has(p.role))
+      roles.forEach((x) => wrote.add(x))
+      return missed.length ? [`漏了 ${missed.map((p) => p.role).join('、')}，角色名要和剧本完全一样`] : [] // i18n-ignore 写给 AI 的
+    })
+    done.push(...plans)
+    got?.([...done])
+  }))
+  // 照剧本的顺序排，特殊规则放最后
+  return [...base.map((p) => done.find((x) => x.role === p.role) ?? p), ...done.filter((x) => !base.some((p) => p.role === x.role))]
 }
 
 /** 代码自己配的一套：不碰会改人数、要替牌的角色 */

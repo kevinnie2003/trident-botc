@@ -13,7 +13,7 @@ export interface Script {
   /** 中途加入的人能拿到的旅行者：剧本自己写的，没写就是官方的。手机上走不了的不在里面 */
   travelers?: Character[]
   /** 相克、传奇角色、剧本自己的规则。night 是夜里也有事的（暴风捕手），首夜和其他夜晚的顺序 */
-  rules: { name: string; text: string; night?: [number, number] }[]
+  rules: { name: string; text: string; night?: [number, number]; /** 传奇角色，开局要告诉大家 */ fabled?: true }[]
   /** “所有爪牙”“恶魔”在首夜顺序里的位置 */
   infoOrder: [number, number]
 }
@@ -157,7 +157,8 @@ export type Event =
   | { k: 'dusk'; executed: number | null; lived?: boolean }
   | { k: 'dawn' }
   /** 按一般规则该分胜负了，side 是一般规则的结果 */
-  | { k: 'win'; side: Side }
+  /** ill 是分出胜负的那次判定开始前醉酒中毒的人和标记 */
+  | { k: 'win'; side: Side; ill?: { seat: number; mark: string }[] }
   /** 天亮前问大家有没有该叫醒却没有叫的，他说他应该被叫醒 */
   | { k: 'missed'; seat: number }
   /** 有人中途加入，给他旅行者角色和阵营。offer 是随机抽的几个角色，先从里面挑 */

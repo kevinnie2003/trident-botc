@@ -12,6 +12,7 @@ import { keyboardMargins, useKeyboardInset } from '../ui/keyboard'
 import { CloseButton } from '../mobile/MobilePage'
 import { AISettings, aiSaveFailedReply, useAISettings } from './providers'
 import { AIError, aiExtractJSON, aiSendStreaming, chatMessage, type AIChatMessage } from './client'
+import { JSON_AGAIN } from './json'
 import { AISettingsView } from './AISettingsView'
 import { cancelAIJob, type AIJob, type AIJobIO } from './jobs'
 import { t } from '../i18n'
@@ -44,7 +45,7 @@ export async function aiRequestJSON(system: string, user: string, writingLabel: 
     messages = [
       chatMessage('user', user),
       chatMessage('assistant', reply),
-      chatMessage('user', '你上面的回复不是合法的 JSON，程序无法读取。请把同样的内容重新输出成一个合法的 JSON 对象：只输出 JSON 本身，不要任何说明文字和代码块标记，字符串里不要出现英文双引号。'), // i18n-ignore 发给 AI 的话
+      chatMessage('user', JSON_AGAIN), // i18n-ignore 发给 AI 的话
     ]
     progress(t('格式有误，正在重写…'))
   }
