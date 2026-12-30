@@ -1,6 +1,8 @@
 // 剧本工坊的草稿：作者正在做的一份剧本。和剧本 JSON 互相转换在 convert.ts，存在本机在 store.ts。
 // 夜晚顺序不单独存一串：每个角色记一个位置（firstAt / otherAt），排的时候按它排，拖动时改成前后两个的中间
 
+import { playersFor } from '../game/scriptLibrary'
+
 export const MAKER_TEAMS = ['townsfolk', 'outsider', 'minion', 'demon', 'traveler', 'fabled', 'loric'] as const
 export type MakerTeam = (typeof MAKER_TEAMS)[number]
 
@@ -71,6 +73,10 @@ export const MINION_AT = 1
 export const DEMON_AT = 2
 
 const rid = () => Math.random().toString(36).slice(2, 8)
+
+/** 剧本图上写的支持人数：填过的用填的（清空就是不写），没填过的按角色数量算 */
+export const sheetPlayers = (d: Pick<Draft, 'roles' | 'sheet'>): string =>
+  d.sheet.players ?? playersFor(['townsfolk', 'outsider', 'minion', 'demon'].map((team) => d.roles.filter((r) => r.team === team && r.name.trim()).length))
 
 export function newDraft(): Draft {
   const now = Date.now()

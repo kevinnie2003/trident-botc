@@ -120,7 +120,7 @@ const en: Record<string, string> = {
   '剧本作者：{name}': 'Script by {name}',
   '支持{n}人': '{n} players',
   '支持人数': 'Players',
-  '写在第一行右边，比如“7-15”。不写就不显示': 'Shown at the right of the first heading, like “7-15”. Leave empty to hide it',
+  '默认按角色数量填写，清空则不显示': 'Set from the number of characters. Leave empty to hide it',
   '非首个夜晚': 'not the first night',
   '*代表': '* means',
   '魔': 'D',
