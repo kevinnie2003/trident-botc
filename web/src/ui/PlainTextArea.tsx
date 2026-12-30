@@ -16,6 +16,8 @@ export interface PlainTextAreaProps {
   singleLine?: boolean
   /** 按回车（输入法选字时的回车不算） */
   onEnter?: () => void
+  /** 回车换行，Ctrl、⌘ 或 Shift 加回车才算 onEnter。Shift 只在用鼠标的设备上算，iPhone 句首自动大写时回车也带 Shift */
+  enterBreaks?: boolean
   /** 粘贴进来的是图片（聊天框） */
   onImage?: (file: Blob) => void
   inputMode?: React.HTMLAttributes<HTMLDivElement>['inputMode']
@@ -34,7 +36,7 @@ function caretToEnd(el: HTMLElement) {
 }
 
 export const PlainTextArea = forwardRef<HTMLDivElement, PlainTextAreaProps>(function PlainTextArea(
-  { value, onChange, placeholder, style, className, maxLength, autoFocus, singleLine, onEnter, onImage, inputMode, enterKeyHint },
+  { value, onChange, placeholder, style, className, maxLength, autoFocus, singleLine, onEnter, enterBreaks, onImage, inputMode, enterKeyHint },
   outer,
 ) {
   const ref = useRef<HTMLDivElement>(null)
@@ -88,7 +90,8 @@ export const PlainTextArea = forwardRef<HTMLDivElement, PlainTextAreaProps>(func
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'Enter') return
     const picking = e.nativeEvent.isComposing || e.keyCode === 229
-    if (!singleLine && (!onEnter || picking || e.shiftKey || e.altKey)) return
+    const sends = enterBreaks ? e.ctrlKey || e.metaKey || (e.shiftKey && matchMedia('(pointer: fine)').matches) : !e.shiftKey && !e.altKey
+    if (!singleLine && (!onEnter || picking || !sends)) return
     e.preventDefault()
     if (!picking) onEnter?.()
   }

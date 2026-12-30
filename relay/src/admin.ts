@@ -4,6 +4,7 @@
 //   POST   /admin/games/<gameId>?uid=<账号编号> {存档}  换掉这个账号里的一局存档（修坏了的），保存时间记成现在
 //                      {save, recap}               连 AI 复盘一起放进去（把只在玩家战绩里的局归到说书人名下时用）
 //   GET    /admin/games/<gameId>/versions?uid=<账号编号>   这一局被换掉之前的旧版本（每局最多 3 份、留 7 天）；/versions/<n> 拿整份，再用上面的 POST 写回去
+//   POST   /admin/plays/<gameId>/rulings            AI 说书的房间还在时，把判定补进这一局的战绩、群聊留给站长，并把房间列进站长后台（上线前打的局用）
 //   POST   /admin/plays/<gameId>/reseat {map}        按实际座位重算：map 是 { 手机上的座位: 实际座位 }（都从 0 开始）
 //   DELETE /admin/plays/<gameId>                     从所有账号里删掉这一局的战绩和复盘
 //   GET    /admin/plays/<gameId>/detail?user=<id>    看某个账号里存的这一局复盘（座位昵称、角色、输赢），核对用
@@ -237,6 +238,7 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
 
   if (parts.length === 3 && method === 'DELETE') {
     for (const f of found) await env.USERDATA.get(env.USERDATA.idFromName(f.userId)).deletePlay(gameId)
+    await accounts.removePlayChats(gameId)
     return json({ deleted: found.map((f) => f.username) })
   }
 
@@ -446,6 +448,23 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
     }
     for (const x of fixed) await env.USERDATA.get(env.USERDATA.idFromName(x.f.userId)).replacePlay(x.play, JSON.stringify(x.final))
     return json({ changed: fixed.map(({ f, play }) => ({ username: f.username, seat: play.seat, role: play.role, win: play.win })) })
+  }
+
+  if (parts[3] === 'rulings' && method === 'POST') {
+    const code = found[0].play.roomCode, room = env.ROOM.get(env.ROOM.idFromName(code))
+    const raw = (await room.looseInfo())?.gameId === gameId ? await room.looseGame() : null
+    const whole = raw ? JSON.parse(raw) as FinalInfo : null, rulings = whole?.rulings, groups = (whole?.game as { groupChats?: unknown[] } | undefined)?.groupChats
+    if (!rulings?.length) return json({ error: '房间已关闭或没有判定' }, 400)
+    const changed: string[] = []
+    for (const f of found) {
+      const data = env.USERDATA.get(env.USERDATA.idFromName(f.userId)), detail = await data.playDetail(gameId)
+      if (!detail) continue
+      await data.replacePlay(f.play, JSON.stringify({ ...(JSON.parse(detail) as FinalInfo), rulings }))
+      changed.push(f.username)
+    }
+    if (groups?.length) await accounts.putPlayChats(gameId, JSON.stringify(groups))
+    await accounts.noteLooseRoom(code)
+    return json({ changed, rulings: rulings.length, groups: groups?.length ?? 0 })
   }
 
   if (parts[3] === 'reseat' && method === 'POST') {

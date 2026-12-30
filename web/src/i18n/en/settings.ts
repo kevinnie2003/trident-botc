@@ -135,6 +135,6 @@ export default {
   '座位大小': 'Seat size',
   '回车发送消息': 'Enter sends messages',
   'Shift+回车换行': 'Shift+Enter for a new line',
-  '回车换行，点击发送按钮发送': 'Enter adds a new line. Use the Send button to send.',
+  '回车换行，Ctrl（⌘）或 Shift+回车发送': 'Enter adds a new line. Ctrl (⌘) or Shift+Enter sends.',
   '仅调整当前摆法': 'Applies to the current layout only.',
 } satisfies Record<string, string>

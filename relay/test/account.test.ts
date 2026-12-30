@@ -1419,6 +1419,20 @@ describe('好友', () => {
       expect(res.headers.get('Access-Control-Allow-Origin'), path).toBe('*')
     }
     expect((await call('/me/owner', { token: host.token })).status).toBe(403)
+    // 说书人没登录的房间也列出来，结束后看得到整局和群聊
+    const loose = (await (await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 2 }) })).json()) as { code: string; hostToken: string }
+    const lh = await connect(loose.code)
+    lh.send({ type: 'hello', hostToken: loose.hostToken })
+    await lh.waitFor('host')
+    lh.send({ type: 'group', id: 'g1', name: '密谋', seats: [0, 1] })
+    lh.send({ type: 'groupSay', group: 'g1', id: 'm1', text: '醒了' })
+    await until(async () => (await call<{ code: string; uid: string }[]>('/me/owner/rooms', { token: owner.token })).body.some((r) => r.code === loose.code && !r.uid))
+    const whole = `/me/owner/rooms/${loose.code}/game`
+    expect((await call(`${whole}?live=1`, { token: owner.token })).status).toBe(404)
+    const looseFinal = { winner: 'good', results: [true, true], recap: null, endId: 'e0', roles: [{ name: '洗衣妇', evil: false }, { name: '厨师', evil: false }], game: { gameID: 'loose-1', playName: '没登录的局', allLogs: [] } }
+    await exports.default.fetch(`${BASE}/rooms/${loose.code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${loose.hostToken}` }, body: JSON.stringify(looseFinal) })
+    await until(async () => (await call(whole, { token: owner.token })).status === 200)
+    expect((await call(whole, { token: owner.token })).body).toMatchObject({ winner: 'good', game: { playName: '没登录的局', groupChats: [{ name: '密谋', messages: [{ text: '醒了' }] }] } })
     // 说书人同步了一局没结束的存档、开着房间，玩家坐着
     const save = { gameID: 'owner-1', playName: '站长帮忙的局', playersAssignedCharacters: [{ name: '小恶魔' }, { name: '洗衣妇' }], allLogs: [] }
     expect((await call('/me/games/owner-1', { token: host.token, method: 'PUT', body: { savedAt: Date.now() - 60_000, data: JSON.stringify(save) } })).status).toBe(200)

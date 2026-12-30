@@ -101,7 +101,7 @@ export function EndView({ ai }: { ai?: AIEnd } = {}) {
       {seat >= 0 && linked && final?.game && fresh && !held ? <Suspense fallback={null}><EndAchievements gameId={gameId} version={ended.version * 2 + (ended.mvp?.winners ? 1 : 0)} onList={sendAchievements} /></Suspense> : null}
       {!final?.game ? (code === PLAYER_DEMO_CODE ? null :
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在读取复盘…')}</div>
-      ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在读取复盘…')}</div>}><FinalReview final={final} talk={talk} noRecap={ai?.maker ? '' : recap === 'busy' ? t('正在生成 AI 复盘…') : recap ? t('AI 复盘生成失败') : ai ? t('该局暂无 AI 复盘') : undefined} extra={ai?.rulings} maker={ai?.maker ?? (seat >= 0 && recap !== 'busy' ? <Suspense fallback={null}><PlayerRecapMaker final={final} ai={!!ai} /></Suspense> : undefined)} /></Suspense>}
+      ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在读取复盘…')}</div>}><FinalReview final={final} talk={talk} noRecap={ai?.maker ? '' : recap === 'busy' ? t('正在生成 AI 复盘…') : recap ? t('AI 复盘生成失败') : ai ? t('该局暂无 AI 复盘') : undefined} extra={ai && [ai.rulings]} maker={ai?.maker ?? (seat >= 0 && recap !== 'busy' ? <Suspense fallback={null}><PlayerRecapMaker final={final} ai={!!ai} /></Suspense> : undefined)} /></Suspense>}
       {ai?.foot}
     </div>
   )

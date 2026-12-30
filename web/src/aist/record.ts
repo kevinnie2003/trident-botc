@@ -184,8 +184,9 @@ export function saveOf(g: Game, id: string, talk: readonly TranscriptLine[] = []
 }
 
 /** 结算页要的一份。没结束是 null */
-export function finalOf(g: Game, id: string, names: readonly string[], talk: readonly TranscriptLine[] = []): FinalInfo | null {
-  if (!g.over) return null
+export const finalOf = (g: Game, id: string, names: readonly string[], talk: readonly TranscriptLine[] = []): FinalInfo | null => (g.over ? tableOf(g, id, names, talk) : null)
+/** 整桌现在的样子，没结束也能要（站长后台看进行中的局），那时 winner 是空的 */
+export function tableOf(g: Game, id: string, names: readonly string[], talk: readonly TranscriptLine[] = []): FinalInfo {
   const roles: SeatRole[] = g.seats.map((x) => { const c = roleOf(g.script, x.role); return { name: x.role, evil: x.side === 'evil', team: c?.team, icon: c?.imageURL } })
-  return { winner: g.over.side, results: g.seats.map((_, i) => g.over!.seats.includes(i)), roles, recap: null, names: [...names], game: saveOf(g, id, talk) }
+  return { winner: g.over?.side ?? ('' as FinalInfo['winner']), results: g.seats.map((_, i) => !!g.over?.seats.includes(i)), roles, recap: null, names: [...names], game: saveOf(g, id, talk) }
 }

@@ -39,8 +39,8 @@ const path = (uid: string, gameId: string) => `/me/owner/games/${encodeURICompon
 export const ownerGame = (uid: string, gameId: string) => accountAPI<{ savedAt: number; game: GameSaveData; recap: unknown; room: RoomInfo | null }>(path(uid, gameId))
 export const ownerRecap = (uid: string, gameId: string, recap: unknown) => accountAPI<{ ok: true; room?: string; plays?: number }>(`${path(uid, gameId)}/recap`, { body: { recap } })
 export const ownerPlay = (gameId: string, uid: string) => accountAPI<FinalInfo>(`/me/owner/plays/${encodeURIComponent(gameId)}?uid=${encodeURIComponent(uid)}`)
-/** AI 说书的房间结束后的整局：判定、录音、赞踩都在 */
-export const ownerAistFinal = (code: string) => accountAPI<FinalInfo>(`/me/owner/rooms/${encodeURIComponent(code)}/aist`)
+/** 没有说书人账号的房间（AI 说书、说书人没登录）的整局：群聊、判定、录音、赞踩都在。live：没结束的 AI 说书也要 */
+export const ownerRoomGame = (code: string, live: boolean) => accountAPI<FinalInfo>(`/me/owner/rooms/${encodeURIComponent(code)}/game${live ? '?live=1' : ''}`)
 export const ownerRooms = () => accountAPI<OwnerRoom[]>('/me/owner/rooms')
 export const ownerFinal = (uid: string, gameId: string, final: FinalInfo) =>
   accountAPI<{ ok: true; room: string }>(`/me/owner/rooms/${encodeURIComponent(uid)}/${encodeURIComponent(gameId)}/final`, { body: final })

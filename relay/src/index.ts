@@ -12,7 +12,7 @@ import { Aist, MAX_PLAYERS, MIN_PLAYERS, type AistHost, type AistRoom } from './
 import { publicState, scriptInfo } from '../../web/src/aist/public'
 import type { Refused } from '../../web/src/aist/engine'
 import { liveOf } from '../../web/src/aist/live'
-import { finalOf } from '../../web/src/aist/record'
+import { finalOf, tableOf } from '../../web/src/aist/record'
 import { canJoin, counts } from '../../web/src/aist/table'
 import { lacking } from '../../web/src/aist/unable'
 import type { Team } from '../../web/src/game/types'
@@ -954,20 +954,36 @@ export class Room extends DurableObject<Env> {
     }))
   }
 
-  /** 站长后台：AI 说书的房间现在什么样。没结束时不带身份和判定，站长自己可能就在这一局里 */
-  async aistInfo() {
+  /** 站长后台：没有说书人账号的房间（AI 说书、说书人没登录）现在什么样。AI 说书的不带身份和判定，站长自己可能就在这一局里 */
+  async looseInfo() {
     const data = await this.load(), r = data?.aist
-    if (!data || !r) return null
+    if (!data || (!r && data.hostUserId)) return null
     return {
-      code: data.code, gameId: data.ended?.playId ?? data.ended?.gameId ?? r.gameId, playName: data.script?.name ?? '', online: this.seatedPlayers(data).length > 0, phase: r.stage === 'play' || r.stage === 'over' ? data.phase : '', updatedAt: data.updatedAt,
-      ended: data.ended ?? null, aist: { stage: r.stage, ...(r.stuck ? { stuck: r.stuck } : {}) }, seats: data.seats.map((s) => peopleOf(s).map((p) => ({ name: p.name }))),
+      code: data.code, gameId: data.ended?.playId ?? data.ended?.gameId ?? r?.gameId ?? '', playName: data.script?.name ?? '', online: r ? this.seatedPlayers(data).length > 0 : this.sockets().some((ws) => this.who(ws).role === 'host'), phase: !r || r.stage === 'play' || r.stage === 'over' ? data.phase : '', updatedAt: data.updatedAt,
+      ended: data.ended ?? null, ...(r ? { aist: { stage: r.stage, ...(r.stuck ? { stuck: r.stuck } : {}) } } : {}), seats: data.seats.map((s) => peopleOf(s).map((p) => ({ name: p.name }))),
       leavers: (data.leavers ?? []).map((l) => ({ seat: l.seat, name: l.name })),
     }
   }
-  /** 站长后台：结束了的看整局，投了不计入、没有人登录的也看得到 */
-  async aistFinal(): Promise<string | null> {
-    const data = await this.load(), raw = await this.ctx.storage.get<string>('final')
-    return data?.aist && data.ended && raw ? this.detailOf(data, JSON.parse(raw) as FinalInfo, data.ended.results) : null
+  /**
+   * 站长后台：没有说书人账号的房间的整局，带上群聊（玩家的战绩里没有）。结束了的都能看，投了不计入、没有人登录的也行；
+   * 没结束的只有 AI 说书能看（live，网页上先问过），别的房间中转这边没有存档
+   */
+  async looseGame(live = false): Promise<string | null> {
+    const data = await this.load()
+    if (!data || (!data.aist && data.hostUserId)) return null
+    const raw = data.ended && await this.ctx.storage.get<string>('final')
+    const g = !raw && live && data.aist ? await this.aist.game() : null
+    const final = raw ? JSON.parse(raw) as FinalInfo : g && tableOf(g, data.aist!.gameId, this.withLeavers(data).map((s) => (s.token !== null ? seatNameOf(s) : '')))
+    if (!final) return null
+    const slim = JSON.parse(await this.detailOf(data, final, final.results)) as FinalInfo
+    const groups = await this.saidGroups(data)
+    return JSON.stringify({ ...slim, ...(raw ? {} : { live: true }), ...(groups.length ? { game: { ...(slim.game as object), groupChats: groups } } : {}) })
+  }
+
+  /** 有内容的群（AI 说书的群里总有一句说明，要玩家说过话才算）。结算时存的那份（final）去掉了群聊，要从对局、房间里拿 */
+  private async saidGroups(data: RoomData): Promise<GroupInfo[]> {
+    if (!data.aist) return (data.groups ?? []).filter((x) => x.messages.length)
+    return ((await this.aist.game())?.groups ?? []).filter((x) => x.messages.some((m) => m.from >= 0)).map(({ by: _by, since: _since, ...x }) => x)
   }
 
   private async recordPlays(data: RoomData, final: FinalInfo, results: boolean[], only?: number) {
@@ -1026,6 +1042,9 @@ export class Room extends DurableObject<Env> {
     const users = people.flatMap(({ p: s, seat }) => (s.userId && there.has(s.userId) && (only === undefined || seat === only) ? [{ gameId, userId: s.userId }] : []))
     if (users.length && !held) {
       try { await this.accounts.addPlayUsers(users) } catch (e) { console.log('play users failed', String(e)) }
+      // AI 说书的群聊留给站长看，房间删了也在
+      const groups = data.aist ? await this.saidGroups(data) : []
+      if (groups.length) { try { await this.accounts.putPlayChats(gameId, JSON.stringify(groups)) } catch (e) { console.log('play chats failed', String(e)) } }
     }
     if (data.hostUserId && only === undefined) {
       try { await this.accounts.notePlayHost({ playId: gameId, gameId: String(game.gameID ?? '').slice(0, 64) || gameId, userId: data.hostUserId, room: data.code }) } catch (e) { console.log('play host failed', String(e)) }
@@ -1421,7 +1440,7 @@ export class Room extends DurableObject<Env> {
       const got = await this.aist.open(b)
       if ('error' in got) return got
       data.aist = got
-      try { await this.accounts.noteAistRoom(data.code) } catch (e) { console.log('note aist room failed', String(e)) }
+      try { await this.accounts.noteLooseRoom(data.code) } catch (e) { console.log('note room failed', String(e)) }
       data.script = scriptInfo(b.script as Parameters<typeof scriptInfo>[0])
       for (const c of [...data.script.characters, ...(data.script.travelers ?? [])]) if (!String(c.imageURL).startsWith('https://')) c.imageURL = ''
       this.aist.release()
@@ -2451,6 +2470,8 @@ export class Room extends DurableObject<Env> {
           this.kickTalk()
           this.broadcastRoom(data)
           await this.backfillMvp(data)
+          // 没登录的说书人不会再发 account：先记下，后来登录了的列表里会跳过（looseInfo）
+          if (!data.hostUserId) { try { await this.accounts.noteLooseRoom(data.code) } catch (e) { console.log('note room failed', String(e)) } }
           return
         }
         if (msg.watchToken) {

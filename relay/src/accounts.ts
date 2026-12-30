@@ -158,6 +158,8 @@ export class Accounts extends DurableObject<object> {
     // game_id 是存档编号，play_id 是战绩里的编号（同一个存档结束两次，第二次的不一样）
     sql.exec('CREATE TABLE IF NOT EXISTS play_hosts (play_id TEXT PRIMARY KEY, game_id TEXT NOT NULL, user_id TEXT NOT NULL, room TEXT NOT NULL, at INTEGER NOT NULL)')
     sql.exec('CREATE INDEX IF NOT EXISTS play_hosts_game ON play_hosts(game_id)')
+    // AI 说书的群聊：只给站长看，不放进玩家账号里的那份（那份玩家自己打得开）
+    sql.exec('CREATE TABLE IF NOT EXISTS play_chats (play_id TEXT PRIMARY KEY, at INTEGER NOT NULL, data BLOB NOT NULL)')
     // 以前试过让玩家手机重算后传上来存着，改成中转自己算了
     sql.exec('DROP TABLE IF EXISTS end_notes')
     // 好友：两个方向各一行。一起玩过一局（说书人和登录了的玩家）自动互相加上；removed 是删掉了的，之后一起玩也不再自动加回来，手动加才恢复
@@ -650,11 +652,25 @@ export class Accounts extends DurableObject<object> {
       .map((r) => ({ userId: r.user_id, room: r.room, at: r.at }))
   }
 
-  /** AI 说书的房间没有说书人的账号，另外记着，站长后台的“房间”里列出来。房间一天后就没了，跟着去掉 */
-  async noteAistRoom(room: string, now = Date.now()): Promise<void> {
-    await this.setMeta('aistRooms', [{ room, at: now }, ...(await this.aistRooms(now)).filter((r) => r.room !== room)].slice(0, 100))
+  /** 存下一局 AI 说书的群聊（JSON），再存就换掉 */
+  async putPlayChats(playId: string, groups: string): Promise<void> {
+    const blob = await gzip(groups)
+    if (blob.byteLength <= MAX_BLOB) this.sql.exec('INSERT OR REPLACE INTO play_chats (play_id, at, data) VALUES (?, ?, ?)', playId, Date.now(), blob)
   }
-  async aistRooms(now = Date.now()): Promise<{ room: string; at: number }[]> {
+  async playChats(playId: string): Promise<string | null> {
+    const row = this.sql.exec<{ data: ArrayBuffer }>('SELECT data FROM play_chats WHERE play_id = ?', playId).toArray()[0]
+    return row ? gunzip(row.data) : null
+  }
+  async removePlayChats(playId: string): Promise<void> { this.sql.exec('DELETE FROM play_chats WHERE play_id = ?', playId) }
+
+  /** 没有说书人账号的房间（AI 说书、说书人没登录）另外记着，站长后台的“房间”里列出来。房间一天没人动就没了，跟着去掉 */
+  async noteLooseRoom(room: string, now = Date.now()): Promise<void> {
+    const all = await this.looseRooms(now)
+    // 说书人每次重连都会来记，刚记过的不用再写
+    if (all.some((r) => r.room === room && r.at > now - 6 * 60 * 60 * 1000)) return
+    await this.setMeta('aistRooms', [{ room, at: now }, ...all.filter((r) => r.room !== room)].slice(0, 200))
+  }
+  async looseRooms(now = Date.now()): Promise<{ room: string; at: number }[]> {
     return ((await this.getMeta('aistRooms')) as { room: string; at: number }[] | undefined ?? []).filter((r) => r.at > now - 2 * 24 * 60 * 60 * 1000)
   }
 
@@ -775,6 +791,8 @@ export class Accounts extends DurableObject<object> {
     this.sql.exec('DELETE FROM sessions WHERE user_id = ?', id)
     this.sql.exec('DELETE FROM play_users WHERE user_id = ?', id)
     this.sql.exec('DELETE FROM play_hosts WHERE user_id = ?', id)
+    // 打了这一局的账号都删了，群聊也不留
+    this.sql.exec('DELETE FROM play_chats WHERE play_id NOT IN (SELECT game_id FROM play_users)')
     this.sql.exec('DELETE FROM friends WHERE user_id = ? OR friend_id = ?', id, id)
     this.sql.exec('DELETE FROM presence WHERE user_id = ?', id)
     this.sql.exec('DELETE FROM push_subs WHERE user_id = ?', id)

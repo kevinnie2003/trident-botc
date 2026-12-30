@@ -357,6 +357,8 @@ export interface FinalInfo {
   /** 给说书人的赞和踩、计不计入战绩的票数：定下来以后才有 */
   rating?: { up: number; down: number }
   count?: { yes: number; no: number }
+  /** 还没结束（站长后台看进行中的 AI 说书）：没有输赢 */
+  live?: boolean
   /** 没有哪个说书人的账号存着这一局（AI 说书、说书人没登录）：战绩里存得全一些，玩过的人能在战绩里用自己的 AI 补复盘 */
   noHost?: boolean
 }

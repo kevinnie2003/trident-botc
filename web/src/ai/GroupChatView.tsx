@@ -1,5 +1,5 @@
 // 复盘页的“群聊”：这一局各个群里说过的话（game/groupChat.ts），一个群一段，按第几夜、第几天分开。
-// 只有说书人的存档里有，玩家的结算页、战绩里都没有
+// 只有说书人的存档里有，玩家的结算页、战绩里都没有。plain：站长看的，不写上面那句说明
 import { IMAGE_WORD, type GroupInfo } from '../net/protocol'
 import type { Character, GameLogEntry } from '../game/types'
 import { phaseAt } from '../game/groupChat'
@@ -10,13 +10,13 @@ import { t } from '../i18n'
 
 const time = (at: number) => { const d = new Date(at); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
 
-export function GroupChatView({ groups, logs, players, names }: { groups: GroupInfo[]; logs: GameLogEntry[]; players: Character[]; names?: string[] }) {
+export function GroupChatView({ groups, logs, players, names, plain }: { groups: GroupInfo[]; logs: GameLogEntry[]; players: Character[]; names?: string[]; plain?: boolean }) {
   const who = (seat: number) => (names?.[seat] ? t('{n}号 {name}', { n: seat + 1, name: names[seat] }) : t('{n}号', { n: seat + 1 }))
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <div style={{ ...rounded(13, 600), color: 'color-mix(in srgb, var(--ink) 60%, transparent)', lineHeight: 1.4 }}>
+      {plain ? null : <div style={{ ...rounded(13, 600), color: 'color-mix(in srgb, var(--ink) 60%, transparent)', lineHeight: 1.4 }}>
         {t('完整群聊仅对说书人可见，不会发送给玩家。生成 AI 复盘时会酌情摘要。')}
-      </div>
+      </div>}
       {groups.map((g) => (
         <div key={g.id} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '2px 8px' }}>

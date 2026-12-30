@@ -12,7 +12,7 @@ import { phaseText } from '../game/phase'
 import { resultsOf, rolesOf } from '../game/seatRoles'
 import { teamInk } from '../game/teams'
 import {
-  clearErrors, ownerAistFinal, ownerErrors, ownerFeedback, ownerFinal, ownerGame, ownerGames, ownerPlay, ownerRecap, ownerRooms, ownerStats, ownerUsers, removeFeedback,
+  clearErrors, ownerErrors, ownerFeedback, ownerFinal, ownerGame, ownerGames, ownerPlay, ownerRecap, ownerRoomGame, ownerRooms, ownerStats, ownerUsers, removeFeedback,
   type ClientError, type Feedback, type OwnerHosted, type OwnerPlay, type OwnerRoom, type OwnerStats,
 } from '../net/owner'
 import { reportPlay, scriptLink } from '../net/library'
@@ -71,9 +71,9 @@ export function OwnerPage({ onBack }: { onBack: () => void }) {
     ownerGame(uid, gameId).then((g) => setOpen({ uid, gameId, game: g.game, recap: g.recap, room: g.room })).catch(fail(t('无法打开该局')))
   }
   const openPlay = (p: OwnerPlay) => { ownerPlay(p.gameId, p.people[0].uid).then((final) => setPlay({ p, final })).catch(fail(t('无法打开该局'))) }
-  /** AI 说书的房间：结束了、房间还在时看整局，不计入战绩的也有 */
-  const openAist = (r: OwnerRoom) => {
-    ownerAistFinal(r.code).then((final) => setPlay({ room: r, p: { gameId: r.gameId, playName: r.playName ?? '', endedAt: r.updatedAt, winner: final.winner, players: r.seats.length, aist: true, people: [] }, final })).catch(fail(t('无法打开该局')))
+  /** AI 说书、说书人没登录的房间：房间还在时看整局，不计入战绩的也有 */
+  const openRoom = (r: OwnerRoom) => {
+    ownerRoomGame(r.code, !r.ended).then((final) => setPlay({ room: r, p: { gameId: r.gameId, playName: r.playName ?? '', endedAt: r.updatedAt, winner: final.winner, players: r.seats.length, aist: !!r.aist, people: [] }, final })).catch(fail(t('无法打开该局')))
   }
   /** 生成好的 AI 复盘传上去：结束了的局才传（没结束的只是看看） */
   const upload = (o: Open) => (recap: unknown) => {
@@ -94,7 +94,7 @@ export function OwnerPage({ onBack }: { onBack: () => void }) {
       </div>
       <SetSegments full options={[['rooms', t('房间')], ['games', t('对局')], ['ai', 'AI'], ['stats', t('数据')], ['errors', t('出错')], ['feedback', t('反馈')]]} value={tab} onChange={setTab} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 30 }}>
-        {tab === 'rooms' ? <Rooms key={stamp} onOpen={openGame} onAist={openAist} onEnded={(o) => { reload(); setOpen(o) }} /> : null}
+        {tab === 'rooms' ? <Rooms key={stamp} onOpen={openGame} onRoom={openRoom} onEnded={(o) => { reload(); setOpen(o) }} /> : null}
         {tab === 'games' ? <Games onOpen={openGame} onPlay={openPlay} /> : null}
         {tab === 'ai' ? <OwnerLend /> : null}
         {tab === 'stats' ? <Stats /> : null}
@@ -112,7 +112,7 @@ export function OwnerPage({ onBack }: { onBack: () => void }) {
       ) : null}
       {play ? (
         <Page title={play.p.playName || t('无名剧本')} onClose={() => setPlay(null)} zIndex={60}>
-          <Suspense fallback={null}><PlayEnd p={play.p} final={play.final} onRecap={() => (play.room ? openAist(play.room) : openPlay(play.p))} /></Suspense>
+          <Suspense fallback={null}><PlayEnd p={play.p} final={play.final} onRecap={() => (play.room ? openRoom(play.room) : openPlay(play.p))} /></Suspense>
         </Page>
       ) : null}
     </>
@@ -130,9 +130,9 @@ function PlayEnd({ p, final, onRecap }: { p: OwnerPlay; final: FinalInfo; onReca
     return { room: { ended, seats: [] }, final }
   }, [final, p.gameId])
   return (<div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '4px 14px 24px' }}>
-    <div style={{ ...rounded(20, 900), color: winColor(final.winner) }}>{winText(final.winner)}</div>
+    <div style={{ ...rounded(20, 900), color: winColor(final.winner) }}>{final.live ? t('进行中') : winText(final.winner)}</div>
     {final.count ? <div style={muted}>{[final.count.yes >= final.count.no ? t('本局已计入战绩') : t('本局不计入战绩'), final.count.yes + final.count.no ? t('计入 {yes} 票，不计入 {no} 票', final.count) : ''].filter(Boolean).join(' · ')}</div> : null}
-    <HostEndSummary game={final.game as GameSaveData} owner={owner} />
+    {final.live ? null : <HostEndSummary game={final.game as GameSaveData} owner={owner} />}
     <PastReview final={final} gameId={p.gameId} onDone={onRecap} />
   </div>)
 }
@@ -142,7 +142,7 @@ function Loading({ error }: { error: string }) {
 }
 
 /** 24 小时内开着房间的说书人 */
-function Rooms({ onOpen, onAist, onEnded }: { onAist: (r: OwnerRoom) => void; onOpen: (uid: string, gameId: string) => void; onEnded: (o: Open) => void }) {
+function Rooms({ onOpen, onRoom, onEnded }: { onRoom: (r: OwnerRoom) => void; onOpen: (uid: string, gameId: string) => void; onEnded: (o: Open) => void }) {
   const [rooms, setRooms] = useState<OwnerRoom[] | null>(null)
   const [error, setError] = useState('')
   useEffect(() => { ownerRooms().then(setRooms, (e: Error) => setError(e.message)) }, [])
@@ -172,19 +172,24 @@ function Rooms({ onOpen, onAist, onEnded }: { onAist: (r: OwnerRoom) => void; on
         : [{ label: t('善良阵营胜利'), action: () => send('good') }, { label: t('邪恶阵营胜利'), action: () => send('evil') }, { label: t('取消'), role: 'cancel' }],
     })
   }
+  /** 进行中的 AI 说书：站长自己可能就在这一局里，先问一遍 */
+  const peek = (r: OwnerRoom) => showAlert({
+    title: t('查看进行中的对局？'), message: t('将显示所有人的身份。'),
+    buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('查看'), action: () => onRoom(r) }],
+  })
   if (!rooms) return <Loading error={error} />
   if (!rooms.length) return <HomeCard style={{ ...muted, padding: 22, textAlign: 'center' }}>{t('近 24 小时内没有房间。')}</HomeCard>
   return (<>
-    <div style={{ ...muted, padding: '0 4px' }}>{t('仅显示已登录说书人和 AI 说书的房间。可代为结束遗留对局，或使用管理员 AI Key 补传复盘。')}</div>
+    <div style={{ ...muted, padding: '0 4px' }}>{t('可代为结束遗留对局，或使用管理员 AI Key 补传复盘。说书人未登录的房间在结束后才能查看记录。')}</div>
     {rooms.map((r) => (
       <HomeCard key={`${r.code}-${r.uid}`} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-          <span style={{ ...rounded(16, 900), flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.aist ? t('AI 说书 {code}', { code: r.code }) : t('{name} 的房间 {code}', { name: r.host, code: r.code })}</span>
+          <span style={{ ...rounded(16, 900), flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.aist ? t('AI 说书 {code}', { code: r.code }) : !r.uid ? t('未登录说书人的房间 {code}', { code: r.code }) : t('{name} 的房间 {code}', { name: r.host, code: r.code })}</span>
           <span style={{ ...rounded(12.5, 800), color: r.ended ? winColor(r.ended.winner) : r.online ? 'var(--ai-green)' : 'var(--muted)', flexShrink: 0 }}>
             {r.ended ? winText(r.ended.winner) : r.aist ? (r.aist.stuck ? t('已暂停') : r.aist.stage === 'play' ? t('进行中') : t('准备中')) : r.online ? t('说书人在线') : t('说书人不在线')}
           </span>
         </div>
-        <div style={muted}>{[r.aist ? r.playName : '', r.phase ? phaseText(r.phase) : '', r.aist?.stuck && !r.ended ? stuckText(r.aist.stuck) : '', t('最近活跃：{time}', { time: listTimeText(r.updatedAt) })].filter(Boolean).join(' · ')}</div>
+        <div style={muted}>{[r.uid ? '' : r.playName, r.phase ? phaseText(r.phase) : '', r.aist?.stuck && !r.ended ? stuckText(r.aist.stuck) : '', t('最近活跃：{time}', { time: listTimeText(r.updatedAt) })].filter(Boolean).join(' · ')}</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', ...rounded(13.5, 600), lineHeight: 1.5 }}>
           {r.seats.map((s, i) => (
             <span key={i} style={{ whiteSpace: 'nowrap', color: s.length ? 'var(--ink)' : 'var(--muted)' }}>
@@ -193,11 +198,12 @@ function Rooms({ onOpen, onAist, onEnded }: { onAist: (r: OwnerRoom) => void; on
           ))}
         </div>
         {r.leavers.length ? <div style={muted}>{t('中途离开：{names}', { names: r.leavers.map((l) => `${l.seat + 1}. ${l.name}`).join('、') })}</div> : null}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', paddingTop: 2 }}>
-          {r.aist ? (r.ended ? <button style={pill} onClick={() => onAist(r)}>{t('看记录、判定和复盘')}</button> : <span style={muted}>{t('结束后可查看记录和判定')}</span>)
+        {r.uid || r.ended || r.aist?.stage === 'play' ? <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', paddingTop: 2 }}>
+          {!r.uid ? (r.ended ? <button style={pill} onClick={() => onRoom(r)}>{r.aist ? t('看记录、判定和复盘') : t('看记录和复盘')}</button>
+            : r.aist?.stage === 'play' ? <button style={pill} onClick={() => peek(r)}>{t('看记录和判定')}</button> : null)
             : <button style={pill} onClick={() => onOpen(r.uid, r.gameId)}>{r.ended ? t('看记录和复盘') : t('看记录')}</button>}
-          {r.ended || r.aist ? null : <button style={dark} onClick={() => { void end(r) }}>{t('替他结束')}</button>}
-        </div>
+          {r.ended || !r.uid ? null : <button style={dark} onClick={() => { void end(r) }}>{t('替他结束')}</button>}
+        </div> : null}
       </HomeCard>
     ))}
   </>)
@@ -232,7 +238,7 @@ function Games({ onOpen, onPlay }: { onOpen: (uid: string, gameId: string) => vo
     </div>
     <SetSegments full options={[['hosted', t('说书人 {n}', { n: hosted.length })], ['aist', t('AI 说书 {n}', { n: ai.length })], ['plays', t('仅战绩 {n}', { n: rest.length })]]} value={which} onChange={setWhich} />
     <div style={{ ...muted, padding: '0 4px' }}>
-      {which === 'hosted' ? t('说书人登录了账号、存档同步到中转的局：能看完整记录，结束了的能补 AI 复盘。') : which === 'aist' ? t('没有说书人的局：能看记录、存图分享、补 AI 复盘。投票不计入战绩的局只在“房间”中保留 24 小时。') : t('说书人没登录、只记在玩家战绩里的局：只有精简的记录。')}
+      {which === 'hosted' ? t('说书人登录了账号、存档同步到中转的局：能看完整记录，结束了的能补 AI 复盘。') : which === 'aist' ? t('没有说书人的局：能看记录、判定和群聊，存图分享、补 AI 复盘。投票不计入战绩的局只在“房间”中保留 24 小时。') : t('说书人没登录、只记在玩家战绩里的局：只有精简的记录。')}
     </div>
     {/* flexShrink：外面是竖着排的滑动区，不写会被压成一屏高，多出来的裁掉、滑不动 */}
     <div style={{ background: 'var(--paper)', borderRadius: 16, display: 'flex', flexDirection: 'column', overflow: 'hidden', flexShrink: 0 }}>

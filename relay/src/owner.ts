@@ -6,9 +6,10 @@
 //   GET    /me/owner/games                           全站对局：说书人同步上来的存档（hosted），和只记在玩家战绩里的局（plays）
 //   GET    /me/owner/games/<uid>/<gameId>            这个说书人的一局存档、AI 复盘，房间还在的话带上说书人看到的房间（结算页用）
 //   POST   /me/owner/games/<uid>/<gameId>/recap {recap}   补 AI 复盘：存进说书人账号；房间还在就发给大家、记进战绩，房间没了就直接改各人的战绩
-//   GET    /me/owner/plays/<gameId>?uid=<账号编号>    只记在玩家战绩里的局（AI 说书、说书人没登录）：这个账号存的精简复盘；补 AI 复盘走 /me/plays/<gameId>/recap
+//   GET    /me/owner/plays/<gameId>?uid=<账号编号>    只记在玩家战绩里的局（AI 说书、说书人没登录）：这个账号存的精简复盘，AI 说书的带上群聊（玩家自己打开的没有）；补 AI 复盘走 /me/plays/<gameId>/recap
 //   GET    /me/owner/rooms                           24 小时内开着房间的说书人：房间现在什么样
-//                                                  AI 说书的房间也在里面（uid 是空的）；GET /me/owner/rooms/<房间号>/aist 结束后的整局（判定、录音、赞踩）
+//                                                  AI 说书、说书人没登录的房间也在里面（uid 是空的）；GET /me/owner/rooms/<房间号>/game 结束后的整局（群聊、判定、录音、赞踩），
+//                                                  加 ?live=1 连没结束的 AI 说书也给
 //   POST   /me/owner/rooms/<uid>/<gameId>/final {FinalInfo}   替说书人结束（和他点结束一样），结束后的存档也存回他的账号
 //   GET    /me/owner/errors                          网页出错的报告（errors.ts）；DELETE /me/owner/errors[/<key>] 删掉一条或全部
 //   /me/owner/lend…                                  把 AI Key 借给别的说书人（lend.ts）
@@ -91,7 +92,9 @@ export async function handleOwner(request: Request, env: Env, parts: string[], u
   }
   if (what === 'plays' && a && method === 'GET') {
     const raw = await dataOf(url.searchParams.get('uid') ?? '').playDetail(a)
-    return raw ? new Response(raw, { headers }) : json({ error: '未找到该局' }, 404)
+    if (!raw) return json({ error: '未找到该局' }, 404)
+    const chats = await accounts.playChats(a), final = chats && JSON.parse(raw) as FinalInfo
+    return final ? json({ ...final, game: { ...(final.game as object), groupChats: JSON.parse(chats) } }) : new Response(raw, { headers })
   }
 
   if (what === 'rooms' && !a && method === 'GET') {
@@ -102,14 +105,14 @@ export async function handleOwner(request: Request, env: Env, parts: string[], u
       const info = await env.ROOM.get(env.ROOM.idFromName(r.room)).hostingInfo(r.userId)
       if (info) out.push({ ...info, uid: r.userId, host: names[r.userId] ?? '' })
     }
-    for (const r of await accounts.aistRooms()) {
-      const info = await env.ROOM.get(env.ROOM.idFromName(r.room)).aistInfo()
+    for (const r of await accounts.looseRooms()) {
+      const info = await env.ROOM.get(env.ROOM.idFromName(r.room)).looseInfo()
       if (info) out.push({ ...info, uid: '', host: '' })
     }
     return json(out)
   }
-  if (what === 'rooms' && a && b === 'aist' && !c && method === 'GET') {
-    const raw = await env.ROOM.get(env.ROOM.idFromName(a)).aistFinal()
+  if (what === 'rooms' && a && b === 'game' && !c && method === 'GET') {
+    const raw = await env.ROOM.get(env.ROOM.idFromName(a)).looseGame(url.searchParams.get('live') === '1')
     return raw ? new Response(raw, { headers }) : json({ error: '对局尚未结束' }, 404)
   }
   if (what === 'rooms' && a && b && c === 'final' && method === 'POST') {

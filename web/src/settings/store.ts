@@ -68,7 +68,7 @@ export interface Settings {
   scaleToken: number
   /** 聊天用小窗，不盖住魔典 */
   chatFloat: boolean
-  /** 聊天里回车直接发送；关掉后回车换行 */
+  /** 聊天里回车直接发送；关掉后回车换行，Ctrl、⌘ 或 Shift 加回车发送 */
   enterSends: boolean
   /** 配板页上开不开 AI：在那一页右上角改，下次打开照旧（2026-12-22） */
   setupAI: boolean

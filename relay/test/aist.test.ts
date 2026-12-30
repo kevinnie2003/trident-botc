@@ -301,6 +301,9 @@ describe('AI 说书：结束后写复盘', () => {
       phones[i].send({ type: 'account', token: users[i].token })
       await phones[i].until(() => phones[i].last('account')?.username, '登录')
     }
+    expect(await p.act({ t: 'group', name: '密谋', seats: [1] })).toBeFalsy()
+    await p.until(() => p.view!.groups.length, '拉群')
+    await p.act({ t: 'chat', group: p.view!.groups[0].id, text: '你是谁' })
     await runInDurableObject(stub(code), (_, ctx) => ctx.storage.put('aistKey', { ...KEY, key: 'bad' }))
     await end()
     await p.until(() => p.room.aist!.recap === 'failed', '写失败')
@@ -316,6 +319,15 @@ describe('AI 说书：结束后写复盘', () => {
     // 判定跟着战绩存，房间没了也看得到
     expect(saved.rulings!.length).toBeGreaterThan(0)
     expect(game.playableCharacters.map((c) => c.ability)).toEqual(script.characters.map((c) => c.ability))
+
+    // 上线前打的局：战绩里没有判定，房间还在就补得上
+    const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
+    await accounts.removePlayChats(play.gameId)
+    const store = env.USERDATA.get(env.USERDATA.idFromName(me.user.id)), { rulings, ...bare } = saved
+    await store.replacePlay((await store.rawPlays())[0], JSON.stringify(bare))
+    expect((await api<FinalInfo>(url, me.token)).body.rulings).toBeUndefined()
+    expect((await api<{ changed: string[] }>(`/admin/plays/${play.gameId}/rulings`, 'test-admin', {})).body).toMatchObject({ changed: { length: 2 }, groups: 1 })
+    expect((await api<FinalInfo>(url, me.token)).body).toEqual({ ...bare, rulings })
 
     // 站长后台的列表认得出是 AI 说书的
     await api('/admin/owners', 'test-admin', { id: other.user.id, on: true })
@@ -339,6 +351,16 @@ describe('AI 说书：结束后写复盘', () => {
       expect((await api<PlayRecord[]>('/me/plays', u.token)).body[0].winner).toBe('evil')
     }
     if (live) await p.until(() => p.room.ended?.recapBy?.seat === 0, '房间里的人也收到')
+    // 群聊只给站长，房间没了也在；玩家自己打开的没有。打了这局的账号都删了才清掉
+    await api('/admin/owners', 'test-admin', { id: other.user.id, on: true })
+    const whole = async () => (await api<FinalInfo>(`/me/owner/plays/${play.gameId}?uid=${me.user.id}`, other.token)).body.game as GameSaveData
+    expect((await whole()).groupChats).toMatchObject([{ name: '密谋', messages: [{ from: 0, text: '你是谁' }] }])
+    expect(JSON.stringify((await api<FinalInfo>(url, me.token)).body)).not.toContain('你是谁')
+    await api('/admin/owners', 'test-admin', { id: other.user.id, on: false })
+    await accounts.deleteUser(mate.user.id)
+    expect(await accounts.playChats(play.gameId)).not.toBeNull()
+    await accounts.deleteUser(me.user.id)
+    expect(await accounts.playChats(play.gameId)).toBeNull()
   }, 60_000)
 
   it('写到一半中转重启：接着写；正在写时玩家不能再传一份', async () => {
@@ -668,6 +690,35 @@ describe('AI 说书：计不计入战绩', () => {
   }
   const all = [1, 1, 1, 1, 1], none = [0, 0, 0, 0, 0]
 
+  it('站长看进行中的 AI 说书：要写明 live 才给', async () => {
+    const g = await open(8), boss = await login()
+    await g.phones[0].until(() => g.phones[0].room.aist?.stage === 'lobby', '读完剧本')
+    await order(g.code, g.hostToken, { op: 'start' })
+    await Promise.all(g.phones.map((p) => p.until(() => p.view, '发牌')))
+    const url = `/me/owner/rooms/${g.code}/game`
+    expect((await api(`${url}?live=1`, boss.token)).status).toBe(403)
+    await api('/admin/owners', 'test-admin', { id: boss.user.id, on: true })
+    expect((await api(url, boss.token)).status).toBe(404)
+    const got = (await api<FinalInfo>(`${url}?live=1`, boss.token)).body
+    expect(got).toMatchObject({ aist: true, live: true, winner: '', names: g.phones.map((_, k) => `玩家${k + 1}`) })
+    expect(got.roles).toHaveLength(8)
+    // 群聊、私信都看得到，结束后也在；发给玩家的那份没有群聊
+    const evil = await until(async () => g.phones.find((p) => p.view!.groups.length), '邪恶群聊')
+    await evil.act({ t: 'chat', group: evil.view!.groups[0].id, text: '你是谁' })
+    await g.phones[2].act({ t: 'dm', text: '能选死人吗' })
+    const said = (f: FinalInfo) => (f.game as GameSaveData).groupChats?.[0].messages.find((m) => m.from === evil.seat)?.text
+    const now = (await api<FinalInfo>(`${url}?live=1`, boss.token)).body
+    expect(said(now)).toBe('你是谁')
+    expect(JSON.stringify(now)).toContain('能选死人吗')
+    await order(g.code, g.hostToken, { op: 'end', side: 'good' })
+    await g.phones[0].until(() => g.phones[0].room.ended, '结束')
+    const over = (await api<FinalInfo>(url, boss.token)).body
+    expect(over.winner).toBe('good')
+    expect(said(over)).toBe('你是谁')
+    expect(JSON.stringify(await finalOf(g.code))).not.toContain('你是谁')
+    await api('/admin/owners', 'test-admin', { id: boss.user.id, on: false })
+  }, 30_000)
+
   it('没定以前不记，能改；过半投了计入就马上记下', async () => {
     const g = await ended()
     expect(g.count()).toEqual({ voted: 0, total: 5 })
@@ -697,11 +748,11 @@ describe('AI 说书：计不计入战绩', () => {
     expect(await g.kept()).toEqual(none)
     // 站长在“房间”里看得到整局，别人不行
     const boss = await login()
-    expect((await api(`/me/owner/rooms/${g.code}/aist`, boss.token)).status).toBe(403)
+    expect((await api(`/me/owner/rooms/${g.code}/game`, boss.token)).status).toBe(403)
     await api('/admin/owners', 'test-admin', { id: boss.user.id, on: true })
     const row = (await api<{ code: string; ended: unknown; aist?: unknown; seats: unknown[] }[]>('/me/owner/rooms', boss.token)).body.find((x) => x.code === g.code)
     expect(row).toMatchObject({ aist: { stage: 'over' }, ended: { winner: 'evil' } })
-    const got = (await api<FinalInfo>(`/me/owner/rooms/${g.code}/aist`, boss.token)).body
+    const got = (await api<FinalInfo>(`/me/owner/rooms/${g.code}/game`, boss.token)).body
     expect(got).toMatchObject({ aist: true, winner: 'evil', count: { yes: 0, no: 3 }, mvp: { winners: [1] } })
     expect(got.rulings!.length).toBeGreaterThan(0)
     await api('/admin/owners', 'test-admin', { id: boss.user.id, on: false })

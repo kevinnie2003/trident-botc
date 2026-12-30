@@ -1,4 +1,4 @@
-// 聊天的输入框（私信、群聊、旁观聊天）：回车直接发送，Shift+回车换行，设置里能改成回车换行；左边是发图片，电脑上再多一个表情按钮，手机用自己键盘上的表情。
+// 聊天的输入框（私信、群聊、旁观聊天）：回车直接发送，Shift+回车换行，设置里能改成回车换行、Ctrl 或 Shift 加回车发送；左边是发图片，电脑上再多一个表情按钮，手机用自己键盘上的表情。
 // 电脑上也能直接粘贴图片
 import { useRef, useState } from 'react'
 import { PlainTextArea } from '../ui/PlainTextArea'
@@ -36,7 +36,7 @@ export function ChatInput({ value, onChange, onSend, onImage, placeholder, style
           </>
         ) : null}
       </div>
-      <PlainTextArea ref={input} value={value} onChange={onChange} maxLength={500} placeholder={placeholder} enterKeyHint={enterSends ? 'send' : 'enter'} onEnter={enterSends ? () => { setOpen(false); onSend() } : undefined} onImage={onImage} style={style} />
+      <PlainTextArea ref={input} value={value} onChange={onChange} maxLength={500} placeholder={placeholder} enterKeyHint={enterSends ? 'send' : 'enter'} enterBreaks={!enterSends} onEnter={() => { setOpen(false); onSend() }} onImage={onImage} style={style} />
     </>
   )
 }
