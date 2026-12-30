@@ -11,7 +11,7 @@ import { cachedIcons, fetchIcons } from '../ai/RecapPoster'
 import { saveImages } from '../overlays/exportImage'
 import { SetGroup, SetRow } from '../settings/SettingsKit'
 import { updateDraft } from './store'
-import { newDraft, type Draft } from './draft'
+import { newDraft, sheetPlayers, type Draft } from './draft'
 import { scriptToDraft } from './convert'
 import { expandOfficialRoles } from '../game/officialRoles'
 import { Page } from '../ui/Page'
@@ -63,8 +63,8 @@ export function SheetSettings({ draft, onChange }: { draft: Draft; /** 不存进
           })}
         </div>
       </SetRow>
-      <SetRow title={t('支持人数')} hint={t('写在第一行右边，比如“7-15”。不写就不显示')}
-        right={<div style={{ width: 96 }}><Field label="" value={draft.sheet.players ?? '7-15'} onChange={(players) => setSheet({ players })} max={12} inset /></div>} />
+      <SetRow title={t('支持人数')} hint={t('默认按角色数量填写，清空则不显示')}
+        right={<div style={{ width: 96 }}><Field label="" value={sheetPlayers(draft)} onChange={(players) => setSheet({ players })} max={12} inset /></div>} />
     </SetGroup>
   )
 }

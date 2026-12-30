@@ -68,7 +68,7 @@ const OLD = new Set([
 ])
 
 /** 剧本里写错、写着旧版本号的名字 */
-const NAMES = { 混归故里: '魂归故里', 果皇登基: '果帝登基', '恶魔学院V2.0': '恶魔学院',
+const NAMES = { 混归故里: '魂归故里', 沉没王庭: '沉默王庭', '霍格沃茨之战HarryPotter The Chamber of Secrets': '霍格沃茨之战', 果皇登基: '果帝登基', '恶魔学院V2.0': '恶魔学院',
   腥锋血羽: '腥风血羽', 暗渡陈仓: '暗度陈仓', 冥灯望园: '冥灯墓园', 梅伊阁诗人: '梅姨阁诗人', 探灵鬼录: '探灵诡录', '魔法祭奠(重制版)': '魔法祭典', 汀西维尓革命: '汀西维尔革命', 交换人生最新版: '交换人生', 飞跃疯人院: '飞越疯人院', 窥夜之境: '窥夜之镜', '魔法祭奠重制版The Wizards Meet Rework': '魔法祭典', 恶魔迷城: '恶魔谜城', '疯 哑 急': '疯哑急' }
 
 /** 有什么特点，按文件夹认（web/src/game/scriptLibrary.ts 的 LIBRARY_TAGS），可以有几个。用了哪一套角色不用管，网页自己认 */
@@ -76,7 +76,7 @@ const TAGS = [
   ['official', /^官方已发行剧本\//],
   ['prize', /角色竞赛优胜|^BOTC世界杯|大赛\/|^城市赛|^角色主题竞赛|火乐杯/],
   ['starter', /快速上手剧本|博物馆推荐/],
-  ['small', /^脏镇|^汀西维尔|\/汀西维尔\//],
+  ['small', /^脏镇|^汀西维尔|\/汀西维尔\/|#祸从口出/],
   ['festival', /^节日/],
   ['fun', /^特别的玩法\//],
   ['brawl', /^(BWG|三神谜题)|880#夜行者/],
@@ -90,6 +90,7 @@ const BAD_LOGO = new Set([
   'a58d926e6f86efcf', '2cf4d3143c95edf8', // 好几个剧本共用的图标，没有剧本名
   '43a14edee334cc48', '1f322fbc54fbb663', '1bb749f534321744', 'd5e620350cb87d8c', // 寰宇尽头、诡异花园、精选细挑、亡使复初升：专辑封面、风景图、真人照片、卡牌图
   '95072f511d2d2aa8', // 帽子戏法：写的是作者名
+  '124544c9b6899440', '0e07886dabc56448', '461443f4271a8e9c', 'c55b7a5203a3ce7d', // 二元性、劫余东荒：图上没有剧本名；盲盒落座：写的是“开盲盒”；谜染邢襄：黑底
   '2518ff81a52292dd', 'a56af01c4166dceb', '777c52ff77191f21', 'a8d88013a74592ab', '556f77958aefca99', // 蛊灵精怪、放飞理想、厄海翻波、厄里斯的种子、圆桌骑士团：只有图没有字
 ])
 /** 别的剧本也写了它，其实只是这一个剧本的 */
@@ -97,7 +98,7 @@ const ONLY_LOGO = { fcb930124c9e25f7: '诡丽呈现', '4698430e76e7298d': '暗�
 
 /** 文件名一般是“编号#剧本名v1.2-作者” */
 function fromFile(rel) {
-  const base = path.basename(rel, '.json').replace(/[​-‏﻿]/g, '').replace(/ copy$/, '').replace(/^\d*#/, '').trim()
+  const base = path.basename(rel).replace(/\.json$/i, '').replace(/[​-‏﻿]/g, '').replace(/ copy$/, '').replace(/^\d*#/, '').trim()
   const i = base.lastIndexOf('-')
   return i > 0 ? { name: base.slice(0, i).trim(), author: base.slice(i + 1).trim() } : { name: base, author: '' }
 }
@@ -121,7 +122,7 @@ async function logoFor(raw, name) {
 }
 
 const scripts = [], seen = new Map(), notes = []
-const files = fs.readdirSync(root, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.json')).sort()
+const files = fs.readdirSync(root, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => /\.json$/i.test(f)).sort()
 for (const rel of files) {
   if (SKIP.test(rel)) { notes.push(`不导入：${rel}`); continue }
   if (OLD.has(path.basename(rel))) { notes.push(`旧版：${rel}`); continue }

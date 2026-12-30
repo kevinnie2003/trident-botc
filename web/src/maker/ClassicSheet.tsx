@@ -4,7 +4,7 @@
 // 和那边不一样的地方是有意的：剧本库的 logo 画得大一些；那边 sheet.json 里自己写的名词解释、作者行这里没有
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { t } from '../i18n'
-import { nightSteps, type Draft, type DraftJinx, type DraftRole } from './draft'
+import { nightSteps, sheetPlayers, type Draft, type DraftJinx, type DraftRole } from './draft'
 import './sheetFonts'
 import { useTrimmedIcons, useTrimmedLogo } from './trimLogo'
 import { SheetTitle, titleStyleOf } from './sheetTitle'
@@ -230,7 +230,7 @@ export function ClassicSheet({ draft, icons }: {
   const nightTop = stripTop([first.length + 2, other.length + 2])
   const byName = new Map(roles.map((r) => [r.name.trim(), r]))
   const gloss = glossaryOf(roles)
-  const players = (draft.sheet.players ?? '7-15').trim()
+  const players = sheetPlayers(draft).trim()
   const rules = draft.rules.filter((r) => r.text.trim()).map((r) => ({ name: r.name.trim(), text: r.text.trim() }))
   const noteFs = noteFontSize(rules)
   const fx = 512, fy = 1350, H = SHEET_H, bw = 58

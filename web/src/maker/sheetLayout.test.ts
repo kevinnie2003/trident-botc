@@ -3,7 +3,7 @@ import { noteFontSize, nowrapParts, sectionRows, STRIP, stripTop } from './sheet
 import { titleStyleOf } from './sheetTitle'
 import { blankRole, type DraftRole } from './draft'
 import { draftToScript, scriptToDraft } from './convert'
-import { newDraft } from './draft'
+import { newDraft, sheetPlayers } from './draft'
 
 const roles = (spec: Partial<Record<DraftRole['team'], number>>) =>
   Object.entries(spec).flatMap(([team, n]) => Array.from({ length: n }, (_, i) => ({ ...blankRole(team as DraftRole['team'], []), name: `${team}${i}`, key: `${team}${i}` })))
@@ -45,5 +45,13 @@ describe('剧本图的排法（和 botc-script-sheet 一致）', () => {
     const d = scriptToDraft([{ id: '_meta', name: 'x' }, { id: 'a', name: '洗衣妇', englishName: 'Washerwoman', team: 'townsfolk', ability: '能力' }], newDraft())
     expect(d.roles[0].englishName).toBe('Washerwoman')
     expect(draftToScript(d).find((x) => x.name === '洗衣妇')?.englishName).toBe('Washerwoman')
+  })
+  it('支持人数按角色数量写，填过的用填的，清空就不写', () => {
+    const of = (townsfolk: number, outsider: number, minion: number, demon: number, players?: string) =>
+      sheetPlayers({ roles: roles({ townsfolk, outsider, minion, demon }), sheet: { theme: 'olive', font: 'serif', players } })
+    expect([of(6, 2, 2, 1), of(6, 2, 2, 2), of(7, 3, 2, 1), of(6, 3, 4, 2)]).toEqual(['5-6', '5-6', '5-6', '5-6'])
+    expect([of(10, 3, 3, 2), of(10, 4, 4, 1), of(11, 3, 3, 2)]).toEqual(['7-9', '7-9', '7-9'])
+    expect([of(13, 4, 4, 4), of(12, 4, 4, 1), of(11, 8, 4, 1), of(6, 6, 6, 6), of(6, 0, 0, 6), of(0, 0, 0, 0)]).toEqual(Array(6).fill('7-15'))
+    expect([of(6, 2, 2, 1, '5-7'), of(6, 2, 2, 1, '')]).toEqual(['5-7', ''])
   })
 })

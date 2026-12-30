@@ -47,6 +47,13 @@ export function hasTag(e: Pick<LibraryEntry, 'tags' | 'uploaded' | 'counts'>, ta
   const [townsfolk, , , demons] = e.counts
   return tag === 'small' && townsfolk >= 5 && townsfolk <= 10 && demons > 0 && e.counts.reduce((a, b) => a + b, 0) <= 18
 }
+/** 剧本图上写的支持人数，看镇民、外来者、爪牙、恶魔各有几个：汀西维尔那样的 5-6 人，脏镇那样的 7-9 人，其余 7-15 人。界线是对着剧本大全里这两类定的 */
+export function playersFor([townsfolk, outsiders, minions, demons]: readonly number[]): string {
+  const total = townsfolk + outsiders + minions + demons
+  if (!outsiders || !minions || !demons) return '7-15'
+  if (townsfolk >= 5 && townsfolk <= 7 && total <= 17) return '5-6'
+  return townsfolk >= 8 && townsfolk <= 11 && total <= 19 ? '7-9' : '7-15'
+}
 
 export const EMBEDDED = '@'
 

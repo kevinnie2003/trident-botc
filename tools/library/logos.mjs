@@ -17,7 +17,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const failedFile = path.join(out, '没下到.json')
   const failed = fs.existsSync(failedFile) && !process.argv.includes('--retry') ? JSON.parse(fs.readFileSync(failedFile, 'utf8')) : {}
   const urls = new Set()
-  for (const f of fs.readdirSync(root, { recursive: true }).filter((x) => x.endsWith('.json'))) {
+  for (const f of fs.readdirSync(root, { recursive: true }).filter((x) => /\.json$/i.test(x))) {
     try { const u = logoOf(JSON.parse(fs.readFileSync(path.join(root, f), 'utf8').replace(/^﻿/, ''))); if (u) urls.add(u) } catch { /* 坏文件 */ }
   }
   const todo = [...urls].filter((u) => !fs.existsSync(logoFile(u)) && !failed[u])
