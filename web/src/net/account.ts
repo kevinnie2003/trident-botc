@@ -155,14 +155,14 @@ export async function setPrivateStats(hide: boolean) {
 
 /** 换头像（null：不用头像，显示名字第一个字） */
 export async function setAvatar(avatar: string | null) {
-  const user = await accountAPI<AccountUser>('/me/prefs', { body: { avatar } })
+  const user = await accountAPI<AccountUser>('/me/prefs', { body: { avatar, tz: new Date().getTimezoneOffset() } })
   saveSession(accountToken(), user)
 }
 
 /** 好友：一起玩过一局的自动互相加上（说书人和登录了的玩家），也能打开别人的好友链接加 */
 export const fetchFriends = () => accountAPI<FriendInfo[]>('/me/friends')
 export const addFriend = (code: string) => accountAPI<FriendInfo>('/me/friends', { body: { code } })
-/** 好友申请（以前在社区里发的）；同意了两边加上，忽略了不再提醒 */
+/** 别人在社区里点我的名字发的好友申请；同意了两边加上，忽略了不再提醒 */
 export const fetchFriendRequests = () => accountAPI<FriendRequest[]>('/me/friends/requests')
 export const answerFriendRequest = (id: string, accept: boolean) => accountAPI<{ ok: true }>(`/me/friends/requests/${encodeURIComponent(id)}/${accept ? 'accept' : 'ignore'}`, { method: 'POST' })
 /** 邀请好友进我现在在的房间：推送到他开着通知的手机上，sent 是推到了几台（0 是他没开通知） */

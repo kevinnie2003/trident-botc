@@ -14,6 +14,7 @@ import { OPEN_PICK } from '../ai/openPick'
 import { useAccount } from '../net/account'
 import { cannotOpen, unableRoles } from '../aist/unable'
 import { clearLinkedScript, deleteMyScript, fetchLibrary, fetchUnable, rememberShelf, fetchLibraryScript, fetchMyLibrary, libraryLogo, rateScript, scriptLink, sendFeedback, syncFavorites, uploadScript } from '../net/library'
+import { composePath } from '../net/community'
 import { CharacterInfosBody } from '../overlays/AllCharacterInfos'
 import { showAlert } from '../ui/Alert'
 import { useBackLayer } from '../ui/backLayer'
@@ -234,7 +235,7 @@ export function LibraryContent({ openId, startPicking, startQuery = '', startTea
     if (entry) change(() => { setQuery(''); setTag(''); setSet(''); setOpenEntry(entry) })
     showAlert(exists
       ? { title: t('剧本库里已经有了'), message: t('已存在角色与能力完全相同的剧本，无需重复上传。'), buttons: [{ label: t('好') }] }
-      : { title: t('上传成功'), message: t('已公开，所有用户均可检索使用。'), buttons: [{ label: t('好') }] })
+      : { title: t('上传成功'), message: t('已公开，所有用户均可检索使用。'), buttons: [{ label: t('好') }, { label: t('发到社区'), action: () => { location.href = composePath('script', id) } }] })
   }
 
   if (draft) return <UploadForm draft={draft} onCancel={upload ? onClose : () => setDraft(null)} onDone={uploaded} />
@@ -551,6 +552,9 @@ function ScriptPage({ aside = false, ai, entry, mine, myStars, canRate, onLogin,
             <div style={{ display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 10 }}>
             <button onClick={() => setSheet(true)} style={{ ...rounded(15, 800), display: 'inline-flex', alignItems: 'center', gap: 7, padding: '9px 16px', borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)' }}>
               <SFIcon name="photo" size={16} />{t('生成剧本图')}
+            </button>
+            <button onClick={() => { location.href = composePath('script', entry.id) }} style={{ ...rounded(15, 800), display: 'inline-flex', alignItems: 'center', gap: 7, padding: '9px 16px', borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)' }}>
+              <SFIcon name="bubble.left.and.bubble.right" size={16} />{t('发到社区')}
             </button>
             </div>
           ) : null}

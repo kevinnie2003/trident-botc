@@ -4,6 +4,9 @@ import { t } from '../i18n/core'
 import type { HostedGame, PlayRecord } from '../net/protocol'
 import { REVIEW_YEAR } from './yearReviewTime'
 import { achievements, isRare, type Achievement } from './achievements'
+import { LOOK_ITEMS, LOOK_SLOTS } from './look'
+import { rarityOf } from './lookRarity'
+import { lookRecord, unlockProgress } from './lookUnlock'
 import { hostedStats, playStats, type MateTally, type RoleTally, type Tally } from './stats'
 
 /** 某一年（本地时间）里的毫秒范围 */
@@ -66,12 +69,21 @@ export interface YearReview {
   host?: HostYear
   /** 这一年解锁的成就（第一次达成，或者升了级），稀有的、级别高的在前 */
   unlocked: Achievement[]
-  /** 一共解锁几个（图上只画前几枚徽章） */
+  /** 一共解锁几个（社区里分享的只带前几枚徽章） */
   unlockedCount: number
   /** 其中几个是稀有的 */
   rare: number
+  /** 这一年解锁的装扮（“部位.编号”），稀有的在前；一共几件（分享的只带前几件） */
+  looks: string[]
+  lookCount: number
 }
 
+/** 这一年解锁的装扮，算法和下面的成就一样 */
+function looksIn(allPlays: PlayRecord[], allHosted: HostedGame[], from: number, to: number): string[] {
+  const upto = (end: number) => lookRecord(allPlays.filter((p) => p.endedAt < end), allHosted.filter((g) => g.savedAt < end)), was = upto(from), now = upto(to)
+  return LOOK_SLOTS.flatMap((slot) => LOOK_ITEMS[slot].filter((x) => x.unlock && unlockProgress(x.unlock, now).done && !unlockProgress(x.unlock, was).done).map((x) => ({ key: `${slot}.${x.id}`, rarity: rarityOf(slot, x.id) })))
+    .sort((a, b) => b.rarity - a.rarity).map((x) => x.key)
+}
 /** 这一年解锁的成就：年初以前算一遍、到年底算一遍，比较等级。和账号页的成就一样，说书人的也算 */
 function unlockedIn(allPlays: PlayRecord[], allHosted: HostedGame[], from: number, to: number): Achievement[] {
   const upto = (end: number) => {
@@ -110,8 +122,9 @@ export function yearReview(allPlays: PlayRecord[], allHosted: HostedGame[], year
   }
   const hosted = allHosted.filter((g) => !g.hidden && g.winner && g.savedAt >= from && g.savedAt < to)
   const unlocked = unlockedIn(allPlays, allHosted, from, to)
+  const looks = looksIn(allPlays, allHosted, from, to)
   const r: Omit<YearReview, 'title'> = {
-    unlocked, unlockedCount: unlocked.length, rare: unlocked.filter((a) => isRare(a.id, a.level)).length,
+    looks, lookCount: looks.length, unlocked, unlockedCount: unlocked.length, rare: unlocked.filter((a) => isRare(a.id, a.level)).length,
     year, games: s.games, wins: s.wins, scripts: s.scripts, hours,
     topRole: s.roles[0], roles: s.roles.length,
     demon: s.byTeam.demon.games, minion: s.byTeam.minion.games, good: s.good, evil: s.evil,
@@ -146,9 +159,10 @@ const rate = (x: Tally) => (x.games ? x.wins / x.games : 0)
  * 年度称号：每个称号有门槛，过了门槛按超出多少打分，挑分最高的；都没过就按局数给一个普通的。
  * 偏负面的（sad）排在后面：别的称号一个都没够上才给（用户定的）。
  * 全场 MVP、提名、连胜的打分比门槛松一点：够上这几个的人，这一项通常就是最突出的
+ * id：已经定好是哪个称号（社区里别人分享的，只带编号），照这些数写字，不再挑
  * perfGames 是记了表现（提名、死法）的局数。不按玩过几个剧本给：几乎每局都换剧本，大家都会是同一个（用户 2026-12-25 删的“剧本旅人”）
  */
-export function yearTitle(r: Omit<YearReview, 'title'>, perfGames: number): YearTitle {
+export function yearTitle(r: Omit<YearReview, 'title'>, perfGames: number, id = ''): YearTitle {
   const g = Math.max(1, perfGames)
   const host = r.host?.games ?? 0
   const pct = (x: number) => `${Math.round(x * 100)}%`
@@ -175,7 +189,7 @@ export function yearTitle(r: Omit<YearReview, 'title'>, perfGames: number): Year
     // 20 局就给，50 局以上才和别的称号比分数；放最后，同分时让给别的称号
     { id: 'regular', name: t('住在钟楼里'), why: t('一年玩了 {n} 局', { n: r.games }), ability: t('每个夜晚，你都在钟楼里。'), score: r.games >= 20 ? Math.max(1, r.games / 50) : 0 },
   ]
-  const best = list.filter((x) => x.score >= 1).sort((a, b) => Number(!!a.sad) - Number(!!b.sad) || b.score - a.score)[0]
+  const best = id ? list.find((x) => x.id === id) : list.filter((x) => x.score >= 1).sort((a, b) => Number(!!a.sad) - Number(!!b.sad) || b.score - a.score)[0]
   if (best) return { id: best.id, name: best.name, why: best.why, ability: best.ability }
   if (r.games + host === 0) return { id: 'none', name: t('明年见'), why: t('今年还没有记下对局'), ability: t('你今年还没有入座。明年，你会坐下。') }
   // 带的局比玩的多、还不到“钟楼之主”：按说书人给，不说成新来的（2026-12-22）

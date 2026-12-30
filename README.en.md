@@ -86,7 +86,7 @@ The summary view reviews your nightly and daily actions alongside the full table
 
 ### Profile
 
-Manage your avatar, stats, friends, and notification preferences under Me. Signed-in players who finish a game together become friends automatically, with one-tap room joining.
+Manage your outfit, stats, friends, and notification preferences under Me. Outfits come in chibi and pixel styles, with many items unlocked by achievements, characters and games played. The Community tab hosts meetups, games, scripts and discussions. Signed-in players who finish a game together become friends automatically, with one-tap room joining.
 
 ![Profile](docs/images/en/me.jpg)
 

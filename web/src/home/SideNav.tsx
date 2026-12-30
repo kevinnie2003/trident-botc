@@ -63,6 +63,7 @@ export function SideNav({ current, onGo, onRecords, onRules, onSearch }: {
         <Row href={PATHS.home} icon="house" title={t('首页')} on={current === 'home'} onClick={go('home')} />
         <Row href={PATHS.library} icon="books.vertical" title={t('剧本库')} on={current === 'library'} onClick={go('library')} />
         <Row href={PATHS.roles} icon="person.2.crop.square.stack" title={t('角色大全')} on={current === 'roles'} onClick={go('roles')} />
+        <Row href={PATHS.community} icon="bubble.left.and.bubble.right" title={t('社区')} on={current === 'community'} onClick={go('community')} />
         <Row href={MAKER} icon="pencil" title={t('剧本工坊')} on={current === 'maker'} />
         <span aria-hidden style={{ height: 1, background: 'var(--line)', margin: '10px 12px' }} />
         <Row href={RECORDS} icon="list.bullet.clipboard" title={t('说书记录')} onClick={onRecords} />

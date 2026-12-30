@@ -1,5 +1,5 @@
 // 主网站的首页（2026-12-19 照用户给的示意图做的）：最上面一块夜空，玩家进房间在上、说书人开局在下，各一块，一样显眼；
-// 下面剧本库，电脑上右边一列是战绩和更多工具
+// 下面剧本库、社区，电脑上右边一列是战绩和更多工具
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { useFriendRooms } from '../account/friendRooms'
 import { LazyAvatar } from '../account/LazyAvatar'
@@ -16,6 +16,7 @@ import { rounded } from '../ui/kit'
 import { LoadState } from '../ui/LoadState'
 import { SFIcon } from '../ui/SFIcon'
 import { isEnglish, t } from '../i18n'
+import { CommunityPreview } from './CommunityPreview'
 import { joinOnline, openGame, resumeGame } from './launch'
 import { CodeBoxes, NightButton, NightCard, NightLabel, NightRow, NightSky, SiteName } from './nightParts'
 import { TutorialCards } from '../tutorial/TutorialPicker'
@@ -26,14 +27,23 @@ const StatsSummary = lazy(() => import('../account/StatsView').then((m) => ({ de
 
 const readOpen = () => ({ room: myRoom(), game: openGame() })
 
-export function HomeTab({ narrow, right, onStart, onAist, onImage, onRecords, onLibrary, onMe }: { narrow: boolean; right: React.ReactNode; onStart: () => void; /** AI 说书：去选剧本 */ onAist: () => void; onImage: () => void; onRecords: () => void; onLibrary: (openId?: string, search?: boolean) => void; onMe: () => void }) {
+export function HomeTab({ narrow, right, onStart, onAist, onImage, onRecords, onLibrary, onPost, onMe }: { narrow: boolean; right: React.ReactNode; onStart: () => void; /** AI 说书：去选剧本 */ onAist: () => void; onImage: () => void; onRecords: () => void; onLibrary: (openId?: string, search?: boolean) => void; /** 社区；带编号就直接看这个帖子 */ onPost: (id?: string) => void; onMe: () => void }) {
   const desktop = useDesktop()
+  const posts = (
+    <Panel>
+      <PanelTitle title={t('社区')} detail={t('全部')} onClick={() => onPost()} />
+      <CommunityPreview onOpen={onPost} />
+    </Panel>
+  )
   if (desktop) return (
     <div className="scroll-y" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '28px 32px 24px' }}>
       <div style={{ maxWidth: 1440, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 32 }}>
         <Banner narrow={false} desktop onStart={onStart} onAist={onAist} />
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 330px', gap: 32, alignItems: 'start' }}>
-          <Scripts narrow={false} desktop onLibrary={onLibrary} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 32, minWidth: 0 }}>
+            <Scripts narrow={false} desktop onLibrary={onLibrary} />
+            {posts}
+          </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
             <Panel><Mine onMe={onMe} /></Panel>
             <Tools desktop onImage={onImage} onRecords={onRecords} />
@@ -59,14 +69,9 @@ export function HomeTab({ narrow, right, onStart, onAist, onImage, onRecords, on
         ) : null}
         <Banner narrow={narrow} onStart={onStart} onAist={onAist} />
         <div style={{ display: 'grid', gridTemplateColumns: narrow ? 'minmax(0, 1fr)' : 'minmax(0, 2.1fr) minmax(0, 1fr)', gap: narrow ? 14 : 20 }}>
-          <Scripts narrow={narrow} onLibrary={onLibrary} />
-          {narrow ? null : (
-            // 电脑上右边一列放战绩和更多工具，左边剧本库占满
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
-              <Panel><Mine onMe={onMe} /></Panel>
-              <Tools onImage={onImage} onRecords={onRecords} />
-            </div>
-          )}
+          {narrow ? <Scripts narrow onLibrary={onLibrary} /> : <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}><Scripts narrow={false} onLibrary={onLibrary} />{posts}</div>}
+          {/* 手机首页不放社区（用户定过别再加东西），下面标签栏里有 */}
+          {narrow ? null : <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}><Panel><Mine onMe={onMe} /></Panel><Tools onImage={onImage} onRecords={onRecords} /></div>}
         </div>
         <Footer />
       </div>

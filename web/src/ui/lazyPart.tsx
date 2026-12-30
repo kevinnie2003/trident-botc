@@ -11,7 +11,7 @@ interface Options {
   /** 没下载下来就空着，不提示（头像这类） */
   silent?: boolean
   /** 没下载好时画什么（占住位置） */
-  fallback?: (props: { size?: number }) => React.ReactNode
+  fallback?: (props: { size?: number; radius?: number }) => React.ReactNode
 }
 
 const ahead: (() => Promise<unknown>)[] = []

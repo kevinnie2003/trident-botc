@@ -7,8 +7,11 @@ import { useCompact } from '../ui/compact'
 import { useBackLayer } from '../ui/backLayer'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { rounded, STChoice, STPageHeader, STRow, STSection } from '../ui/kit'
-import { accountAvailable, changeUsername, deleteAccount, logout, logoutAll, setAvatar, useAccount } from '../net/account'
-import { Avatar, AvatarPicker } from './avatars'
+import { accountAvailable, changeUsername, deleteAccount, logout, logoutAll, useAccount } from '../net/account'
+import { Avatar } from './avatars'
+import { decodeLook, DEFAULT_LOOK, encodeLook, isLook, type Look } from './look'
+import { LookFigure } from './LookFigure'
+import { Wardrobe } from './Wardrobe'
 import { syncNow, uploadOthers, useSync } from '../game/cloudSync'
 import { AchievementsPage, StatsView, type OpenAchievements, type OpenPlay } from './StatsView'
 import { YearReviewEntry } from './YearReviewEntry'
@@ -21,6 +24,7 @@ import type { FriendInfo } from '../net/protocol'
 import { isEnglish, locale, t } from '../i18n'
 import { HOME, ONLINE } from '../site'
 import { isStandalone } from '../net/push'
+import { SFIcon } from '../ui/SFIcon'
 
 const field: React.CSSProperties = {
   ...rounded(17, 700), width: '100%', padding: '11px 14px', borderRadius: 14, border: '1px solid var(--line)',
@@ -145,30 +149,50 @@ async function leaveEverywhere() {
   }
 }
 
-/** 头像（默认头像里挑的，没挑是用户名第一个字）、用户名、加入时间；换头像、改用户名、退出登录。删除账号不放这里，在页面最下面（DeleteAccount） */
+/** 没穿过装扮的，入口上画这三个；穿了的画他自己的两种画风 */
+const SAMPLES: Look[] = [
+  { ...DEFAULT_LOOK, hat: 'witch', wear: 'cloak', wearColor: 3, bg: 'violet' },
+  { ...DEFAULT_LOOK, style: 'p', skin: 3, hat: 'crown', wear: 'coat', wearColor: 1, bg: 'dusk' },
+  { ...DEFAULT_LOOK, skin: 1, hair: 'tails', hairColor: 7, hat: 'horns', bg: 'fog' },
+]
+
+/** 装扮的入口：资料卡里整条的按钮。原来是和“修改用户名”并排的小按钮，用户说太小、注意不到（2026-12-30） */
+function LookEntry({ avatar, onOpen }: { avatar?: string; onOpen: () => void }) {
+  const mine = decodeLook(avatar), list = mine ? [{ ...mine, style: 'q' as const }, { ...mine, style: 'p' as const }] : SAMPLES
+  return (
+    <button onClick={onOpen} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 68, boxSizing: 'border-box', padding: '10px 14px 10px 12px', borderRadius: 16, background: 'var(--accent)', color: 'var(--accentInk)', textAlign: 'left' }}>
+      <span style={{ display: 'flex', flexShrink: 0 }}>
+        {list.map((l, i) => <span key={i} style={{ marginLeft: i ? -14 : 0, borderRadius: '50%', boxShadow: '0 0 0 2.5px var(--accent)' }}><LookFigure code={encodeLook(l)} size={48} crop="round" /></span>)}
+      </span>
+      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1, lineHeight: 1.3 }}>
+        <span style={rounded(18, 900)}>{t('装扮')}</span>
+        <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 72%, transparent)' }}>{t('对局越多，解锁越多')}</span>
+      </span>
+      <SFIcon name="chevron.right" size={16} weight="bold" />
+    </button>
+  )
+}
+
+/** 头像（默认头像里挑的，没挑是用户名第一个字）、用户名、加入时间；换装扮、改用户名、退出登录。删除账号不放这里，在页面最下面（DeleteAccount） */
 export function Profile({ storyteller }: { storyteller: boolean }) {
   const user = useAccount((s) => s.user)!
   const [renaming, setRenaming] = useState(false)
-  const [picking, setPicking] = useState(false)
+  // “装扮系统已上线”的推送点开的（relay/src/news.ts）：直接打开装扮
+  const [picking, setPicking] = useState(() => new URLSearchParams(location.search).has('looks'))
+  useEffect(() => { if (new URLSearchParams(location.search).has('looks')) history.replaceState(history.state, '', location.pathname) }, [])
   const [binding, setBinding] = useState<'email' | 'google' | null>(null)
   const emailOn = useEmailOn()
   // 旧版中转不说绑没绑 Google：没有邮箱的就是用 Google 登录的
   const google = user.google || !user.email
-  const [savingAvatar, setSavingAvatar] = useState(false)
-  const pickAvatar = (id: string | null) => {
-    setSavingAvatar(true)
-    setAvatar(id)
-      .then(() => setPicking(false))
-      .catch((e: Error) => showAlert({ title: t('修改失败'), message: e.message, buttons: [{ label: t('好') }] }))
-      .finally(() => setSavingAvatar(false))
-  }
   const joined = user.createdAt ? new Date(user.createdAt).toLocaleDateString(locale, { year: 'numeric', month: isEnglish ? 'short' : 'long' }) : ''
   const pill: React.CSSProperties = { ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)' }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 14, background: 'var(--paper)', borderRadius: 18, border: '1px solid var(--line)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
-        <button aria-label={t('换头像')} onClick={() => setPicking(!picking)} style={{ borderRadius: '50%', flexShrink: 0, padding: 0 }}>
-          <Avatar avatar={user.avatar} name={user.username} size={58} filled />
+        {/* 穿了装扮的画全身，其他的是圆头像 */}
+        <button aria-label={t('装扮')} onClick={() => setPicking(true)} style={{ position: 'relative', borderRadius: isLook(user.avatar) ? 12 : '50%', flexShrink: 0, padding: 0 }}>
+          {isLook(user.avatar) ? <LookFigure code={user.avatar!} size={78} radius={12} /> : <Avatar avatar={user.avatar} name={user.username} size={58} filled />}
+          <span style={{ position: 'absolute', right: -6, bottom: -6, width: 26, height: 26, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'var(--accent)', color: 'var(--accentInk)', boxShadow: '0 0 0 2.5px var(--paper)' }}><SFIcon name="pencil" size={13} weight="bold" /></span>
         </button>
         <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
           <div style={{ ...rounded(23, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.username}</div>
@@ -176,8 +200,8 @@ export function Profile({ storyteller }: { storyteller: boolean }) {
           {user.email ? <div style={{ ...rounded(13, 700), color: dim(60), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.email}</div> : null}
         </div>
       </div>
+      <LookEntry avatar={user.avatar} onOpen={() => setPicking(true)} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button style={pill} onClick={() => setPicking(!picking)}>{t('换头像')}</button>
         <button style={pill} onClick={() => setRenaming(!renaming)}>{t('修改用户名')}</button>
         {emailOn ? <button style={pill} onClick={() => setBinding(binding === 'email' ? null : 'email')}>{user.email ? t('换邮箱') : t('绑定邮箱')}</button> : null}
         {google ? null : <button style={pill} onClick={() => setBinding(binding === 'google' ? null : 'google')}>{t('绑定 Google')}</button>}
@@ -192,7 +216,7 @@ export function Profile({ storyteller }: { storyteller: boolean }) {
           ],
         })}>{t('退出登录')}</button>
       </div>
-      {picking ? <AvatarPicker value={user.avatar} name={user.username} onPick={pickAvatar} busy={savingAvatar} /> : null}
+      {picking ? <Wardrobe onClose={() => setPicking(false)} /> : null}
       {renaming ? <ChangeUsername current={user.username} onDone={() => setRenaming(false)} /> : null}
       {binding === 'email' && emailOn ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 400 }}>

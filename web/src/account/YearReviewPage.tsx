@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useAccount, fetchHosted, fetchPlays } from '../net/account'
 import { LoginOptions } from './EmailLogin'
+import { composePath } from '../net/community'
 import { Sheet } from '../ui/Sheet'
 import { LoadState } from '../ui/LoadState'
 import { rounded, STPageHeader } from '../ui/kit'
@@ -94,6 +95,8 @@ function Review({ title, onClose }: { title: string; onClose: () => void }) {
   const [image, setImage] = useState<Blob | null>(null)
   const [error, setError] = useState('')
   const [tries, setTries] = useState(0)
+  /** 这一年没有对局：图上没东西，不给发社区 */
+  const [empty, setEmpty] = useState(false)
   // 只看是不是换了账号：账号信息刷新一次（换头像、同步存档）不用重画
   const userId = user?.id
   useEffect(() => {
@@ -107,6 +110,7 @@ function Review({ title, onClose }: { title: string; onClose: () => void }) {
         const r = yearReview(plays, hosted)
         const blob = await renderYearPoster(me, r)
         if (!alive) return
+        setEmpty(!r.games && !r.host)
         if (blob) setImage(blob)
         else setError(t('图片生成失败，请重试。'))
       })
@@ -114,7 +118,7 @@ function Review({ title, onClose }: { title: string; onClose: () => void }) {
     return () => { alive = false }
   }, [userId, tries])
   if (user && image) {
-    return <ImagePreview image={image} name={t('{name}的{year}年度总结.png', { name: user.username, year: REVIEW_YEAR })} title={title} shareTitle={title} onClose={onClose} />
+    return <ImagePreview image={image} name={t('{name}的{year}年度总结.png', { name: user.username, year: REVIEW_YEAR })} title={title} shareTitle={title} onPost={empty ? undefined : () => { location.href = composePath('year') }} onClose={onClose} />
   }
   return (
     <div style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 16px' : '28px 28px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>

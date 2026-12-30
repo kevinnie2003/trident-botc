@@ -6,6 +6,8 @@
 // 中转只存编号（users.avatar），这里的编号不要改，改了别人挑过的头像就认不出了；要加就往后加
 import { useId } from 'react'
 import { rounded } from '../ui/kit'
+import { isLook } from './look'
+import { LookFigure } from './LookFigure'
 
 /** 天色：上下两个颜色，剪影、亮光、月亮的颜色 */
 interface Sky { top: string; bottom: string; sil: string; glow: string; moon: string }
@@ -967,10 +969,11 @@ function Scene({ a, size }: { a: (typeof AVATARS)[number]; size: number }) {
   )
 }
 
-/** 头像：挑了默认头像的画小插画，没挑的是名字第一个字（和以前一样） */
+/** 头像：挑了默认头像的画小插画，穿了装扮的画小人（LookFigure.tsx），没挑的是名字第一个字（和以前一样） */
 export function Avatar({ avatar, name, size = 38, filled = false }: { avatar?: string | null; name: string; size?: number; filled?: boolean }) {
   const a = avatar ? byId.get(avatar) : undefined
   if (a) return <Scene a={a} size={size} />
+  if (avatar && isLook(avatar)) return <LookFigure code={avatar} size={size} crop="round" />
   return (
     <span style={{
       width: size, height: size, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', boxSizing: 'border-box',

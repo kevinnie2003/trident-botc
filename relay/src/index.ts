@@ -23,7 +23,7 @@ import { handleAccount, handleEndNotes, viewerOf } from './accountRoutes'
 import { runDaily } from './daily'
 import { yearPushIfDue } from './yearPush'
 import { handleAdmin } from './admin'
-import { Community } from './community'
+import { Community, handleCommunity } from './community'
 import { handleLibrary, Library, noteScriptPlayed } from './library'
 import { handleErrors } from './errors'
 import { handleTranscribe, gptTranscribe, whisperTranscribe } from './transcribe'
@@ -45,7 +45,7 @@ export interface Env {
   USERDATA: DurableObjectNamespace<UserData>
   /** 剧本库（全站一个，library.ts） */
   LIBRARY: DurableObjectNamespace<Library>
-  /** 以前的社区（全站一个，community.ts，2026-12-21 删了，只剩站长是谁） */
+  /** 社区（全站一个，community.ts） */
   COMMUNITY: DurableObjectNamespace<Community>
   /** 推送用的 VAPID 公钥（base64url），私钥是 secret VAPID_PRIVATE_JWK */
   VAPID_PUBLIC?: string
@@ -356,6 +356,7 @@ export default {
     // 账号：/auth/... 登录注册，/me/... 自己的存档和战绩
     if (parts[0] === 'auth' || parts[0] === 'me') return handleAccount(request, env, parts)
     if (parts[0] === 'plays' && parts.length === 3 && parts[2] === 'achievements' && request.method === 'GET') return handleEndNotes(env, decodeURIComponent(parts[1]), url.searchParams.get('tz'))
+    if (parts[0] === 'community') return handleCommunity(request, env, parts, () => viewerOf(request, env))
     if (parts[0] === 'library') return handleLibrary(request, env, parts)
     if (parts[0] === 'transcribe' && parts.length === 1) return handleTranscribe(request, env)
     if (parts[0] === 'errors' && parts.length === 1) return handleErrors(request, env)

@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 import { Flag as FlagIcon } from 'lucide-react'
 import { Maximize2, Megaphone, PictureInPicture2, ShieldCheck, Pin, VolumeX, WifiOff } from 'lucide-react'
-import { Keyboard, Smile, Bell, BellOff, ChevronsUpDown, Compass, MapPin, Ellipsis, House, LibraryBig, SquarePlus, Lock, LockOpen, CircleUserRound, MessagesSquare } from 'lucide-react'
+import { Keyboard, Smile, Bell, BellOff, ChevronsUpDown, Compass, MapPin, Ellipsis, House, LibraryBig, SquarePlus, Lock, LockOpen, CircleUserRound, MessagesSquare, Heart, Shirt } from 'lucide-react'
 
 const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
   'house': { icon: House },
@@ -81,6 +81,9 @@ const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
   'arrow.counterclockwise': { icon: RotateCcw },
   'person.2': { icon: Users },
   'person.crop.circle': { icon: CircleUserRound },
+  heart: { icon: Heart },
+  'heart.fill': { icon: Heart, fill: true },
+  tshirt: { icon: Shirt },
   'person.2.fill': { icon: Users, fill: true },
   'clock': { icon: Clock },
   'info.circle': { icon: Info },

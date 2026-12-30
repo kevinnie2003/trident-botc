@@ -6,3 +6,8 @@ export const LazyAvatar = lazyPart<{ avatar?: string; name: string; size: number
   silent: true,
   fallback: ({ size }) => <span style={{ width: size, height: size, flexShrink: 0 }} />,
 })
+/** 装扮的全身，同样用到才下载 */
+export const LazyLook = lazyPart<{ code: string; size: number; radius?: number; live?: boolean }>(() => import('./LookFigure').then((m) => m.LookFigure), {
+  silent: true,
+  fallback: ({ size, radius }) => <span style={{ width: size, height: (size ?? 0) * 1.43, borderRadius: radius, background: 'var(--panel2)', flexShrink: 0 }} />,
+})

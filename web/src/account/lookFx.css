@@ -1,0 +1,58 @@
+/* 抽卡装扮的特效（lookFxArt.ts）。只有外面套了 .fx-on 的才动，列表里的小图不动 */
+.fx { transform-box: view-box; transform-origin: 0 0; }
+.fx-on .fx { animation: var(--n) var(--t) var(--e, ease-in-out) var(--d, 0s) infinite var(--w, normal); }
+.fx-on .fx-spin { --n: fx-spin; --e: linear; }
+.fx-on .fx-back { --n: fx-spin; --e: linear; --w: reverse; }
+.fx-on .fx-tick { --n: fx-spin; --e: steps(12); }
+.fx-flap { transform-origin: 86px 152px; }
+.fx-on .fx-flap { --n: fx-flap; }
+.fx-on .fx-wing { --n: fx-wing; --w: alternate; }
+.fx-on .fx-pulse { --n: fx-pulse; --w: alternate; }
+.fx-on .fx-glow { --n: fx-glow; --w: alternate; }
+.fx-on .fx-bob { --n: fx-bob; --w: alternate; }
+.fx-on .fx-swing { --n: fx-swing; --w: alternate; }
+.fx-on .fx-flick { --n: fx-flick; }
+.fx-on .fx-rise { --n: fx-rise; --e: linear; }
+.fx-on .fx-mote { --n: fx-mote; --e: linear; }
+.fx-on .fx-drop { --n: fx-drop; --e: ease-in; }
+.fx-on .fx-drift { --n: fx-drift; --e: linear; }
+.fx-on .fx-fly { --n: fx-fly; --e: linear; }
+.fx-on .fx-twinkle { --n: fx-twinkle; }
+.fx-on .fx-meteor { --n: fx-meteor; --e: linear; }
+.fx-on .fx-sweep { --n: fx-sweep; --w: alternate; }
+.fx-on .fx-a { --n: fx-a; --e: steps(1); }
+.fx-on .fx-b { --n: fx-b; --e: steps(1); }
+/* 只有动起来才看得到的：第二帧、火星、闪光、流星 */
+.fx-b, .fx-rise, .fx-drop, .fx-mote, .fx-twinkle, .fx-meteor, .fx-prise, .fx-pfall, .fx-pfly, .fx-pmeteor, .fx-turn { opacity: 0; }
+/* 像素版：一格一格地走 */
+.fx-on .fx-prise { --n: fx-prise; --e: steps(60); opacity: 1; }
+.fx-on .fx-pfall { --n: fx-pfall; --e: steps(20); opacity: 1; }
+.fx-on .fx-pfly { --n: fx-pfly; --e: steps(56); opacity: 1; }
+.fx-on .fx-pmeteor { --n: fx-pmeteor; --e: steps(90); opacity: 1; }
+.fx-on .fx-turn { --n: fx-turn; --e: steps(1); }
+@keyframes fx-prise { to { transform: translateY(-300px) } }
+@keyframes fx-pfall { to { transform: translateY(100px) } }
+@keyframes fx-pfly { to { transform: translateX(-280px) } }
+@keyframes fx-pmeteor { to { transform: translate(-450px, 450px) } }
+@keyframes fx-turn { 0% { opacity: 1 } 8.33%, 100% { opacity: 0 } }
+@keyframes fx-spin { to { transform: rotate(360deg) } }
+@keyframes fx-flap { 0%, 100% { transform: none } 45% { transform: scaleX(.8) rotate(7deg) } 60% { transform: scaleX(.84) rotate(5deg) } }
+@keyframes fx-wing { from { transform: scaleY(1) } to { transform: scaleY(.35) } }
+@keyframes fx-pulse { from { opacity: .55 } to { opacity: 1 } }
+@keyframes fx-glow { from { transform: scale(.94); opacity: .5 } to { transform: scale(1.08); opacity: 1 } }
+@keyframes fx-bob { from { transform: translateY(2px) } to { transform: translateY(-6px) } }
+@keyframes fx-swing { from { transform: rotate(-13deg) } to { transform: rotate(13deg) } }
+@keyframes fx-flick { 0%, 100% { transform: none } 25% { transform: scale(.9, 1.14) skewX(5deg) } 50% { transform: scale(1.08, .88) skewX(-4deg) } 75% { transform: scale(.94, 1.08) skewX(-7deg) } }
+@keyframes fx-rise { 0% { transform: none; opacity: 0 } 12% { opacity: 1 } 40% { transform: translate(7px, -90px) } 70% { transform: translate(-6px, -165px); opacity: .9 } 100% { transform: translate(5px, -235px); opacity: 0 } }
+@keyframes fx-mote { 0% { transform: none; opacity: 0 } 25% { opacity: 1 } 100% { transform: translate(4px, -60px); opacity: 0 } }
+@keyframes fx-drop { 0% { transform: none; opacity: 0 } 15% { opacity: 1 } 100% { transform: translate(-5px, 80px); opacity: 0 } }
+@keyframes fx-drift { from { transform: translateX(-90px) } to { transform: translateX(290px) } }
+@keyframes fx-fly { from { transform: translate(230px, 14px) } 50% { transform: translate(100px, -14px) } to { transform: translate(-40px, 8px) } }
+@keyframes fx-twinkle { 0%, 100% { transform: scale(.2); opacity: 0 } 50% { transform: scale(1); opacity: 1 } }
+@keyframes fx-meteor { 0% { transform: none; opacity: 0 } 2% { opacity: 1 } 14% { transform: translate(-170px, 100px); opacity: 0 } 100% { transform: translate(-170px, 100px); opacity: 0 } }
+@keyframes fx-sweep { from { transform: rotate(-7deg); opacity: .5 } to { transform: rotate(7deg); opacity: 1 } }
+@keyframes fx-a { 0%, 49.9% { opacity: 1 } 50%, 100% { opacity: 0 } }
+@keyframes fx-b { 0%, 49.9% { opacity: 0 } 50%, 100% { opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .fx-on .fx { animation: none } }
+/* 社区“装扮”的格子：小人跟着格子变宽 */
+.look-fill svg { width: 100%; height: 100%; }

@@ -3,6 +3,10 @@
 // 知道战绩的（BadgeHistory）下面写哪天达成的、是哪一局，点一下看那一局。点外面、按 Esc、点“好”关掉
 import { useContext, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
+import { DEFAULT_LOOK, encodeLook, LOOK_ITEMS, LOOK_SLOTS } from './look'
+import { LookFigure } from './LookFigure'
+import { rarityOf } from './lookRarity'
+import { RarityTag } from './RarityTag'
 import { Check, Star } from 'lucide-react'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
@@ -74,6 +78,26 @@ function TierRow({ b, i, a, last, rare, note }: { b: TierBadge; i: number; a: Ac
         </div>
         <div style={{ ...rounded(12.5, 600), color: dim(got || next ? 60 : 40), lineHeight: 1.35, marginTop: 1 }}>{b.desc()}</div>
         {note ? <div style={{ ...rounded(12, 700), color: dim(got || next ? 45 : 35), lineHeight: 1.35 }}>{note}</div> : null}
+      </div>
+    </div>
+  )
+}
+
+/** 达成这个成就解锁的装扮：还没解锁的灰着，写到第几级 */
+function BadgeLooks({ id, level }: { id: string; level: number }) {
+  const list = LOOK_SLOTS.flatMap((slot) => LOOK_ITEMS[slot].flatMap((item) => (item.unlock?.by === 'badge' && item.unlock.id === id ? [{ slot, item, need: item.unlock.level }] : []))).sort((x, y) => x.need - y.need)
+  if (!list.length) return null
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ ...rounded(12.5, 800), color: dim(55) }}>{t('解锁装扮')}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
+        {list.map(({ slot, item, need }) => (
+          <span key={slot + item.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, minWidth: 0 }}>
+            <span style={{ filter: level >= need ? undefined : 'grayscale(1)', opacity: level >= need ? 1 : 0.45 }}><LookFigure code={encodeLook({ ...DEFAULT_LOOK, hand: 'none', [slot]: item.id })} slot={slot} size={62} radius={12} /></span>
+            <RarityTag rarity={rarityOf(slot, item.id)} size={10.5} />
+            <span style={{ ...rounded(11.5, 700), color: dim(level >= need ? 80 : 50), textAlign: 'center', lineHeight: 1.2 }}>{item.name()}</span>
+          </span>
+        ))}
       </div>
     </div>
   )
@@ -181,6 +205,8 @@ export function AchievementDetail({ a, now, tiers, onClose }: {
               ))}
             </div>
           ) : null}
+
+          <BadgeLooks id={a.id} level={a.level} />
 
           {unlock ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

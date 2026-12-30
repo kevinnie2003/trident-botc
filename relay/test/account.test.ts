@@ -1,4 +1,5 @@
 // 账号（Google 登录）、说书人存档同步、玩家战绩：在本机模拟的 Workers 里调接口、连房间（npm test）
+import { DEFAULT_LOOK, encodeLook, type Look } from '../../web/src/account/look'
 import { env, exports } from 'cloudflare:workers'
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -1637,6 +1638,14 @@ describe('好友', () => {
     await h.waitFor('room', (m) => m.room.seats[0].avatar === 'owl')
     expect((await players[1].waitFor('room', (m) => m.room.seats[0].avatar === 'owl')).room.seats[1].avatar).toBeUndefined()
     expect((await call('/me/prefs', { token: alice.token, body: { avatar: '<script>' } })).status).toBe(400)
+    // 装扮：免费的直接能穿，没解锁的、编号不对的不收，当过厨师就能戴厨师帽
+    const wear = async (o: Partial<Look>, token = bob.token) => (await call<{ avatar?: string }>('/me/prefs', { token, body: { avatar: encodeLook({ ...DEFAULT_LOOK, ...o }), tz: 480 } })).status
+    expect(await wear({ hat: 'top', style: 'p' })).toBe(200)
+    expect(await wear({ hat: 'chefhat' }, stranger.token)).toBe(400)
+    expect((await call('/me/prefs', { token: bob.token, body: { avatar: `${encodeLook(DEFAULT_LOOK).slice(0, -2)}zz` } })).status).toBe(400)
+    await runInDurableObject(env.USERDATA.get(env.USERDATA.idFromName(stranger.user.id)), (o) => o.recordPlay({ gameId: 'look1', roomCode: '', playName: '暗流涌动', playerCount: 5, winner: 'good', endedAt: 1, nickname: '', seat: 0, role: '厨师', evil: false, win: true }))
+    expect(await wear({ hat: 'chefhat' }, stranger.token)).toBe(200)
+    expect((await friends(alice.token)).find((f) => f.id === bob.user.id)?.avatar).toBe(encodeLook({ ...DEFAULT_LOOK, hat: 'top', style: 'p' }))
     expect((await call<{ avatar?: string }>('/me/prefs', { token: alice.token, body: { avatar: null } })).body.avatar).toBeUndefined()
 
     // 离开座位：好友那边不再写他在这个房间
@@ -1769,6 +1778,39 @@ describe('年度总结推送', () => {
     expect(await device.open(got.get('en')!.body)).toMatchObject({ title: 'Your 2026 in Review is here', url: '?review=2026' })
     const left = await runInDurableObject(stub, (_, s) => s.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM push_subs WHERE endpoint = ?", at('gone')).one().n)
     expect(left).toBe(0)
+  })
+
+  it('新功能的推送：管理接口发，只发一次，隐藏了战绩的也推；和年度总结撞上时两条都发完', async () => {
+    const [a, hidden, device, vapid] = [await register(), await register(), await phone(), await ec('ECDSA', 'sign')]
+    await call('/me/prefs', { token: hidden.token, body: { hideStats: true } })
+    const at = (name: string) => `https://fcm.googleapis.com/fcm/send/news-${name}`
+    const stub = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
+    const secret = JSON.stringify(await crypto.subtle.exportKey('jwk', vapid.privateKey))
+    await runInDurableObject(stub, (o, s) => {
+      s.storage.sql.exec('DELETE FROM push_subs')
+      const add = (user: string, name: string, lang?: string) => s.storage.sql.exec('INSERT INTO push_subs (endpoint, user_id, sub, at) VALUES (?, ?, ?, ?)', at(name), user, JSON.stringify({ endpoint: at(name), keys: device.keys, ...(lang ? { lang } : {}) }), 1)
+      add(a.user.id, 'zh'); add(a.user.id, 'en', 'en'); add(hidden.user.id, 'hidden')
+      Object.assign((o as unknown as { env: object }).env, { VAPID_PRIVATE_JWK: secret })
+    })
+    const news = (method: string, id = 'looks') => call<{ devices: number; users: number; body: string; state: object | null }>(`/admin/news/${id}`, { token: 'test-admin', method })
+    const got: { name: string; body: Uint8Array }[] = []
+    const fake = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, init) => { got.push({ name: String(url).replace(at(''), ''), body: init?.body as Uint8Array }); return new Response(null, { status: 201 }) })
+    try {
+      expect((await news('GET')).body).toMatchObject({ zh: '装扮系统已上线，快来试试吧', devices: 3, users: 2, state: null })
+      expect((await news('POST', 'nothing')).status).toBe(404)
+      expect(got).toHaveLength(0)
+      expect((await news('POST')).status).toBe(200)
+      await stub.startYearPush(2099)
+      expect((await news('POST')).status).toBe(400)
+      for (let i = 0; i < 20 && await runDurableObjectAlarm(stub); i++) { /* 一批批发完 */ }
+      expect((await news('POST')).status).toBe(400)
+    } finally { fake.mockRestore() }
+    const sent = await Promise.all(got.map(async (g) => ({ name: g.name, ...await device.open(g.body) })))
+    expect(sent.filter((x) => x.tag === 'news-looks').map((x) => x.name).sort()).toEqual(['en', 'hidden', 'zh'])
+    expect(sent.filter((x) => x.tag === 'year-review').map((x) => x.name).sort()).toEqual(['en', 'zh'])
+    expect(sent.find((x) => x.name === 'zh' && x.tag === 'news-looks')).toMatchObject({ body: '装扮系统已上线，快来试试吧', url: '/me/?looks=1' })
+    expect(sent.find((x) => x.name === 'en' && x.tag === 'news-looks')!.body).toContain('Outfits')
+    expect((await news('GET')).body.state).toMatchObject({ done: true, sent: 3 })
   })
 })
 

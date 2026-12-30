@@ -1,5 +1,11 @@
 // 账号页里的战绩：总览（胜率圈、连胜、最近十局）、阵营和角色类型、成就、我的表现（提名投票、怎么死的、MVP）、
 // 常玩的角色、常一起玩的人、剧本、说书人战绩、对局列表（存了复盘的能点开）。统计在 stats.ts
+import { DEFAULT_LOOK, decodeLook, encodeLook, type LookSlot } from './look'
+import { newLooks } from './lookUnlock'
+import { LookFigure } from './LookFigure'
+import { rarityOf } from './lookRarity'
+import { RarityTag } from './RarityTag'
+import { Wardrobe } from './Wardrobe'
 import { useEffect, useRef, useState } from 'react'
 import { Crown, Eye, EyeOff, Star, Users } from 'lucide-react'
 import type { AchievementNote, HostedGame, PlayRecord } from '../net/protocol'
@@ -839,6 +845,7 @@ export function EndAchievements({ gameId, version, onList }: { gameId: string; v
   onListRef.current = onList
   const user = useAccount((s) => s.user)
   const [list, setList] = useState<ReturnType<typeof gameAchievements>>([])
+  const [looks, setLooks] = useState<ReturnType<typeof newLooks>>([])
   useEffect(() => {
     if (!user || user.hideStats || !gameId) return
     let alive = true, tries = 0, timer = 0
@@ -853,6 +860,7 @@ export function EndAchievements({ gameId, version, onList }: { gameId: string; v
         }
         const got = gameAchievements(plays, hosted, gameId)
         setList(got)
+        setLooks(newLooks(plays, hosted, gameId))
         // 告诉说书人（他的结算页做成就统计）
         onListRef.current?.(toNotes(got))
       } catch { /* 读不到就不显示 */ }
@@ -863,7 +871,7 @@ export function EndAchievements({ gameId, version, onList }: { gameId: string; v
   }, [user, gameId, version])
   // 隐藏了战绩就不显示（结算页上中途改了也马上收起来）
   if (user?.hideStats) return null
-  return <GameAchievementGrid list={list} />
+  return <><GameAchievementGrid list={list} /><NewLooks list={looks} /></>
 }
 
 /**
@@ -873,17 +881,43 @@ export function EndAchievements({ gameId, version, onList }: { gameId: string; v
 export function HostEndAchievements({ game }: { game: HostedGame }) {
   const user = useAccount((s) => s.user)
   const [list, setList] = useState<ReturnType<typeof gameAchievements>>([])
+  const [looks, setLooks] = useState<ReturnType<typeof newLooks>>([])
   useEffect(() => {
     if (!user || user.hideStats) return
     let alive = true
-    fetchHosted().then((all) => {
+    Promise.all([fetchHosted(), fetchPlays().catch(() => [] as PlayRecord[])]).then(([all, plays]) => {
       if (!alive) return
-      setList(all.some((g) => g.id === game.id && g.hidden) ? [] : hostGameAchievements(counted(all), game))
+      const hide = all.some((g) => g.id === game.id && g.hidden)
+      setList(hide ? [] : hostGameAchievements(counted(all), game))
+      setLooks(hide ? [] : newLooks(plays, [game, ...all.filter((g) => g.id !== game.id)], game.id))
     }).catch(() => { /* 读不到就不显示 */ })
     return () => { alive = false }
   }, [user, game])
   if (!user || user.hideStats) return null
-  return <GameAchievementGrid list={list} title={t('说书人这局达成的成就')} />
+  return <><GameAchievementGrid list={list} title={t('说书人这局达成的成就')} /><NewLooks list={looks} /></>
+}
+
+/** “新解锁的装扮”（结算页）：点一件打开装扮页，已经穿上了 */
+function NewLooks({ list }: { list: ReturnType<typeof newLooks> }) {
+  const avatar = useAccount((s) => s.user?.avatar)
+  const [wear, setWear] = useState<{ slot: LookSlot; id: string } | null>(null)
+  if (!list.length) return null
+  const base = decodeLook(avatar) ?? DEFAULT_LOOK
+  return (
+    <div style={{ ...card, flexShrink: 0, animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)' }}>
+      <div style={rounded(17, 900)}>{t('新解锁的装扮')}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '12px 8px' }}>
+        {[...list].sort((a, b) => rarityOf(b.slot, b.item.id) - rarityOf(a.slot, a.item.id)).map(({ slot, item }) => (
+          <button key={slot + item.id} onClick={() => setWear({ slot, id: item.id })} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, minWidth: 0, color: 'var(--ink)' }}>
+            <LookFigure code={encodeLook({ ...base, [slot]: item.id })} slot={slot} size={66} radius={14} />
+            <RarityTag rarity={rarityOf(slot, item.id)} size={11} />
+            <span style={{ ...rounded(12.5, 800), textAlign: 'center', lineHeight: 1.2 }}>{item.name()}</span>
+          </button>
+        ))}
+      </div>
+      {wear ? <Wardrobe wear={wear} onClose={() => setWear(null)} /> : null}
+    </div>
+  )
 }
 
 /** “这局达成的成就”卡片（结算页、战绩里点开一局）。一个都没有就不显示 */

@@ -6,6 +6,7 @@ import { DurableObject } from 'cloudflare:workers'
 import { sendPush } from './push'
 import type { LendRow } from './lend'
 import { yearPushMessage } from './yearPush'
+import { NEWS, newsMessage } from './news'
 import { planSync } from '../../web/src/net/accountSync'
 import type { AccountUser, AchievementNote, AILend, AILendState, AuthResult, FinalInfo, FriendInfo, FriendRequest, HostedGame, PlayRecord, PushSub, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
 import { HOSTED_VERSION, PERF_VERSION, hostedSummary, mvpOf, realRoles, seatPerf } from '../../web/src/net/playMetrics'
@@ -13,6 +14,8 @@ import { mvpWinners } from '../../web/src/net/mvpVotes'
 import { playIcon } from '../../web/src/net/playDetail'
 import { hostedStats, playStats } from '../../web/src/account/stats'
 import { achievements, gameAchievements, toNotes, withTimezone } from '../../web/src/account/achievements'
+import { decodeLook, isLook } from '../../web/src/account/look'
+import { canWear } from '../../web/src/account/lookUnlock'
 
 /** 登录口令多久没用就失效（每次用都会续上） */
 export const SESSION_TTL = 90 * 24 * 60 * 60 * 1000
@@ -111,10 +114,13 @@ function newFriendCode(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => chars[b % chars.length]).join('')
 }
 /** 头像是网页里那批默认头像的编号（account/avatars.tsx），这里只看格式 */
-const validAvatar = (v: string) => /^[a-z0-9-]{1,24}$/.test(v)
+// 图标头像存编号；装扮存一串字（web/src/account/look.ts），有认不出的编号就不收
+const validAvatar = (v: string) => (isLook(v) ? !!decodeLook(v, true) : /^[a-z0-9-]{1,24}$/.test(v))
 
 /** 好友在哪个房间：入座、开房间时记下，离开座位、关房间时删掉；超过这么久没更新的当他已经不在了（房间一天没人动就删了） */
 export const PRESENCE_TTL = 12 * 60 * 60 * 1000
+/** 一个人一天最多发几个好友申请 */
+export const FRIEND_REQUESTS_PER_DAY = 20
 /** 账号上的推送订阅：半年没再存过（没再打开玩家页）就删 */
 const PUSH_TTL = 180 * 24 * 60 * 60 * 1000
 /** 一个人最多记几台设备的推送订阅 */
@@ -133,8 +139,8 @@ const CODE_PER_DAY = 95
 const DAY_MS = 24 * 60 * 60 * 1000
 const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 
-/** 年度总结推送发到哪了（Accounts 的 startYearPush、alarm） */
-interface YearPushState { year: number; after: string; sent: number; gone: number; done: boolean }
+/** 年度总结、新功能的推送发到哪了（Accounts 的 startYearPush、startNews、alarm）。year 是年度总结，news 是哪条新功能 */
+interface YearPushState { year?: number; news?: string; after: string; sent: number; gone: number; done: boolean }
 /** 一次 alarm 发几台（免费版一次调用最多 50 个子请求） */
 const YEAR_PUSH_BATCH = 40
 /** 年度总结的推送留三天：跨年夜手机不在手边、没连网的，之后连上也收得到（平时叫人看手机的只留 10 分钟） */
@@ -476,28 +482,45 @@ export class Accounts extends DurableObject<object> {
     return true
   }
 
+  /** 新功能上线的推送（news.ts）：一条只发一次，不管有没有隐藏战绩都推。两种推送撞在一起时，先发完年度总结 */
+  async startNews(id: string): Promise<boolean> {
+    const key = `news:${id}`
+    if (!NEWS[id] || await this.ctx.storage.get(key) || await this.ctx.storage.get('newsActive')) return false
+    await this.ctx.storage.put({ [key]: { news: id, after: '', sent: 0, gone: 0, done: false } satisfies YearPushState, newsActive: key })
+    await this.ctx.storage.setAlarm(Date.now())
+    return true
+  }
+  /** 会推给几台设备、几个人；发过的话发到哪了 */
+  async newsState(id: string): Promise<{ devices: number; users: number; state: { sent: number; gone: number; done: boolean } | null }> {
+    const n = this.sql.exec<{ d: number; u: number }>('SELECT COUNT(*) AS d, COUNT(DISTINCT push_subs.user_id) AS u FROM push_subs JOIN users ON users.id = push_subs.user_id').one()
+    const s = await this.ctx.storage.get<YearPushState>(`news:${id}`)
+    return { devices: n.d, users: n.u, state: s ? { sent: s.sent, gone: s.gone, done: s.done } : null }
+  }
+
   async alarm(): Promise<void> {
-    const key = await this.ctx.storage.get<string>('yearPushActive')
+    const active = await this.ctx.storage.get<string>('yearPushActive') ? 'yearPushActive' : 'newsActive'
+    const key = await this.ctx.storage.get<string>(active)
     const state = key ? await this.ctx.storage.get<YearPushState>(key) : undefined
     if (!key || !state || state.done) return
     const { VAPID_PUBLIC: pub, VAPID_PRIVATE_JWK: priv } = this.env as { VAPID_PUBLIC?: string; VAPID_PRIVATE_JWK?: string }
     const rows = this.sql.exec<{ endpoint: string; sub: string }>(
-      'SELECT push_subs.endpoint AS endpoint, push_subs.sub AS sub FROM push_subs JOIN users ON users.id = push_subs.user_id WHERE push_subs.endpoint > ? AND COALESCE(users.hide_stats, 0) = 0 ORDER BY push_subs.endpoint LIMIT ?',
-      state.after, YEAR_PUSH_BATCH,
+      'SELECT push_subs.endpoint AS endpoint, push_subs.sub AS sub FROM push_subs JOIN users ON users.id = push_subs.user_id WHERE push_subs.endpoint > ? AND (? OR COALESCE(users.hide_stats, 0) = 0) ORDER BY push_subs.endpoint LIMIT ?',
+      state.after, state.news ? 1 : 0, YEAR_PUSH_BATCH,
     ).toArray()
     for (const r of rows) {
       state.after = r.endpoint
       if (!pub || !priv) continue
       try {
         const sub = JSON.parse(r.sub) as PushSub
-        const gone = await sendPush(sub, yearPushMessage(sub, state.year), pub, priv, YEAR_PUSH_TTL)
+        const gone = await sendPush(sub, state.news ? newsMessage(sub, state.news) : yearPushMessage(sub, state.year!), pub, priv, YEAR_PUSH_TTL)
         if (gone) { this.sql.exec('DELETE FROM push_subs WHERE endpoint = ?', r.endpoint); state.gone++ } else state.sent++
       } catch { /* 这一台发不出去就跳过 */ }
     }
     if (rows.length < YEAR_PUSH_BATCH) {
       state.done = true
-      await this.ctx.storage.delete('yearPushActive')
-      console.log('year push done', JSON.stringify(state))
+      await this.ctx.storage.delete(active)
+      console.log('push done', JSON.stringify(state))
+      if (active === 'yearPushActive' && await this.ctx.storage.get('newsActive')) await this.ctx.storage.setAlarm(Date.now() + 1000)
     } else {
       await this.ctx.storage.setAlarm(Date.now() + 1000)
     }
@@ -581,6 +604,22 @@ export class Accounts extends DurableObject<object> {
     }
     this.sql.exec('DELETE FROM friend_requests WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)', userId, friendId, friendId, userId)
     return this.friends(userId).find((f) => f.id === friendId) ?? { id: row.id, name: row.name, since: now }
+  }
+
+  /** 申请加好友（社区里点名字）。已经是好友的不再申请；对方也申请过我的，直接加上；申请过的不再推送 */
+  async requestFriend(fromId: string, toId: string, now = Date.now()): Promise<Result<{ state: 'sent' | 'friends' | 'added'; notify?: true }>> {
+    if (fromId === toId) return { error: '无法添加自己为好友' }
+    if (!this.sql.exec('SELECT 1 FROM users WHERE id = ?', toId).toArray().length) return { error: '未找到该账号' }
+    if (this.sql.exec('SELECT 1 FROM friends WHERE user_id = ? AND friend_id = ? AND removed = 0', fromId, toId).toArray().length) return { state: 'friends' }
+    if (this.sql.exec('SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ? AND ignored = 0', toId, fromId).toArray().length) {
+      await this.addFriend(fromId, toId)
+      return { state: 'added' }
+    }
+    if (this.sql.exec('SELECT 1 FROM friend_requests WHERE from_id = ? AND to_id = ?', fromId, toId).toArray().length) return { state: 'sent' }
+    if (this.sql.exec<{ n: number }>('SELECT COUNT(*) AS n FROM friend_requests WHERE from_id = ? AND at > ?', fromId, now - DAY_MS).one().n >= FRIEND_REQUESTS_PER_DAY) return { error: '今日好友申请已达上限，请明天再试' }
+    this.sql.exec('DELETE FROM friend_requests WHERE at < ?', now - 90 * DAY_MS)
+    this.sql.exec('INSERT INTO friend_requests (id, from_id, to_id, at) VALUES (?, ?, ?, ?)', randomToken().slice(0, 16), fromId, toId, now)
+    return { state: 'sent', notify: true }
   }
 
   /** 别人发给我、还没处理的好友申请（已经成了好友的不算） */
@@ -1100,6 +1139,12 @@ export class UserData extends DurableObject<object> {
   /** 他的设备的时差（打开成就时带上来）：“天亮了”、“夜猫子”按各人自己的本地时间算 */
   async setTimezone(tz: number): Promise<void> {
     if (await this.ctx.storage.get<number>('tz') !== tz) await this.ctx.storage.put('tz', tz)
+  }
+
+  /** 换装扮：新换上的东西都解锁了没有（按存着的战绩和带过的局算） */
+  async canWear(avatar: string, old: string | undefined, tz: number | null): Promise<boolean> {
+    const plays = await this.plays(), hosted = await this.hosted()
+    return withTimezone(await this.ctx.storage.get<number>('tz') ?? tz, () => canWear(avatar, old, plays, hosted))
   }
 
   /** 达成了的成就各到了第几级（算有多少玩家达成用）；没有战绩、也没带完过局的是 null。tz：不知道他的时差时用的 */

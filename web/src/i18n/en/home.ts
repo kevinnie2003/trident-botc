@@ -8,6 +8,7 @@ export default {
   '回到三叉戟首页': 'Back to the Trident home page',
   '首页': 'Home',
   '剧本##导航': 'Scripts',
+  '社区': 'Community',
   '我的': 'Me',
   '打开魔典': 'Open Grimoire',
   '向说书人获取房间号': 'Get the room code from the Storyteller',

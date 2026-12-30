@@ -8,7 +8,8 @@ import type { GameSaveData } from '../game/types'
 import type { AchievementNote, FinalInfo, MvpInfo, RoomInfo, Winner } from '../net/protocol'
 import { revealRating, useHost } from '../net/host'
 import { setGame, useGame } from '../game/store'
-import { accountAvailable, fetchEndNotes } from '../net/account'
+import { accountAvailable, fetchEndNotes, useAccount } from '../net/account'
+import { composePath } from '../net/community'
 import { HostMvp } from './HostMvp'
 import { MvpCard } from './MvpCard'
 import { PerfCard } from './PerfCard'
@@ -70,9 +71,11 @@ export function HostEndSummary({ game, owner }: { game: GameSaveData; owner?: { 
   // 这局的说书人摘要（算说书人成就用）：存档里的赞踩可能还没存进去，用正在显示的
   const hostedNow = useMemo(() => !owner && game.gameID && game.gameID !== 'demo' ? hostedSummary(game.gameID, gameEndedAt(game) || Date.now(), { ...game, endSummary: { names: [], ...saved, ...(rating ? { rating } : {}) } }) : null, [game, owner, saved, rating])
   const startedAt = gameStartedAt(game), endedAt = gameEndedAt(game)
+  const signedIn = useAccount((s) => !!s.user)
+  const canPost = !owner && signedIn && !!game.winner && !!game.gameID && game.gameID !== 'demo'
   return (
     <>
-      <ShareEnd playName={game.playName} winner={winner} final={final} names={names} mvp={mvp} achievements={lists} rating={rating} startedAt={startedAt} endedAt={endedAt} />
+      <ShareEnd playName={game.playName} winner={winner} final={final} names={names} mvp={mvp} achievements={lists} rating={rating} startedAt={startedAt} endedAt={endedAt} onPost={canPost ? () => { location.href = composePath('hosted', game.gameID!) } : undefined} />
       {startedAt && endedAt > startedAt ? <TimeCard start={startedAt} end={endedAt} /> : null}
       {/* 房间里还在评选（或刚公布）就用能公布的那张；房间关了、看别的存档就画存下的结果 */}
       {ended && !owner ? <HostMvp /> : ended?.mvp?.winners ? <MvpCard mvp={ended.mvp} seats={names.map((nick, i) => ({ nick, role: final.roles?.[i] }))} /> : savedMvp ? <MvpCard mvp={savedMvp} seats={names.map((nick, i) => ({ nick, role: final.roles?.[i] }))} /> : null}

@@ -36,6 +36,7 @@
 //   GET  /plays/<gameId>/achievements?tz=<分钟>     一局里登录了的各座位按现在的规则新达成的成就 {seats: {座位: [...]}}，说书人结算页用，不用登录（局的编号只有同桌的人知道）；tz 是说书人设备的时差
 //   GET  /me/ai、POST /me/ai/…                      用站长借出的 AI（lend.ts）
 // /me 开头的都要带请求头 Authorization: Bearer <登录口令>
+import { isLook } from '../../web/src/account/look'
 import type { Env } from './index'
 import { verifyGoogleToken } from './google'
 import { achievementRates } from './achievementRates'
@@ -45,7 +46,7 @@ import { addPlayRecap, spreadOwnRecap } from './recapSpread'
 import { findPlaysOf } from './admin'
 import { savedWinner, type Accounts } from './accounts'
 import { libraryOf, noteScriptPlayed } from './library'
-import { communityOf } from './community'
+import { communityOf, handleMyCommunity } from './community'
 import { handleOwner } from './owner'
 import { handleLentAI } from './lend'
 import { cleanEmail, emailOn, sendCode } from './email'
@@ -206,7 +207,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
   const user = await verifyFor(accounts, token, method === 'GET')
   if (!user) return json({ error: '请重新登录' }, 401)
   // 改东西（改名、隐藏战绩等）后，记着的用户信息作废
-  if (method !== 'GET') forgetUser(user.id)
+  if (method !== 'GET' && parts[1] !== 'community') forgetUser(user.id)
   const data = env.USERDATA.get(env.USERDATA.idFromName(user.id))
 
   if (parts.length === 1 && method === 'GET') return json(user)
@@ -226,9 +227,11 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     return profile ? reply(await accounts.bindGoogle(user.id, profile.sub)) : json({ error: 'Google 登录失败，请重试' }, 400)
   }
   if (parts[1] === 'prefs' && method === 'POST') {
-    const b = (await body<{ hideStats?: unknown; privateStats?: unknown; avatar?: unknown }>(request)) ?? {}
+    const b = (await body<{ hideStats?: unknown; privateStats?: unknown; avatar?: unknown; tz?: unknown }>(request)) ?? {}
     const bool = (v: unknown) => (typeof v === 'boolean' ? v : undefined)
     const avatar = b.avatar === null ? null : typeof b.avatar === 'string' ? b.avatar : undefined
+    // 装扮：没解锁的穿不上
+    if (avatar && isLook(avatar) && !(await data.canWear(avatar, user.avatar, tzOf(String(b.tz ?? ''))))) return json({ error: '有未解锁的装扮' }, 400)
     return reply(await accounts.setPrefs(token, { hideStats: bool(b.hideStats), privateStats: bool(b.privateStats), avatar }))
   }
   if (parts[1] === 'push' && parts.length === 2 && method === 'POST') {
@@ -261,7 +264,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
       const who = await friendByCode(accounts, b.code)
       return reply(who ? await accounts.addFriend(user.id, who.id) : { error: OLD_LINK })
     }
-    // 好友申请：以前别人在社区里点我的名字发的（社区删了，没处理的还能同意、忽略）
+    // 好友申请：别人在社区里点我的名字发的（POST /me/community/<帖子>/friend）
     if (parts[2] === 'requests') {
       if (parts.length === 3 && method === 'GET') return json(await accounts.friendRequests(user.id))
       const rid = parts[3] ?? ''
@@ -323,6 +326,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     if (parts.length === 3 && method === 'DELETE') return (await lib.remove(parts[2].slice(0, 40), user.id)) ? json({ ok: true }) : json({ error: '剧本库中已无此剧本' }, 404)
     return json({ error: 'not found' }, 404)
   }
+  if (parts[1] === 'community') return handleMyCommunity(request, env, parts, user)
   if (parts[1] === 'owner') return handleOwner(request, env, parts, user)
   if (parts[1] === 'ai') return handleLentAI(request, env, parts.slice(2).join('/'), user)
   if (parts[1] === 'sync' && method === 'POST') {

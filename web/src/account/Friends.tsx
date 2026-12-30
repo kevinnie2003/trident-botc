@@ -11,6 +11,8 @@ import { SFIcon } from '../ui/SFIcon'
 import { LoadState } from '../ui/LoadState'
 import { Section, StatsBody, type OpenAchievements } from './StatsView'
 import { Avatar } from './avatars'
+import { isLook } from './look'
+import { LookFigure } from './LookFigure'
 import { t } from '../i18n'
 
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
@@ -121,7 +123,7 @@ export function InviteFriends({ code }: { code: string }) {
   )
 }
 
-/** 好友申请（以前别人在社区里点我的名字发的，社区删了，没处理的还能同意）：同意就两边加上，忽略了不再提醒 */
+/** 别人在社区里点我的名字发来的好友申请：同意就两边加上，忽略了不再提醒 */
 function FriendRequests() {
   const [list, setList] = useState<FriendRequest[]>([])
   const [busy, setBusy] = useState('')
@@ -188,7 +190,7 @@ export function FriendsSection({ onOpen, onJoin, inviteCode }: { onOpen: (f: Fri
         {!list ? <LoadState compact error={error} onRetry={() => { setError(''); setTries((n) => n + 1) }} />
           : !sorted.length ? (
               <div style={{ ...rounded(14), color: dim(60), lineHeight: 1.5 }}>
-                {t('同局完成对局的已登录玩家将自动成为好友，也可点击“加好友”分享链接。')}
+                {t('同局完成对局的已登录玩家将自动成为好友，也可点击“加好友”分享链接，或在社区点击用户名添加。')}
               </div>
             ) : shown.map((f, i) => (
               <FriendRow key={f.id} f={f} first={!i} onOpen={() => onOpen(f)}
@@ -280,11 +282,13 @@ export function FriendPage({ friend, onBack, onJoin, onAchievements }: {
         >
           <SFIcon name="chevron.left" size={16} weight="bold" />{t('返回')}
         </button>
-        <Avatar avatar={friend.avatar} name={friend.name} size={34} />
+        {isLook(friend.avatar) ? null : <Avatar avatar={friend.avatar} name={friend.name} size={34} />}
         <div style={{ ...rounded(compact ? 20 : 26, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{friend.name}</div>
         <button style={pill} onClick={remove}>{t('删除好友')}</button>
       </div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: compact ? 20 : 26, paddingBottom: 30 }}>
+        {/* 穿了装扮的好友：最上面画全身 */}
+        {isLook(friend.avatar) ? <div style={{ alignSelf: 'center' }}><LookFigure live code={friend.avatar!} size={130} radius={18} /></div> : null}
         {friend.room ? (
           <div style={{ ...card, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <DoorOpen size={26} strokeWidth={2.2} style={{ flexShrink: 0 }} />

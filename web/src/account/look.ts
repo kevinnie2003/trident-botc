@@ -1,0 +1,148 @@
+// 装扮（QQ 秀）：有哪些东西、怎么解锁、怎么存成一串字。中转也用它核对有没有解锁，不能引用 React 和界面；解锁在 lookUnlock.ts，画在 lookArt.ts。
+// 每个列表的顺序就是存下来的编号，只能往后加，不能插队、不能删（测试里锁着）。页面上按“免费、成就、战绩和角色”分组显示，不看这里的顺序。
+// 一个人的样子存在账号的头像里（users.avatar），显示头像的地方自动就有；以前的图标头像还能用。
+import { t } from '../i18n/core'
+import type { TEAMS } from './stats'
+
+/** 怎么解锁：成就（分级的写要到第几级）、当过某个角色、当过某类角色几次、玩过或带过多少 */
+export type Unlock =
+  | { by: 'badge'; id: string; level: number }
+  | { by: 'role'; role: string; n: number }
+  | { by: 'team'; team: (typeof TEAMS)[number]; n: number }
+  | { by: 'games' | 'scripts' | 'mates'; n: number }
+export interface LookItem { id: string; name: () => string; unlock?: Unlock }
+
+const badge = (id: string, level = 1): Unlock => ({ by: 'badge', id, level })
+const role = (name: string, n = 1): Unlock => ({ by: 'role', role: name, n })
+const team = (name: (typeof TEAMS)[number], n: number): Unlock => ({ by: 'team', team: name, n })
+const count = (by: 'games' | 'scripts' | 'mates', n: number): Unlock => ({ by, n })
+const it = (id: string, name: () => string, unlock?: Unlock): LookItem => ({ id, name, unlock })
+const none = it('none', () => t('不戴##装扮'))
+
+export const SKINS = ['#f9e0cb', '#f3cba6', '#dfa877', '#bd8156', '#8a5a3c', '#b9c7b4']
+export const HAIR_COLORS = ['#2b2127', '#4a2c1e', '#7a4726', '#b06a30', '#d9a94e', '#f0dca4', '#a3342c', '#d9708c', '#6c4a9c', '#35609c', '#3f7d6a', '#d5d6dc']
+export const COLORS = ['#3a4668', '#7d1f2b', '#2f5a48', '#5a3f7c', '#8a5a34', '#2b2a33', '#c9853a', '#4d7f9c', '#b7577a', '#8f9a4c', '#d8cdb8', '#6d7480', '#c23b34', '#e3b54a']
+
+const HAIR: LookItem[] = [
+  it('none', () => t('光头')), it('short', () => t('短发')), it('side', () => t('偏分')), it('spiky', () => t('刺头')), it('messy', () => t('乱发')),
+  it('slick', () => t('背头')), it('bob', () => t('波波头')), it('long', () => t('长直发')), it('wave', () => t('长卷发')), it('pony', () => t('马尾')),
+  it('tails', () => t('双马尾')), it('buns', () => t('丸子头')), it('braid', () => t('麻花辫')), it('curly', () => t('卷发')), it('mohawk', () => t('莫西干')),
+  it('flame', () => t('火焰发'), badge('streak', 2)), it('snakes', () => t('蛇发'), badge('snakeCharmer')), it('starry', () => t('星空发'), badge('nightOwl')),
+  it('ghost', () => t('幽魂长发'), badge('ghostVote')),
+]
+const FACE: LookItem[] = [
+  it('calm', () => t('平静')), it('smile', () => t('微笑')), it('sly', () => t('坏笑')), it('shy', () => t('害羞')), it('shock', () => t('惊讶')),
+  it('sleepy', () => t('犯困')), it('angry', () => t('生气')), it('cry', () => t('委屈')), it('wink', () => t('眨眼')), it('glasses', () => t('圆框眼镜')),
+  it('evil', () => t('恶魔之眼'), badge('demonWin')), it('monocle', () => t('单片眼镜'), badge('demonHunter', 2)), it('half', () => t('半脸面具'), badge('twoFaced')),
+  it('fox', () => t('狐狸面具'), badge('disguise')), it('shades', () => t('墨镜'), badge('peerEvilMvp')), it('bandage', () => t('绷带'), badge('dodgedDemon')),
+  it('blood', () => t('血泪'), badge('tearfulCut')), it('plague', () => t('鸟嘴面具'), role('瘟疫医生')), it('clown', () => t('小丑妆'), role('杂耍艺人')), // i18n-ignore
+  it('dizzy', () => t('晕头转向'), role('酒鬼')), it('stitch', () => t('缝线嘴'), role('提线木偶')), it('love', () => t('桃心眼'), role('心上人')), // i18n-ignore
+  it('patch', () => t('眼罩'), badge('closeCall')), it('fangs', () => t('獠牙'), role('普卡')), // i18n-ignore
+]
+const WEAR: LookItem[] = [
+  it('shirt', () => t('背带衬衫')), it('suit', () => t('礼服')), it('cloak', () => t('斗篷')), it('robe', () => t('长袍')), it('dress', () => t('围裙长裙')),
+  it('coat', () => t('风衣')), it('sweater', () => t('毛衣')), it('vest', () => t('马甲')),
+  it('armor', () => t('铠甲'), role('士兵')), it('gold', () => t('金色长袍'), badge('games', 4)), it('star', () => t('星星披风'), badge('peerMvp', 2)), // i18n-ignore
+  it('story', () => t('说书人长袍'), badge('host', 2)), it('chef', () => t('厨师服'), role('厨师')), it('monk', () => t('僧袍'), role('僧侣')), // i18n-ignore
+  it('ninja', () => t('夜行衣'), role('刺客')), it('pirate', () => t('船长外套'), role('水手')), it('royal', () => t('王袍'), badge('king')), // i18n-ignore
+  it('prison', () => t('囚服'), badge('firstBlood')), it('sheet', () => t('幽灵床单'), badge('martyr')), it('mummy', () => t('木乃伊'), badge('revive')),
+  it('bones', () => t('骷髅装'), badge('evilWin10')), it('detective', () => t('侦探大衣'), badge('insight')), it('redcape', () => t('红披风'), role('红唇女郎')), // i18n-ignore
+  it('farmer', () => t('背带裤'), role('农夫')), it('bard', () => t('吟游服'), role('吟游诗人')), it('priest', () => t('祭司袍'), role('女祭司')), // i18n-ignore
+  it('maid', () => t('管家服'), role('管家')), it('patchwork', () => t('百衲衣'), badge('scripts', 3)), it('champion', () => t('冠军礼服'), badge('wins', 4)), // i18n-ignore
+]
+const HAT: LookItem[] = [
+  none, it('top', () => t('礼帽')), it('beret', () => t('贝雷帽')), it('straw', () => t('草帽')), it('beanie', () => t('毛线帽')), it('hood', () => t('兜帽')),
+  it('bow', () => t('蝴蝶结')), it('bandana', () => t('头巾')), it('wreath', () => t('花环')), it('deer', () => t('猎鹿帽')),
+  it('sprout', () => t('嫩芽'), badge('games', 1)), it('clip', () => t('星星发夹'), badge('wins', 1)), it('nightcap', () => t('睡帽'), count('games', 5)),
+  it('laurel', () => t('桂冠'), badge('wins', 3)), it('halo', () => t('光环'), badge('goodWin10')), it('horns', () => t('恶魔角'), badge('evilWin10')),
+  it('witch', () => t('巫师帽'), badge('roles20')), it('demoncrown', () => t('魔王冠'), badge('demonWin', 3)), it('firecrown', () => t('火焰冠'), badge('streak', 3)),
+  it('cloud', () => t('小雨云'), badge('loseStreak')), it('sun', () => t('小太阳'), badge('comeback')), it('arrow', () => t('穿头箭'), badge('nineLives')),
+  it('catears', () => t('猫耳'), badge('invisible')), it('bunny', () => t('兔耳'), badge('sameRole')), it('viking', () => t('牛角盔'), badge('ironWall')),
+  it('pumpkin', () => t('南瓜头'), badge('longGame')), it('propeller', () => t('竹蜻蜓'), badge('marathonDay')), it('candles', () => t('蜡烛冠'), badge('hostHours', 1)),
+  it('tower', () => t('钟楼帽'), badge('hours', 3)), it('apple', () => t('头顶苹果'), badge('target')), it('grad', () => t('学士帽'), badge('professorRevive')),
+  it('starcrown', () => t('众星冠'), badge('hostAllLikes')), it('antlers', () => t('鹿角'), badge('dayStreak')), it('target', () => t('靶子'), badge('spotlight')),
+  it('crown', () => t('王冠'), role('国王')), it('jester', () => t('小丑帽'), role('弄臣')), it('helm', () => t('头盔'), role('士兵')), it('chefhat', () => t('厨师帽'), role('厨师')), // i18n-ignore
+  it('cowboy', () => t('牛仔帽'), role('枪手')), it('mitre', () => t('主教冠'), role('主教')), it('veil', () => t('头纱'), role('贞洁者')), // i18n-ignore
+  it('tricorn', () => t('三角帽'), role('城镇公告员')), it('mayor', () => t('镇长高帽'), role('镇长')), it('nurse', () => t('头巾软帽'), role('洗衣妇')), // i18n-ignore
+  it('moon', () => t('月牙'), role('月之子')), it('hatter', () => t('帽匠礼帽'), role('帽匠')), // i18n-ignore
+]
+const BACK: LookItem[] = [
+  it('none', () => t('不背')), it('scarf', () => t('长围巾')), it('pack', () => t('背包')),
+  it('batwings', () => t('蝙蝠翼'), badge('demonWin', 2)), it('angel', () => t('天使翼'), badge('peerGoodMvp')), it('butterfly', () => t('蝴蝶翼'), badge('reborn')),
+  it('swords', () => t('背双剑'), badge('demonHunter', 3)), it('strings', () => t('提线'), badge('teamSacrifice')), it('flames', () => t('烈焰'), badge('demonHunter', 4)),
+  it('aura', () => t('金色光芒'), badge('peerMvp', 4)), it('cards', () => t('悬浮纸牌'), badge('scripts', 2)), it('chains', () => t('锁链'), badge('fallen')),
+  it('feathers', () => t('黑羽翼'), badge('turncoat')), it('quiver', () => t('箭袋'), role('猎手')), it('coffin', () => t('棺材'), role('送葬者', 3)), // i18n-ignore
+  it('tentacles', () => t('触手'), role('利维坦')), it('web', () => t('蛛网'), role('寡妇')), // i18n-ignore
+]
+const HAND: LookItem[] = [
+  it('none', () => t('空手')), it('lantern', () => t('提灯')), it('umbrella', () => t('雨伞')), it('book', () => t('旧书')), it('candle', () => t('烛台')),
+  it('cup', () => t('茶杯')), it('rose', () => t('玫瑰')), it('key', () => t('钥匙')), it('cane', () => t('手杖')),
+  it('grimoire', () => t('魔典##装扮'), badge('host', 1)), it('hourglass', () => t('沙漏'), badge('hours', 2)), it('trophy', () => t('奖杯'), badge('peerMvp', 1)),
+  it('orb', () => t('水晶球'), badge('ftFirstDemon')), it('crossbow', () => t('十字弩'), badge('slayerShot')), it('sword', () => t('长剑'), badge('vanguard')),
+  it('scythe', () => t('镰刀'), badge('deadRevenge')), it('vote', () => t('举手牌'), badge('handRaiser')), it('horn', () => t('喇叭'), badge('nominator')),
+  it('melon', () => t('西瓜'), badge('bystander')), it('flag', () => t('白旗'), badge('abstainer')), it('heart', () => t('碎心'), badge('betrayal')),
+  it('ace', () => t('王牌'), badge('oneShot')), it('mic', () => t('话筒'), badge('peerVotes', 2)), it('quill', () => t('羽毛笔'), badge('hostScripts')),
+  it('scroll', () => t('卷轴'), badge('scripts', 1)), it('torch', () => t('火把'), badge('blitz')), it('mask', () => t('假面'), badge('shapeshifter')),
+  it('scales', () => t('天平'), badge('hostBalance')), it('bell', () => t('手摇铃'), badge('hours', 1)), it('kite', () => t('风筝'), badge('soloNom')),
+  it('trident', () => t('三叉戟'), team('demon', 3)), it('poison', () => t('毒药瓶'), team('minion', 3)), it('shield', () => t('盾牌'), team('townsfolk', 10)),
+  it('shovel', () => t('铲子'), role('送葬者')), it('dagger', () => t('匕首'), role('刺客')), it('axe', () => t('斧头'), role('屠夫')), it('broom', () => t('扫帚'), role('女巫')), // i18n-ignore
+  it('lute', () => t('鲁特琴'), role('吟游诗人')), it('wand', () => t('魔术棒'), role('魔术师')), it('mug', () => t('啤酒杯'), role('酒鬼')), it('teapot', () => t('茶壶'), role('茶艺师')), // i18n-ignore
+  it('gun', () => t('左轮'), role('枪手')), it('dice', () => t('骰子'), role('赌徒')), it('magnifier', () => t('放大镜'), role('调查员')), it('gavel', () => t('法槌'), role('法官')), // i18n-ignore
+  it('balloon', () => t('气球'), role('气球驾驶员')), it('rod', () => t('鱼竿'), role('渔夫')), it('basket', () => t('洗衣篮'), role('洗衣妇')), it('fork', () => t('草叉'), role('农夫')), // i18n-ignore
+  it('bomb', () => t('炸弹'), role('炸弹人')), it('puppet', () => t('木偶'), role('提线木偶')), it('snakestaff', () => t('蛇杖'), role('舞蛇人')), it('bouquet', () => t('花束'), role('卖花女孩')), // i18n-ignore
+]
+const PET: LookItem[] = [
+  it('none', () => t('不带')), it('cat', () => t('黑猫')), it('dog', () => t('小狗')), it('frog', () => t('青蛙')),
+  it('raven', () => t('乌鸦'), badge('ravenkeeper')), it('dragon', () => t('小龙'), badge('games', 3)), it('owl', () => t('猫头鹰'), badge('host', 3)),
+  it('ghost', () => t('小幽灵'), badge('survivor')), it('phoenix', () => t('凤凰'), badge('streak', 4)), it('turtle', () => t('乌龟'), badge('epic')),
+  it('fox', () => t('狐狸'), badge('peerBothSides')), it('chick', () => t('小鸡'), badge('earlyBird')), it('slime', () => t('史莱姆'), badge('goldenCicada')),
+  it('imp', () => t('小魔怪'), role('小恶魔')), it('snake', () => t('小蛇'), role('舞蛇人')), it('spider', () => t('蜘蛛'), role('寡妇')), it('wolf', () => t('小狼'), role('半兽人')), // i18n-ignore
+  it('rabbit', () => t('兔子'), role('魔术师')), it('bat', () => t('蝙蝠'), count('mates', 5)), it('mouse', () => t('老鼠'), role('投毒者')), // i18n-ignore
+]
+const BG: LookItem[] = [
+  it('night', () => t('夜空')), it('dusk', () => t('黄昏')), it('fog', () => t('晨雾')), it('violet', () => t('紫夜')), it('snow', () => t('雪夜')), it('plain', () => t('素色')),
+  it('blood', () => t('血月'), team('demon', 1)), it('study', () => t('书房'), count('scripts', 5)), it('hell', () => t('炼狱'), badge('demonWin', 4)),
+  it('aurora', () => t('极光'), badge('hours', 4)), it('sunrise', () => t('日出'), badge('longGame')), it('fireworks', () => t('烟花'), badge('streak', 1)),
+  it('stage', () => t('舞台'), badge('peerMvp', 3)), it('throne', () => t('王座'), badge('wins', 4)), it('grave', () => t('墓园'), role('送葬者')), // i18n-ignore
+  it('sea', () => t('海上'), role('水手')), it('tavern', () => t('酒馆'), role('旅店老板')), it('chapel', () => t('彩窗教堂'), role('僧侣')), // i18n-ignore
+  it('clock', () => t('钟面'), badge('hostHours', 2)), it('forest', () => t('森林'), team('outsider', 5)),
+]
+
+/** 要挑的部位和里面的东西 */
+export const LOOK_ITEMS = { hair: HAIR, face: FACE, wear: WEAR, hat: HAT, back: BACK, hand: HAND, pet: PET, bg: BG }
+export type LookSlot = keyof typeof LOOK_ITEMS
+export const LOOK_SLOTS = Object.keys(LOOK_ITEMS) as LookSlot[]
+
+/** 一个人的样子。style：q 是 Q 版，p 是像素；颜色是上面三个颜色表里的第几个 */
+export interface Look extends Record<LookSlot, string> { style: 'q' | 'p'; skin: number; hairColor: number; wearColor: number; hatColor: number }
+export const DEFAULT_LOOK: Look = { style: 'q', skin: 0, hair: 'short', hairColor: 1, face: 'calm', wear: 'shirt', wearColor: 0, hat: 'none', hatColor: 1, back: 'none', hand: 'lantern', pet: 'none', bg: 'night' }
+
+// 存的顺序，只能往后加
+const ORDER: (LookSlot | 'skin' | 'hairColor' | 'wearColor' | 'hatColor')[] = ['skin', 'hair', 'hairColor', 'face', 'wear', 'wearColor', 'hat', 'hatColor', 'back', 'hand', 'pet', 'bg']
+const PALETTES = { skin: SKINS, hairColor: HAIR_COLORS, wearColor: COLORS, hatColor: COLORS }
+const isColor = (k: string): k is keyof typeof PALETTES => k in PALETTES
+const LOOK_RE = /^look-([qp])((?:[0-9a-z]{2})+)$/
+
+export const isLook = (avatar?: string | null): boolean => !!avatar && LOOK_RE.test(avatar)
+/** 存成一串字：look- 加画风，后面每个部位两位 */
+export const encodeLook = (l: Look): string => `look-${l.style}${ORDER.map((k) => {
+  const i = isColor(k) ? l[k] : LOOK_ITEMS[k].findIndex((x) => x.id === l[k])
+  return Math.max(0, i).toString(36).padStart(2, '0')
+}).join('')}`
+/** 读出来；有认不出的编号（新版才有的东西）就用默认的。strict：有认不出的就返回 null，存的时候用 */
+export function decodeLook(avatar?: string | null, strict = false): Look | null {
+  const m = LOOK_RE.exec(avatar ?? '')
+  if (!m || (strict && m[2].length !== ORDER.length * 2)) return null
+  const out = { ...DEFAULT_LOOK, style: m[1] as Look['style'] }
+  for (const [i, k] of ORDER.entries()) {
+    const code = m[2].slice(i * 2, i * 2 + 2)
+    if (!code) break
+    const n = parseInt(code, 36)
+    const ok = n < (isColor(k) ? PALETTES[k].length : LOOK_ITEMS[k].length)
+    if (!ok) { if (strict) return null; continue }
+    if (isColor(k)) out[k] = n
+    else out[k] = LOOK_ITEMS[k][n].id
+  }
+  return out
+}
+export const lookItem = (slot: LookSlot, id: string): LookItem => LOOK_ITEMS[slot].find((x) => x.id === id) ?? LOOK_ITEMS[slot][0]

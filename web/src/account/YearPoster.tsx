@@ -3,6 +3,7 @@
 //   首夜（你是谁：年度称号画成一枚角色 token、配一句能力，这一年的每一局围成一圈座位，本命角色）
 //   白天（提名、投票、高光）、黄昏（命运）、黎明（这一年解锁的成就、同桌、小事、说书人）
 // 颜色写死（夜空配浅色字），不跟深色模式走；角色图标先下载成 data URL（下载不到写名字第一个字）
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { IconType } from 'react-icons'
 import {
@@ -17,7 +18,12 @@ import { cachedIcons, fetchIcons, lightVars } from '../ai/RecapPoster'
 import { locale, t } from '../i18n'
 import { winRate } from './stats'
 import { partnerKind, type YearReview } from './yearReview'
+import { YEAR_BADGES, YEAR_LOOKS } from '../game/community'
 import { Avatar } from './avatars'
+import { DEFAULT_LOOK, decodeLook, encodeLook, isLook, LOOK_ITEMS, LOOK_SLOTS } from './look'
+import { LookFigure } from './LookFigure'
+import { RARITY_COLOR, rarityOf } from './lookRarity'
+import { RarityTag } from './RarityTag'
 import { Star } from 'lucide-react'
 import { isRare, type Achievement } from './achievements'
 import { badgeOf, longWord } from './StatsView'
@@ -25,9 +31,6 @@ import { badgeFace } from './badgeLook'
 import { BadgeGlyph } from './badgeIcons'
 import { NIGHT_SKY } from './yearReviewSky'
 import { SITE } from '../site'
-
-/** 图上最多画几枚成就徽章（五枚一排） */
-const YEAR_BADGES = 10
 
 const W = 900
 const LIGHT = '#f6f1e2'
@@ -84,10 +87,10 @@ function Phase({ icon: Icon, name, sub }: { icon: IconType; name: string; sub: s
 function TitleToken({ id, name, size = 290 }: { id: string; name: string; size?: number }) {
   const Icon = TITLE_ICONS[id] ?? GiFarmer
   const r = size / 2
-  const arc = r - 24
+  const arc = r - size * 0.083
   // 中文一个字算 1，英文字母算 0.58，按长短定字号，弧上放得下
   const units = [...name].reduce((n, c) => n + (/[　-鿿＀-￯]/.test(c) ? 1 : 0.58), 0) // i18n-ignore
-  const fs = Math.min(36, (Math.PI * arc * 0.8) / Math.max(units, 1))
+  const fs = Math.min(size * 0.124, (Math.PI * arc * 0.8) / Math.max(units, 1))
   return (
     <div style={{
       width: size, height: size, flexShrink: 0, borderRadius: '50%', position: 'relative', boxSizing: 'border-box',
@@ -101,7 +104,7 @@ function TitleToken({ id, name, size = 290 }: { id: string; name: string; size?:
         <defs>
           <path id={`arc-${id}`} d={`M ${r - arc} ${r} A ${arc} ${arc} 0 0 0 ${r + arc} ${r}`} />
         </defs>
-        <text fill={INK} fontSize={fs} fontWeight={900} fontFamily={SERIF} textAnchor="middle" letterSpacing={units < 6 ? 4 : 0}>
+        <text fill={INK} fontSize={fs} fontWeight={900} fontFamily={SERIF} textAnchor="middle" letterSpacing={units < 6 ? size * 0.014 : 0}>
           <textPath href={`#arc-${id}`} startOffset="50%">{name}</textPath>
         </text>
       </svg>
@@ -248,7 +251,7 @@ function AvatarToken({ avatar, name }: { avatar?: string; name: string }) {
   )
 }
 
-/** 图上只写名字、画头像 */
+/** 图上只写名字、画头像（社区里别人分享的也用这张图） */
 type PosterUser = Pick<AccountUser, 'username' | 'avatar'>
 
 const duration = (min: number) => (min >= 60 ? t('{h} 小时 {m} 分', { h: Math.floor(min / 60), m: min % 60 }) : t('{m} 分钟', { m: min }))
@@ -306,7 +309,9 @@ export function YearPoster({ user, r, icons }: { user: PosterUser; r: YearReview
     return unique ? t('你一共当过 {n} 个角色，没有一个重样', v) : t('一共当过 {n} 个角色', v)
   }
   const badges = r.unlocked.slice(0, YEAR_BADGES)
-  const dawn = !!(badges.length || p || facts.length || (r.host && !hostFirst))
+  const base = { ...(decodeLook(user.avatar) ?? DEFAULT_LOOK), hand: 'none', pet: 'none' }
+  const looks = r.looks.slice(0, YEAR_LOOKS).flatMap((k) => { const [s, id] = k.split('.'), slot = LOOK_SLOTS.find((x) => x === s), item = slot && LOOK_ITEMS[slot].find((x) => x.id === id); return slot && item ? [{ slot, item }] : [] })
+  const dawn = !!(badges.length || looks.length || p || facts.length || (r.host && !hostFirst))
 
   return (
     <div style={{ ...lightVars, width: W, boxSizing: 'border-box', position: 'relative', overflow: 'hidden', background: NIGHT_SKY, color: LIGHT, padding: '52px 48px 40px' }}>
@@ -328,7 +333,13 @@ export function YearPoster({ user, r, icons }: { user: PosterUser; r: YearReview
 
         {/* 年度称号：一枚 token 配一句能力 */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 30, padding: '8px 4px' }}>
-          <TitleToken id={r.title.id} name={r.title.name} />
+          {isLook(user.avatar) ? (
+            // 穿了装扮的画全身，年度称号的 token 压在脚边
+            <div style={{ position: 'relative', flexShrink: 0, width: 300, paddingBottom: 46 }}>
+              <div style={{ borderRadius: 30, boxShadow: `0 0 0 6px ${GOLD}, 0 0 0 9px rgba(20,24,52,0.9), 0 0 50px rgba(240,201,138,0.45)`, width: 276 }}><LookFigure code={user.avatar!} size={276} radius={30} /></div>
+              <div style={{ position: 'absolute', right: -14, bottom: 0 }}><TitleToken id={r.title.id} name={r.title.name} size={164} /></div>
+            </div>
+          ) : <TitleToken id={r.title.id} name={r.title.name} />}
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <span style={{ ...rounded(19, 800), color: GOLD, letterSpacing: 2 }}>{t('年度称号')}</span>
             <span style={{ ...rounded(50, 900), lineHeight: 1.1, overflowWrap: 'anywhere' }}>{r.title.name}</span>
@@ -389,6 +400,21 @@ export function YearPoster({ user, r, icons }: { user: PosterUser; r: YearReview
           </div>
         ) : null}
 
+        {looks.length ? (
+          <div style={{ ...card, gap: 20 }}>
+            <Said text={t('这一年你解锁了 {n} 件装扮', { n: r.lookCount })} n={r.lookCount} />
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${YEAR_LOOKS}, 1fr)`, gap: 12 }}>
+              {looks.map(({ slot, item }) => (
+                <div key={slot + item.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 9, minWidth: 0 }}>
+                  <div style={{ borderRadius: 24, boxShadow: `0 0 0 4px ${RARITY_COLOR[rarityOf(slot, item.id)]}` }}><LookFigure code={encodeLook({ ...base, ...(slot === 'hair' ? { hat: 'none' } : {}), [slot]: item.id })} slot={slot} size={126} radius={24} /></div>
+                  <span style={{ ...rounded(19, 900), textAlign: 'center', lineHeight: 1.2 }}>{item.name()}</span>
+                  <RarityTag rarity={rarityOf(slot, item.id)} size={15} />
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+
         {p ? (
           <div style={{ ...card, flexDirection: 'row', alignItems: 'center', gap: 22 }}>
             <div style={{ display: 'flex', flexShrink: 0 }}>
@@ -417,6 +443,37 @@ export function YearPoster({ user, r, icons }: { user: PosterUser; r: YearReview
 
         <div style={{ ...rounded(17, 800), color: SOFT, textAlign: 'center', marginTop: 10 }}>{t('三叉戟魔典 · {site}', { site: SITE })}</div>
       </div>
+    </div>
+  )
+}
+
+/** 社区的帖子里：同一张图按宽度缩小，直接显示在页面上 */
+export function YearPosterView({ user, r }: { user: PosterUser; r: YearReview }) {
+  const box = useRef<HTMLDivElement>(null)
+  const inner = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ scale: 0, height: 0 })
+  const icon = r.topRole?.icon
+  const [icons, setIcons] = useState(() => cachedIcons(icon ? [icon] : []))
+  useEffect(() => {
+    if (!icon) return
+    let alive = true
+    void fetchIcons([icon], 6000).then(() => { if (alive) setIcons(cachedIcons([icon])) })
+    return () => { alive = false }
+  }, [icon])
+  useLayoutEffect(() => {
+    const measure = () => {
+      const scale = (box.current?.clientWidth ?? 0) / W
+      setSize({ scale, height: (inner.current?.offsetHeight ?? 0) * scale })
+    }
+    measure()
+    const ob = new ResizeObserver(measure)
+    if (box.current) ob.observe(box.current)
+    if (inner.current) ob.observe(inner.current)
+    return () => ob.disconnect()
+  }, [])
+  return (
+    <div ref={box} style={{ width: '100%', height: size.height, overflow: 'hidden', position: 'relative' }}>
+      <div ref={inner} style={{ position: 'absolute', left: 0, top: 0, width: W, transformOrigin: '0 0', transform: `scale(${size.scale})` }}><YearPoster user={user} r={r} icons={icons} /></div>
     </div>
   )
 }

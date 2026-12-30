@@ -10,7 +10,8 @@ import { rounded, STChoice } from '../ui/kit'
 import { t } from '../i18n'
 import type { EndPosterData } from './EndPoster'
 
-export function ShareEnd({ playId, note, ...data }: EndPosterData & { playId?: string; note?: string }) {
+/** onPost：发到社区（分享的是座位、角色和胜负，不是这张图） */
+export function ShareEnd({ playId, note, onPost, ...data }: EndPosterData & { playId?: string; note?: string; onPost?: () => void }) {
   const [busy, setBusy] = useState(false)
   const [image, setImage] = useState<Blob | null>(null)
   const share = async () => {
@@ -34,6 +35,7 @@ export function ShareEnd({ playId, note, ...data }: EndPosterData & { playId?: s
             <Share2 size={16} strokeWidth={2.4} />{busy ? t('正在画…') : t('存图分享')}
           </span>
         </STChoice>
+        {onPost ? <STChoice selected={false} onClick={onPost}><span style={rounded(16, 800)}>{t('发到社区')}</span></STChoice> : null}
         {note ? <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)', flex: 1, minWidth: 150, lineHeight: 1.35 }}>{note}</span> : null}
       </div>
       <Sheet open={!!image} onClose={() => setImage(null)} width="min(calc(100vw - 48px), 560px)">
