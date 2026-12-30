@@ -3,7 +3,8 @@
 //   node tools/library/import.mjs http://localhost:8787 <口令文件>   本地（口令文件里是 relay/.dev.vars 的 ADMIN_TOKEN）
 //   node tools/library/import.mjs https://storyteller-relay.storytellerplus.workers.dev relay/.admin-token   线上，先问用户
 //   后面加 --only=剧本名,剧本名                                     只导入这几份
-//   后面加 --prune                                                库里已经换了新版、改了名字或作者的换成现在的（编号不变，收藏、开过几局都留着），剧本大全里没有了的删掉（上传的不动；加 --dry 只列出来）
+//   后面加 --prune                                                库里已经换了新版、改了名字或作者、补上 logo 的换成现在的（编号不变，收藏、开过几局都留着），剧本大全里没有了的删掉（上传的不动；加 --dry 只列出来）
+//   后面加 --same=剧本名:编号,剧本名:编号                              名字和角色都变了、--prune 认不出来的，指明是库里的哪一份
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,6 +17,7 @@ const root = path.join(here, '../../test-assets/剧本JSON')
 const [base, tokenFile] = process.argv.slice(2).filter((a) => !a.startsWith('--'))
 const dry = process.argv.includes('--dry')
 const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',')
+const sameId = new Map((process.argv.find((a) => a.startsWith('--same='))?.slice(7).split(',') ?? []).map((x) => x.split(':').reverse()))
 
 /** 不是剧本：角色合集。旧版/ 里是后来有了新版、换下来的 */
 const SKIP = /角色大全|^旧版\//
@@ -181,14 +183,14 @@ async function stale() {
       const now = seen.get(scriptKey(items))
       if (!now) { lost.push(e); return }
       kept.add(now)
-      if (extras(now.items) !== extras(items) || !same([e.name, e.author ?? ''], [now.name, now.author])) { now.id = e.id; changed.push([e, now]) }
+      if (extras(now.items) !== extras(items) || !same([e.name, e.author ?? ''], [now.name, now.author]) || (now.logo && !e.logo)) { now.id = e.id; changed.push([e, now]) }
     }))
   }
   // 角色、能力变了的：名字和作者一样、现在库里还没有的那一份；作者写法变了的认名字，换了版本号的认去掉版本号的名字，都只有一份时才算
   const free = scripts.filter((s) => !kept.has(s))
   const bare = (name) => name.replace(/\s*v?\d+(\.\d+)*$/i, '') // 去掉末尾的版本号
   const only1 = (xs) => (xs.length === 1 ? xs[0] : undefined)
-  for (const sameAs of [(s, e) => s.name === e.name && s.author === (e.author ?? ''), (s, e) => s.name === e.name, (s, e) => bare(s.name) === bare(e.name) && s.author === (e.author ?? '')]) {
+  for (const sameAs of [(s, e) => s.name === sameId.get(e.id), (s, e) => s.name === e.name && s.author === (e.author ?? ''), (s, e) => s.name === e.name, (s, e) => bare(s.name) === bare(e.name) && s.author === (e.author ?? '')]) {
     for (const e of [...lost]) {
       const now = only1(free.filter((s) => !s.id && sameAs(s, e)))
       if (!now || lost.filter((x) => sameAs(now, x)).length !== 1) continue
