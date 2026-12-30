@@ -13,7 +13,8 @@ export function mergeGroups(kept: GroupInfo[], groups: readonly GroupInfo[], unt
   for (const g of groups) {
     const had = out.find((x) => x.id === g.id)
     const ids = new Set(had?.messages.map((m) => m.id))
-    const fresh = g.messages.filter((m) => m.at <= until && !ids.has(m.id))
+    // 表情回应不存：收下以后还会变
+    const fresh = g.messages.filter((m) => m.at <= until && !ids.has(m.id)).map((m) => ({ ...m, reacts: undefined }))
     if (!fresh.length) continue
     const next: GroupInfo = {
       id: g.id, name: g.name,

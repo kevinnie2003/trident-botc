@@ -550,7 +550,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
     }, done: () => !!lastChoose(chooserSeat())?.picks, skipLabel: t('下一步') },
     { targets: ['rightPanel', 'room.chat'], title: t('把结果发给他'), lines: () => [
       t('请在{seat}行点击“发信息”打开私信窗口。', { seat: seatLabel(chooserSeat()) }),
-      t('使用词块或直接输入结果（如“是”“不是”），点击“发送”送达玩家手机；需当面出示时点击“展示”。'),
+      t('输入结果（如“是”“不是”），或点击“展开词块”选用词块，再点击“发送”送达玩家手机；需当面出示时点击“展示”。'),
       t('发送内容将自动记入整局记录，对方查收后标注“已读”。'),
       t('在 AI 设置中开启“自动写夜晚信息”后，每晚自动生成待发内容，核对后再发送。'),
     ], prepare: () => { ensureStarted(); closePanels(); expandSheet() }, interactive: true,

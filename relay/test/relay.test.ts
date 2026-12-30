@@ -473,6 +473,37 @@ describe('拉群', () => {
     await host.waitFor('groups', (m) => m.groups.length === 0)
   })
 
+  it('表情回应：群里的人和说书人能加，一人一个，别人、别的字不收', async () => {
+    const { host, players } = await openRoom(3)
+    host.send({ type: 'group', id: 'g1', name: '', seats: [0, 2] })
+    players[0].send({ type: 'groupSay', group: 'g1', id: 'a', text: '我是小恶魔' })
+    await players[2].waitFor('groups', (m) => m.groups[0]?.messages.length === 1)
+    players[1].send({ type: 'react', group: 'g1', to: 'a', emoji: '👀' })
+    players[2].send({ type: 'react', group: 'g1', to: 'a', emoji: '偷看' })
+    players[2].send({ type: 'react', group: 'g1', to: 'a', emoji: '👍' })
+    players[2].send({ type: 'react', group: 'g1', to: 'a', emoji: '😂' })
+    host.send({ type: 'react', group: 'g1', to: 'a', emoji: '😈' })
+    const got = await players[0].waitFor('groups', (m) => m.groups[0]?.messages[0]?.reacts?.length === 2)
+    expect(got.groups[0].messages[0].reacts).toHaveLength(2)
+    expect(got.groups[0].messages[0].reacts).toEqual(expect.arrayContaining([{ by: '2', emoji: '😂' }, { by: 'host', emoji: '😈' }]))
+    players[2].send({ type: 'react', group: 'g1', to: 'a', emoji: '' })
+    host.send({ type: 'react', group: 'g1', to: 'a', emoji: '' })
+    await players[0].waitFor('groups', (m) => m.groups[0]?.messages[0]?.reacts === undefined, players[0].log.length)
+  })
+
+  it('私信也能加回应：只有说书人和那个座位', async () => {
+    const { host, players } = await openRoom(3)
+    host.send({ type: 'send', messages: [{ id: 'm1', seat: 0, kind: 'text', text: '今晚你中毒了' }] })
+    players[0].send({ type: 'whisper', id: 'w1', kind: 'text', text: '收到' })
+    await host.waitFor('host', (m) => m.whispers?.length === 1 && m.messages.length === 1)
+    players[1].send({ type: 'react', to: 'm1', emoji: '👀' })
+    players[0].send({ type: 'react', to: 'm1', emoji: '😱' })
+    host.send({ type: 'react', to: 'w1', emoji: '❤️' })
+    const box = await players[0].waitFor('inbox', (m) => !!m.sent?.[0]?.reacts && !!m.messages[0].reacts)
+    expect([box.messages[0].reacts, box.sent![0].reacts]).toEqual([[{ by: '0', emoji: '😱' }], [{ by: 'host', emoji: '❤️' }]])
+    expect((await host.waitFor('host', (m) => !!m.messages[0].reacts)).messages[0].reacts).toEqual([{ by: '0', emoji: '😱' }])
+  })
+
   it('玩家申请拉群：只有说书人和申请的人看得到，说书人同意了才建群，不同意申请的人能看到', async () => {
     const { host, players } = await openRoom(3)
     players[0].send({ type: 'groupAsk', ask: { id: 'a1', name: '夜聊', seats: [2, 0, 2, 9] } })

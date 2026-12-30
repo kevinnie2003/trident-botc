@@ -178,7 +178,7 @@ export function STPageHeader({ title, onClose, closeLabel = t('完成') }: { tit
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
         <div style={{ ...rounded(22, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
         <button
-          onClick={onClose}
+          data-close onClick={onClose}
           style={{ ...rounded(16, 900), color: 'var(--paper)', background: 'var(--ink)', padding: '0 18px', height: 38, borderRadius: 999, flexShrink: 0 }}
         >{closeLabel}</button>
       </div>
@@ -189,7 +189,7 @@ export function STPageHeader({ title, onClose, closeLabel = t('完成') }: { tit
       <div style={rounded(34, 900)}>{title}</div>
       <div style={{ flex: 1 }} />
       <button
-        onClick={onClose}
+        data-close onClick={onClose}
         style={{ ...rounded(19, 900), color: 'var(--paper)', background: 'var(--ink)', padding: '10px 22px', borderRadius: 999 }}
       >{closeLabel}</button>
     </div>

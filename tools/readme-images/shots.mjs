@@ -277,7 +277,8 @@ await step('whispers', async () => {
   await st.evaluate(async () => { (await import('/src/net/host.ts')).openWhisperList() })
   await st.waitForTimeout(1000); await clear(); await snap(st, { path: D + 'phone-whispers.png' })
   // 和 2号 的私信：上面是这一晚的往来（让他选、他选了谁），下面点词块拼一句话
-  await st.evaluate(async (seat) => { (await import('/src/net/host.ts')).openWhisper(seat, true) }, seatA)
+  // 词块默认收着，先展开
+  await st.evaluate(async (seat) => { (await import('/src/settings/store.ts')).useSettings.setState({ chatWords: true }); (await import('/src/net/host.ts')).openWhisper(seat, true) }, seatA)
   await st.waitForTimeout(800)
   const word = (w) => st.locator('button', { hasText: new RegExp(`^${w}$`) }).last().click()
   await word(T('{n}号').replace('{n}', '3')); await word(T('{n}号').replace('{n}', '6'))

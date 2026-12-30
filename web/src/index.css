@@ -3,8 +3,18 @@
 /* ui/PlainTextArea：可编辑的 div 没有 placeholder，空着的时候用伪元素显示提示 */
 .plain-textarea:empty::before { content: attr(data-placeholder); opacity: 0.45; pointer-events: none; }
 .plain-textarea { -webkit-user-select: text; user-select: text; }
-/* 私信、群聊的消息：长按用手机自带的选择、复制（全站默认不能选字，免得和魔典的手势冲突） */
+/* 能选的字：长按用手机自带的选择、复制（全站默认不能选字，免得和魔典的手势冲突） */
 .selectable-text { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+/* 聊天气泡（online/Reactions.tsx）：手机上长按是表情回应和复制，用鼠标的才能选字，旁边悬停出笑脸 */
+.react-more, .mouse-only { display: none; }
+@media (hover: none), (pointer: coarse) { .react-line .selectable-text { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } }
+@media (hover: hover) and (pointer: fine) {
+  .mouse-only { display: block; }
+  .react-more { display: flex; opacity: 0; transition: opacity .12s; }
+  .react-line:hover > .react-more, .react-more:focus-visible { opacity: .55; }
+  .react-line > .react-more:hover { opacity: 1; }
+  .hover-fill:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+}
 .plain-textarea:focus { outline: none; }
 /* 玩家页的房间号输入框：英文占位文字（4-letter code）比中文长，按房间号的大字和宽字距会被截掉，缩小一点 */
 html[lang='en'] .room-code-input::placeholder { font-size: 20px; letter-spacing: 2px; }

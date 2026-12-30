@@ -53,6 +53,7 @@ export function inputFrom(raw: unknown, seat: number): Input | null {
     case 'hand': return { t: 'hand', seat, up: raw.up === true, ...(typeof raw.votes === 'number' && raw.votes > 0 ? { votes: Math.floor(raw.votes) } : {}) }
     case 'claim': return { t: 'claim', seat, role: str(raw.role, 40) }
     case 'chat': return { t: 'chat', seat, group: str(raw.group, 64), text: str(raw.text, 500), id }
+    case 'react': return { t: 'react', seat, group: str(raw.group, 64), to: str(raw.to, 64), emoji: str(raw.emoji, 32) }
     case 'group': return { t: 'group', seat, name: str(raw.name, 20), seats: seatNos(raw.seats) }
     case 'dm': return { t: 'dm', seat, text: str(raw.text, 500), id }
     default: return null
@@ -64,6 +65,7 @@ export function inputOf(msg: ClientMessage, seat: number): Input | null {
   switch (msg.type) {
     case 'whisper': return { t: 'dm', seat, text: msg.text, id: msg.id }
     case 'groupSay': return { t: 'chat', seat, group: msg.group, text: msg.text, id: msg.id }
+    case 'react': return msg.group ? { t: 'react', seat, group: msg.group, to: msg.to, emoji: msg.emoji } : null
     case 'groupAsk': return msg.ask && { t: 'group', seat, name: msg.ask.name, seats: msg.ask.seats }
     default: return null
   }

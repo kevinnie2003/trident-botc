@@ -5,18 +5,20 @@ import { page, field, bigButton } from './styles'
 import { OffTableNote } from './messages'
 import { CloseButton } from './groups'
 import { PlainTextArea } from '../ui/PlainTextArea'
+import { ChatInput } from '../online/ChatInput'
+import { emojiStyle, Reactable } from '../online/Reactions'
 import { useBackLayer } from '../ui/backLayer'
 import { rounded, STChoice } from '../ui/kit'
 import { PhaseDivider } from '../online/PhaseDivider'
 import { chatStamps, chatTimeText } from '../online/gameTime'
-import { usePlayer, ackMessage, sendWhisper } from '../net/player'
+import { usePlayer, ackMessage, react, sendWhisper } from '../net/player'
 import { isTextChoose, chooseWhat, chooseResult } from '../net/choose'
 import { SFIcon } from '../ui/SFIcon'
 import { LazyAvatar } from '../account/LazyAvatar'
 import { defaultSetup } from '../game/defaultSetup'
 import { deathCauseText } from './PhaseBanner'
 import { makeCharacter, type Team } from '../game/types'
-import type { ScriptCharacter } from '../net/protocol'
+import type { Reaction, ScriptCharacter } from '../net/protocol'
 import type { LayoutData } from '../overlays/AllCharacterInfos'
 import { CharacterInfosPage, SeatNotes } from './lazyParts'
 import { showAlert } from '../ui/Alert'
@@ -37,14 +39,15 @@ export function WhisperPage({ onClose, top }: { onClose: () => void; /** 放在�
   const lines = useMemo(() => {
     /** 同座位时，和我一起坐的人发的：写上是他发的 */
     const byMate = (by: string | undefined, state?: string) => (by && by !== myName ? [t('{name} 发的', { name: by }), state].filter(Boolean).join(' · ') : state)
-    const out: { id: string; at: number; phase: string; mine: boolean; body: string; state?: string; note?: boolean }[] = sent.map((w) => ({
+    const out: { id: string; at: number; phase: string; mine: boolean; body: string; state?: string; note?: boolean; /** 能加表情回应的 */ reacts?: Reaction[] }[] = sent.map((w) => ({
+      reacts: w.reacts ?? [],
       id: w.id, at: w.sentAt, phase: w.phase, mine: true, state: byMate(w.by, w.readAt ? t('说书人已读') : t('未读')),
       body: w.kind !== 'text' && w.text ? t('{label}：{text}', { label: whisperLabel[w.kind], text: w.text }) : whisperLabel[w.kind] || w.text,
     }))
     for (const m of inbox) {
       if (m.cancelled) continue
       const said = { id: m.id, at: m.sentAt, phase: m.phase, mine: false }
-      if (m.kind === 'text') out.push({ ...said, body: m.text })
+      if (m.kind === 'text') out.push({ ...said, body: m.text, reacts: m.reacts ?? [] })
       else if (m.kind === 'role') out.push({ ...said, note: true, body: t('说书人发来了你的角色') })
       else if (m.kind === 'grimoire') out.push({ ...said, note: true, body: t('说书人给你看了魔典') })
       else if (m.kind === 'choose' || m.kind === 'ask') {
@@ -79,15 +82,24 @@ export function WhisperPage({ onClose, top }: { onClose: () => void; /** 放在�
     setText('')
   }
   const note: React.CSSProperties = { ...rounded(12, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)' }
-  const bubble = (id: string, body: string, mine: boolean, state?: string, pending = false) => (
-    <div key={id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: mine ? 'flex-end' : 'flex-start' }}>
+  const seat = usePlayer((s) => String(s.seat))
+  // AI 说书的局里说书人是 AI，不加回应
+  const aist = usePlayer((s) => !!s.room?.aist)
+  const bubble = (id: string, body: string, mine: boolean, state?: string, pending = false, reacts?: Reaction[]) => {
+    const words = (
       <span className="selectable-text" style={{
         ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
         ...(pending ? { border: '1.5px dashed var(--muted)', color: 'var(--ink)' } : !mine ? { border: '1px solid var(--line)', color: 'var(--ink)' } : { border: '1px solid var(--line)', background: 'var(--ink)', color: 'var(--paper)' }),
+        ...(pending ? {} : emojiStyle(body)),
       }}>{body}</span>
+    )
+    return (
+    <div key={id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: mine ? 'flex-end' : 'flex-start' }}>
+      {reacts && !aist ? <Reactable mine={mine} text={body} reacts={reacts} me={seat} nameOf={(r) => (r.by === 'host' ? t('说书人') : t('我'))} onReact={(e) => react(id, e)}>{words}</Reactable> : words}
       {state ? <span style={note}>{state}</span> : null}
     </div>
-  )
+    )
+  }
   return (
     <div data-tour="whisper-page" style={{ ...page, zIndex: 40, gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -103,12 +115,12 @@ export function WhisperPage({ onClose, top }: { onClose: () => void; /** 放在�
           const newPhase = !!w.phase && w.phase !== lines[i - 1]?.phase
           const time = newPhase ? <PhaseDivider key={`${w.id}-phase`} phase={w.phase} at={w.at} />
             : stamps[i] ? <span key={`${w.id}-time`} style={{ ...note, alignSelf: 'center', paddingTop: 4 }}>{chatTimeText(w.at)}</span> : null
-          return [time, w.note ? <span key={w.id} style={{ ...note, alignSelf: 'center' }}>{w.body}</span> : bubble(w.id, w.body, w.mine, w.state)]
+          return [time, w.note ? <span key={w.id} style={{ ...note, alignSelf: 'center' }}>{w.body}</span> : bubble(w.id, w.body, w.mine, w.state, false, w.reacts)]
         })}
         {sending.map((w) => bubble(w.id, w.text, true, t('发送中…'), true))}
       </div>
       <div data-tour="whisper-input" style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0 }}>
-        <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('输入消息内容')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
+        <ChatInput value={text} onChange={setText} onSend={send} placeholder={t('输入消息内容')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
         <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
       </div>
     </div>

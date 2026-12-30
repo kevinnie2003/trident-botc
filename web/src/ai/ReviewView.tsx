@@ -317,7 +317,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary: o
           </div>
           {tab === 'recap' ? gear : null}
           <button
-            onClick={onClose}
+            data-close onClick={onClose}
             style={{ ...rounded(16, 900), color: 'var(--paper)', background: 'var(--ink)', padding: '0 18px', height: 38, borderRadius: 999, flexShrink: 0 }}
           >{t('完成')}</button>
         </div>

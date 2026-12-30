@@ -16,6 +16,8 @@ describe('群聊存进这一局', () => {
     expect(b[0].seats).toEqual([2, 4, 7])
     expect(mergeGroups(b, [])).toBe(b)
     expect(mergeGroups(b, [evil([msg('a', 2, 1), msg('b', 7, 2)])])).toBe(b)
+    // 表情回应以后还会变，不存
+    expect(mergeGroups([], [evil([{ ...msg('a', 2, 1), reacts: [{ by: '7', emoji: '👍' }] }])])).toEqual(a)
   })
   it('没人说话的群不记，结束游戏以后说的不记', () => {
     expect(mergeGroups([], [evil([])])).toEqual([])

@@ -4,6 +4,7 @@
 import type { ClientMessage, PublicDeath, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, Whisper, WhisperKind } from './protocol'
 import type { SocketStatus } from './relay'
 import { isEnglish, t } from '../i18n'
+import { putReaction } from '../game/emoji'
 
 export const DEMO_CODE = 'DEMO'
 // 演示玩家的名字：中文界面用中文名，英文界面用英文名
@@ -135,6 +136,11 @@ export class DemoSocket {
         const ids = new Set(msg.ids)
         for (const m of this.messages) if (ids.has(m.id) && !m.readAt) { m.cancelled = true; m.readAt = Date.now() }
         this.pushHost()
+        break
+      }
+      case 'react': {
+        const m = [...this.messages, ...this.whispers].find((x) => x.id === msg.to)
+        if (m && putReaction(m, 'host', msg.emoji)) this.pushHost()
         break
       }
       case 'whisperRead': {

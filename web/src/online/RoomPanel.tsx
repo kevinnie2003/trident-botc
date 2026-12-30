@@ -3,6 +3,8 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { chatStamps, chatTimeText, listTimeText } from './gameTime'
 import { PhaseDivider } from './PhaseDivider'
 import { SendingBubbles } from './SendingBubbles'
+import { ChatInput } from './ChatInput'
+import { emojiStyle, Reactable } from './Reactions'
 import { createPortal } from 'react-dom'
 import { wakeIfTonight } from '../game/actions'
 import { useGame } from '../game/store'
@@ -17,12 +19,12 @@ import { LazyAvatar } from '../account/LazyAvatar'
 import { useAccount } from '../net/account'
 // 邀请好友：点开才下载
 const InviteFriends = lazyPart(() => import('../account/Friends').then((m) => m.InviteFriends))
-import { answerGroupAsk, changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, openWatchChat, sayToWatchers, roomElsewhere, takeRoom, openWhisper, closeWhisper, closeWhisperList, roleInfo, saveGroup, sayInGroup, sendRoles, sendText, setShareSeats, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
+import { answerGroupAsk, changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, openWatchChat, react, sayToWatchers, roomElsewhere, takeRoom, openWhisper, closeWhisper, closeWhisperList, roleInfo, saveGroup, sayInGroup, sendRoles, sendText, setMuteGroups, setShareSeats, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
 import { useDraft, useSeatDraft } from './drafts'
 import { NightNote, useNightText } from './NightAI'
 import { nightSent } from '../ai/nightAuto'
 import { chooseWhat, isTextChoose } from '../net/choose'
-import type { GroupInfo, RoomInfo, RoomMessage, Whisper } from '../net/protocol'
+import type { GroupInfo, Reaction, RoomInfo, RoomMessage, Whisper } from '../net/protocol'
 import type { Character } from '../game/types'
 import { uuid } from '../game/uuid'
 import { PlainTextArea } from '../ui/PlainTextArea'
@@ -323,6 +325,9 @@ interface HistoryLine {
   note: string
   /** 同座位时是谁发的 */
   by?: string
+  /** 能加表情回应的：这条消息的编号和现有的回应 */
+  id?: string
+  reacts?: Reaction[]
 }
 
 /**
@@ -343,14 +348,14 @@ function historyFor(seat: number, messages: RoomMessage[], whispers: Whisper[]):
     const status = m.cancelled ? t('已收回') : answered ? '' : messageStatus(m)
     // 同座位时写上是谁看的
     const note = m.by && !m.cancelled && status ? t('{status} · {name}', { status, name: m.by }) : status
-    lines.push({ at: m.sentAt, phase: m.phase, fromPlayer: false, text, note })
+    lines.push({ at: m.sentAt, phase: m.phase, fromPlayer: false, text, note, ...(m.kind === 'text' && !m.cancelled ? { id: m.id, reacts: m.reacts } : {}) })
     if (!answered) continue
     const typed = m.kind === 'ask' || isTextChoose(m)
     lines.push({ at: Math.max(m.readAt ?? 0, m.sentAt), phase: m.phase, fromPlayer: true, text: m.skipped || (typed && !m.reply) ? t('这次不发动') : typed ? m.reply! : messageStatus(m), note: '', by: m.by })
   }
   for (const w of whispers) {
     if (w.seat !== seat) continue
-    lines.push({ at: w.sentAt, phase: w.phase, fromPlayer: true, text: w.kind === 'text' && w.text ? w.text : whisperText(w), note: w.readAt ? '' : t('未读'), by: w.by })
+    lines.push({ at: w.sentAt, phase: w.phase, fromPlayer: true, text: w.kind === 'text' && w.text ? w.text : whisperText(w), note: w.readAt ? '' : t('未读'), by: w.by, id: w.id, reacts: w.reacts })
   }
   return lines.sort((a, b) => a.at - b.at)
 }
@@ -427,12 +432,15 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
             <SFIcon name="chevron.right" size={14} weight="bold" style={{ opacity: 0.45, flexShrink: 0 }} />
           </button>
         ) : null}
-        <button data-tour="room.group" onClick={onNewGroup} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', textAlign: 'left', color: 'var(--ink)', borderBottom: divider }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, borderBottom: divider }}>
+        <button data-tour="room.group" onClick={onNewGroup} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', textAlign: 'left', color: 'var(--ink)' }}>
           <span style={{ width: 36, height: 36, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1.5px dashed var(--muted)', opacity: 0.7 }}>
             <SFIcon name="plus" size={16} weight="bold" />
           </span>
           <span style={{ ...rounded(16, 800), flex: 1, color: 'color-mix(in srgb, currentColor 75%, transparent)' }}>{groups.length ? t('再拉一个群…') : t('拉群…')}</span>
         </button>
+        {groups.length || spectators.length || watchLast ? <MuteGroups /> : null}
+        </div>
         {players.map((c, i) => {
           const s = roomSeats?.[i]
           const taken = !!s?.taken
@@ -498,7 +506,7 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
   const text = touched || typed ? typed : night?.state === 'ready' ? night.text : ''
   const setText = (v: string) => { setTouched(true); setTyped(v) }
   // 词块默认展开：和记事本一样点着拼，不用从空白开始想
-  const [showWords, setShowWords] = useState(true)
+  const showWords = useSettings((s) => s.chatWords)
   /** 全屏大字给玩家看（和记事本收起后一样），开着房间时不用再切到记事本 */
   const [showing, setShowing] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
@@ -555,10 +563,14 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
               <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: l.fromPlayer ? 'flex-start' : 'flex-end' }}>
                 {l.stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', padding: '2px 0 6px' }}>{chatTimeText(l.at)}</div> : null}
                 {l.by ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)', marginBottom: 2 }}>{l.by}</span> : null}
-                <div className="selectable-text" style={{
-                  ...rounded(16, 700), maxWidth: '85%', padding: '8px 12px', borderRadius: 14, lineHeight: 1.35, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-                  background: l.fromPlayer ? 'var(--panel2)' : 'var(--ink)', color: l.fromPlayer ? 'var(--ink)' : 'var(--paper)',
-                }}>{l.text}</div>
+                <div style={{ maxWidth: '85%' }}>
+                  <MaybeReact id={l.id} mine={!l.fromPlayer} text={l.text} reacts={l.reacts} me="host" nameOf={() => seatLabel(seat, nickname)} onReact={(e) => { react(l.id!, e) }}>
+                    <div className="selectable-text" style={{
+                      ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, lineHeight: 1.35, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
+                      background: l.fromPlayer ? 'var(--panel2)' : 'var(--ink)', color: l.fromPlayer ? 'var(--ink)' : 'var(--paper)', ...emojiStyle(l.text),
+                    }}>{l.text}</div>
+                  </MaybeReact>
+                </div>
                 {l.note ? <div style={{ ...rounded(12, 700), opacity: 0.6, marginTop: 2 }}>{l.note}</div> : null}
               </div>
             ))}
@@ -569,7 +581,7 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
       {/* 词块那一栏的顶上：收起、展开 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, borderTop: '1px solid var(--line)', paddingTop: 8, flexShrink: 0 }}>
         {!touched && !typed && night ? <NightNote view={night} style={{ flex: 1, minWidth: 0 }} /> : <span style={{ ...rounded(13, 800), color: 'color-mix(in srgb, currentColor 55%, transparent)', flex: 1 }}>{t('点词块拼一句话，也可以直接打字')}</span>}
-        <button onClick={() => setShowWords((v) => !v)} style={{ ...rounded(13.5, 800), display: 'flex', alignItems: 'center', gap: 4, color: 'var(--ink)', padding: '2px 0' }}>
+        <button onClick={() => useSettings.getState().set('chatWords', !showWords)} style={{ ...rounded(13.5, 800), display: 'flex', alignItems: 'center', gap: 4, color: 'var(--ink)', padding: '2px 0' }}>
           {showWords ? t('收起词块') : t('展开词块')}
           <SFIcon name={showWords ? 'chevron.down' : 'chevron.up'} size={12} weight="bold" />
         </button>
@@ -591,10 +603,10 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
         </div>
       ) : null}
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', paddingBottom: 'max(16px, env(safe-area-inset-bottom))', flexShrink: 0 }}>
-        <PlainTextArea
+        <ChatInput
           value={text}
           onChange={setText}
-          maxLength={500}
+          onSend={() => { if (taken) send() }}
           placeholder={taken ? t('发给 {who}', { who: seatLabel(seat, nickname) }) : t('这个座位还没人入座')}
           style={{ ...rounded(16, 700), flex: 1, minWidth: 0, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }}
         />
@@ -801,6 +813,9 @@ function HostPush() {
   )
 }
 
+/** 有些行（发角色、让他选）不能加回应 */
+const MaybeReact = ({ id, children, ...p }: React.ComponentProps<typeof Reactable> & { id?: string }) => (id ? <Reactable {...p}>{children}</Reactable> : <>{children}</>)
+
 const seatLabel = (i: number, nick?: string) => (nick ? t('{n}号 {name}', { n: i + 1, name: nick }) : t('{n}号', { n: i + 1 }))
 
 /** 拉群、改群：群名和成员（点座位选） */
@@ -869,6 +884,19 @@ function GroupEditor({ group, onClose }: { group: GroupInfo | null; onClose: () 
   )
 }
 
+/** 群聊、旁观聊天静音：新消息不弹通知条、不推送，私信和拉群申请照旧 */
+function MuteGroups() {
+  const muted = useSettings((s) => s.muteGroups)
+  return (
+    <button aria-pressed={muted} onClick={() => setMuteGroups(!muted)} style={{
+      ...rounded(14, 800), display: 'flex', alignItems: 'center', gap: 5, padding: '6px 12px', borderRadius: 999, border: '1px solid var(--line)', flexShrink: 0,
+      ...(muted ? { background: 'var(--ink)', color: 'var(--paper)' } : { color: 'var(--ink)' }),
+    }}>
+      <SFIcon name={muted ? 'bell.slash' : 'bell'} size={14} weight="bold" />{muted ? t('群聊已静音') : t('群聊静音')}
+    </button>
+  )
+}
+
 /** 说书人在群里聊天 */
 function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; onEdit: (g: GroupInfo) => void }) {
   const g = useHost((s) => s.groups.find((x) => x.id === id))
@@ -892,6 +920,7 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
       <STPageHeader title={g.name || t('群聊')} onClose={onClose} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: -6 }}>
         <div style={{ ...rounded(14, 700), opacity: 0.6, flex: 1, minWidth: 0 }}>{t('成员：{names}', { names: g.seats.map((s) => seatLabel(s, roomSeats?.[s]?.name)).join(t('、')) || t('（没有人）') })}</div>
+        <MuteGroups />
         <button onClick={() => onEdit(g)} style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '1px solid var(--line)', flexShrink: 0 }}>{t('编辑')}</button>
       </div>
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -907,10 +936,12 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
               {stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', paddingTop: 4 }}>{chatTimeText(m.at)}</div> : null}
             <div style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: me ? 'flex-end' : 'flex-start' }}>
               {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{seatLabel(m.from, m.by || roomSeats?.[m.from]?.name)}</span> : null}
-              <span className="selectable-text" style={{
-                ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
-                background: me ? 'var(--ink)' : 'var(--panel2)', color: me ? 'var(--paper)' : 'var(--ink)',
-              }}>{m.text}</span>
+              <Reactable mine={me} text={m.text} reacts={m.reacts} me="host" nameOf={(r) => seatLabel(Number(r.by), roomSeats?.[Number(r.by)]?.name)} onReact={(e) => { react(m.id, e, { group: g.id }) }}>
+                <span className="selectable-text" style={{
+                  ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
+                  background: me ? 'var(--ink)' : 'var(--panel2)', color: me ? 'var(--paper)' : 'var(--ink)', ...emojiStyle(m.text),
+                }}>{m.text}</span>
+              </Reactable>
             </div>
             </Fragment>
           )
@@ -918,7 +949,7 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
         <SendingBubbles list={sending} />
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
-        <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('发到群里')} style={{ ...rounded(16, 700), flex: 1, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }} />
+        <ChatInput value={text} onChange={setText} onSend={send} placeholder={t('发到群里')} style={{ ...rounded(16, 700), flex: 1, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }} />
         <STChoice selected disabled={!text.trim()} onClick={send}><span style={rounded(16, 900)}>{t('发送')}</span></STChoice>
       </div>
     </div>
@@ -956,10 +987,12 @@ function WatchChat({ onClose }: { onClose: () => void }) {
               {stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', paddingTop: 4 }}>{chatTimeText(m.at)}</div> : null}
               <div style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: me ? 'flex-end' : 'flex-start' }}>
                 {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{m.name || t('旁观的人')}</span> : null}
-                <span className="selectable-text" style={{
-                  ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
-                  background: me ? 'var(--ink)' : 'var(--panel2)', color: me ? 'var(--paper)' : 'var(--ink)',
-                }}>{m.text}</span>
+                <Reactable mine={me} text={m.text} reacts={m.reacts} me="host" nameOf={(r) => r.name || t('旁观的人')} onReact={(e) => { react(m.id, e, { watch: true }) }}>
+                  <span className="selectable-text" style={{
+                    ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
+                    background: me ? 'var(--ink)' : 'var(--panel2)', color: me ? 'var(--paper)' : 'var(--ink)', ...emojiStyle(m.text),
+                  }}>{m.text}</span>
+                </Reactable>
               </div>
             </Fragment>
           )
@@ -967,7 +1000,7 @@ function WatchChat({ onClose }: { onClose: () => void }) {
         <SendingBubbles list={sending} />
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
-        <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('发给旁观的人')} style={{ ...rounded(16, 700), flex: 1, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }} />
+        <ChatInput value={text} onChange={setText} onSend={send} placeholder={t('发给旁观的人')} style={{ ...rounded(16, 700), flex: 1, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }} />
         <STChoice selected disabled={!text.trim()} onClick={send}><span style={rounded(16, 900)}>{t('发送')}</span></STChoice>
       </div>
     </div>

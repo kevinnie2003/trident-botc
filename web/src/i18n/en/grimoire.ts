@@ -80,6 +80,13 @@ export default {
 
   // 计时器
   '暂停': 'Pause',
+  '快捷键': 'Keyboard shortcuts',
+  '全部标记': 'All reminders',
+  '{name}（{key}）': '{name} ({key})',
+  '空格': 'Space',
+  '计时器开始、暂停': 'Start or pause the timer',
+  '入夜、天亮': 'Night falls / dawn',
+  '关闭当前页面': 'Close the current page',
   '继续': 'Resume',
   "倒计时（分钟）": "Countdown (minutes)",
   '切换为正计时': 'Count up instead',

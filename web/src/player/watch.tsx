@@ -2,7 +2,7 @@
 import { useState, useRef, Suspense, useMemo, useEffect, Fragment } from 'react'
 import { phaseText } from '../game/phase'
 import { t } from '../i18n'
-import { leaveRoom, sayToWatchers, stopWatching, usePlayer } from '../net/player'
+import { leaveRoom, react, sayToWatchers, stopWatching, usePlayer } from '../net/player'
 import { rounded, STChoice } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { SpectatorOrder, SpectatorLog } from './lazyParts'
@@ -18,7 +18,8 @@ import { PlayersPage } from './pages'
 import { page, headerButton, field } from './styles'
 import type { WatchMessage } from '../net/protocol'
 import { chatStamps, chatTimeText } from '../online/gameTime'
-import { PlainTextArea } from '../ui/PlainTextArea'
+import { ChatInput } from '../online/ChatInput'
+import { emojiStyle, Reactable } from '../online/Reactions'
 import { useBackLayer } from '../ui/backLayer'
 import { SendingBubbles } from '../online/SendingBubbles'
 import { useDraft } from './drafts'
@@ -222,7 +223,7 @@ export function WatchChatPage({ onClose }: { onClose: () => void }) {
     if (el) el.scrollTop = el.scrollHeight
   }, [code, last, sending.length])
   const host = usePlayer((s) => s.room?.host?.name)
-  const who = (m: WatchMessage) => (m.from === 'host' ? (host ? t('说书人 {name}', { name: host }) : t('说书人')) : m.name || t('旁观的人'))
+  const who = (m: Pick<WatchMessage, 'from' | 'name'>) => (m.from === 'host' ? (host ? t('说书人 {name}', { name: host }) : t('说书人')) : m.name || t('旁观的人'))
   const stamps = chatStamps(chat.map((m) => m.at))
   const send = () => {
     const body = text.trim()
@@ -252,10 +253,12 @@ export function WatchChatPage({ onClose }: { onClose: () => void }) {
               {stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', paddingTop: 4 }}>{chatTimeText(m.at)}</div> : null}
               <div style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: mine ? 'flex-end' : 'flex-start' }}>
                 {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{who(m)}</span> : null}
-                <span className="selectable-text" style={{
-                  ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
-                  background: mine ? 'var(--ink)' : m.from === 'host' ? 'var(--paper)' : 'transparent', color: mine ? 'var(--paper)' : 'var(--ink)', border: '1px solid var(--line)',
-                }}>{m.text}</span>
+                <Reactable mine={mine} text={m.text} reacts={m.reacts} me={me} nameOf={(r) => who({ from: r.by, name: r.name ?? '' })} onReact={(e) => react(m.id, e, { watch: true })}>
+                  <span className="selectable-text" style={{
+                    ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
+                    background: mine ? 'var(--ink)' : m.from === 'host' ? 'var(--paper)' : 'transparent', color: mine ? 'var(--paper)' : 'var(--ink)', border: '1px solid var(--line)', ...emojiStyle(m.text),
+                  }}>{m.text}</span>
+                </Reactable>
               </div>
             </Fragment>
           )
@@ -263,7 +266,7 @@ export function WatchChatPage({ onClose }: { onClose: () => void }) {
         <SendingBubbles list={sending} />
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0 }}>
-        <PlainTextArea value={text} onChange={setText} maxLength={500} placeholder={t('说点什么')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
+        <ChatInput value={text} onChange={setText} onSend={send} placeholder={t('说点什么')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
         <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
       </div>
     </div>

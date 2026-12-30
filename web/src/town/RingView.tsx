@@ -1,5 +1,5 @@
 // 手机上的圆桌摆法（2026-12-19 加的）：座位围成一圈，像实体魔典。标签从座位往圈里长（最多两个，多的写“+n”），
-// 点角色名在中间看这个座位的全部标签、能力，在那里加标签。大屏也用它
+// 点角色名在中间看这个座位的全部标签、能力，在那里加标签。大屏也用它。设置里选了“官方魔典”样式的，座位和标签由 RingTokens.tsx 画
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useGame } from '../game/store'
 import { useSettings } from '../settings/store'
@@ -10,7 +10,8 @@ import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
 import { useSeatNickname } from '../net/host'
 import { useChipPress } from './chipMenu'
-import { ringShape, wideRingHeight } from './ringLayout'
+import { ringShape, SEAT_BOX, TOKEN_BOX, wideRingHeight } from './ringLayout'
+import { RingTokens, tokenSize } from './RingTokens'
 import { PlusButton, ReminderChip, showSeat } from './PlayerCard'
 import type { Reminder } from '../game/types'
 import { useCompact } from '../ui/compact'
@@ -19,7 +20,7 @@ import { t } from '../i18n'
 /** 圈上最多直接挂几个标签，多的写“+n”，点开中间看 */
 const SHOWN = 2
 
-function tokenSize(count: number) {
+function seatSize(count: number) {
   return count <= 8 ? 58 : count <= 10 ? 52 : count <= 12 ? 46 : 40
 }
 
@@ -156,7 +157,7 @@ function SeatPanel({ seat, width, onClose }: { seat: number; width: number; onCl
           <div style={{ ...rounded(15, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('{n}号', { n: seat + 1 })} {character.name || t('未分配')}</div>
           {nickname ? <div style={{ ...rounded(11, 600), color: 'var(--muted)' }}>{nickname}</div> : null}
         </button>
-        <button aria-label={t('关闭')} onClick={onClose} style={{ width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted)', flexShrink: 0 }}>
+        <button data-close aria-label={t('关闭')} onClick={onClose} style={{ width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted)', flexShrink: 0 }}>
           <SFIcon name="xmark" size={14} weight="bold" />
         </button>
       </div>
@@ -206,6 +207,7 @@ function tagPlace(p: { x: number; y: number }, cx: number, cy: number, size: num
 export function RingView() {
   const count = useGame((s) => Math.min(s.playersAssignedCharacters.length, s.playersStates.length, s.playersIsAlive.length))
   const [selected, setSelected] = useState<number | null>(null)
+  const token = useSettings((s) => s.ringToken), box = token ? TOKEN_BOX : SEAT_BOX
   // 哪些座位身上有标签（拼成字符串，选择器不返回新数组）
   const tagged = useGame((s) => s.playersStates.map((x) => (x.length ? 1 : 0)).join('')).split('').map((x) => x === '1')
   const ref = useRef<HTMLDivElement>(null)
@@ -239,12 +241,12 @@ export function RingView() {
     return () => ro.disconnect()
   }, [compact])
   // 大屏座位大一点
-  const size = Math.round(tokenSize(count) * (compact ? 1 : 1.2))
-  const seatW = size + 34
+  const size = Math.round(token ? tokenSize(count) * (compact ? 1 : 1.35) : seatSize(count) * (compact ? 1 : 1.2))
+  const seatW = size + box.side
   // 手机屏幕是竖的，用竖着的长椭圆，圈里多留地方挂标签；大屏是横的，扁一点
-  const h = Math.round(compact ? Math.max(w * 1.6, 520) : wideRingHeight(count, w, room, size))
+  const h = Math.round(compact ? Math.max(w * 1.6, 520) : wideRingHeight(count, w, room, size, box))
   // 座位图标的圆心在椭圆上：上面留号码，下面留名字和昵称
-  const { cx, cy, rx, ry, seats: positions } = ringShape(count, w, h, size)
+  const { cx, cy, rx, ry, seats: positions } = ringShape(count, w, h, size, box)
   // 标签最宽多少：横着往里的不过圈中线，竖着的不比两个座位的间距宽
   const gap = positions.length > 1 ? Math.hypot(positions[1].x - positions[0].x, positions[1].y - positions[0].y) : w
   const inner = Math.min(2 * rx - seatW - 30, 240)
@@ -252,6 +254,7 @@ export function RingView() {
     <div ref={ref} data-tour="ring" style={{ position: 'relative', width: '100%', height: h }}>
       {w > 0 ? (
         <>
+          {token ? <RingTokens count={count} w={w} h={h} size={size} selected={selected} onSelect={(i) => setSelected(selected === i ? null : i)} /> : <>
           {/* 座位到它的标签连一道线，挤的时候也分得清是谁身上的 */}
           <svg width={w} height={h} style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 1 }}>
             {positions.map((p, i) => {
@@ -275,6 +278,7 @@ export function RingView() {
               <RingSeat index={i} size={size} selected={selected === i} onSelect={() => setSelected(selected === i ? null : i)} />
             </div>
           ))}
+          </>}
           {selected !== null && selected < count ? (
             <div style={{ position: 'absolute', left: cx, top: cy, transform: 'translate(-50%, -50%)', zIndex: 4, maxHeight: 2 * ry - size - 60, display: 'flex' }}>
               <SeatPanel seat={selected} width={inner} onClose={() => setSelected(null)} />

@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 import { Flag as FlagIcon } from 'lucide-react'
 import { ShieldCheck, Pin, WifiOff } from 'lucide-react'
-import { Bell, BellOff, ChevronsUpDown, Compass, MapPin, Ellipsis, House, LibraryBig, SquarePlus, Lock, LockOpen, CircleUserRound, MessagesSquare } from 'lucide-react'
+import { Keyboard, Smile, Bell, BellOff, ChevronsUpDown, Compass, MapPin, Ellipsis, House, LibraryBig, SquarePlus, Lock, LockOpen, CircleUserRound, MessagesSquare } from 'lucide-react'
 
 const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
   'house': { icon: House },
@@ -22,6 +22,8 @@ const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
   'books.vertical': { icon: LibraryBig },
   'xmark': { icon: X },
   'bell': { icon: Bell },
+  'face.smiling': { icon: Smile },
+  'keyboard': { icon: Keyboard },
   'bell.slash': { icon: BellOff },
   'bubble.left.and.bubble.right': { icon: MessagesSquare },
   'plus': { icon: Plus },

@@ -52,6 +52,8 @@ export interface Settings {
   undoEnabled: boolean
   /** 座位怎么排：卡片、圆桌、名册（2026-12-19 加的；以前只有网格、圆桌两种，存在 settings.circleLayout，没选过的照它） */
   seatLayout: SeatLayout
+  /** 圆桌用官方魔典的样式：角色和标记都是圆 token */
+  ringToken: boolean
   defaultPlayerCount: number
   notepadTags: string[]
   houseRules: string
@@ -60,6 +62,10 @@ export interface Settings {
   /** 入夜后自动让 AI 写好要发的信息：会花说书人的额度，第一次先问（ask） */
   nightAI: 'ask' | 'on' | 'off'
   hideTeamColors: boolean
+  /** 群聊静音：不弹通知条、不推送 */
+  muteGroups: boolean
+  /** 私信里的词块展开着（默认收起，记住上次的） */
+  chatWords: boolean
   tutorialSeen: boolean
   countdownSeconds: number
   set: <K extends keyof Omit<Settings, 'set'>>(key: K, value: Settings[K]) => void
@@ -72,12 +78,15 @@ const keys: Record<string, string> = {
   confirmDeath: 'settings.confirmDeath',
   undoEnabled: 'settings.undoEnabled',
   seatLayout: 'settings.seatLayout',
+  ringToken: 'settings.ringToken',
   defaultPlayerCount: 'settings.defaultPlayerCount',
   notepadTags: 'settings.notepadTags',
   houseRules: 'settings.houseRules',
   setupAI: 'settings.setupAI',
   nightAI: 'settings.nightAI',
   hideTeamColors: 'hideTeamColors',
+  muteGroups: 'settings.muteGroups',
+  chatWords: 'settings.chatWords',
   tutorialSeen: 'tutorial.seen',
   countdownSeconds: 'timer.countdownSeconds',
 }
@@ -90,12 +99,15 @@ export const useSettings = create<Settings>((set) => ({
   confirmDeath: read('settings.confirmDeath', true),
   undoEnabled: read('settings.undoEnabled', true),
   seatLayout: read<SeatLayout>('settings.seatLayout', read('settings.circleLayout', false) ? 'ring' : 'cards'),
+  ringToken: read('settings.ringToken', false),
   defaultPlayerCount: read('settings.defaultPlayerCount', 0),
   notepadTags: upToDateTags(read('settings.notepadTags', defaultNotepadTags)),
   houseRules: read('settings.houseRules', ''),
   setupAI: read('settings.setupAI', false),
   nightAI: read<Settings['nightAI']>('settings.nightAI', 'ask'),
   hideTeamColors: read('hideTeamColors', false),
+  muteGroups: read('settings.muteGroups', false),
+  chatWords: read('settings.chatWords', false),
   tutorialSeen: read('tutorial.seen', false),
   countdownSeconds: read('timer.countdownSeconds', 0),
   set: (key, value) => {

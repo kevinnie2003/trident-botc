@@ -25,6 +25,7 @@ import { handleLibrary, Library, noteScriptPlayed } from './library'
 import { handleErrors } from './errors'
 import { handleTranscribe, gptTranscribe, whisperTranscribe } from './transcribe'
 import { applyFixes, cleanTranscript, dropEcho, talkContext } from '../../web/src/game/transcript'
+import { isEmoji, putReaction } from '../../web/src/game/emoji'
 import { withoutGroups } from '../../web/src/game/groupChat'
 import { MAX_ICONS, MAX_ICONS_TEXT, type IconMap } from '../../web/src/net/icons'
 import { playIcon, slimFinal } from '../../web/src/net/playDetail'
@@ -503,7 +504,7 @@ const PUSH_TEXT = {
 } as const
 const pushText = (key: keyof typeof PUSH_TEXT, sub: PushSub) => PUSH_TEXT[key][sub.lang === 'en' ? 'en' : 'zh']
 /** 存订阅时只留需要的字段 */
-const keepSub = (sub: PushSub): PushSub => ({ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, ...(sub.lang === 'en' ? { lang: 'en' as const } : {}) })
+const keepSub = (sub: PushSub): PushSub => ({ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth }, ...(sub.lang === 'en' ? { lang: 'en' as const } : {}), ...(sub.muteGroups ? { muteGroups: true as const } : {}) })
 
 export class Room extends DurableObject<Env> {
   private data: RoomData | null | undefined
@@ -1990,7 +1991,7 @@ export class Room extends DurableObject<Env> {
     if (!this.env.VAPID_PUBLIC || !this.env.VAPID_PRIVATE_JWK) return
     for (const p of peopleOf(data.seats[seat])) {
       const sub = p.push
-      if (!sub || this.watching(data, seat, p.token)) continue
+      if (!sub || this.watching(data, seat, p.token) || (kind === 'group' && sub.muteGroups)) continue
       const task = sendPush(sub, { title: pushText(kind, sub), body: '' }, this.env.VAPID_PUBLIC, this.env.VAPID_PRIVATE_JWK)
         .then(async (gone) => {
           if (gone && p.push?.endpoint === sub.endpoint) {
@@ -2007,6 +2008,7 @@ export class Room extends DurableObject<Env> {
   /** 玩家找说书人：说书人没在看页面时推送提醒；订阅失效了就删掉 */
   private notifyHost(data: RoomData, kind: 'reply' | 'call' | 'group') {
     const sub = data.hostPush
+    if (kind === 'group' && sub?.muteGroups) return
     if (!sub || !this.env.VAPID_PUBLIC || !this.env.VAPID_PRIVATE_JWK) return
     const watching = this.sockets().some((ws) => {
       const w = this.who(ws)
@@ -2597,6 +2599,36 @@ export class Room extends DurableObject<Env> {
         this.pushGroups(data)
         for (const seat of g.seats) if (seat !== from) this.notify(data, seat, 'group')
         if (from >= 0) this.notifyHost(data, 'group')
+        return
+      }
+
+      case 'react': {
+        const emoji = String(msg.emoji ?? '')
+        if (who.role === 'guest' || (emoji && !isEmoji(emoji))) return
+        const by = who.role === 'host' ? 'host' : who.role === 'player' ? String(who.seat) : who.id
+        const find = <T extends { id: string }>(list: T[] | undefined) => list?.find((m) => m.id === msg.to)
+        if (msg.group) {
+          const g = who.role === 'spectator' ? undefined : (data.groups ?? []).find((x) => x.id === msg.group && (who.role === 'host' || x.seats.includes(who.seat)))
+          const m = find(g?.messages)
+          if (!m || !putReaction(m, by, emoji)) return
+          await this.save()
+          this.pushGroups(data)
+          return
+        }
+        if (msg.watch) {
+          const m = who.role === 'player' ? undefined : find(data.watchChat)
+          const name = who.role === 'spectator' ? (data.spectators ?? []).find((x) => x.id === who.id)?.name : undefined
+          if (!m || !putReaction(m, by, emoji, name)) return
+          await this.save()
+          this.pushWatchChat(data)
+          return
+        }
+        // 私信：说书人发的文字和玩家发来的，两边都能加
+        const m = find(data.messages.filter((x) => x.kind === 'text' && !x.cancelled)) ?? find(data.whispers)
+        if (!m || who.role === 'spectator' || (who.role === 'player' && m.seat !== who.seat) || !putReaction(m, by, emoji)) return
+        await this.save()
+        this.pushInbox(data, m.seat)
+        this.pushHost(data)
         return
       }
 

@@ -64,6 +64,18 @@
   --sheetdim: rgba(0, 0, 0, 0.48);
   color-scheme: dark;
 }
+/* 圆桌上的 token（town/RingView.tsx）深色下也是浅底，写在上面的字用浅色那一套阵营色 */
+.on-token { --token: var(--paper); }
+:root[data-theme="dark"] .on-token {
+  --token: var(--disc);
+  --muted: #6b6b70;
+  --inkTownsfolk: #1f63b5;
+  --inkOutsider: #1d7887;
+  --inkMinion: #c04a12;
+  --inkDemon: #741031;
+  --inkTraveler: #6a2fa0;
+  --inkFabled: #b0701a;
+}
 /* 黑底上看不出阴影：浮在页面上的面板、菜单、弹框整体亮一级，和背后的页面分开（iOS 也是这么做的）。手机上铺满整屏的页不加 */
 :root[data-theme="dark"] .st-raised {
   --mainbg: #1c1c1e;

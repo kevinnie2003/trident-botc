@@ -26,11 +26,12 @@ const card: React.CSSProperties = { background: 'var(--paper)', borderRadius: 18
 const small: React.CSSProperties = { ...rounded(12, 700), color: 'var(--muted)', lineHeight: 1.2 }
 
 /** 顶栏右边的按钮：图标下面一行小字。竖着的 iPad（820 宽）上收窄一点，都放得下 */
-function BarButton({ icon, label, tour, onClick, badge, active }: { icon: string; label: string; tour: string; onClick: () => void; badge?: number; active?: boolean }) {
+function BarButton({ icon, label, tour, onClick, badge, active, hotkey }: { icon: string; label: string; tour: string; /** 快捷键（town/shortcuts.tsx），鼠标停上去能看到 */ hotkey: string; onClick: () => void; badge?: number; active?: boolean }) {
   return (
     <button
       data-tour={tour}
       onClick={onClick}
+      title={t('{name}（{key}）', { name: label, key: hotkey })}
       style={{
         position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, minWidth: 'clamp(46px, 5.6vw, 58px)', padding: '6px clamp(2px, 0.6vw, 6px) 5px', borderRadius: 12,
         color: 'var(--ink)', background: active ? 'var(--panel2)' : undefined,
@@ -83,13 +84,13 @@ function TopBar({ onExit }: { onExit: () => void }) {
       <div data-tour="timer" style={{ flex: '0 1 330px', minWidth: 'clamp(196px, 24vw, 230px)', display: 'flex' }}><TimerView /></div>
       <div style={{ flex: 1 }} />
       <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
-        <BarButton icon="sparkles" label="AI" tour="menu.ai" onClick={() => setGame({ showAIAdvisor: true })} />
-        <BarButton icon="person.2.crop.square.stack" label={t('角色能力##顶栏')} tour="menu.infos" onClick={() => setGame({ showAllCharacterInfos: true })} />
-        <BarButton icon="list.bullet.clipboard" label={t('记录')} tour="menu.log" onClick={() => setGame({ showConversation: true })} />
+        <BarButton hotkey="1" icon="sparkles" label="AI" tour="menu.ai" onClick={() => setGame({ showAIAdvisor: true })} />
+        <BarButton hotkey="2" icon="person.2.crop.square.stack" label={t('角色能力##顶栏')} tour="menu.infos" onClick={() => setGame({ showAllCharacterInfos: true })} />
+        <BarButton hotkey="3" icon="list.bullet.clipboard" label={t('记录')} tour="menu.log" onClick={() => setGame({ showConversation: true })} />
         {online
-          ? <BarButton icon="bubble.left.and.bubble.right" label={t('私信')} tour="menu.whispers" onClick={openWhisperList} badge={unread} />
-          : <BarButton icon="rectangle.and.pencil.and.ellipsis" label={t('记事本')} tour="menu.notepad" onClick={() => setGame({ showNotepad: true })} />}
-        <BarButton icon="gearshape" label={t('更多')} tour="menu.gear" active={showMenu} onClick={() => setGame((s) => ({ showMenu: !s.showMenu }))} />
+          ? <BarButton hotkey="4" icon="bubble.left.and.bubble.right" label={t('私信')} tour="menu.whispers" onClick={openWhisperList} badge={unread} />
+          : <BarButton hotkey="4" icon="rectangle.and.pencil.and.ellipsis" label={t('记事本')} tour="menu.notepad" onClick={() => setGame({ showNotepad: true })} />}
+        <BarButton hotkey="5" icon="gearshape" label={t('更多')} tour="menu.gear" active={showMenu} onClick={() => setGame((s) => ({ showMenu: !s.showMenu }))} />
       </div>
     </div>
   )

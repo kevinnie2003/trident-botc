@@ -297,6 +297,7 @@ function announceGroups(groups: GroupInfo[]) {
   }
   groupsPrimed = true
   const { openGroup, showPanel } = useHost.getState()
+  if (settings().muteGroups) return
   for (const { g, m } of fresh) {
     // 正开着这个群的聊天就不弹
     if (showPanel && openGroup === g.id) continue
@@ -335,11 +336,11 @@ function announceAsks(asks: GroupAsk[]) {
 let watchPrimed = false
 const watchSeen = new Set<string>()
 function announceWatch(chat: WatchMessage[]) {
-  const { openWatch, showPanel } = useHost.getState()
+  const { openWatch, showPanel } = useHost.getState(), { muteGroups } = settings()
   for (const m of chat) {
     if (watchSeen.has(m.id)) continue
     watchSeen.add(m.id)
-    if (!watchPrimed || m.from === 'host' || (showPanel && openWatch)) continue
+    if (!watchPrimed || m.from === 'host' || muteGroups || (showPanel && openWatch)) continue
     showToast({
       id: `watch-${m.id}`,
       group: 'watch',
@@ -700,7 +701,7 @@ export async function syncHostPush(): Promise<boolean> {
   try {
     const sub = await getSubscription()
     if (!sub) return false
-    return !!socket?.send({ type: 'push', sub: { ...sub, lang } })
+    return !!socket?.send({ type: 'push', sub: { ...sub, lang, ...(settings().muteGroups ? { muteGroups: true } : {}) } })
   } catch (e) {
     console.warn('push', e)
     return false
@@ -896,6 +897,17 @@ export function deleteGroup(id: string) {
 
 export function sayInGroup(group: string, text: string): boolean {
   return say({ type: 'groupSay', group, id: uuid(), text })
+}
+
+/** 给一条消息加表情回应，空的是去掉；where 是哪个群、旁观聊天，不写是私信 */
+export function react(to: string, emoji: string, where: { group?: string; watch?: true } = {}): boolean {
+  return userSend({ type: 'react', to, emoji, ...where })
+}
+
+/** 群聊静音：不弹通知条，也不推送 */
+export function setMuteGroups(on: boolean) {
+  settings().set('muteGroups', on)
+  void syncHostPush()
 }
 
 /** 允许两个人坐同一个座位（存在房间里） */

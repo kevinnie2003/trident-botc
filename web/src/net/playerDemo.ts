@@ -5,6 +5,7 @@
 import type { ClientMessage, EndedInfo, GroupInfo, PublicDeath, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, SeatInfo, ServerMessage, TimerInfo, Whisper } from './protocol'
 import type { SocketStatus } from './relay'
 import { isEnglish, t } from '../i18n'
+import { putReaction } from '../game/emoji'
 import { GRIMOIRE } from '../site'
 
 export const PLAYER_DEMO_CODE = 'DEMO'
@@ -113,6 +114,13 @@ export class PlayerDemoSocket {
         if (!this.group || this.group.messages.some((m) => m.id === msg.id)) { this.pushGroup(); return }
         this.group.messages.push({ id: msg.id, from: this.me, text: msg.text, at: Date.now() })
         this.pushGroup()
+        return
+      }
+      case 'react': {
+        const m = (msg.group ? this.group?.messages : [...this.inbox, ...this.sent])?.find((x) => x.id === msg.to)
+        if (!m || !putReaction(m, String(this.me), msg.emoji)) return
+        if (msg.group) this.pushGroup()
+        else this.pushInbox()
         return
       }
       case 'groupAsk': {

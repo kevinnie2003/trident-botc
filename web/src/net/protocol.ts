@@ -93,8 +93,18 @@ export interface GrimoireInfo {
   globals: GrimoireReminder[]
 }
 
+/** 一条消息上的表情回应，一人一个 */
+export interface Reaction {
+  /** 座位号（从 0 开始）、说书人是 host、旁观的人是他的编号 */
+  by: string
+  emoji: string
+  /** 旁观的人的昵称 */
+  name?: string
+}
+
 export interface RoomMessage {
   id: string
+  reacts?: Reaction[]
   seat: number
   kind: MessageKind
   /** 同座位（两个人坐一个座位）时是谁回的：那个人的昵称 */
@@ -151,6 +161,7 @@ export type WhisperKind = 'text' | 'ability' | 'talk'
 
 export interface Whisper {
   id: string
+  reacts?: Reaction[]
   seat: number
   kind: WhisperKind
   text: string
@@ -246,6 +257,7 @@ export interface SpectatorInfo {
 /** 旁观聊天室的一条：旁观的人和说书人都能发，玩家看不到（2026-12-13） */
 export interface WatchMessage {
   id: string
+  reacts?: Reaction[]
   /** 旁观的人的 id，说书人是 'host' */
   from: string
   /** 发的时候的昵称（说书人是空的） */
@@ -277,6 +289,7 @@ export interface GroupAsk {
 
 export interface GroupMessage {
   id: string
+  reacts?: Reaction[]
   /** 谁发的：座位号，说书人是 -1 */
   from: number
   text: string
@@ -1215,6 +1228,8 @@ export interface PushSub {
   keys: { p256dh: string; auth: string }
   /** 这台设备的界面语言，推送的文字照它写（没有就是中文） */
   lang?: 'zh' | 'en'
+  /** 群聊、旁观聊天的新消息不推送 */
+  muteGroups?: true
 }
 
 // ——— 网页发给中转 ———
@@ -1258,6 +1273,8 @@ export type ClientMessage =
   | { type: 'countVote'; yes: boolean }
   /** 在群里发言（成员和说书人） */
   | { type: 'groupSay'; group: string; id: string; text: string }
+  /** 给一条消息加表情回应，emoji 是空的就是去掉。写了 group 是群里的，watch 是旁观聊天的，都不写是私信 */
+  | { type: 'react'; to: string; emoji: string; group?: string; watch?: true }
   /** 旁观聊天室发一句（说书人或旁观的人） */
   | { type: 'watchSay'; id: string; text: string }
   /** 玩家申请拉群（seats 是要拉进来的其他座位）；再发一个就换掉原来的，null 是撤回或者看过了“没同意” */

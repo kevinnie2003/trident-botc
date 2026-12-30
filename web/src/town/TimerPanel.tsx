@@ -81,7 +81,7 @@ export function TimerPanel({ value, running, started, countdown, onRun, onClear,
           <button style={button()} onClick={then(custom)}>{t('自定义')}</button>
           {countdown > 0 ? <button style={button()} onClick={then(onCountUp)}>{t('切换为正计时')}</button> : null}
         </div>
-        <button style={button()} onClick={onClose}>{t('取消')}</button>
+        <button data-close style={button()} onClick={onClose}>{t('取消')}</button>
       </div>
     </div>,
     document.body,

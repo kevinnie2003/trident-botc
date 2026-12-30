@@ -184,7 +184,7 @@ export default {
   '玩家选择顺序将按原样保留，以适配依赖顺序的能力。': 'Selection order is preserved for abilities that depend on it.',
   '演示玩家将在数秒后提交选择，随后自动进入下一步。': 'The demo player responds in a few seconds and the tutorial advances automatically.',
   '请在{seat}行点击“发信息”打开私信窗口。': 'Tap "Send info" on {seat}\'s row to open private chat.',
-  '使用词块或直接输入结果（如“是”“不是”），点击“发送”送达玩家手机；需当面出示时点击“展示”。': 'Use tiles or type a result, then tap "Send" to deliver it or "Show" for full-screen display.',
+  '输入结果（如“是”“不是”），或点击“展开词块”选用词块，再点击“发送”送达玩家手机；需当面出示时点击“展示”。': 'Type a result, or tap "Show words" to pick one, then tap "Send" to deliver it or "Show" for full-screen display.',
   '发送内容将自动记入整局记录，对方查收后标注“已读”。': 'Sent items are logged automatically and marked "Seen" once viewed.',
   '玩家可随时通过手机私信说书人、申请发动能力或私聊。': 'Players may message the Storyteller, request abilities, or ask for private chat anytime.',
   '新消息将在顶部提示，不中断当前操作；同一玩家的连续消息自动合并。': 'New messages trigger a non-blocking banner at top; consecutive messages from the same player merge.',

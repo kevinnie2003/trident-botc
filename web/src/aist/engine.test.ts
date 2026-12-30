@@ -354,6 +354,10 @@ test('互认以后邪恶方有群聊，别人看不到', async () => {
   expect(d.g.groups).toMatchObject([{ seats: [1, 4] }])
   expect(await d.go({ t: 'chat', seat: 4, group: '1', text: '我跳猎手' })).toBeNull()
   expect(await d.go({ t: 'chat', seat: 0, group: '1', text: '让我看看' })).toBe('who')
+  const said = d.t.game.groups.find((x) => x.id === '1')!.messages[0]
+  expect(await d.go({ t: 'react', seat: 0, group: '1', to: said.id, emoji: '👀' })).toBe('who')
+  expect(await d.go({ t: 'react', seat: 4, group: '1', to: said.id, emoji: '👍' })).toBeNull()
+  expect(said.reacts).toEqual([{ by: '4', emoji: '👍' }])
   expect(viewOf(d.g, 1).groups[0].messages).toMatchObject([{ from: 4, text: '我跳猎手' }])
   expect(viewOf(d.g, 0).groups).toEqual([])
   await d.reply(1, { seats: [0] })

@@ -1,6 +1,6 @@
 // 输入框，但不是 <input> / <textarea>：iPhone 的 Safari 会给表单输入框加“自动填充联系人”，
 // 而且不听 autocomplete="off"。可编辑的 div 不算表单输入框，就不会出现。
-// 默认是多行的；singleLine 是单行，回车不换行，交给 onEnter。
+// 默认是多行的；singleLine 是单行，回车不换行，交给 onEnter。多行的给了 onEnter 也一样（聊天框），Shift+回车换行。
 // 中文输入法拼字时不改写框里的内容（去换行、截长度、外面改值写回都等选完字再做），不然 iPhone 的候选词会消失。
 // 要输中文的框都用这个，别用 <input>
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
@@ -14,7 +14,7 @@ export interface PlainTextAreaProps {
   maxLength?: number
   autoFocus?: boolean
   singleLine?: boolean
-  /** 单行时按回车（输入法选字时的回车不算） */
+  /** 按回车（输入法选字时的回车不算） */
   onEnter?: () => void
   inputMode?: React.HTMLAttributes<HTMLDivElement>['inputMode']
   enterKeyHint?: React.HTMLAttributes<HTMLDivElement>['enterKeyHint']
@@ -84,10 +84,11 @@ export const PlainTextArea = forwardRef<HTMLDivElement, PlainTextAreaProps>(func
     onChange(text)
   }
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (!singleLine || e.key !== 'Enter') return
+    if (e.key !== 'Enter') return
+    const picking = e.nativeEvent.isComposing || e.keyCode === 229
+    if (!singleLine && (!onEnter || picking || e.shiftKey || e.altKey)) return
     e.preventDefault()
-    if (e.nativeEvent.isComposing || e.keyCode === 229) return
-    onEnter?.()
+    if (!picking) onEnter?.()
   }
   return (
     <div

@@ -64,7 +64,7 @@ export function MobileHeader({ title, onClose, right }: { title: React.ReactNode
 export function CloseButton({ onClick }: { onClick: () => void }) {
   return (
     <button
-      aria-label={t('关闭')}
+      data-close aria-label={t('关闭')}
       onClick={onClick}
       style={{
         width: 38, height: 38, borderRadius: '50%', background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0,

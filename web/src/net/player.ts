@@ -449,6 +449,13 @@ export function sayInGroup(group: string, text: string): boolean {
   return sendSure(`g:${id}`, { type: 'groupSay', group, id, text })
 }
 
+/** 给一条消息加表情回应，空的是去掉；where 是哪个群、旁观聊天，不写是私信。没发出去返回 false */
+export function react(to: string, emoji: string, where: { group?: string; watch?: true } = {}): boolean {
+  const ok = post({ type: 'react', to, emoji, ...where })
+  if (ok) socket?.expectReply?.()
+  return ok
+}
+
 /** 游戏结束后，把这局新达成的成就告诉说书人（他那边做成就统计） */
 export function sendAchievements(list: AchievementNote[]) {
   if (usePlayer.getState().seat >= 0) socket?.send({ type: 'achievements', list })
@@ -482,11 +489,19 @@ export async function syncPush(): Promise<boolean> {
     if (!sub) return false
     // 登录着的话也存到账号上：好友邀请进房间时推到这台手机
     if (accountToken()) void accountAPI('/me/push', { body: { sub: { ...sub, lang } } }).catch(() => {})
-    return !!socket?.send({ type: 'push', sub: { ...sub, lang } })
+    return !!socket?.send({ type: 'push', sub: { ...sub, lang, ...(groupsMuted() ? { muteGroups: true } : {}) } })
   } catch (e) {
     console.warn('push', e)
     return false
   }
+}
+
+/** 群聊静音：有新消息不推送，存在这台手机上 */
+const MUTE_KEY = 'RoomGroupMute'
+export const groupsMuted = () => { try { return localStorage.getItem(MUTE_KEY) === '1' } catch { return false } }
+export function setGroupsMuted(on: boolean) {
+  try { if (on) localStorage.setItem(MUTE_KEY, '1'); else localStorage.removeItem(MUTE_KEY) } catch { /* 存不了就算了 */ }
+  void syncPush()
 }
 
 /** 登录了账号就告诉中转，这个座位的战绩记到这个账号（每次入座、登录、退出登录都发一次） */

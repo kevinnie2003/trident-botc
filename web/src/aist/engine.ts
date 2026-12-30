@@ -5,6 +5,7 @@ import { EVIL_GROUP, abilityNow, apply, checkReply, expire, fallback, isObj, las
 import { arrange, readWakes, reviewMissed, reviewNight, reviewRest, slots, usualNight } from './night'
 import { dmPrompt, dmSystem, eventPrompt, fixPrompt, judgeSystem, understandPrompt, understandSystem } from './prompts'
 import { aiExtractJSON } from '../ai/json'
+import { isEmoji, putReaction } from '../game/emoji'
 import { noReply, type Entry, type Event, type Game, type Op, type Planned, type Reply, type RolePlan, type Side, type Wait, type Wake } from './types'
 
 /** 没有人提名，过多久结束今天的提名 */
@@ -61,6 +62,8 @@ export type Input =
   /** 打算对外自称的角色，空的是不填 */
   | { t: 'claim'; seat: number; role: string }
   | { t: 'chat'; seat: number; group: string; text: string; id?: string }
+  /** 给群里的一条消息加表情回应 */
+  | { t: 'react'; seat: number; group: string; to: string; emoji: string }
   /** 白天拉几个人进群私聊，说书人不拦 */
   | { t: 'group'; seat: number; name: string; seats: number[] }
   /** 私信说书人，什么时候都能发 */
@@ -140,7 +143,7 @@ export class Table {
     // 天亮前来问的、中途加入的也先记下：正在核对别人的，时间也照走
     if (i.t === 'missed' || i.t === 'join' || i.t === 'unjoin') { const no = this.take(i); taken(no); if (no) return Promise.resolve(no); this.save(this.game, this.working); return this.line(() => this.run()).then(() => null) }
     // 群聊、拉群、填自称也不用等
-    const talk = i.t === 'chat' || i.t === 'group' || i.t === 'claim'
+    const talk = i.t === 'chat' || i.t === 'react' || i.t === 'group' || i.t === 'claim'
     if (talk || (this.working && !this.game.wait && i.t !== 'end' && i.t !== 'tick')) {
       // 正在判别的事、没有在等谁：他是看着上一步的样子点的
       const no = talk ? this.take(i) : 'late'
@@ -229,6 +232,12 @@ export class Table {
         const s = g.seats[i.seat]
         if (!s || (i.role && !roleOf(g.script, i.role))) return 'role'
         if (i.role) s.claim = i.role; else delete s.claim
+        return null
+      }
+      case 'react': {
+        const m = g.groups.find((x) => x.id === i.group && x.seats.includes(i.seat))?.messages.find((x) => x.id === i.to)
+        if (!m || (i.emoji && !isEmoji(i.emoji))) return 'who'
+        putReaction(m, String(i.seat), i.emoji)
         return null
       }
       case 'chat': {

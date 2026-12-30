@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ringSeats, ringShape, wideRingHeight } from './ringLayout'
+import { badgeSize, BADGE_OUT, placeReminders, ringSeats, ringShape, TOKEN_BOX, wideRingHeight } from './ringLayout'
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y)
 
@@ -51,5 +51,44 @@ describe('wideRingHeight（大屏圆桌的高度）', () => {
       const a = seats[i], b = seats[(i + 1) % 20]
       expect(Math.abs(a.x - b.x) >= 68 || Math.abs(a.y - b.y) >= 94).toBe(true)
     }
+  })
+})
+
+describe('placeReminders（圈里的标记放哪）', () => {
+  // 手机上的大小，每个座位都有两个标记
+  const place = (count: number, size: number, each: number) => {
+    const { cx, cy, seats } = ringShape(count, 355, 568, size, TOKEN_BOX)
+    return { seats, tags: placeReminders(seats, seats.map(() => each), { x: cx, y: cy }, size, 38) }
+  }
+
+  it('每个座位至少放得下一个，紧挨着自己的座位', () => {
+    for (const [count, size] of [[8, 78], [10, 70], [12, 62], [15, 54]] as const) {
+      const { seats, tags } = place(count, size, 1)
+      tags.forEach((t, i) => {
+        expect(t).toHaveLength(1)
+        expect(dist(t[0], seats[i])).toBeLessThan(size / 2 + 19 + 26)
+      })
+    }
+  })
+
+  it('标记之间不叠，也不压着别的座位和号码', () => {
+    for (const [count, size] of [[8, 78], [12, 62]] as const) {
+      const { seats, tags } = place(count, size, 2)
+      const all = tags.flatMap((t, i) => t.map((p) => ({ p, i })))
+      all.forEach((a, k) => {
+        all.slice(k + 1).forEach((b) => expect(dist(a.p, b.p)).toBeGreaterThan(36))
+        seats.forEach((q, i) => {
+          if (i !== a.i) expect(dist(a.p, q)).toBeGreaterThan(size / 2 + 18)
+          const b = badgeSize(size) / 2
+          expect(dist(a.p, { x: q.x - size / 2 - BADGE_OUT + b, y: q.y - size / 2 - BADGE_OUT + b })).toBeGreaterThan(19 + b - 2)
+        })
+      })
+    }
+  })
+
+  it('没有标记的座位不放，最多放三个', () => {
+    const { cx, cy, seats } = ringShape(8, 355, 568, 78, TOKEN_BOX)
+    const tags = placeReminders(seats, [0, 5, 0, 0, 0, 0, 0, 0], { x: cx, y: cy }, 78, 48)
+    expect(tags.map((t) => t.length)).toEqual([0, 3, 0, 0, 0, 0, 0, 0])
   })
 })

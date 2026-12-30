@@ -7,6 +7,7 @@ import { settings } from '../settings/store'
 import { DemoTour } from '../tutorial/DemoTour'
 import { MoreMenu } from '../town/MoreMenu'
 import { UndoToast } from '../town/UndoToast'
+import { TownShortcuts } from '../town/shortcuts'
 import { CharacterSelection } from '../overlays/CharacterSelection'
 import { BluffPage } from '../overlays/BluffPage'
 import { TagPicker } from '../overlays/TagPicker'
@@ -84,7 +85,7 @@ export function TownScreen() {
       {advisorUsed ? <AIAdvisor open={showAIAdvisor} onClose={() => setGame({ showAIAdvisor: false })} /> : null}
       {postDrawUsed ? <AIPostDrawSheet open={showAIPostDraw} onClose={() => setGame({ showAIPostDraw: false })} /> : null}
       <SettingsView open={showSettings} onClose={() => setGame({ showSettings: false, predefinedTags: settings().notepadTags })} />
-      {demo ? <DemoTour /> : null}
+      {demo ? <DemoTour /> : <TownShortcuts />}
       <RoomPanel />
       <EndReview />
       <ArchiveView open={showArchive} onClose={() => setGame({ showArchive: false })} currentGameID={gameID} onLoad={(id) => { void loadArchive(id) }} />
