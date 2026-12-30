@@ -25,7 +25,7 @@ export const SCRIPT_SETS = ['official', 'lanterns', 'storm', 'stars', 'odyssey',
 export type ScriptSet = (typeof SCRIPT_SETS)[number]
 
 /** “侍女▲”“刺客★”“占卜师↧”“旅店老板（改）”“蛊雕·旧”都算原来那个角色，别的译名也认（“诺·达鲺”） */
-const plain = (name: string) => roleKey(name.trim().replace(/^[▲★【]+|[▲★】↥↧↑↓※§¶♦◆□⁂*\s]+$/g, '').replace(/[（(](?:改|旧|魔改)[）)]$|·旧$/, '')) // i18n-ignore
+export const plain = (name: string) => roleKey(name.trim().replace(/^[▲★【]+|[▲★】↥↧↑↓※§¶♦◆□⁂*\s]+$/g, '').replace(/[（(](?:改|旧|魔改)[）)]$|·旧$/, '')) // i18n-ignore
 
 /**
  * 用的是哪一套：有五个以上奥德赛角色的是奥德赛（“猎人”“画家”这类名字别人也用，少于五个多半是碰巧重名），三个以上群星角色的是群星；

@@ -7,8 +7,10 @@ import { RoleIcon } from '../maker/parts'
 import { setTitle, teamTitle } from '../maker/roleNames'
 import { catalogImage } from '../net/library'
 import { rounded } from '../ui/kit'
+import { SFIcon } from '../ui/SFIcon'
 import { t } from '../i18n'
 import { exactRole, findRole, jinxesOf, loadRoles, useRoles } from './roleData'
+import { wikiLink } from './wiki'
 
 export function RoleSection({ title, right, children }: { title: string; right?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -37,6 +39,7 @@ export function RoleBody({ role, onRole }: { role: CatalogRole; onRole?: (r: Cat
   // 从剧本里点开的没带标记，不是原创的用总表里的
   const known = role.reminders || role.remindersGlobal || set === 'custom' ? role : findRole(roles, role.name, role.team) ?? role
   const marks = [...new Set([...(known.reminders ?? []), ...(known.remindersGlobal ?? [])])]
+  const wiki = wikiLink(roles, role)
   const jinx = jinxesOf(roles, jinxes, role)
   const few = jinx.filter((j) => j.uses < FEW)
   const row = (j: (typeof jinx)[number]) => {
@@ -66,6 +69,11 @@ export function RoleBody({ role, onRole }: { role: CatalogRole; onRole?: (r: Cat
           </div>
         </div>
         <p style={{ ...text, ...rounded(17, 600), margin: 0 }}>{role.ability}</p>
+        {wiki ? (
+          <a href={wiki.url} target="_blank" rel="noreferrer" style={{ ...rounded(14.5, 800), alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 5, padding: '8px 13px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', textDecoration: 'none' }}>
+            {wiki.label}<SFIcon name="arrow.up.right" size={14} weight="bold" />
+          </a>
+        ) : null}
       </section>
       {nights.length ? (
         <RoleSection title={t('夜晚')}>

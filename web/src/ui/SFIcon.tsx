@@ -4,7 +4,7 @@ import {
   X, Plus, Minus, Settings, Download, Sparkles, CircleHelp, CirclePlus, CircleX, Inbox, Trash2, Star,
   NotebookPen, Play, SquareUser, ClipboardList, Move, Shuffle, Archive, Undo2, FileText, Image, Moon, Sun,
   Eye, EyeOff, Check, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Copy, Share, Send, Mic, Volume2,
-  Pencil, RotateCcw, Users, Clock, Info, AlertTriangle, ArrowUp, ArrowDown, ArrowRight, Search, Camera, type LucideIcon,
+  Pencil, RotateCcw, Users, Clock, Info, AlertTriangle, ArrowUp, ArrowDown, ArrowRight, ArrowUpRight, Search, Camera, type LucideIcon,
 } from 'lucide-react'
 import { Flag as FlagIcon } from 'lucide-react'
 import { ShieldCheck, Pin, WifiOff } from 'lucide-react'
@@ -82,6 +82,7 @@ const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
   'arrow.up': { icon: ArrowUp },
   'arrow.down': { icon: ArrowDown },
   'arrow.right': { icon: ArrowRight },
+  'arrow.up.right': { icon: ArrowUpRight },
   'magnifyingglass': { icon: Search },
   'camera': { icon: Camera },
   'chevron.up.chevron.down': { icon: ChevronsUpDown },
