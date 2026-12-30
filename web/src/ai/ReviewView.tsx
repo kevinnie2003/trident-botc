@@ -8,6 +8,7 @@ import { deathKinds } from '../game/deaths'
 import { archiveLoad, loadLastGame, makeSaveData, onArchiveEvent, recapLoad, recapPosterDelete, recapPosterLoad, recapPosterSave, recapSave } from '../game/persistence'
 import { teamInk } from '../game/teams'
 import { withTrueRoles } from '../game/rules'
+import { atEnd } from '../game/tidyLogs'
 import { useGame } from '../game/store'
 import { Sheet } from '../ui/Sheet'
 import { STChoiceRow, STPageHeader, rounded } from '../ui/kit'
@@ -143,7 +144,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary: o
       const g = source ? source.game : gameID === 'demo' ? makeSaveData() : (await archiveLoad(gameID).catch(() => null)) ?? (last?.gameID === gameID ? last : null)
       const r = normalizeRecap(source ? source.recap : await recapLoad<unknown>(gameID).catch(() => null))
       if (cancelled) return
-      setGame(g)
+      setGame(atEnd(g))
       setRecap(r)
       setLoaded(true)
       if (autoGenerate && g) {

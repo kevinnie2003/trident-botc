@@ -161,7 +161,7 @@ function MyTalkHelp() {
   return <TalkHelp count={useMyTalkCount()} where={t('游戏结束后，在复盘的“录音”里看')} />
 }
 /** 录私聊：说书人开了“允许玩家录私聊”才有。没在录是一行灰的按钮，录着时是红条，只占一行，写录了多久、转了几段、和谁聊，右边停止；停了结果还留着 */
-export function TalkBar({ quiet = false }: { /** 正在投票、回答时：只留录着的那一条 */ quiet?: boolean }) {
+export function TalkBar({ quiet = false }: { /** 正在投票、回答、看信息时：只留录着的那一条。提名、发言时照样能开始录 */ quiet?: boolean }) {
   const allowed = usePlayer((s) => talkAllowed(s.room) && s.seat >= 0)
   const seated = usePlayer((s) => s.seat >= 0)
   const { on, open, closed, since, with: withSeats } = useTalk()

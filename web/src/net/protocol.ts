@@ -1128,6 +1128,8 @@ export type AistOrder =
   | { op: 'skip' }
   /** 提前结束，宣布哪方获胜 */
   | { op: 'end'; side: 'good' | 'evil' }
+  /** 结束后不等大家投完，先公布 MVP 或者说书人的赞踩 */
+  | { op: 'reveal'; what: 'mvp' | 'rating' }
   | { op: 'close' }
 
 /** 剧本里的一个角色：能力加上夜晚顺序（0 是不在夜里行动） */

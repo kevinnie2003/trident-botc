@@ -128,13 +128,13 @@ export function OnlineTable() {
       <PlayTable
         key={code} id={code} view={view} script={table.script} plans={table.plans} names={names} me={seat} send={sendAist}
         line={<RoomLine code={code} />} onAccount={() => setAccount(true)} onMust={() => { setAccount(false); setRules(false) }} corner={stage === 'over' ? <ExitRoomButton /> : undefined}
-        notice={(calm) => <>
+        notice={(calm, busy) => <>
           <Stuck code={code} owner={owner} />
           {stage === 'over' ? null : <RecordingNotice />}
           {calm ? <PushPrompt /> : null}
-          {stage === 'over' ? <NextRoomBar /> : <TalkBar quiet={!calm} />}
+          {stage === 'over' ? <NextRoomBar /> : <TalkBar quiet={busy} />}
         </>}
-        end={{ owner, foot: owner && !room.nextRoom ? <Again code={code} /> : null }}
+        end={{ owner, onReveal: owner ? (what) => void run({ op: 'reveal', what }) : undefined, foot: owner && !room.nextRoom ? <Again code={code} /> : null }}
       />
       {accountPage}
     </>

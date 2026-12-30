@@ -620,6 +620,28 @@ describe('AI 说书：计不计入战绩', () => {
     expect(await g.kept()).toEqual(none)
   }, 30_000)
 
+  it('房主提前公布 MVP 和赞踩：不等大家投完，结束以前、别人都不行', async () => {
+    const g = await ended(), end = () => g.phones[0].room.ended!
+    expect(await order(g.code, 'someone', { op: 'reveal', what: 'mvp' })).toMatchObject({ code: 'forbidden' })
+    g.phones[1].send({ type: 'mvpVote', seat: 3 }); g.phones[2].send({ type: 'mvpVote', seat: 3 }); g.phones[1].send({ type: 'rateHost', up: true })
+    await g.phones[0].until(() => end().mvp?.voted === 2, '投票')
+    expect(end()).toMatchObject({ mvp: { voted: 2, total: 5 } })
+    expect(end().rating).toBeUndefined()
+    expect(await order(g.code, g.hostToken, { op: 'reveal', what: 'mvp' })).toMatchObject({ ok: true })
+    await g.phones[0].until(() => end().mvp?.winners, '公布 MVP')
+    expect(end()).toMatchObject({ mvp: { counts: [0, 0, 0, 2, 0], winners: [3] } })
+    expect(end().ratingClosed).toBeUndefined()
+    await g.phones[1].until(() => g.phones[1].last('ratePick'), '评价')
+    expect(await order(g.code, g.hostToken, { op: 'reveal', what: 'rating' })).toMatchObject({ ok: true })
+    await g.phones[0].until(() => end().ratingClosed, '公布赞踩')
+    expect(end().rating).toEqual({ up: 1, down: 0 })
+    // 计不计入战绩还没定：不能因为公布就记了
+    expect(await g.kept()).toEqual(none)
+    for (const i of [0, 1, 2]) await g.vote(i, true)
+    await vi.waitFor(async () => expect(await g.kept()).toEqual(all))
+    expect((await g.plays(3))[0]).toMatchObject({ peerMvp: true })
+  }, 30_000)
+
   it('平票算计入；没投就走了的人不算在总数里', async () => {
     const g = await ended()
     await g.vote(0, false)

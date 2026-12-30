@@ -3,7 +3,7 @@
 // 要他回答的、发给他的信息先占满中间；没有的时候按阶段显示讨论、提名、投票
 import { useEffect, useState } from 'react'
 import { Hand } from 'lucide-react'
-import { t } from '../../i18n'
+import { isEnglish, t } from '../../i18n'
 import { TimerBar } from '../../player/bars'
 import { ChoosePanel } from '../../player/choose'
 import { GroupButton, GroupPage } from '../../player/groups'
@@ -46,8 +46,8 @@ export interface TableProps {
   onAccount?: () => void
   /** 有要他马上看的，外面盖着的页面（账号、规则）也收起来 */
   onMust?: () => void
-  /** 计时下面的提示和录音条。calm 是没有事要做（夜里等着、白天讨论），其余时候只留要紧的 */
-  notice?: (calm: boolean) => React.ReactNode
+  /** 计时下面的提示和录音条。calm 是没有事要做（夜里等着、白天讨论）；busy 是正在看信息、回答、投票，只留要紧的 */
+  notice?: (calm: boolean, busy: boolean) => React.ReactNode
   /** 结算页另外要放的：自己的复盘按钮、最下面的按钮、是不是试玩 */
   end?: Omit<AIEnd, 'rulings'>
 }
@@ -149,7 +149,7 @@ export function PlayTable(p: TableProps) {
         </div>
       ) : null}
       {over ? null : <TimerBar plain />}
-      {p.notice?.(calm)}
+      {p.notice?.(calm, busy)}
       {over ? <EndView ai={{ ...p.end, rulings: { label: t('判定'), view: <Rulings list={view.reveal?.rulings ?? []} /> } }} />
         : card === 'role' && role ? (
           <>
@@ -329,14 +329,18 @@ function Voting({ view, names, me, send }: PartProps) {
   const mineUp = vote.hands.filter((i) => i === me).length, up = mineUp > 0
   const may = view.rights?.votes ?? 0
   const no = !mine ? t('旁观') : !may ? (mine.alive ? t('不能投票') : t('死人票已使用')) : late ? (up ? t('已投票') : t('未投票')) : ''
+  const lead = Math.min(VOTE_LEAD / 1000, Math.ceil((vote.start - now) / 1000)), mineIn = Math.ceil((vote.start + place(me) * VOTE_STEP - now) / 1000)
+  const notes = [...(vote.secret ? [t('闭眼投票')] : []), ...(no ? [] : [t('{n} 秒后轮到你', { n: mineIn }), ...(may && !view.rights?.free ? [t('投票将使用死人票')] : [])])]
+  const small: React.CSSProperties = { ...rounded(12.5, 800), color: 'var(--muted)', whiteSpace: 'nowrap' }
   return (
     <>
-      <SeatRing view={view} names={names} me={me} hands={vote.hands} at={step >= 0 ? vote.order[Math.min(step, vote.order.length - 1)] : undefined} locked={passed}>
-        <span style={faint}>{t('处决 {who}？', { who: seatText(names, vote.to) })}</span>
-        <span style={bigNumber}>{vote.secret ? t('保密') : count}</span>
-        <span style={faint}>{now < vote.start ? t('{n} 秒后开始', { n: Math.min(VOTE_LEAD / 1000, Math.ceil((vote.start - now) / 1000)) }) : vote.secret ? t('闭眼投票') : count >= vote.goal ? t('票数够了') : t('还差 {n} 票', { n: vote.goal - count })}</span>
+      <div style={{ ...rounded(20, 900), textAlign: 'center', flexShrink: 0 }}>{t('处决 {who}？', { who: seatText(names, vote.to) })}</div>
+      <SeatRing view={view} names={names} me={me} hands={vote.hands} dial={{ order: vote.order, step: Math.max(-1, step) }} locked={passed}>
+        <span style={{ ...rounded(lead <= 0 && vote.secret ? 24 : 38, 900), fontVariantNumeric: 'tabular-nums', lineHeight: 1.1 }}>{lead > 0 ? lead : vote.secret ? t('保密') : count}</span>
+        {lead > 0 || !vote.secret ? <span style={small}>{lead > 0 ? t('秒后计票') : count >= vote.goal ? t('票数够了##圆盘') : t('还差 {n} 票##圆盘', { n: vote.goal - count })}</span> : null}
       </SeatRing>
-      {may && !view.rights?.free && !late ? <div style={{ ...faint, textAlign: 'center' }}>{t('投票将使用死人票')}</div> : null}
+      {/* 没有字也占着一行：不然圆桌会跳一下 */}
+      <div style={{ ...faint, textAlign: 'center', fontVariantNumeric: 'tabular-nums', minHeight: 22, flexShrink: 0 }}>{notes.join(isEnglish ? '. ' : '，')}</div>
       {may > 1 && !no ? (
         <div style={{ display: 'flex', gap: 8 }}>
           {Array.from({ length: may }, (_, k) => k + 1).map((n) => (

@@ -5,7 +5,7 @@
 // 测试在 relay/test/account.test.ts
 import type { FinalInfo, TalkLine } from './protocol'
 import { mvpWinners } from './mvpVotes'
-import { realRoles } from './playMetrics'
+import { realRoles, seatInText } from './playMetrics'
 import { needsAbility } from './roleFeats'
 import { keepsAbility } from '../game/tidyLogs'
 
@@ -109,14 +109,21 @@ export function slimFinal(final: FinalInfo): FinalInfo {
   }
 }
 
-/** 改胜负（判错了时用，relay/src/admin.ts）：输赢按座位的阵营重算，记录里“游戏结束”那句、AI 复盘写的胜方一起改 */
+/** 胜负改了，AI 复盘选的胜方、败方 MVP 跟着对调（已经对得上的不动，再改一次也不会换回去） */
+function swapMVPs(recap: NonNullable<FinalInfo['recap']>, evil: (seat: number) => boolean | undefined, won: boolean) {
+  const r = recap as Obj, win = evil(seatInText(r.mvpWinPlayer)), lose = evil(seatInText(r.mvpLosePlayer))
+  if (win === undefined || lose === undefined || win === won || lose !== won) return {}
+  return { mvpWinPlayer: r.mvpLosePlayer, mvpWinReason: r.mvpLoseReason, mvpLosePlayer: r.mvpWinPlayer, mvpLoseReason: r.mvpWinReason }
+}
+
+/** 改胜负（判错了时用，relay/src/admin.ts）：输赢按座位的阵营重算，记录里“游戏结束”那句、AI 复盘写的胜方和 MVP 一起改 */
 export function withWinner(final: FinalInfo, winner: 'good' | 'evil'): FinalInfo {
   const side = winner === 'evil' ? '邪恶' : '善良' // i18n-ignore 存下的数据值
   const said = (x: unknown) => (typeof x === 'string' ? x.replace(/(游戏结束：)(善良|邪恶)(阵营胜利)/, `$1${side}$3`) : x) // i18n-ignore 同上
   const g = obj(final.game)
   return {
     ...final, winner, results: (final.roles ?? []).map((r) => !!r.evil === (winner === 'evil')),
-    ...(final.recap ? { recap: { ...final.recap, winner: side } } : {}),
+    ...(final.recap ? { recap: { ...final.recap, winner: side, ...swapMVPs(final.recap, (n) => final.roles?.[n - 1] && !!final.roles[n - 1].evil, winner === 'evil') } } : {}),
     game: { ...g, winner, ...(Array.isArray(g.allLogs) ? { allLogs: g.allLogs.map((e) => (String(obj(e).message ?? '').startsWith('游戏结束：') ? { ...obj(e), message: said(obj(e).message), logText: said(obj(e).logText) } : e)) } : {}) }, // i18n-ignore 同上
   }
 }

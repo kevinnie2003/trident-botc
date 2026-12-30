@@ -1,6 +1,7 @@
 // 结束游戏：说书人确认两次（真的要结束？哪一方赢？），记进整局记录，开着联机房间时告诉所有玩家谁赢谁输，再打开复盘
 import { game, setGame } from '../game/store'
 import { makeLog } from '../game/log'
+import { atEnd } from '../game/tidyLogs'
 import { archiveSave, makeSaveData, recapLoad, saveLastGame } from '../game/persistence'
 import { resultsOf, rolesOf } from '../game/seatRoles'
 import type { RecapData } from '../ai/recapData'
@@ -100,7 +101,7 @@ export async function sendFinal(recap: RecapData | null): Promise<boolean> {
       // 重试的时候换到别的局了、又发了新的：不发了
       if (seq !== sendSeq || endKey() !== key || (winner !== 'good' && winner !== 'evil')) return false
       const endId = endIdOf()
-      const res = await uploadFinal({ winner, results: seatResults(winner), game: makeSaveData(), recap, roles: seatRoles(), ...(endId ? { endId } : {}) })
+      const res = await uploadFinal({ winner, results: seatResults(winner), game: atEnd(makeSaveData()), recap, roles: seatRoles(), ...(endId ? { endId } : {}) })
       if (res === 'ok' || res === 'refused') settled = key
       if (res === 'none' || seq !== sendSeq) return res === 'ok'
       if (res === 'ok') {

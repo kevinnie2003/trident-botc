@@ -1,5 +1,6 @@
 // AI 复盘的提示词，以及把一局整理成文字给模型看。网页和中转（AI 说书结束后自动写复盘）都用，不能引用界面、设置和游戏状态
 import type { Character, GameLogEntry, GameSaveData, Jinx, Reminder } from '../game/types'
+import { atEnd } from '../game/tidyLogs'
 import type { TranscriptLine } from '../game/transcript'
 import type { GroupInfo } from '../net/protocol'
 import { aiLogLines, aiTimeline } from './logText'
@@ -30,7 +31,8 @@ export interface AIGameContext {
 }
 
 /** 从存档拼出上下文（复盘用） */
-export function contextFromSave(game: GameSaveData): AIGameContext {
+export function contextFromSave(save: GameSaveData): AIGameContext {
+  const game = atEnd(save)
   return {
     playName: game.playName,
     gameState: game.gameState,

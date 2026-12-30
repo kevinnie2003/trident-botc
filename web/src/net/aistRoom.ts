@@ -39,10 +39,12 @@ function talkSetup(script: Script): TalkSetup {
 const PLANS = 'AistPlans'
 interface Saved { key: string; plans: RolePlan[] }
 const savedPlans = (): Saved[] => { try { const v = JSON.parse(localStorage.getItem(PLANS) ?? '[]') as Saved[]; return Array.isArray(v) ? v : [] } catch { return [] } }
+/** 读剧本的提示词改了、要大家重新读一遍时加一 */
+const PLAN_VERSION = 2
 function scriptKey(s: Script): string {
   let h = 5381
   for (const x of [...s.characters.map((c) => `${c.name}|${c.team}|${c.ability}`), ...s.rules.map((r) => r.text)]) for (const ch of x) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0
-  return `${s.characters.length}-${h.toString(36)}`
+  return `${PLAN_VERSION}-${s.characters.length}-${h.toString(36)}`
 }
 export function keepPlans(script: Script, all: RolePlan[]) {
   // 旅行者的处理方式是加入时定的，每局重新定

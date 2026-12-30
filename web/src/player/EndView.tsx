@@ -10,7 +10,7 @@ import type { CountInfo } from '../net/protocol'
 import { MvpCard } from '../online/MvpCard'
 import { showAlert } from '../ui/Alert'
 import { Confetti } from '../ui/Confetti'
-import { rounded } from '../ui/kit'
+import { rounded, STChoice } from '../ui/kit'
 import { AccountLine } from './bars'
 import { PerfFromFinal, PerfCard, RateScript, EndAchievements, FinalReview, PlayerRecapMaker, ShareEnd } from './lazyParts'
 
@@ -20,8 +20,8 @@ const sent = (ok: boolean) => {
   return ok
 }
 const winnerText = (w: string) => (w === 'evil' ? t('邪恶阵营胜利') : t('善良阵营胜利'))
-/** AI 说书的结算和联机一样，再多几样：判定的分页、存图分享（没有说书人替大家存；owner 是房主，图里和说书人存的一样有全场成就）。试玩局不记战绩，自己生成复盘 */
-export interface AIEnd { owner?: boolean; rulings: { label: string; view: React.ReactNode }; maker?: React.ReactNode; foot?: React.ReactNode; trial?: boolean }
+/** AI 说书的结算和联机一样，再多几样：判定的分页、存图分享（没有说书人替大家存；owner 是房主，图里和说书人存的一样有全场成就；onReveal 是房主公布 MVP、赞踩）。试玩局不记战绩，自己生成复盘 */
+export interface AIEnd { owner?: boolean; onReveal?: (what: 'mvp' | 'rating') => void; rulings: { label: string; view: React.ReactNode }; maker?: React.ReactNode; foot?: React.ReactNode; trial?: boolean }
 /** 游戏结束：赢了放礼炮、显示胜利，输了显示失败；下面是复盘（时间线和 AI 复盘） */
 export function EndView({ ai }: { ai?: AIEnd } = {}) {
   const ended = usePlayer((s) => s.room?.ended)
@@ -85,10 +85,12 @@ export function EndView({ ai }: { ai?: AIEnd } = {}) {
           mine={mine}
           me={seat}
           onPick={seat >= 0 && !ended.mvp.winners ? (i) => sent(voteMvp(i)) : undefined}
+          by={ai ? 'owner' : undefined}
+          onReveal={ai?.onReveal && (() => ai.onReveal!('mvp'))}
         />
       </div>) : null}
       {/* 给说书人点赞、点踩（匿名）：入座的人才有 */}
-      {seat >= 0 ? <RateHost /> : null}
+      {seat >= 0 ? <RateHost onReveal={ai?.onReveal && (() => ai.onReveal!('rating'))} /> : null}
       {/* 给剧本打星：登录了、剧本库里有这份才显示 */}
       {seat >= 0 && fresh && characters && code !== PLAYER_DEMO_CODE && !ai?.trial ? <Suspense fallback={null}><RateScript characters={characters} /></Suspense> : null}
       {seat >= 0 && !ai?.trial && ended.count?.result !== false ? <AccountLine when="end" held={held} /> : null}
@@ -155,9 +157,10 @@ function HangingMark({ text }: { text: string }) {
 
 /**
  * 游戏结束后给说书人点赞、点踩：先点一个，再点“确认”，评了就不能改（2026-12-12 用户定的）。
+ * onReveal 有就显示“公布”（AI 说书的房主）。
  * 匿名，只有几个赞、几个踩：说书人公布以后大家都看得到数量，在按钮下面写一行小字，不放大（2026-12-12 用户要的）
  */
-function RateHost() {
+function RateHost({ onReveal }: { onReveal?: () => void }) {
   const pick = usePlayer((s) => s.ratePick)
   const closed = usePlayer((s) => !!s.room?.ended?.ratingClosed)
   const rating = usePlayer((s) => (s.room?.ended?.ratingClosed ? s.room.ended.rating : undefined))
@@ -193,6 +196,12 @@ function RateHost() {
         <ConfirmButton disabled={draft === null} onClick={() => (draft !== null ? sent(rateHost(draft)) : false)}>
           {draft === null ? t('先选赞或踩') : draft ? t('确认点赞') : t('确认点踩')}
         </ConfirmButton>
+      ) : null}
+      {onReveal && !closed ? (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)', flex: 1 }}>{t('都评完，或者结束 1 小时后自动公布')}</span>
+          <STChoice selected onClick={onReveal}><span style={rounded(15, 800)}>{t('公布')}</span></STChoice>
+        </div>
       ) : null}
       {rating ? <div style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{rating.up + rating.down ? t('说书人这局得到 {up} 个赞、{down} 个踩', { up: rating.up, down: rating.down }) : t('没有人评价')}</div> : null}
     </div>

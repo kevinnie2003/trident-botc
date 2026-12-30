@@ -1166,6 +1166,14 @@ export class Room extends DurableObject<Env> {
     data.ratingResult = this.countRatings(data)
   }
 
+  /** 说书人、AI 说书的房主点了公布赞踩 */
+  private async revealRating(data: RoomData) {
+    if (data.ratingClosed) return
+    this.closeRating(data)
+    await this.save()
+    this.broadcastRoom(data)
+  }
+
   /** 还坐着的人都给说书人评过了（都走了的话，有人评过就算） */
   private allRated(data: RoomData): boolean {
     return this.ratings(data).length > 0 && this.seatedPlayers(data).every((s) => data.rating?.[s.token!] !== undefined)
@@ -1386,6 +1394,12 @@ export class Room extends DurableObject<Env> {
       case 'end': {
         if (r.stage !== 'play') return { error: '对局未在进行' }
         await this.aist.end(b.side === 'evil' ? 'evil' : 'good')
+        return 'ok'
+      }
+      case 'reveal': {
+        if (!data.ended) return { error: '对局尚未结束' }
+        if (b.what === 'rating') await this.revealRating(data)
+        else if (!data.mvp?.result) await this.revealMvp(data)
         return 'ok'
       }
       default: return { error: '格式不正确' }
@@ -2520,10 +2534,7 @@ export class Room extends DurableObject<Env> {
       }
 
       case 'ratingReveal': {
-        if (who.role !== 'host' || !data.ended || data.ratingClosed) return
-        this.closeRating(data)
-        await this.save()
-        this.broadcastRoom(data)
+        if (who.role === 'host' && data.ended) await this.revealRating(data)
         return
       }
 

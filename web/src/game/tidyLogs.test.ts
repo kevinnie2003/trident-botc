@@ -1,8 +1,8 @@
 // 整理整局记录：说书人在魔典上的操作哪些不算局里发生了的事。从真实的一局（血染阿瓦隆，2026-12-10）里认出来的
 import { describe, expect, it } from 'vitest'
-import { seatPerf } from '../net/playMetrics'
+import { hostedSummary, seatPerf } from '../net/playMetrics'
 import { timelineOf } from '../net/timeline'
-import { abilitiesOf, repicked, tidyGame } from './tidyLogs'
+import { abilitiesOf, atEnd, repicked, tidyGame } from './tidyLogs'
 
 let n = 0
 const L = (type: number, messager = 0, extra: Record<string, unknown> = {}) => ({ id: `l${n++}`, type, messager, message: '', playerNumbers: [], playerCharacters: [], playerTeams: [], ...extra })
@@ -252,4 +252,18 @@ describe('同一晚重选了：以最后一次为准（红苹果派，2026-12-28
     expect(said).toContain('5')
     expect(evs(g, 4).filter((e) => e.k === 'pick')).toHaveLength(1)
   })
+})
+
+it('游戏结束以后在魔典上点死、复活、挪标记：都不算，死活按结束那一刻', () => {
+  const end = () => L(3, 21, { message: '游戏结束：善良阵营胜利', source: 'end' }), done = [L(9), L(6, 5), L(10), end()]
+  const saved = game([...done, L(6, 1), L(12, 1), L(6, 2), L(6, 3), L(12, 5), L(14, 2)], { winner: 'good', playersIsAlive: [true, false, false, true, true] })
+  expect(atEnd(saved)).toMatchObject({ playersIsAlive: [true, true, true, true, false] })
+  expect(atEnd(saved).allLogs.at(-1)).toMatchObject({ source: 'end' })
+  expect(tidyGame(saved).alive).toEqual([true, true, true, true, false])
+  expect(hostedSummary('g', 1, saved)).toMatchObject({ bloodiest: 1, aliveEnd: 4 })
+  // 结束后接着玩（又到了白天）的、还没结束的不截
+  const more = game([...done, L(11), L(6, 1), L(10)], { winner: 'good' })
+  expect(atEnd(more)).toBe(more)
+  const open = game([L(9), L(6, 1)])
+  expect(atEnd(open)).toBe(open)
 })

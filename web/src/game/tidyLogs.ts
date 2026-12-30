@@ -270,8 +270,23 @@ function finalExecution(logs: GameLogEntry[], winner: unknown, seats: number, de
   return { logs: [...logs.slice(0, last + 1), death, ...logs.slice(last + 1)], executed: x.who }
 }
 
+/**
+ * 游戏结束以后说书人还在魔典上点（把人都点死、挪标记）：那些不是局里的事，记录截到“游戏结束”，死活退回结束那一刻（2026-12-30 万有引力散场后点死了 7 个人，说书战绩成了一晚死 9 人）。
+ * 结束后接着玩、又结束一次的按最后一次截；接着玩、没再点结束的（后面还有白天黑夜）和没有这条记录的旧存档原样返回
+ */
+export function atEnd<T>(game: T): T {
+  const g = (game && typeof game === 'object' ? game : {}) as { allLogs?: unknown; playersIsAlive?: unknown; winner?: unknown }
+  if (!g.winner || !Array.isArray(g.allLogs)) return game
+  const logs = g.allLogs as (GameLogEntry | null)[], end = logs.findLastIndex((e) => e?.source === 'end')
+  if (end < 0 || end === logs.length - 1 || logs.slice(end + 1).some((e) => e && isPhase(e.type))) return game
+  const alive = Array.isArray(g.playersIsAlive) ? [...g.playersIsAlive] as unknown[] : null
+  for (const e of logs.slice(end + 1).reverse()) if (alive && e && (e.type === 6 || e.type === 12) && e.messager >= 1 && e.messager <= alive.length) alive[e.messager - 1] = e.type === 6
+  return { ...game, allLogs: logs.slice(0, end + 1), ...(alive ? { playersIsAlive: alive } : {}) }
+}
+
 /** 整理好的记录，和结束时每个座位的死活（补上了最后一次处决的；存档里没写就是 undefined） */
-export function tidyGame(game: unknown): { logs: GameLogEntry[]; alive: boolean[] | undefined } {
+export function tidyGame(save: unknown): { logs: GameLogEntry[]; alive: boolean[] | undefined } {
+  const game = atEnd(save)
   const g = (game && typeof game === 'object' ? game : {}) as Record<string, unknown> & { allLogs?: unknown; winner?: unknown; characters?: unknown; playersAssignedCharacters?: unknown; playersIsAlive?: unknown }
   const raw = (Array.isArray(g.allLogs) ? g.allLogs : []).filter((e): e is GameLogEntry => !!e && typeof e === 'object' && typeof (e as GameLogEntry).type === 'number')
   const cards = (Array.isArray(g.playersAssignedCharacters) ? g.playersAssignedCharacters : []) as ({ team?: unknown } | null)[]

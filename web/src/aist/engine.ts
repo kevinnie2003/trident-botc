@@ -26,8 +26,8 @@ export const TALK_GAP = 20_000
 export const TALK_MORE = 60_000
 /** 天亮前留多久，让没被叫醒的人问 */
 export const LAST_GAP = 10_000
-/** 投票：开始前留几秒，之后每个座位过多久 */
-export const VOTE_LEAD = 3_000
+/** 投票：开始前留几秒给大家举手（3 秒来不及），之后每个座位过多久 */
+export const VOTE_LEAD = 10_000
 export const VOTE_STEP = 2_000
 /** 一个人一天最多公开发动、来问几次（装别的角色也算） */
 export const ACTS_A_DAY = 3

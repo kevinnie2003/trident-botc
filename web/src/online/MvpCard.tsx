@@ -23,9 +23,9 @@ const seatName = (i: number, s?: MvpSeat) => (s?.nick ? t('{n}号 {name}', { n: 
 
 /**
  * mine：我投了谁；onPick 有就能投（入座的玩家，公布前）：先点一个人，再点“确认”才投出去，投了就不能改（2026-12-12 用户定的）；
- * onReveal 有就显示“公布结果”（说书人）。me：我的座位，当选了写“你是本局 MVP”
+ * onReveal 有就显示“公布结果”（说书人；AI 说书的房主，他自己也能投）。by：谁来公布。me：我的座位，当选了写“你是本局 MVP”
  */
-export function MvpCard({ mvp, seats, mine = null, me = -1, onPick, onReveal }: {
+export function MvpCard({ mvp, seats, mine = null, me = -1, onPick, onReveal, by }: {
   mvp: MvpInfo
   seats: MvpSeat[]
   mine?: number | null
@@ -33,6 +33,8 @@ export function MvpCard({ mvp, seats, mine = null, me = -1, onPick, onReveal }: 
   /** 返回 true 是发出去了，等中转回音 */
   onPick?: (seat: number) => boolean | void
   onReveal?: () => void
+  /** AI 说书的局由房主公布 */
+  by?: 'owner'
 }) {
   const revealed = !!mvp.winners
   const [draft, setDraft] = useState<number | null>(null)
@@ -58,9 +60,10 @@ export function MvpCard({ mvp, seats, mine = null, me = -1, onPick, onReveal }: 
               </ConfirmButton>
             </>
           ) : null}
-          {onPick && mine !== null ? <div style={{ ...rounded(16, 800) }}>{t('你投给了 {seat}，都投完、说书人公布，或者结束 1 小时后公布', { seat: seatName(mine, seats[mine]) })}</div> : null}
+          {onPick && mine !== null ? <div style={{ ...rounded(16, 800) }}>{by === 'owner' ? onReveal ? t('你投给了 {seat}', { seat: seatName(mine, seats[mine]) }) : t('你投给了 {seat}，都投完、房主公布，或者结束 1 小时后公布', { seat: seatName(mine, seats[mine]) }) : t('你投给了 {seat}，都投完、说书人公布，或者结束 1 小时后公布', { seat: seatName(mine, seats[mine]) })}</div> : null}
           {onReveal ? (
-            <div style={{ display: 'flex' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              {by === 'owner' ? <span style={{ ...rounded(13, 700), color: dim(60), flex: 1 }}>{t('都投完，或者结束 1 小时后自动公布')}</span> : null}
               <STChoice selected onClick={onReveal}><span style={rounded(16, 800)}>{t('公布结果')}</span></STChoice>
             </div>
           ) : null}

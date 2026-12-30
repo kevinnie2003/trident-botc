@@ -6,7 +6,7 @@ import type { HostedGame, SeatPerf, SeatRole } from './protocol'
 import { isMarkerTarget, isPseudoRole, isRoleName, roleKey } from '../game/roleNames'
 import { rolesOf } from '../game/seatRoles'
 import { sideOf } from '../game/side'
-import { bornEvil, secretRole, tidyGame } from '../game/tidyLogs'
+import { atEnd, bornEvil, secretRole, tidyGame } from '../game/tidyLogs'
 import { isSkip, picksOf, rolePicksOf, seatNumbers } from '../game/picks'
 import { sentInfo } from './sentInfo'
 import { DEMON, MINION, OUTSIDER, TOWNSFOLK, TRAVELER, fakeF4, featsFor, isF4, SECRET_ROLES, type Feat, type Nomination, type PerfCtx } from './roleFeats'
@@ -54,7 +54,7 @@ function dayNight(logs: GameLogEntry[]) {
 
 export const PERF_VERSION = 22
 /** 说书人带局摘要的版本，同上（accounts.ts 的 hosted） */
-export const HOSTED_VERSION = 11
+export const HOSTED_VERSION = 12
 
 /** 挂上的标记把人定成哪边：“善良”“变成邪恶”这类（和魔典判胜负用同一套认法，game/side.ts） */
 export const alignment = sideOf
@@ -566,7 +566,7 @@ const isFiasco = (c: unknown) => {
   const x = obj(c)
   const name = typeof x.name === 'string' ? x.name.trim() : ''
   const id = typeof x.id === 'string' ? x.id.toLowerCase().replace(/[^a-z]/g, '') : ''
-  return name === '失败的上帝' || /^deuss*exs*fiasco$/i.test(name) || id === 'deusexfiasco' // i18n-ignore
+  return name === '失败的上帝' || /^deus\s*ex\s*fiasco$/i.test(name) || id === 'deusexfiasco' // i18n-ignore
 }
 
 /** 几个平安夜、几个人中途换过角色、几次提名（说书人的成就用） */
@@ -635,8 +635,8 @@ function castResults(game: Obj, winner: 'good' | 'evil'): Pick<HostedGame, 'cast
 }
 
 /** 说书人带的一局的摘要：存档同步上来时算好存下，账号页的“说书人战绩”用 */
-export function hostedSummary(id: string, savedAt: number, game: unknown): HostedGame | null {
-  const g = obj(game)
+export function hostedSummary(id: string, savedAt: number, save: unknown): HostedGame | null {
+  const game = atEnd(save), g = obj(game)
   const seats = Array.isArray(g.playersAssignedCharacters) ? g.playersAssignedCharacters.length : 0
   if (!seats) return null
   const logs = logsOf(g)
