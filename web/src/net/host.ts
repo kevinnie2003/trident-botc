@@ -30,6 +30,7 @@ import { dealtFrom, loggedResponses, loggedWhispers } from './takeover'
 import { settings } from '../settings/store'
 import { timerClock, timerElapsedNow, timerState, useTimerVersion } from '../town/timer'
 import { dismissToast, showToast } from '../ui/Toasts'
+import { GROUP } from '../ui/ChatTag'
 import { showAlert } from '../ui/Alert'
 import { useNav } from '../nav'
 import { getSubscription } from './push'
@@ -192,6 +193,7 @@ function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
       const reply = m.reply
       showToast({
         id: `reply-${m.id}`,
+        role: seatName(m.seat),
         title: reply ? t('{who} 回复了', { who: who(m.seat, m.by) }) : t('{who} 这次不发动', { who: who(m.seat, m.by) }),
         message: reply || t('他选择这次不发动能力'),
         onReply: () => openWhisper(m.seat),
@@ -204,6 +206,7 @@ function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
       if (isTextChoose(m)) {
         showToast({
           id: `reply-${m.id}`,
+          role: seatName(m.seat),
           title: m.skipped ? t('{who} 这次不发动', { who: who(m.seat, m.by) }) : t('{who} 回复了', { who: who(m.seat, m.by) }),
           message: m.skipped ? t('他选择这次不发动能力') : m.reply ?? '',
           onReply: () => openWhisper(m.seat),
@@ -290,9 +293,9 @@ function announceWhispers(next: Whisper[], logged: string[] = []) {
     showToast({
       id: `whisper-${w.id}`,
       group: `whisper-seat-${w.seat}`,
-      tone: 'var(--chatPrivate)',
-      title: t('{label}：{text}', { label: who(w.seat, w.by), text: whisperLabel[w.kind] }),
-      titleFor: (n) => t('{who}：{n} 条私信', { who: who(w.seat), n }),
+      tone: { kind: 'private', team: settings().hideTeamColors ? '' : players[w.seat]?.team ?? '' }, role: seatName(w.seat),
+      title: w.kind === 'text' ? who(w.seat, w.by) : t('{label}：{text}', { label: who(w.seat, w.by), text: whisperLabel[w.kind] }),
+      titleFor: (n) => t('{group}：{n} 条新消息', { group: who(w.seat), n }),
       message: w.img ? t('[图片]') : w.text || (w.kind === 'talk' ? t('他想单独和你说话') : w.kind === 'ability' ? t('他想发动能力') : ''),
       onReply: () => openWhisper(w.seat),
       markRead: () => markWhispersRead([w.id]),
@@ -323,7 +326,7 @@ function announceGroups(groups: GroupInfo[]) {
     showToast({
       id: `group-${m.id}`,
       group: `group-${g.id}`,
-      tone: 'var(--chatGroup)',
+      tone: GROUP, role: seatName(m.from),
       title: t('{group}：{who}', { group: name, who: who(m.from) }),
       titleFor: (n) => t('{group}：{n} 条新消息', { group: name, n }),
       message: m.img ? t('[图片]') : m.text,
@@ -342,7 +345,7 @@ function announceAsks(asks: GroupAsk[]) {
     if (!asksPrimed) continue
     showToast({
       id: `ask-${a.id}`,
-      title: t('{who} 想拉群', { who: who(a.from) }),
+      title: t('{who} 想拉群', { who: who(a.from) }), role: seatName(a.from),
       message: t('拉 {seats} 进群', { seats: a.seats.map((s) => t('{n}号', { n: s + 1 })).join(t('、')) }),
       onReply: openWhisperList,
       replyLabel: t('去看看'),

@@ -26,9 +26,9 @@
   --fabled: #ffa648;
   --warningRed: #94100c;
   --neutralTeam: rgb(77, 77, 82);
-  /* 说书人这边的聊天：私信淡紫，群聊淡蓝（2026-12-30 说书人要的）。玩家页不分色，邻座会看出谁在群里 */
+  /* 说书人这边的群聊绿（私信按角色类型上色，2026-12-30）。玩家页不分色，邻座会看出谁在群里。--chatPrivate 是录音里的私聊 */
   --chatPrivate: #7a5cc0;
-  --chatGroup: #2c6cb0;
+  --chatGroup: #3f7d20;
   --minionInk: var(--inkMinion);
   --demonInk: var(--inkDemon);
   --dot: #000000;
@@ -58,7 +58,7 @@
   --inkTraveler: #b18ae6;
   --inkFabled: #e3ad62;
   --chatPrivate: #b39bea;
-  --chatGroup: #74aeea;
+  --chatGroup: #8fd16b;
   /* 深色底上原来的深红看不清（“离开座位”这类），换亮一点 */
   --warningRed: #e8574d;
   --disc: #ececef;

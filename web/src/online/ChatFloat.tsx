@@ -7,6 +7,7 @@ import { create } from 'zustand'
 import { grimoireAsks, useHost } from '../net/host'
 import { useNav } from '../nav'
 import { settings } from '../settings/store'
+import { chatTint, ChatTag, type ChatTone } from '../ui/ChatTag'
 import { useCompact } from '../ui/compact'
 import { useCover } from '../ui/cover'
 import { useKeyboardInset } from '../ui/keyboard'
@@ -18,11 +19,8 @@ const Floating = createContext(false)
 /** 画在小窗里：地方小，少写几行 */
 export const useFloating = () => use(Floating)
 
-/** 对方发来的气泡：私信淡紫，群聊淡蓝，旁观还是灰的 */
-export const CHAT_TINT = {
-  private: 'color-mix(in srgb, var(--chatPrivate) 20%, var(--paper))',
-  group: 'color-mix(in srgb, var(--chatGroup) 20%, var(--paper))',
-}
+/** 对方发来的气泡铺多浓。旁观聊天还是灰的 */
+export const BUBBLE = 26
 
 const W = 360, H = 500, EDGE = 12
 type Chat = Pick<ReturnType<typeof useHost.getState>, 'chatList' | 'chatSeat' | 'chatInPanel' | 'chatRow' | 'chatFollow' | 'openGroup' | 'openWatch'>
@@ -44,23 +42,26 @@ function restore() {
 
 const iconButton: React.CSSProperties = { width: 34, height: 34, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ink)' }
 
-/** 聊天页的标题栏。kind 是标题前那个色点；back：小窗里左边放“返回” */
-export function ChatHeader({ title, onClose, kind, back = false }: { title: string; onClose: () => void; kind?: 'private' | 'group'; back?: boolean }) {
+/** 聊天页的标题栏。tone：整条铺淡色，标题前放标签；back：小窗里左边放“返回” */
+export function ChatHeader({ title, onClose, tone, back = false }: { title: string; onClose: () => void; tone?: ChatTone; back?: boolean }) {
   const floating = useFloating(), demo = useNav((s) => s.demo)
-  const dot = kind ? <span style={{ width: 9, height: 9, borderRadius: '50%', flexShrink: 0, background: kind === 'private' ? 'var(--chatPrivate)' : 'var(--chatGroup)' }} /> : null
+  const compact = useCompact()
+  const tint = tone ? chatTint(tone, 22, 'var(--mainbg)') : undefined
   if (!floating) {
     return (
-      <STPageHeader title={title} mark={dot} onClose={onClose} extra={demo ? null : (
+      <div style={tone ? { background: tint, borderRadius: 18, padding: compact ? '7px 8px 7px 10px' : '10px 12px 10px 16px', flexShrink: 0 } : undefined}>
+      <STPageHeader title={title} mark={tone ? <ChatTag tone={tone} size={compact ? 14 : 19} /> : null} onClose={onClose} extra={demo ? null : (
         // 从联机面板里点开的也收进小窗，面板关掉
         <button aria-label={t('切换为小窗')} title={t('切换为小窗')} onClick={() => { settings().set('chatFloat', true); useHost.setState({ chatInPanel: false }) }} style={{ ...iconButton, width: 38, height: 38, background: 'var(--panel2)' }}><SFIcon name="pip.enter" size={18} /></button>
       )} />
+      </div>
     )
   }
   return (
-    <div data-float-bar style={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 0, margin: '0 -8px', touchAction: 'none', cursor: 'grab', flexShrink: 0 }}>
+    <div data-float-bar style={{ display: 'flex', alignItems: 'center', gap: 2, minWidth: 0, ...(tone ? { background: tint, margin: '-8px -14px 0', padding: '8px 6px' } : { margin: '0 -8px' }), touchAction: 'none', cursor: 'grab', flexShrink: 0 }}>
       {back ? <button aria-label={t('返回')} onClick={onClose} style={iconButton}><SFIcon name="chevron.left" size={18} weight="bold" /></button> : <span style={{ width: 8 }} />}
       <span style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 7, userSelect: 'none' }}>
-        {dot}<span style={{ ...rounded(17, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</span>
+        {tone ? <ChatTag tone={tone} /> : null}<span style={{ ...rounded(17, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</span>
       </span>
       <button aria-label={t('切换为整页')} title={t('切换为整页')} onClick={() => settings().set('chatFloat', false)} style={iconButton}><SFIcon name="pip.exit" size={16} /></button>
       <button aria-label={t('收起')} title={t('收起')} onClick={minimize} style={iconButton}><SFIcon name="minus" size={17} weight="bold" /></button>

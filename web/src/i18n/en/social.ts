@@ -17,6 +17,7 @@ export default {
   // 群
   '群聊': 'Group chat',
   '{group}：{who}': '{group}: {who}',
+  '{n} 条新消息': '{n:new message|new messages}',
   '{group}：{n} 条新消息': '{group}: {n} new messages',
   '拉群': 'Group chats',
   '拉群…': 'New group…',

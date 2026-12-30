@@ -6,6 +6,7 @@ import { create } from 'zustand'
 import { createPortal } from 'react-dom'
 import { rounded } from './kit'
 import { useCover } from './cover'
+import { chatTint, ChatTag, type ChatTone } from './ChatTag'
 import { t } from '../i18n'
 
 export interface Toast {
@@ -13,8 +14,10 @@ export interface Toast {
   /** 同一组（比如同一个座位的私信）合并成一条：显示最新的内容，标题按条数写 */
   group?: string
   title: string
-  /** 标题前面的色点：私信紫、群聊蓝 */
-  tone?: string
+  /** 私信、群聊：整条铺淡色，标题前面放标签 */
+  tone?: ChatTone
+  /** 标题里写到的角色名：遮挡魔典时去掉 */
+  role?: string
   /** 合并了好几条时的标题 */
   titleFor?: (count: number) => string
   message?: string
@@ -85,6 +88,13 @@ export function ToastHost() {
   // 遮挡魔典时不写内容（私信里常常有角色名），也不算看过
   const covered = useCover((s) => s.on)
   if (!list.length) return null
+  const toneOf = (x: Toast): ChatTone | undefined => (x.tone?.kind === 'private' && covered ? { kind: 'private', team: '' } : x.tone)
+  const titleOf = (x: Shown) => {
+    // 群名常常就叫“邪恶”，在群里的人也不能让人看到
+    if (covered && x.tone?.kind === 'group') return t('{n} 条新消息', { n: x.count })
+    const title = x.count > 1 && x.titleFor ? x.titleFor(x.count) : x.title
+    return covered && x.role ? title.replace(` · ${x.role}`, '') : title
+  }
   const shown = list.slice(0, MAX_SHOWN)
   const hidden = list.length - shown.length
   return createPortal(
@@ -92,17 +102,17 @@ export function ToastHost() {
       position: 'fixed', top: 'max(8px, env(safe-area-inset-top))', left: 0, right: 0, zIndex: 2900, pointerEvents: 'none',
       display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, padding: '0 8px',
     }}>
-      {shown.map((item) => (
+      {shown.map((item) => { const tone = toneOf(item); return (
         <div key={item.key} className="st-raised" style={{
           pointerEvents: 'auto', width: 'min(100%, 440px)', display: 'flex', alignItems: 'center', gap: 10,
-          padding: '8px 10px 8px 14px', borderRadius: 16, background: 'var(--paper)', color: 'var(--ink)',
+          padding: '8px 10px 8px 14px', borderRadius: 16, background: tone ? chatTint(tone, 18) : 'var(--paper)', color: 'var(--ink)',
           border: '1px solid var(--line)', boxShadow: '0 6px 18px rgba(0,0,0,0.22)', animation: 'st-fade .15s ease-out',
         }}>
           {item.onSeen && !covered ? <SeenTimer key={item.id} onSeen={item.onSeen} /> : null}
           <div style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
-            <div style={{ ...rounded(15, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {item.tone ? <span style={{ display: 'inline-block', width: 9, height: 9, borderRadius: '50%', marginRight: 7, background: item.tone }} /> : null}
-              {item.count > 1 && item.titleFor ? item.titleFor(item.count) : item.title}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+              {tone ? <ChatTag tone={tone} size={12} /> : null}
+              <span style={{ ...rounded(15, 900), minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{titleOf(item)}</span>
             </div>
             {item.message && !covered ? (
               <div style={{
@@ -123,7 +133,7 @@ export function ToastHost() {
             style={{ ...rounded(18, 900), width: 30, height: 30, borderRadius: '50%', border: '1px solid var(--line)', flexShrink: 0, lineHeight: 1 }}
           >×</button>
         </div>
-      ))}
+      ) })}
       {hidden > 0 ? (
         <div style={{
           ...rounded(13, 800), padding: '4px 12px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', opacity: 0.9,
