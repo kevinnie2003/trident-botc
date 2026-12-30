@@ -102,10 +102,12 @@ function writeWatch(v: { code: string; watchToken: string } | null) {
 /** 这台设备旁观用的口令，一直不变：不旁观了、退出房间再回来还是同一个人，聊天里以前说的话认得出是自己的 */
 const WATCH_ID_KEY = 'RoomWatchID'
 let deviceWatch = ''
+function savedWatchToken(): string {
+  try { deviceWatch ||= localStorage.getItem(WATCH_ID_KEY) ?? '' } catch { /* 读不了就每次新的 */ }
+  return deviceWatch
+}
 function deviceWatchToken(): string {
-  if (deviceWatch) return deviceWatch
-  try { deviceWatch = localStorage.getItem(WATCH_ID_KEY) ?? '' } catch { /* 读不了就每次新的 */ }
-  if (!deviceWatch) {
+  if (!savedWatchToken()) {
     deviceWatch = uuid()
     try { localStorage.setItem(WATCH_ID_KEY, deviceWatch) } catch { /* 存不了就算了 */ }
   }
@@ -413,20 +415,25 @@ export function claimSeat(seat: number, name: string, share = false) {
   lastClaim = seat
   lastShare = share
   set({ error: '' })
-  socket?.send({ type: 'claim', seat, name, ...(share ? { share: true } : {}), ...(leftSeat ? { left: leftSeat } : {}), ...(leftWatch ? { watchToken: leftWatch } : {}) })
+  socket?.send({ type: 'claim', seat, name, ...(share ? { share: true } : {}), ...(leftSeat ? { left: leftSeat } : {}), ...watchedAs() })
 }
+/** 入座时带上旁观用的口令：没送到的“不旁观了”再清一次；AI 说书的局里旁观看过魔典的，中转认得出来，不让入座 */
+const watchedAs = () => { const token = leftWatch || savedWatchToken(); return token ? { watchToken: token } : {} }
 
 /** AI 说书的局开始以后加入：中转加一个座位，由说书人给旅行者角色 */
 export function joinTable(name: string) {
   set({ error: '' })
-  socket?.send({ type: 'join', name, ...(leftWatch ? { watchToken: leftWatch } : {}) })
+  socket?.send({ type: 'join', name, ...watchedAs() })
 }
 
-/** 旁观：不入座，不能发言、投票；说书人允许了才看得到魔典 */
+/** 旁观：不入座，不能发言、投票；说书人允许了才看得到魔典，AI 说书的房间直接看得到 */
 export function watchRoom(name: string) {
   set({ error: '' })
   socket?.send({ type: 'watch', name, token: deviceWatchToken(), ...(leftSeat ? { left: leftSeat } : {}) })
 }
+
+/** 旁观的人申请看魔典，或者撤回 */
+export const askGrimoire = (on: boolean) => { socket?.send({ type: 'watchAsk', on }) }
 
 /** 不旁观了（回到选座位） */
 export function stopWatching() {

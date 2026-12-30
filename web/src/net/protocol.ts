@@ -247,11 +247,15 @@ export interface AchievementRates {
   done: Record<string, number[]>
 }
 
-/** 旁观的人：说书人和旁观的人都收到这份名单，带在不在线（2026-12-18）；玩家收不到 */
+/** 旁观的人：说书人和旁观的人都收到这份名单，带在不在线（2026-12-18）；玩家只有在 AI 说书的房间才收到（2026-12-30） */
 export interface SpectatorInfo {
   id: string
   name: string
   online?: boolean
+  /** 申请看魔典：wait 等说书人答复，no 说书人没同意（可以再申请）；同意了就是 watchGrimoire，不再记 */
+  ask?: 'wait' | 'no'
+  /** 看过这一局的魔典，已经不旁观了（只发给 AI 说书房间的玩家） */
+  left?: boolean
 }
 
 /** 旁观聊天室的一条：旁观的人和说书人都能发，玩家看不到（2026-12-13） */
@@ -1072,9 +1076,9 @@ export interface RoomInfo {
   timer?: TimerInfo | null
   /** 中转发这条消息时的时间，玩家拿来校准本机时钟 */
   serverTime?: number
-  /** 旁观的人（只发给说书人和旁观的人） */
+  /** 旁观的人（发给说书人和旁观的人；AI 说书的房间也发给玩家） */
   spectators?: SpectatorInfo[]
-  /** 说书人允许旁观的人看魔典 */
+  /** 旁观的人看得到魔典：说书人允许了，AI 说书的房间一直是 */
   watchGrimoire?: boolean
   /** 说书人允许两个人坐同一个座位 */
   shareSeats?: boolean
@@ -1257,6 +1261,8 @@ export type ClientMessage =
   /** AI 说书的局开始以后加入，当旅行者。中转加一个座位，回的和 claim 一样 */
   | { type: 'join'; name: string; watchToken?: string }
   | { type: 'unwatch' }
+  /** 旁观的人申请看魔典，on 是 false 就是撤回 */
+  | { type: 'watchAsk'; on: boolean }
   // 玩家
   | { type: 'ack'; id: string }
   /** 这条已经显示在玩家手机上、他在看（选人、发动能力要想一会儿，说书人知道他收到了） */
@@ -1312,6 +1318,8 @@ export type ClientMessage =
   | { type: 'groupAnswer'; id: string; ok: boolean }
   /** 允许旁观的人看魔典；允许时说书人把魔典、夜晚顺序、记录随时发过来（grimoireLive） */
   | { type: 'watchGrimoire'; allow: boolean }
+  /** 不同意某个旁观的人看魔典的申请（同意就发 watchGrimoire） */
+  | { type: 'watchRefuse'; id: string }
   /** 允许两个人坐同一个座位（人多时两个人玩同一个角色）；关掉以后已经一起坐的不动 */
   | { type: 'shareSeats'; on: boolean }
   /** 开始、停止录公聊转文字 */

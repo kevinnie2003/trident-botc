@@ -508,6 +508,63 @@ describe('AI 说书：中途加入', () => {
   const guests = [c('官员', 'traveler', 1, 1, '每个夜晚，你要选择除你以外的一名玩家：明天白天，他的投票算作三票。'), c('枪手', 'traveler', 0, 0, '每个白天，当首次投票被统计后，你可以选择一名刚投过票的玩家：他死亡。')]
   const party = { ...script, travelers: guests }
 
+  it('旁观直接看得到魔典、夜晚顺序和记录，跟着对局更新；玩家收不到魔典，看得到谁在旁观；看过的人这一局不能再入座', async () => {
+    const { code, hostToken, phones } = await open(5)
+    const w = await phone(code)
+    w.send({ type: 'hello' })
+    const token = crypto.randomUUID()
+    w.send({ type: 'watch', name: '路人', token })
+    // 开始以前没有魔典，也不算看过
+    expect((await w.until(() => w.last('live'), '旁观'))).toMatchObject({ grimoire: null, story: null })
+    expect(w.room.watchGrimoire).toBe(true)
+    const watchers = () => phones[0].room.spectators?.map(({ name, online, left }) => ({ name, online: !!online, left: !!left }))
+    await phones[0].until(() => watchers()?.length === 1, '玩家看到旁观的人')
+    expect(watchers()).toEqual([{ name: '路人', online: true, left: false }])
+    expect(JSON.stringify(phones[0].room.spectators)).not.toContain(token)
+    await phones[0].until(() => phones[0].room.aist?.stage === 'lobby', '读完剧本')
+    expect(await order(code, hostToken, { op: 'start' })).toMatchObject({ ok: true })
+    const live = await w.until(() => { const m = w.last('live'); return m?.grimoire && m }, '魔典')
+    const g = await gameOf(code)
+    expect(live.grimoire!.seats.map((s) => s.role.name)).toEqual(g.seats.map((s) => s.card))
+    expect(live.grimoire!.bluffs).toHaveLength(g.bluffs.length)
+    expect(live.story).toMatchObject({ firstNight: true, alive: [true, true, true, true, true] })
+    expect(live.story!.night.length).toBeGreaterThan(0)
+    const seats = phones.map((p) => p.seat)
+    // 有人作答，记录跟着多；同一条的编号不变
+    const asked = await phones[0].until(() => phones.find((p) => p.view?.ask), '有人被唤醒')
+    await w.until(() => w.last('live')?.story?.awake === asked.seat, '写着正在唤醒谁')
+    const count = w.last('live')!.story!.logs.length
+    expect(await asked.act({ t: 'reply', seat: 0, reply: anyReply(await gameOf(code), asked.seat, asked.view!.ask!.ask, seeded(120)) })).toBeNull()
+    const more = (await w.until(() => { const m = w.last('live'); return (m?.story?.logs.length ?? 0) > count && m }, '记录变多')).story!.logs
+    expect(more.map((l) => l.id)).toEqual(more.map((_, i) => String(i)))
+    for (const p of phones) expect(p.log.some((m) => m.type === 'live')).toBe(false)
+    // 不旁观了，想坐空出来的座位、想中途加入都不行；没旁观过的可以
+    phones[4].send({ type: 'leave' })
+    await w.until(() => !w.room.seats[4].taken, '空出一个座位')
+    w.send({ type: 'claim', seat: seats[4], name: '路人' })
+    await w.until(() => w.log.findLast((m) => m.type === 'error' && m.message === '已旁观本局，无法入座'), '旁观着入座')
+    w.send({ type: 'unwatch' })
+    // 走了，玩家照样看得到他看过
+    await phones[0].until(() => watchers()?.[0]?.left, '看过的人走了')
+    expect(watchers()).toEqual([{ name: '路人', online: false, left: true }])
+    const again = await phone(code)
+    again.send({ type: 'hello' })
+    again.send({ type: 'claim', seat: seats[4], name: '路人', watchToken: token })
+    await again.until(() => again.last('error'), '换个连接入座')
+    again.send({ type: 'join', name: '路人', watchToken: token })
+    await again.until(() => again.log.filter((m) => m.type === 'error').length === 2, '中途加入')
+    expect(again.seat).toBe(-1)
+    // 重启以后再来旁观，照样看得到
+    await restart(code)
+    again.send({ type: 'watch', name: '路人', token })
+    await again.until(() => again.last('live')?.grimoire, '再来旁观')
+    await phones[0].until(() => watchers()?.length === 1 && !watchers()![0].left, '又在旁观')
+    const other = await phone(code)
+    other.send({ type: 'hello' })
+    other.send({ type: 'claim', seat: seats[4], name: '玩家5' })
+    await other.until(() => other.seat === seats[4], '别人能坐')
+  })
+
   it('开始以后来的人多一个座位，拿到旅行者角色；大家都看得到角色，看不到阵营；结算把他算进去', async () => {
     const { code, hostToken, phones } = await open(5, 5, { op: 'open', script: party, ai: KEY })
     await phones[0].until(() => phones[0].room.aist?.stage === 'lobby', '读完剧本')

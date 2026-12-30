@@ -24,7 +24,7 @@ import type { ClientMessage, FinalInfo, TalkDone, TalkErrorCode, TalkSetup, Talk
 import { dealtFrom, loggedResponses, loggedWhispers } from './takeover'
 import { settings } from '../settings/store'
 import { timerClock, timerElapsedNow, timerState, useTimerVersion } from '../town/timer'
-import { showToast } from '../ui/Toasts'
+import { dismissToast, showToast } from '../ui/Toasts'
 import { showAlert } from '../ui/Alert'
 import { useNav } from '../nav'
 import { getSubscription } from './push'
@@ -332,6 +332,24 @@ function announceAsks(asks: GroupAsk[]) {
   asksPrimed = true
 }
 
+/** 等着答复的“看魔典”申请有几个（私信按钮上的数字、私信列表） */
+export const grimoireAsks = (room: RoomInfo | null) => room?.spectators?.filter((s) => s.ask === 'wait').length ?? 0
+/** 旁观的人申请看魔典：顶上弹通知条，点“去看看”打开私信列表。刚打开页面时已经在等的不弹 */
+let grimoireAsked: Set<string> | null = null
+function announceGrimoireAsks(room: RoomInfo) {
+  const now = new Set<string>(), { showPanel, chatList } = useHost.getState()
+  for (const s of room.spectators ?? []) {
+    if (s.ask !== 'wait') continue
+    now.add(s.id)
+    // 正开着私信列表，申请就在眼前
+    if (!grimoireAsked || grimoireAsked.has(s.id) || (showPanel && chatList)) continue
+    showToast({ id: `grimoire-${s.id}-${Date.now()}`, group: `grimoire-${s.id}`, title: t('{name} 申请查看魔典', { name: s.name || t('旁观的人') }), onReply: openWhisperList, replyLabel: t('去看看') })
+  }
+  // 答复过了、撤回了、人走了
+  for (const id of grimoireAsked ?? []) if (!now.has(id)) dismissToast(`grimoire-${id}`)
+  grimoireAsked = now
+}
+
 /** 旁观的人在旁观聊天室说话：顶上弹通知条，点“回复”打开聊天室。第一次收到的是以前的，不弹 */
 let watchPrimed = false
 const watchSeen = new Set<string>()
@@ -444,6 +462,7 @@ function onMessage(msg: ServerMessage) {
     case 'room': {
       const before = useHost.getState().room?.watchGrimoire
       set({ room: msg.room, error: '' })
+      announceGrimoireAsks(msg.room)
       syncIcons()
       if (msg.room.watchGrimoire && !before) { lastLive = ''; scheduleLive(true) }
       return
@@ -658,6 +677,7 @@ function connect(code: string, hostToken: string, demo = false) {
   primed = false
   groupsPrimed = false
   asksPrimed = false
+  grimoireAsked = null
   lastLive = ''
   setPending([])
   setSaid([])
@@ -952,6 +972,11 @@ export function hostRoomAuth(): { room: string; token: string } | null {
 /** 允许旁观的人看魔典（允许了魔典一变就发过去） */
 export function setWatchGrimoire(allow: boolean) {
   userSend({ type: 'watchGrimoire', allow })
+}
+
+/** 不同意旁观的人看魔典 */
+export function refuseGrimoire(id: string) {
+  userSend({ type: 'watchRefuse', id })
 }
 
 export function kickSpectator(id: string) {

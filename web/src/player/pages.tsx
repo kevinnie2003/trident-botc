@@ -142,6 +142,28 @@ export function PlayersPage({ onClose }: { onClose: () => void }) {
         </button>
       </div>
       <PlayersList />
+      <SpectatorList />
+    </div>
+  )
+}
+/** AI 说书的房间：谁在旁观、谁看过魔典又走了。没有说书人把关，玩家自己看着（2026-12-30 用户定的） */
+export function SpectatorList() {
+  const list = usePlayer((s) => (s.room?.aist ? s.room.spectators : undefined))
+  if (!list?.length) return null
+  return (
+    <div style={{ flexShrink: 0, maxHeight: '32%', display: 'flex', flexDirection: 'column', gap: 6, padding: '10px 14px 12px', borderRadius: 16, background: 'var(--paper)' }}>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexShrink: 0 }}>
+        <span style={rounded(15, 900)}>{t('旁观##名单')}</span>
+        <span style={{ ...rounded(13, 600), color: 'var(--muted)' }}>{t('旁观者可查看魔典')}</span>
+      </div>
+      <div className="scroll-hidden" style={{ minHeight: 0, overflowY: 'auto', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        {list.map((s) => (
+          <span key={s.id} style={{ ...rounded(14, 800), display: 'inline-flex', gap: 6, maxWidth: '100%', padding: '4px 10px', borderRadius: 999, background: 'var(--panel2)', color: s.online ? 'var(--ink)' : 'var(--muted)' }}>
+            <span style={{ minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name || t('旁观的人')}</span>
+            {s.online ? null : <span style={{ ...rounded(13, 600), flexShrink: 0 }}>{s.left ? t('已离开') : t('不在线')}</span>}
+          </span>
+        ))}
+      </div>
     </div>
   )
 }

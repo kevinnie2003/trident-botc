@@ -33,6 +33,8 @@ export interface AistRoom extends AistInfo {
   settled?: string
   /** 复盘写过几遍：写到一半中转重启了会重来，不能一直重来 */
   recaps?: number
+  /** 旁观时看过这一局魔典的人（旁观的编号、昵称）：对局中不能再入座，走了以后玩家也看得到 */
+  saw?: { id: string; name: string }[]
   /** 刚停下录音的座位：手上最后一段是停了以后才传上来的 */
   heard?: { seat: number; at: number }
 }
@@ -371,6 +373,11 @@ export class Aist {
     if (t && seat >= t.game.seats.length) void t.input({ t: 'unjoin', seat }, (no) => { if (!no) drop() })
   }
 
+  /** 现在的一局，没在玩是 null */
+  async game(): Promise<Game | null> {
+    const stage = this.host.room()?.stage
+    return stage === 'play' || stage === 'over' ? (await this.resume())?.game ?? null : null
+  }
   /** 这个座位现在看到的，没在玩是 null */
   async view(seat: number): Promise<View | null> {
     const t = await this.resume()

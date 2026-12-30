@@ -800,6 +800,45 @@ describe('旁观', () => {
     expect(ids(await s2.waitFor('live', (m) => !!m.story))).toHaveLength(4)
   })
 
+  it('旁观的人申请看魔典：说书人看得到，不同意可以再申请，能撤回，同意就给所有旁观的人打开；玩家不知道', async () => {
+    const { code, hostToken, host, players } = await openRoom(2)
+    const [a, b] = [await connect(code), await connect(code)]
+    for (const [s, name] of [[a, '路人'], [b, '朋友']] as const) { s.send({ type: 'hello' }); s.send({ type: 'watch', name }); await s.waitFor('watching') }
+    const asks = (c: Client) => c.room()?.spectators?.map((s) => s.ask)
+    const until = (c: Client, want: (string | undefined)[]) => c.waitFor('room', (m) => JSON.stringify(m.room.spectators?.map((s) => s.ask)) === JSON.stringify(want))
+    a.send({ type: 'watchAsk', on: true })
+    const r = await until(host, ['wait', undefined])
+    await until(a, ['wait', undefined])
+    // 玩家、旁观的人自己都不能替说书人答复
+    players[0].send({ type: 'watchGrimoire', allow: true })
+    a.send({ type: 'watchGrimoire', allow: true })
+    players[0].send({ type: 'watchAsk', on: true })
+    await a.settle()
+    expect(host.room()?.watchGrimoire).toBe(false)
+    expect(asks(host)).toEqual(['wait', undefined])
+    host.send({ type: 'watchRefuse', id: r.room.spectators![0].id })
+    await until(a, ['no', undefined])
+    a.send({ type: 'watchAsk', on: true })
+    await until(host, ['wait', undefined])
+    a.send({ type: 'watchAsk', on: false })
+    await until(host, [undefined, undefined])
+    b.send({ type: 'watchAsk', on: true })
+    await until(host, [undefined, 'wait'])
+    // 说书人重新连上还在
+    const host2 = await connect(code)
+    host2.send({ type: 'hello', hostToken: hostToken })
+    await until(host2, [undefined, 'wait'])
+    host2.send({ type: 'watchGrimoire', allow: true })
+    host2.send({ type: 'grimoireLive', grimoire: grimoire('男爵'), story: story(1) })
+    for (const s of [a, b]) expect((await s.waitFor('live', (m) => !!m.grimoire)).grimoire?.seats[0].role.name).toBe('男爵')
+    await until(host2, [undefined, undefined])
+    expect(players[0].log.some((m) => m.type === 'live' || (m.type === 'room' && m.room.spectators))).toBe(false)
+    // 已经看得到了就不用申请
+    a.send({ type: 'watchAsk', on: true })
+    await a.settle()
+    expect(asks(a)).toEqual([undefined, undefined])
+  })
+
   it('说书人允许了才看得到魔典，不允许就收回；看不到别人在不在线，不能投票', async () => {
     const { code, hostToken, host, players } = await openRoom(2)
     const s = await connect(code)

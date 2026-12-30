@@ -53,6 +53,7 @@ export default {
   '旁观中': 'Spectating',
   '入座': 'Take a seat',
   '退出旁观？': 'Leave spectating?',
+  '退出房间将返回首页。': 'Leave the room to return home.',
   '退出房间将返回首页；选择入座则前往选座参加本局。': 'Leave the room to return home, or take a seat to join the game.',
 
   // 通知设置
@@ -525,7 +526,14 @@ export default {
   '百变魔典': 'Ever-changing Grimoire',
   '带的一局至少有 5 个人中途换了角色': 'Run a game where at least 5 players change character',
   '开启后旁观者可查看完整魔典、夜晚顺序、当前唤醒状态、记录及录音转写文本。': 'When enabled, spectators see the full Grimoire, night order, active wake state, log, and transcripts.',
-  '说书人开启权限后，将在此显示魔典、夜晚顺序、记录及录音转写文本。': 'Once permitted by the Storyteller, the Grimoire, night order, log, and transcripts appear here.',
+  '说书人同意后，可查看魔典、夜晚顺序、记录与录音。': 'With the Storyteller’s approval, you can see the Grimoire, night order, log and transcripts.',
+  '申请查看': 'Request',
+  '再次申请': 'Request again',
+  '申请查看魔典': 'Requests the Grimoire',
+  '{name} 申请查看魔典': '{name} asks to see the Grimoire',
+  '已申请查看魔典，等待说书人同意。': 'Request sent. Waiting for the Storyteller.',
+  '说书人未同意查看魔典。': 'The Storyteller declined your request.',
+  '同意后，所有旁观者均可查看魔典、记录与录音。请确认对方不在本局中。': 'If you accept, all spectators can see the Grimoire, log and transcripts. Make sure they are not playing.',
   '绝笔': 'Last words in ink',
   '当秉笔在夜里死了': 'As the Brush Holder, die at night',
   '手起刀落': 'Clean cut',

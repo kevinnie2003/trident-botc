@@ -19,7 +19,7 @@ import { LazyAvatar } from '../account/LazyAvatar'
 import { useAccount } from '../net/account'
 // 邀请好友：点开才下载
 const InviteFriends = lazyPart(() => import('../account/Friends').then((m) => m.InviteFriends))
-import { answerGroupAsk, changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, openWatchChat, react, sayToWatchers, roomElsewhere, takeRoom, openWhisper, closeWhisper, closeWhisperList, roleInfo, saveGroup, sayInGroup, sendRoles, sendText, setMuteGroups, setShareSeats, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
+import { answerGroupAsk, changedRoleSeats, closeRoom, deleteGroup, kickSeat, kickSpectator, lastRoleFor, markWhispersRead, messageStatus, openGroupChat, openRoom, openWatchChat, react, refuseGrimoire, sayToWatchers, roomElsewhere, takeRoom, openWhisper, closeWhisper, closeWhisperList, roleInfo, saveGroup, sayInGroup, sendRoles, sendText, setMuteGroups, setShareSeats, setWatchGrimoire, syncHostPush, useHost, whisperText } from '../net/host'
 import { useDraft, useSeatDraft } from './drafts'
 import { NightNote, useNightText } from './NightAI'
 import { nightSent } from '../ai/nightAuto'
@@ -390,6 +390,17 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
             <div style={{ display: 'flex', gap: 8 }}>
               <button onClick={() => answerGroupAsk(a.id, true)} style={{ ...rounded(15, 900), flex: 1, height: 38, borderRadius: 12, background: 'var(--ink)', color: 'var(--paper)' }}>{t('同意，建群')}</button>
               <button onClick={() => answerGroupAsk(a.id, false)} style={{ ...rounded(15, 900), flex: 1, height: 38, borderRadius: 12, border: '1px solid var(--line)', color: 'var(--ink)' }}>{t('不同意')}</button>
+            </div>
+          </div>
+        ))}
+        {/* 旁观的人申请看魔典：权限是给所有旁观的人开的，先写清楚 */}
+        {spectators.filter((x) => x.ask === 'wait').map((x) => (
+          <div key={x.id} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px', margin: '4px 0 10px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)' }}>
+            <div style={{ ...rounded(16, 900), lineHeight: 1.3 }}>{t('{name} 申请查看魔典', { name: x.name || t('旁观的人') })}</div>
+            <div style={{ ...rounded(14, 700), lineHeight: 1.45, opacity: 0.75 }}>{t('同意后，所有旁观者均可查看魔典、记录与录音。请确认对方不在本局中。')}</div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button onClick={() => setWatchGrimoire(true)} style={{ ...rounded(15, 900), flex: 1, height: 38, borderRadius: 12, background: 'var(--ink)', color: 'var(--paper)' }}>{t('同意')}</button>
+              <button onClick={() => refuseGrimoire(x.id)} style={{ ...rounded(15, 900), flex: 1, height: 38, borderRadius: 12, border: '1px solid var(--line)', color: 'var(--ink)' }}>{t('不同意')}</button>
             </div>
           </div>
         ))}
@@ -1079,6 +1090,7 @@ function Spectators() {
           <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ width: 9, height: 9, borderRadius: '50%', flexShrink: 0, background: s.online ? '#34c759' : '#ff9f0a' }} />
             <span style={{ ...rounded(16, 800), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{s.name || t('（没填昵称）')}</span>
+            {s.ask === 'wait' ? <span style={{ ...rounded(13, 700), color: 'var(--muted)', flexShrink: 0 }}>{t('申请查看魔典')}</span> : null}
             <button
               onClick={() => showAlert({
                 title: t('请 {name} 离开旁观？', { name: s.name || t('这个人') }), message: t('对方将返回选座页面。'),

@@ -179,7 +179,7 @@ export function TalkBar({ quiet = false }: { /** 正在投票、回答、看信�
       setTalkWith([])
       showAlert({
         title: t('录私聊'),
-        content: <TalkWith note={ai ? t('转写文字在对局结束后全员可见。录音前请告知对方，并保持屏幕常亮。') : t('转写文字对说书人及授权旁观者实时可见，对局结束后全员可见。录音前请告知对方，并保持屏幕常亮。')} />,
+        content: <TalkWith note={ai ? t('转写文字对旁观者实时可见，对局结束后全员可见。录音前请告知对方，并保持屏幕常亮。') : t('转写文字对说书人及授权旁观者实时可见，对局结束后全员可见。录音前请告知对方，并保持屏幕常亮。')} />,
         buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('开始录音'), action: () => { void startTalk() } }],
       })
     }

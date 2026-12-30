@@ -221,7 +221,7 @@ export default {
   '在联机房间的“私信”中点击“拉群”，选择成员后即可建群，例如供邪恶阵营夜间沟通。': 'In the room\'s message list, tap "New group" and pick members, for example so the evil team can talk at night.',
   '玩家也可申请建群，经你同意后创建。群聊内容仅成员与说书人可见。': 'Players can also request a group, created once you approve. Only members and the Storyteller see it.',
   '不参与本局的人可在加入房间时选择“旁观”，不占用座位。': 'People not in the game can choose "Spectate" when joining the room. They take no seat.',
-  '选择“允许”后，旁观者可查看完整魔典、夜晚顺序与记录。请先确认对方不在本局中。': 'Choose "Allow" to let spectators see the full Grimoire, night order and log. Make sure they are not playing first.',
+  '旁观者可申请查看魔典。同意申请或选择“允许”后，所有旁观者可查看完整魔典、夜晚顺序与记录。请先确认对方不在本局中。': 'Spectators can ask to see the Grimoire. Accept a request or choose "Allow" to let all spectators see the full Grimoire, night order and log. Make sure they are not playing first.',
   '对局中可随时询问 AI（如“生成今晚占卜师信息”），AI 将结合魔典与完整记录作答。': 'Ask the AI anytime (e.g. "Fortune Teller info for tonight"). It answers from the Grimoire and the full log.',
   '在卡片下方或齿轮菜单点击“开联机房间”，玩家凭房间号入座后，夜间可通过“发信息”“让他选”直接发送。': 'Tap "Open online room" below the cards or in the gear menu. Once players join with the code, send night info with "Send info" and "Let them choose".',
 } satisfies Record<string, string>

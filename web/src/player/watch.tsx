@@ -2,7 +2,7 @@
 import { useState, useRef, Suspense, useMemo, useEffect, Fragment } from 'react'
 import { phaseText } from '../game/phase'
 import { t } from '../i18n'
-import { leaveRoom, react, sayToWatchers, stopWatching, usePlayer } from '../net/player'
+import { askGrimoire, leaveRoom, react, sayToWatchers, stopWatching, usePlayer } from '../net/player'
 import { rounded, STChoice } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { SpectatorOrder, SpectatorLog } from './lazyParts'
@@ -23,6 +23,7 @@ import { emojiStyle, Reactable } from '../online/Reactions'
 import { useBackLayer } from '../ui/backLayer'
 import { SendingBubbles } from '../online/SendingBubbles'
 import { useDraft } from './drafts'
+import { publicRecorder } from './talkRecorder'
 import { CloseButton } from './groups'
 import { showAlert } from '../ui/Alert'
 import { TranscriptView } from '../ai/TranscriptView'
@@ -39,8 +40,8 @@ export function WatchScreen() {
   const [showChat, setShowChat] = useState(false)
   const [showTalk, setShowTalk] = useState(false)
   // 录音的文字跟着“允许旁观的人看魔典”，没允许的中转不发，按钮也不放（2026-12-22）
-  const hasTalk = usePlayer((s) => s.talk.length > 0 || (!!s.room?.recording && !!s.room.watchGrimoire))
-  // 说书人允许后：魔典、夜晚顺序、记录（和说书人看到的一样）
+  const hasTalk = usePlayer((s) => s.talk.length > 0 || ((!!s.room?.recording || publicRecorder(s.room) !== null) && !!s.room?.watchGrimoire))
+  // 说书人允许后（AI 说书的房间开局就有）：魔典、夜晚顺序、记录（和说书人看到的一样）
   const [tab, setTab] = useState<'grimoire' | 'order' | 'log'>('grimoire')
   const scroller = useRef<HTMLDivElement>(null)
   const ended = !!room?.ended
@@ -62,7 +63,7 @@ export function WatchScreen() {
         <button aria-label={t('全部角色')} onClick={() => setShowScript(true)} style={headerButton}><SFIcon name="doc.on.doc" size={20} /></button>
         {ended ? <ExitRoomButton /> : <button onClick={leaveWatch} style={{ ...rounded(14, 800), padding: '7px 12px', borderRadius: 999, border: '1px solid var(--line)', flexShrink: 0 }}>{t('退出')}</button>}
       </div>
-      {!ended ? <TimerBar /> : null}
+      {!ended ? <TimerBar plain={!!room?.aist} /> : null}
       {!ended ? <Watchers onClick={() => setShowChat(true)} /> : null}
       <RecordingNotice />
       <NextRoomBar />
@@ -85,12 +86,9 @@ export function WatchScreen() {
             </div>
           </>
         ) : (
-          // 说书人还没允许看魔典：先看玩家列表（谁坐哪、谁死了、有没有死人票），和玩家看到的一样（2026-12-16 用户要的）
+          // 还看不到魔典：先看玩家列表（谁坐哪、谁死了、有没有死人票），和玩家看到的一样（2026-12-16 用户要的）
           <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 14, border: '2px dashed color-mix(in srgb, var(--ink) 40%, transparent)', flexShrink: 0 }}>
-              <SFIcon name="eye" size={24} />
-              <span style={{ ...rounded(14, 700), color: 'color-mix(in srgb, currentColor 70%, transparent)', lineHeight: 1.35 }}>{t('说书人开启权限后，将在此显示魔典、夜晚顺序、记录及录音转写文本。')}</span>
-            </div>
+            <AskGrimoire />
             <PlayersList />
           </div>
         )}
@@ -99,6 +97,26 @@ export function WatchScreen() {
       {showScript ? <ScriptPage onClose={() => setShowScript(false)} /> : null}
       {showChat ? <WatchChatPage onClose={() => setShowChat(false)} /> : null}
       {showTalk ? <WatchTalkPage onClose={() => setShowTalk(false)} /> : null}
+    </div>
+  )
+}
+
+/** 还看不到魔典时：申请，等说书人同意（2026-12-30 用户要的）。AI 说书的房间开局后直接看得到，不用申请 */
+function AskGrimoire() {
+  const ai = usePlayer((s) => !!s.room?.aist)
+  const ask = usePlayer((s) => s.room?.spectators?.find((x) => x.id === s.watchId)?.ask)
+  const pill = (filled: boolean): React.CSSProperties => ({ ...rounded(14, 800), padding: '8px 14px', borderRadius: 999, flexShrink: 0, ...(filled ? { background: 'var(--ink)', color: 'var(--paper)' } : { border: '1px solid var(--line)', color: 'var(--ink)' }) })
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 12px 12px 14px', borderRadius: 16, background: 'var(--paper)', flexShrink: 0 }}>
+      <SFIcon name="eye" size={24} style={{ flexShrink: 0 }} />
+      <span style={{ flex: 1, minWidth: 0, ...rounded(14, 700), color: 'color-mix(in srgb, currentColor 70%, transparent)', lineHeight: 1.35 }}>
+        {ai ? t('对局开始后，将在此显示魔典、夜晚顺序、记录与录音。')
+          : ask === 'wait' ? t('已申请查看魔典，等待说书人同意。')
+          : ask === 'no' ? t('说书人未同意查看魔典。')
+          : t('说书人同意后，可查看魔典、夜晚顺序、记录与录音。')}
+      </span>
+      {ai ? null : ask === 'wait' ? <button onClick={() => askGrimoire(false)} style={pill(false)}>{t('撤回')}</button>
+        : <button onClick={() => askGrimoire(true)} style={pill(true)}>{ask === 'no' ? t('再次申请') : t('申请查看')}</button>}
     </div>
   )
 }
@@ -123,7 +141,7 @@ function WatchTalkPage({ onClose }: { onClose: () => void }) {
         {talk.length ? (
           <TranscriptView lines={talk} note={t('将录制的公聊与私聊每 30 秒自动转写为文字，可能存在识别误差。')} />
         ) : (
-          <div style={{ ...rounded(15, 700), opacity: 0.6, textAlign: 'center', padding: '40px 0' }}>{t('说书人正在录音，转写文本将实时更新于此。')}</div>
+          <div style={{ ...rounded(15, 700), opacity: 0.6, textAlign: 'center', padding: '40px 0' }}>{t('正在录音，转写文本将实时更新于此。')}</div>
         )}
       </div>
     </div>
@@ -210,6 +228,7 @@ export function WatchChatPage({ onClose }: { onClose: () => void }) {
   useBackLayer(true, onClose)
   const code = usePlayer((s) => s.code)
   const me = usePlayer((s) => s.watchId)
+  const ai = usePlayer((s) => !!s.room?.aist)
   const chat = usePlayer((s) => s.watchChat)
   const [text, setText] = useDraft('watch')
   const saying = usePlayer((s) => s.saying)
@@ -239,7 +258,7 @@ export function WatchChatPage({ onClose }: { onClose: () => void }) {
         <CloseButton onClick={onClose} />
       </div>
       <div style={{ ...rounded(13, 700), opacity: 0.6, lineHeight: 1.45 }}>
-        {t('说书人也在，玩家看不到这里。')}
+        {ai ? t('玩家看不到这里。') : t('说书人也在，玩家看不到这里。')}
       </div>
       <Watchers />
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -274,13 +293,15 @@ export function WatchChatPage({ onClose }: { onClose: () => void }) {
 }
 /** 旁观页右上角的“退出”：直接退出房间，或者改成入座（以前只有“入座”，想走要先入座再退出房间，2026-12-19 用户要的） */
 export function leaveWatch() {
+  // AI 说书的局里看过魔典了，这一局不能再入座
+  const saw = !!usePlayer.getState().room?.aist && !!usePlayer.getState().live
   showAlert({
     title: t('退出旁观？'),
-    message: t('退出房间将返回首页；选择入座则前往选座参加本局。'),
+    message: saw ? t('退出房间将返回首页。') : t('退出房间将返回首页；选择入座则前往选座参加本局。'),
     sheet: true,
     buttons: [
       { label: t('退出房间'), role: 'destructive', action: () => leaveRoom(true) },
-      { label: t('入座'), action: stopWatching },
+      ...(saw ? [] : [{ label: t('入座'), action: stopWatching }]),
       { label: t('取消'), role: 'cancel' },
     ],
   })

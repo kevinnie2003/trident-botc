@@ -18,7 +18,7 @@ import { OrderView } from '../panels/OrderView'
 import { VotingView } from '../panels/VotingView'
 import { ExtraSetup } from '../panels/ExtraSetup'
 import { townPhase } from '../game/phase'
-import { openWhisperList, useHost } from '../net/host'
+import { grimoireAsks, openWhisperList, useHost } from '../net/host'
 import { OfflineBar } from '../online/OfflineBar'
 import { t } from '../i18n'
 
@@ -59,7 +59,7 @@ function TopBar({ onExit }: { onExit: () => void }) {
   const night = gameState === 1 || gameState === 3
   // 开着联机房间时“记事本”换成“私信”（带未读数）
   const online = useHost((s) => !!s.code)
-  const unread = useHost((s) => s.whispers.filter((w) => !w.readAt).length + s.groupAsks.length)
+  const unread = useHost((s) => s.whispers.filter((w) => !w.readAt).length + s.groupAsks.length + grimoireAsks(s.room))
   const seg = (on: boolean): React.CSSProperties => ({
     width: 'clamp(40px, 5vw, 48px)', height: 36, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center',
     background: on ? 'var(--accent)' : 'transparent', color: on ? 'var(--accentInk)' : 'var(--muted)',

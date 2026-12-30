@@ -5,6 +5,7 @@ import { slimFinal } from '../net/playDetail'
 import { contextFromSave, recapUser } from '../ai/recapPrompt'
 import { makeCharacter } from '../game/types'
 import { apply } from './ops'
+import { liveOf } from './live'
 import { finalOf, saveOf } from './record'
 import { blankGame, dealGame, makePlans } from './setup'
 import { fakeAI, play, seeded } from './simulate'
@@ -137,4 +138,21 @@ test('战绩里存的够写 AI 复盘：退出房间以后补的，发给 AI 的
   expect(again).toEqual(kept)
   // 说书人账号里有存档的不多存
   expect((slimFinal({ ...f, talk }).game as ReturnType<typeof saveOf>).playersStates).toBeUndefined()
+})
+
+test('旁观看到的魔典：每个座位的牌、真实身份的标记、死活，夜里写着正在问谁；同一条记录编号不变', () => {
+  const g = made(['占卜师', '厨师', '贞洁者', '士兵', '共情者', '投毒者', '小恶魔'], [['N1', { k: 'phase' }]], (x) => { x.seats[0].role = '酒鬼'; x.seats[2].alive = false })
+  Object.assign(g, { phase: 'night', n: 1, wait: { t: 'answer', asks: [{ seat: 5, role: '投毒者', ask: {} }], answers: {}, then: { t: 'dusk' } } })
+  const a = liveOf(g)
+  expect(a.grimoire.seats.map((s) => s.role.name)).toEqual(['占卜师', '厨师', '贞洁者', '士兵', '共情者', '投毒者', '小恶魔'])
+  expect(a.grimoire.seats[0].reminders).toEqual([expect.objectContaining({ from: '酒鬼', effect: '是酒鬼' })])
+  expect(a.grimoire.bluffs.map((b) => b.name)).toEqual(['士兵', '镇长', '圣徒'])
+  expect(a.story).toMatchObject({ firstNight: true, awake: 5, alive: [true, true, false, true, true, true, true] })
+  // 爪牙、恶魔信息排在剧本写的位置
+  expect(a.story.night.filter((r) => r.playerID >= 0 || r.playerID > -4).map((r) => r.playerID)).toEqual([-2, -3, 5, 1, 4, 0].map((x) => expect.toSatisfy((y) => x < 0 ? y < 0 : y === x)))
+  g.log.push({ k: 'phase', at: 'D1', time: T0 + 600_000 } as Entry)
+  Object.assign(g, { phase: 'day', wait: { t: 'talk', ready: [] } })
+  const b = liveOf(g)
+  expect(b.story).toMatchObject({ firstNight: false, awake: -666 })
+  expect(b.story.logs.slice(0, a.story.logs.length)).toEqual(a.story.logs)
 })

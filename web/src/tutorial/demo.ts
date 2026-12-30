@@ -584,7 +584,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
     ], prepare: () => { ensureSeated(); closePanels(); useHost.setState({ showPanel: true, chatList: true }) }, extra: true },
     { targets: ['room.watch'], title: t('旁观'), lines: [
       t('不参与本局的人可在加入房间时选择“旁观”，不占用座位。'),
-      t('选择“允许”后，旁观者可查看完整魔典、夜晚顺序与记录。请先确认对方不在本局中。'),
+      t('旁观者可申请查看魔典。同意申请或选择“允许”后，所有旁观者可查看完整魔典、夜晚顺序与记录。请先确认对方不在本局中。'),
     ], prepare: () => { ensureSeated(); openRoomPanel('room.watch') }, extra: true },
   ]
 

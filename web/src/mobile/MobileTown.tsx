@@ -19,7 +19,7 @@ import { InfoPage } from './InfoPage'
 import { setMobileUI, useMobileUI } from './uiStore'
 import { townPhase } from '../game/phase'
 import { awakeSeat, tonight } from '../game/nightOrder'
-import { openWhisperList, useHost } from '../net/host'
+import { grimoireAsks, openWhisperList, useHost } from '../net/host'
 import { t } from '../i18n'
 
 function IconButton({ icon, onClick, label, tour }: {
@@ -143,7 +143,7 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
 
 function TabBar({ onInfo }: { onInfo: () => void }) {
   const online = useHost((s) => !!s.code)
-  const unread = useHost((s) => s.whispers.filter((w) => !w.readAt).length + s.groupAsks.length)
+  const unread = useHost((s) => s.whispers.filter((w) => !w.readAt).length + s.groupAsks.length + grimoireAsks(s.room))
   const items: { icon: string; label: string; tour: string; onClick: () => void; badge?: number }[] = [
     { icon: 'info.circle', label: t('信息'), tour: 'mobile.info', onClick: onInfo },
     // 开着联机房间时“记事本”换成“私信”（带未读数）：私信里也能拼字、能全屏展示，不用记事本了

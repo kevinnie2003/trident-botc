@@ -1,6 +1,6 @@
 // AI 说书的联机房间，入座以后看到的：等人、配板时是等待页，开始以后是 PlayTable。
 // 私信、群聊从 view 算好放回联机玩家页用的地方。房主也是玩家，多几个按钮（net/aistRoom.ts），看不到别人的身份
-import { Suspense, useEffect, useLayoutEffect, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { t } from '../../i18n'
 import { AISettingsView } from '../../ai/AISettingsView'
 import { aistKey, aistOrder, keepPlans, openAistRoom, ownsRoom } from '../../net/aistRoom'
@@ -10,7 +10,7 @@ import type { AistOrder } from '../../net/protocol'
 import { AccountView, RulesPage } from '../../player/lazyParts'
 import { NextRoomBar, PushPrompt, RecordingNotice, StatusDot, TalkBar } from '../../player/bars'
 import { ExitRoomButton } from '../../player/EndView'
-import { ScriptPage } from '../../player/pages'
+import { ScriptPage, SpectatorList } from '../../player/pages'
 import { bigButton, column, page, tabButton } from '../../player/styles'
 import { SetStepper } from '../../settings/SettingsKit'
 import { HOME } from '../../site'
@@ -65,8 +65,25 @@ function Stuck({ code, owner }: { code: string; owner: boolean }) {
   )
 }
 
-/** 房间号和连接状态 */
-const RoomLine = ({ code }: { code: string }) => <><span style={{ whiteSpace: 'nowrap' }}>{t('房间 {code}', { code })}</span><StatusDot /></>
+/** 房间号、连接状态、几个人在旁观 */
+function RoomLine({ code }: { code: string }) {
+  const watching = usePlayer((s) => s.room?.spectators?.filter((x) => x.online).length ?? 0)
+  return <><span style={{ whiteSpace: 'nowrap' }}>{t('房间 {code}', { code })}</span><StatusDot />{watching ? <span>{t('旁观 {n}', { n: watching })}</span> : null}</>
+}
+
+/** 有人来旁观：所有玩家都弹一条，免得有人偷看魔典没人知道。进房间时已经在旁观的不弹 */
+function useWatcherToasts(code: string) {
+  const list = usePlayer((s) => s.room?.spectators)
+  const known = useRef<{ code: string; ids: Set<string> } | null>(null)
+  useEffect(() => {
+    if (!list) return
+    const before = known.current?.code === code ? known.current.ids : null
+    if (before) for (const s of list) {
+      if (!before.has(s.id)) showToast({ id: `watch-${s.id}`, title: t('{name} 正在旁观', { name: s.name || t('旁观的人') }) })
+    }
+    known.current = { code, ids: new Set([...(before ?? []), ...list.map((s) => s.id)]) }
+  }, [code, list])
+}
 
 export function OnlineTable() {
   const code = usePlayer((s) => s.code), seat = usePlayer((s) => s.seat), room = usePlayer((s) => s.room)
@@ -77,6 +94,7 @@ export function OnlineTable() {
   useBackLayer(rules, () => setRules(false))
   const owner = ownsRoom(code), stage = room?.aist?.stage ?? 'read'
   const { run } = useOrder(code)
+  useWatcherToasts(code)
   useLayoutEffect(() => {
     if (!view || !table) return
     const { messages, sent } = inboxOf(view, table.script, seat)
@@ -220,6 +238,7 @@ function Lobby({ owner, onAccount }: { owner: boolean; onAccount: () => void }) 
               </div>
             ) : null}
             <div style={{ ...faint, textAlign: 'center' }}>{reading && !r?.stuck ? t('AI 正在读取剧本，约需 1 分钟，可先邀请玩家入座。') : t('讨论当面进行，夜晚信息和提名投票在手机上完成。')}</div>
+            <SpectatorList />
           </>
         )}
       </div>

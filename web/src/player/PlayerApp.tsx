@@ -123,7 +123,7 @@ export function PlayerApp() {
   return (
     <>
       {!code ? <BackHome /> : seat >= 0 && ai ? <Suspense fallback={<div style={page} />}><OnlineTable /></Suspense> : seat >= 0 ? <SeatedScreen /> : watching ? <WatchScreen /> : <SeatScreen />}
-      {code && !ai && (seat >= 0 || watching) ? <PhaseBanner /> : null}
+      {code && (watching || (!ai && seat >= 0)) ? <PhaseBanner /> : null}
       {code === PLAYER_DEMO_CODE ? <Suspense fallback={null}><PlayerTour /></Suspense> : null}
       <YearReviewHost />
       <AlertHost />
@@ -242,12 +242,12 @@ function SeatScreen() {
               <div style={{ ...rounded(13, 600), opacity: 0.6, textAlign: 'center' }}>{t('对局已开始，说书人会在白天给你旅行者角色和阵营。')}</div>
             </div>
           ) : null}
-          {/* 不玩、只看：不占座位，不能发言、投票；说书人允许了能看魔典。AI 说书的房间没有旁观 */}
-          {room.aist ? null : <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+          {/* 不玩、只看：不占座位，不能发言、投票；说书人允许了能看魔典，AI 说书的房间没有说书人可问，直接能看 */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
             {/* 旁观能看到魔典，先让他确认自己不在这局里（2026-12-16 用户要的） */}
             <button style={bigButton(false)} onClick={() => showAlert({
               title: t('确认你不在这局游戏里？'),
-              message: t('说书人允许后，旁观能看到魔典。这局里的玩家不能用旁观偷看魔典，一经发现，严肃处理。'),
+              message: room.aist ? t('旁观能看到魔典，看过后不能加入这局。所有玩家都能看到你的昵称。') : t('说书人允许后，旁观能看到魔典。这局里的玩家不能用旁观偷看魔典，一经发现，严肃处理。'),
               buttons: [{ label: t('取消'), role: 'cancel' }, {
                 label: t('我不在游戏中'),
                 action: () => {
@@ -256,8 +256,8 @@ function SeatScreen() {
                 },
               }],
             })}>{t('旁观')}</button>
-            <div style={{ ...rounded(13, 600), opacity: 0.6, textAlign: 'center' }}>{t('不入座、不参与投票，可与说书人沟通；经允许后可查看魔典。')}</div>
-          </div>}
+            <div style={{ ...rounded(13, 600), opacity: 0.6, textAlign: 'center' }}>{room.aist ? t('不入座、不参与投票，可查看魔典。') : t('不入座、不参与投票，可与说书人沟通；经允许后可查看魔典。')}</div>
+          </div>
         </div>
       )}
     </div>

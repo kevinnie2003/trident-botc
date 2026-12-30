@@ -1,7 +1,6 @@
 // 发给间谍、寡妇看的魔典：把说书人此刻的魔典整理成一份数据（不是截图），玩家页自己排版。
 // 纯函数，不碰 store，测试见 grimoire.test.ts
-import type { GameState } from '../game/store'
-import type { Character, Reminder } from '../game/types'
+import type { Character, GameSaveData, Reminder } from '../game/types'
 import type { GrimoireInfo, GrimoireReminder } from './protocol'
 import { isRoleName } from '../game/rules'
 
@@ -19,7 +18,7 @@ const reminder = (r: Reminder): GrimoireReminder => ({
 })
 
 /** 魔典此刻的样子：每个座位的角色、死活、死人票、标记，加上恶魔伪装和全局标记。说书人看到什么，他就看到什么 */
-export function grimoireSnapshot(s: Pick<GameState,
+export function grimoireSnapshot(s: Pick<GameSaveData,
   'playersAssignedCharacters' | 'playersIsAlive' | 'playersHasDeathVote' | 'playersStates' | 'notPresentedGoodCharacters' | 'globalStates'
 >): GrimoireInfo {
   return {

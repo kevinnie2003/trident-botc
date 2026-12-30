@@ -44,6 +44,8 @@ const MAX_KEPT = 30
 const useToasts = create<{ list: Shown[] }>(() => ({ list: [] }))
 const timers = new Map<string, number>()
 
+/** 收起一条（事情已经办了）：key 是它的 group，没有就是 id */
+export const dismissToast = (key: string) => remove(key)
 const remove = (key: string) => {
   window.clearTimeout(timers.get(key))
   timers.delete(key)
