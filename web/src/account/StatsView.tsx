@@ -158,7 +158,7 @@ export function StatsBody({ plays, hosted, title, action, empty, onOpen, onAchie
       ) : null}
       {s?.perf.games ? <Perf s={s} /> : null}
       {s ? <Roles roles={s.roles} /> : null}
-      {!friend && s?.mates.length ? <Mates mates={s.mates} /> : null}
+      {!friend && s?.mates.some((m) => m.name) ? <Mates mates={s.mates.filter((m) => m.name)} /> : null}
       {s && s.byScript.length > 1 ? <Scripts s={s} /> : null}
       {h ? <Hosted h={h} /> : null}
       {!friend && hosted.length ? <HostedGames list={hosted} review={review} /> : null}

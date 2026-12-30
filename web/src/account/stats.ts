@@ -115,9 +115,8 @@ export function playStats(plays: PlayRecord[]): PlayStats {
     if (p.peerMvp) s.peerMvp.mvp += 1
     s.peerMvp.votes += p.peerVotes ?? 0
     for (const m of p.mates ?? []) {
-      // 删了账号的（查不到名字）不显示
-      if (!m.name) continue
-      const x = mates.get(m.id) ?? { id: m.id, name: m.name, ...(m.avatar ? { avatar: m.avatar } : {}), games: 0, same: tally(), against: tally(), evilWins: 0 }
+      // 没有名字的也要数：中转算成就、装扮时没有查名字，跳过的话“和几个人玩过”就一直是 0。显示名单的地方再去掉删了账号的
+      const x = mates.get(m.id) ?? { id: m.id, name: m.name ?? '', ...(m.avatar ? { avatar: m.avatar } : {}), games: 0, same: tally(), against: tally(), evilWins: 0 }
       x.games += 1
       add(m.evil === p.evil ? x.same : x.against, p.win)
       if (m.evil && p.evil && p.win) x.evilWins += 1

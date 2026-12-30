@@ -68,6 +68,8 @@ describe('yearReview', () => {
     const mate = { id: 'u2', evil: false, name: '小红' }
     expect(yearReview([play({ mates: [mate] })], []).partner).toBeUndefined()
     expect(yearReview([play({ mates: [mate] }), play({ mates: [mate] })], []).partner?.name).toBe('小红')
+    // 删了账号的没有名字，不写
+    expect(yearReview([play({ mates: [{ id: 'gone', evil: false }] }), play({ mates: [{ id: 'gone', evil: false }] })], []).partner).toBeUndefined()
   })
 
   it('最佳同桌的关系：一起当邪恶赢 2 局是共犯，至少 4 次对手、占六成是冤家', () => {

@@ -48,7 +48,7 @@ describe('战绩统计', () => {
     expect(s.roles.find((r) => r.role === '酒鬼')).toMatchObject({ team: 'outsider', icon: 'https://x/drunk.png' })
     expect(s.roles.find((r) => r.role === '厨师')).toMatchObject({ games: 2, team: 'townsfolk' })
   })
-  it('个人表现合计、MVP、常一起玩的人（同阵营和对立分开，删了账号的不显示）', () => {
+  it('个人表现合计、MVP、常一起玩的人（同阵营和对立分开，没名字的也数，显示时再去掉）', () => {
     const perf = (o: object) => ({ nominations: 1, nominated: 0, votes: 2, votedOut: 1, votedDemon: 0, days: 3, nights: 3, ...o })
     const s = playStats([
       { ...play('厨师', false, true), perf: perf({ votedDemon: 1, minutes: 60 }), mvp: ['win'], mates: [{ id: 'b', evil: false, name: '鲍勃' }, { id: 'c', evil: true, name: '卡罗' }] },
@@ -62,6 +62,7 @@ describe('战绩统计', () => {
     expect(s.mates).toEqual([
       { id: 'b', name: '鲍勃', games: 3, same: { games: 2, wins: 2 }, against: { games: 1, wins: 0 }, evilWins: 0 },
       { id: 'c', name: '卡罗', games: 1, same: { games: 0, wins: 0 }, against: { games: 1, wins: 1 }, evilWins: 0 },
+      { id: 'x', name: '', games: 1, same: { games: 0, wins: 0 }, against: { games: 1, wins: 0 }, evilWins: 0 },
     ])
   })
   it('说书人战绩：只算结束了的局', () => {

@@ -132,7 +132,7 @@ export function yearReview(allPlays: PlayRecord[], allHosted: HostedGame[], year
     votedDemon: plays.reduce((n, p) => n + (p.evil ? 0 : p.perf?.votedDemon ?? 0), 0), nominations: P.nominations, nominated: P.nominated, death: P.death,
     votedOut: P.votedOut, nomsTotal: plays.reduce((n, p) => n + (p.perf?.nomsTotal ?? 0), 0),
     seats: [...plays].sort((a, b) => a.endedAt - b.endedAt).map((p) => ({ evil: p.evil, win: p.win, star: !!p.peerMvp })),
-    partner: s.mates[0] && s.mates[0].games >= 2 ? s.mates[0] : undefined,
+    partner: s.mates.find((m) => m.name && m.games >= 2),
     longest, biggest, votes,
     latest: latest ? { hour: latest.getHours(), minute: latest.getMinutes() } : undefined,
     host: hosted.length ? {

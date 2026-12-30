@@ -1646,6 +1646,12 @@ describe('好友', () => {
     expect((await call('/me/prefs', { token: bob.token, body: { avatar: `${encodeLook(DEFAULT_LOOK).slice(0, -2)}zz` } })).status).toBe(400)
     await runInDurableObject(env.USERDATA.get(env.USERDATA.idFromName(stranger.user.id)), (o) => o.recordPlay({ gameId: 'look1', roomCode: '', playName: '暗流涌动', playerCount: 5, winner: 'good', endedAt: 1, nickname: '', seat: 0, role: '厨师', evil: false, win: true }))
     expect(await wear({ hat: 'chefhat' }, stranger.token)).toBe(200)
+    // 和 5 个人玩过才有的蝙蝠：中转存的同桌只有编号没有名字，也要数得出来（2026-12-30 修的）
+    const five = (n: number) => runInDurableObject(env.USERDATA.get(env.USERDATA.idFromName(stranger.user.id)), (o) => o.recordPlay({ gameId: `look-mates${n}`, roomCode: '', playName: '暗流涌动', playerCount: n + 1, winner: 'good', endedAt: 2, nickname: '', seat: 0, role: '厨师', evil: false, win: true, mates: Array.from({ length: n }, (_, i) => ({ id: `mate${i}`, evil: false })) }))
+    await five(4)
+    expect(await wear({ pet: 'bat' }, stranger.token)).toBe(400)
+    await five(5)
+    expect(await wear({ pet: 'bat' }, stranger.token)).toBe(200)
     expect((await friends(alice.token)).find((f) => f.id === bob.user.id)?.avatar).toBe(encodeLook({ ...DEFAULT_LOOK, hat: 'top', style: 'p' }))
     expect((await call<{ avatar?: string }>('/me/prefs', { token: alice.token, body: { avatar: null } })).body.avatar).toBeUndefined()
 
