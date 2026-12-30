@@ -462,7 +462,14 @@ describe('玩家战绩', () => {
     }
     const up = () => exports.default.fetch(`${BASE}/rooms/${code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(final) })
     expect((await up()).status).toBe(200)
+    // 真人说书人带的局直接记，没有“是否计入战绩”的投票（只有 AI 说书的房间有）
+    players[0].send({ type: 'countVote', yes: false })
     expect((await up()).status).toBe(200)
+    const late = await connect(code)
+    late.send({ type: 'hello' })
+    const { room } = await late.waitFor('room')
+    expect(room.ended).toBeTruthy()
+    expect(room.ended!.count).toBeUndefined()
 
     const a = (await call<PlayRecord[]>('/me/plays', { token: alice.token })).body
     expect(a).toHaveLength(1)
