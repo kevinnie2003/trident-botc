@@ -40,6 +40,7 @@ const FACES = {
   stitch: ({ eyes, put }) => { eyes(); put(16, 28, 8, 1, K); for (const x of [17, 19, 21, 23]) put(x, 27, 1, 3, K) },
   love: ({ M, put }) => { M(14, 23, 2, 1, RED); M(17, 23, 2, 1, RED); M(14, 24, 5, 1, RED); M(15, 25, 3, 1, RED); M(16, 26, 1, 1, RED); M(12, 27, 2, 1, '#e8737a'); put(18, 28, 4, 1, L); put(19, 29, 2, 1, RED) },
   patch: ({ put }) => { put(16, 23, 2, 3, K); put(16, 23, 1, 1, WHITE); put(12, 20, 5, 1, '#1f1c26'); put(17, 21, 5, 1, '#1f1c26'); put(21, 22, 6, 1, '#1f1c26'); put(21, 23, 5, 2, '#1f1c26'); put(22, 25, 3, 1, '#1f1c26'); put(18, 28, 4, 1, L) },
+  gems: ({ eyes, smile, M, put }) => { eyes(); smile(); M(14, 26, 1, 3, '#ffd86a'); M(13, 27, 3, 1, '#ffd86a'); M(17, 27, 1, 1, '#8fdcff'); put(19, 18, 2, 3, '#8fdcff'); put(19, 18, 1, 1, WHITE) },
   fangs: ({ M }) => { M(15, 21, 3, 1, K); M(16, 23, 2, 3, '#8e1f27'); M(16, 23, 1, 1, WHITE); M(16, 27, 1, 1, L); M(17, 28, 3, 1, L); M(18, 29, 1, 2, WHITE) },
 }
 
@@ -85,14 +86,14 @@ function encode(g) {
 ;(async () => {
   const { createServer } = await import(WEB + '/node_modules/vite/dist/node/index.js')
   const vite = await createServer({ root: WEB, configFile: false, logLevel: 'error', server: { middlewareMode: true }, appType: 'custom', optimizeDeps: { noDiscovery: true, include: [] } })
-  const L = await vite.ssrLoadModule('/src/account/look.ts'), A = await vite.ssrLoadModule('/src/account/lookArt.ts'), F = await vite.ssrLoadModule('/src/account/lookFxArt.ts')
+  const L = await vite.ssrLoadModule('/src/account/look.ts'), A = await vite.ssrLoadModule('/src/account/lookArt.ts'), F = await vite.ssrLoadModule('/src/account/lookPoolArt.ts')
   await vite.close()
   const b = await chromium.launch(), p = await b.newPage()
   await p.setContent('<canvas></canvas>')
   const arts = { 'head.base': A.HEAD }
   for (const [slot, k] of [['wear', 'WEAR'], ['hat', 'HAT'], ['back', 'BACK'], ['hand', 'HAND'], ['pet', 'PET'], ['bg', 'BG']]) for (const id of Object.keys(A[k])) arts[`${slot}.${id}`] = (slot === 'wear' ? A.NECK : '') + A[k][id]
   // 抽卡的：渐变换成 data-p 里写的一种颜色，有第二帧的多采一张
-  for (const [key, x] of Object.entries(F.FX_ART)) for (const [k, art] of [['', x.pxArt ?? x.art], ['~2', x.art2]]) if (art) arts[key + k] = ((key.startsWith('wear') ? A.NECK : '') + art).replace(/<(circle|ellipse) class="px-no"[^>]*>|<(circle|ellipse)[^>]*class="px-no"[^>]*>/g, '').replace(/fill="url\(#[^)]*\)" data-p="([^"]+)"/g, 'fill="$1"')
+  for (const [key, x] of Object.entries(F.FX_ART)) for (const [k, art] of [['', x.art && (x.pxArt ?? x.art)], ['~2', x.art2]]) if (art) arts[key + k] = ((key.startsWith('wear') ? A.NECK : '') + art).replace(/<(circle|ellipse) class="px-no"[^>]*>|<(circle|ellipse)[^>]*class="px-no"[^>]*>/g, '').replace(/fill="url\(#[^)]*\)" data-p="([^"]+)"/g, 'fill="$1"')
   for (const it of L.LOOK_ITEMS.hair) { arts[`hairBack.${it.id}`] = A.HAIR[it.id][0]; arts[`hair.${it.id}`] = A.HAIR[it.id][1] }
   const out = {}
   for (const [key, raw] of Object.entries(arts)) {

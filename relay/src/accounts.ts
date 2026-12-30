@@ -16,6 +16,7 @@ import { hostedStats, playStats } from '../../web/src/account/stats'
 import { achievements, gameAchievements, toNotes, withTimezone } from '../../web/src/account/achievements'
 import { decodeLook, isLook } from '../../web/src/account/look'
 import { canWear } from '../../web/src/account/lookUnlock'
+import { type DrawState, type Drawn, drawOne, PRICE, prizeOf, SHARDS, ticketsDue } from '../../web/src/account/drawPool'
 
 /** 登录口令多久没用就失效（每次用都会续上） */
 export const SESSION_TTL = 90 * 24 * 60 * 60 * 1000
@@ -864,7 +865,7 @@ function summaryEnded(json: string | null): { ended?: boolean } {
 /** 存档的旧版本每局留几份、留几天（见 UserData 的 game_versions） */
 const GAME_VERSIONS = 3
 const VERSION_DAYS = 7
-const USER_TABLES = ['games', 'recaps', 'plays', 'play_details', 'game_summaries', 'hidden_games', 'favorites']
+const USER_TABLES = ['games', 'recaps', 'plays', 'play_details', 'game_summaries', 'hidden_games', 'favorites', 'tickets', 'draws']
 
 export class UserData extends DurableObject<object> {
   constructor(ctx: DurableObjectState, env: object) {
@@ -883,6 +884,9 @@ export class UserData extends DurableObject<object> {
     sql.exec(`CREATE TABLE IF NOT EXISTS game_summaries (id TEXT PRIMARY KEY, json TEXT NOT NULL)`)
     // 说书人设成“不计入战绩”的存档（比如别人发来查问题的），存档照样同步
     sql.exec(`CREATE TABLE IF NOT EXISTS hidden_games (id TEXT PRIMARY KEY)`)
+    // 抽卡（web/src/account/drawPool.ts）：tickets 是每一局给过几张券；draws 是抽过、兑换过的，paid 是用掉几张券，shards 是换来（正）或花掉（负）的碎片。还剩多少都从这两张表算
+    sql.exec(`CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, at INTEGER NOT NULL, n INTEGER NOT NULL)`)
+    sql.exec(`CREATE TABLE IF NOT EXISTS draws (n INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, prize TEXT NOT NULL, paid INTEGER NOT NULL, shards INTEGER NOT NULL)`)
     // 剧本库里收藏的剧本（library.ts 的编号），n 大的是新收藏的
     sql.exec(`CREATE TABLE IF NOT EXISTS favorites (n INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE)`)
     // 存档被换掉之前的旧版本（2026-12-12：冰与火之歌被旧页面盖掉，只能靠战绩拼回来）：每局最多留 GAME_VERSIONS 份、留 VERSION_DAYS 天，
@@ -1144,7 +1148,58 @@ export class UserData extends DurableObject<object> {
   /** 换装扮：新换上的东西都解锁了没有（按存着的战绩和带过的局算） */
   async canWear(avatar: string, old: string | undefined, tz: number | null): Promise<boolean> {
     const plays = await this.plays(), hosted = await this.hosted()
-    return withTimezone(await this.ctx.storage.get<number>('tz') ?? tz, () => canWear(avatar, old, plays, hosted))
+    return withTimezone(await this.ctx.storage.get<number>('tz') ?? tz, () => canWear(avatar, old, plays, hosted, this.drawState().owned))
+  }
+
+  /** 抽卡：先把还没给的券补上，再返回现在的情况 */
+  async draws(tz: number | null, now = Date.now()): Promise<DrawState> {
+    const plays = await this.plays(), hosted = await this.hosted(), zone = await this.ctx.storage.get<number>('tz') ?? tz
+    const have = this.sql.exec<{ id: string; at: number; n: number }>('SELECT id, at, n FROM tickets').toArray()
+    for (const r of withTimezone(zone, () => ticketsDue(plays, hosted, have, now))) {
+      this.sql.exec('INSERT INTO tickets (id, at, n) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET n = MAX(n, excluded.n)', r.id, r.at, r.n)
+    }
+    return this.drawState()
+  }
+  private drawState(): DrawState {
+    const got = this.sql.exec<{ n: number }>('SELECT COALESCE(SUM(n), 0) AS n FROM tickets').one().n
+    const rows = this.sql.exec<{ prize: string; paid: number; shards: number }>('SELECT prize, paid, shards FROM draws ORDER BY n DESC').toArray()
+    const paid = rows.filter((r) => r.paid), since = (min: number) => { const i = paid.findIndex((r) => (prizeOf(r.prize)?.rarity ?? 1) >= min); return i < 0 ? paid.length : i }
+    return {
+      tickets: got - paid.reduce((n, r) => n + r.paid, 0), shards: rows.reduce((n, r) => n + r.shards, 0), owned: [...new Set(rows.map((r) => r.prize))], sinceEpic: since(2), sinceLegend: since(3),
+      recent: this.sql.exec<{ id: string; at: number; n: number }>("SELECT id, at, n FROM tickets WHERE id NOT IN ('old', 'new') ORDER BY at DESC LIMIT 20").toArray(),
+    }
+  }
+  /** 抽 1 次或 10 次，结果在这里定。核对券数到写下结果中间不能有 await */
+  async draw(times: number, tz: number | null): Promise<Result<{ got: Drawn[]; state: DrawState }>> {
+    if (times !== 1 && times !== 10) return { error: '格式不正确' }
+    await this.draws(tz)
+    const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32
+    return this.ctx.storage.transactionSync(() => {
+      const s = this.drawState(), owned = new Set(s.owned), got: Drawn[] = []
+      if (s.tickets < times) return { error: '抽卡券不足' }
+      let { sinceEpic, sinceLegend } = s
+      for (let i = 0; i < times; i++) {
+        const p = drawOne(rand, sinceEpic, sinceLegend, owned), shards = owned.has(p.id) ? SHARDS[p.rarity] : 0
+        this.sql.exec('INSERT INTO draws (at, prize, paid, shards) VALUES (?, ?, 1, ?)', Date.now(), p.id, shards)
+        owned.add(p.id)
+        sinceEpic = p.rarity >= 2 ? 0 : sinceEpic + 1
+        sinceLegend = p.rarity === 3 ? 0 : sinceLegend + 1
+        got.push({ prize: p.id, ...(shards ? { shards } : {}) })
+      }
+      return { got, state: this.drawState() }
+    })
+  }
+  /** 用碎片兑换指定的一份 */
+  async exchangePrize(id: string): Promise<Result<DrawState>> {
+    const p = prizeOf(id)
+    if (!p) return { error: '格式不正确' }
+    return this.ctx.storage.transactionSync(() => {
+      const s = this.drawState()
+      if (s.owned.includes(id)) return { error: '已拥有该装扮' }
+      if (s.shards < PRICE[p.rarity]) return { error: '碎片不足' }
+      this.sql.exec('INSERT INTO draws (at, prize, paid, shards) VALUES (?, ?, 0, ?)', Date.now(), id, -PRICE[p.rarity])
+      return this.drawState()
+    })
   }
 
   /** 达成了的成就各到了第几级（算有多少玩家达成用）；没有战绩、也没带完过局的是 null。tz：不知道他的时差时用的 */

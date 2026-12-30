@@ -1,28 +1,28 @@
-// 抽卡装扮的画（传说级，会动）。每件：art 是静止的样子（小图、像素版都照它画），behind、front 是只有大图才画的特效，在人后面、前面。
+// 抽卡装扮的画：三套传说和头像框，还有画的时候用的小工具（稀有、史诗的单件在 lookPoolArt.ts）。每件：art 是静止的样子（小图、像素版都照它画），behind、front 是只有大图才画的特效，在人后面、前面。
 // 会动的部分套一层 fx(动作, …)，动作写在 lookFx.css，外面有 .fx-on 才动。渐变写 data-p 是像素版用的颜色。编号前面的 $ 换成每个小人自己的
-const p = (f: string, d: string) => `<path fill="${f}" d="${d}"/>`
-const s = (c: string, w: number, d: string) => `<path fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" d="${d}"/>`
-const c = (f: string, x: number, y: number, r: number) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`
-const e = (f: string, x: number, y: number, rx: number, ry: number) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}"/>`
-const r = (f: string, x: number, y: number, w: number, h: number, q = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${q}" fill="${f}"/>`
+export const p = (f: string, d: string) => `<path fill="${f}" d="${d}"/>`
+export const s = (c: string, w: number, d: string) => `<path fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" d="${d}"/>`
+export const c = (f: string, x: number, y: number, r: number) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`
+export const e = (f: string, x: number, y: number, rx: number, ry: number) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}"/>`
+export const r = (f: string, x: number, y: number, w: number, h: number, q = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${q}" fill="${f}"/>`
 const o = (q: number, x: string) => `<g opacity="${q}">${x}</g>`
-const m = (x: string) => x + `<g transform="matrix(-1 0 0 1 200 0)">${x}</g>`
-const at = (x: number, y: number, a: string, deg = 0, k = 1) => `<g transform="translate(${x} ${y})${deg ? ` rotate(${deg})` : ''}${k === 1 ? '' : ` scale(${k})`}">${a}</g>`
-const ring = (n: number, f: (i: number, deg: number) => string) => Array.from({ length: n }, (_, i) => f(i, (i * 360) / n)).join('')
+export const m = (x: string) => x + `<g transform="matrix(-1 0 0 1 200 0)">${x}</g>`
+export const at = (x: number, y: number, a: string, deg = 0, k = 1) => `<g transform="translate(${x} ${y})${deg ? ` rotate(${deg})` : ''}${k === 1 ? '' : ` scale(${k})`}">${a}</g>`
+export const ring = (n: number, f: (i: number, deg: number) => string) => Array.from({ length: n }, (_, i) => f(i, (i * 360) / n)).join('')
 /** 会动的一层：动作、一轮几秒、从第几秒开始 */
 export const fx = (kind: string, a: string, sec: number, from = 0) => `<g class="fx fx-${kind}" style="--t:${sec}s;--d:${-from}s">${a}</g>`
 /** 四角星、五角星 */
-const spark = (f: string, x: number, y: number, q: number) => p(f, `M${x} ${y - q}Q${x} ${y} ${x + q} ${y}Q${x} ${y} ${x} ${y + q}Q${x} ${y} ${x - q} ${y}Q${x} ${y} ${x} ${y - q}Z`)
-const star = (f: string, x: number, y: number, q: number) => p(f, 'M' + Array.from({ length: 10 }, (_, i) => { const a = (i * Math.PI) / 5, k = i % 2 ? q * 0.45 : q; return `${(x + k * Math.sin(a)).toFixed(1)} ${(y - k * Math.cos(a)).toFixed(1)}` }).join('L') + 'Z')
+export const spark = (f: string, x: number, y: number, q: number) => p(f, `M${x} ${y - q}Q${x} ${y} ${x + q} ${y}Q${x} ${y} ${x} ${y + q}Q${x} ${y} ${x - q} ${y}Q${x} ${y} ${x} ${y - q}Z`)
+export const star = (f: string, x: number, y: number, q: number) => p(f, 'M' + Array.from({ length: 10 }, (_, i) => { const a = (i * Math.PI) / 5, k = i % 2 ? q * 0.45 : q; return `${(x + k * Math.sin(a)).toFixed(1)} ${(y - k * Math.cos(a)).toFixed(1)}` }).join('L') + 'Z')
 /** 渐变：上下的、从中间往外的 */
-const lg = (id: string, stops: [number, string, number?][], dir = 'x1="0" y1="0" x2="0" y2="1"') => `<defs><linearGradient id="$${id}" ${dir}>${stops.map(([k, f, q]) => `<stop offset="${k}" stop-color="${f}"${q === undefined ? '' : ` stop-opacity="${q}"`}/>`).join('')}</linearGradient></defs>`
-const rg = (id: string, stops: [number, string, number?][]) => `<defs><radialGradient id="$${id}">${stops.map(([k, f, q]) => `<stop offset="${k}" stop-color="${f}"${q === undefined ? '' : ` stop-opacity="${q}"`}/>`).join('')}</radialGradient></defs>`
+export const lg = (id: string, stops: [number, string, number?][], dir = 'x1="0" y1="0" x2="0" y2="1"') => `<defs><linearGradient id="$${id}" ${dir}>${stops.map(([k, f, q]) => `<stop offset="${k}" stop-color="${f}"${q === undefined ? '' : ` stop-opacity="${q}"`}/>`).join('')}</linearGradient></defs>`
+export const rg = (id: string, stops: [number, string, number?][]) => `<defs><radialGradient id="$${id}">${stops.map(([k, f, q]) => `<stop offset="${k}" stop-color="${f}"${q === undefined ? '' : ` stop-opacity="${q}"`}/>`).join('')}</radialGradient></defs>`
 /** 用渐变填，flat 是像素版的颜色 */
-const g = (id: string, flat: string) => `url(#$${id})" data-p="${flat}`
-const GRIP = c('@s', 147, 178, 7)
-const arms = (f: string, cuff: string) => s(f, 16, 'M76 146Q58 160 57 174') + s(cuff, 17, 'M57 173v2') + c('@s', 56, 187, 7) + s(f, 16, 'M124 146Q142 156 145 166') + s(cuff, 16, 'M145 166v1') + c('@s', 147, 178, 7)
+export const g = (id: string, flat: string) => `url(#$${id})" data-p="${flat}`
+export const GRIP = c('@s', 147, 178, 7)
+export const arms = (f: string, cuff: string) => s(f, 16, 'M76 146Q58 160 57 174') + s(cuff, 17, 'M57 173v2') + c('@s', 56, 187, 7) + s(f, 16, 'M124 146Q142 156 145 166') + s(cuff, 16, 'M145 166v1') + c('@s', 147, 178, 7)
 /** 随便撒的点，每次都一样 */
-const seeds = (n: number, seed = 120) => { let k = seed; const next = () => (k = (k * 48271) % 2147483647) / 2147483647; return Array.from({ length: n }, () => [next(), next(), next()] as const) }
+export const seeds = (n: number, seed = 120) => { let k = seed; const next = () => (k = (k * 48271) % 2147483647) / 2147483647; return Array.from({ length: n }, () => [next(), next(), next()] as const) }
 /** 齿轮：中心在 0,0 */
 const gear = (f: string, hole: string, R: number, teeth: number, spokes = 0) => ring(teeth, (_, d) => at(0, 0, r(f, -R * 0.13, -R * 1.18, R * 0.26, R * 0.36, 1), d)) + c(f, 0, 0, R) + c(hole, 0, 0, R * 0.7) + ring(spokes, (_, d) => at(0, 0, r(f, -R * 0.08, -R * 0.75, R * 0.16, R * 0.75), d)) + (spokes ? c(f, 0, 0, R * 0.26) + c(hole, 0, 0, R * 0.1) : '')
 
@@ -39,13 +39,35 @@ export interface FxArt {
   pxFront?: string
 }
 /** 像素小方块：w、h 是几格 */
-const px = (f: string, x: number, y: number, w = 1, h = 1) => r(f, x * 5, y * 5, w * 5, h * 5)
-const pxRise = (n: number, seed: number, colors: string[]) => seeds(n, seed).map(([x, a, b]) => at(0, 0, fx('prise', px(colors[Math.floor(b * colors.length)], Math.floor(x * 40), 52, b > 0.75 ? 2 : 1, b > 0.75 ? 2 : 1), 4 + a * 4, b * 9 + x * 3))).join('')
-const pxStar = (f: string, x: number, y: number) => px(f, x, y - 1, 1, 3) + px(f, x - 1, y, 3)
-const pxBlink = (n: number, seed: number, colors: string[]) => seeds(n, seed).map(([x, y, b]) => fx('turn', pxStar(colors[Math.floor(b * colors.length)], 1 + Math.floor(x * 38), -4 + Math.floor(y * 44)), 3 + b * 2, x * 5)).join('')
+export const px = (f: string, x: number, y: number, w = 1, h = 1) => r(f, x * 5, y * 5, w * 5, h * 5)
+export const pxRise = (n: number, seed: number, colors: string[]) => seeds(n, seed).map(([x, a, b]) => at(0, 0, fx('prise', px(colors[Math.floor(b * colors.length)], Math.floor(x * 40), 52, b > 0.75 ? 2 : 1, b > 0.75 ? 2 : 1), 4 + a * 4, b * 9 + x * 3))).join('')
+export const pxStar = (f: string, x: number, y: number) => px(f, x, y - 1, 1, 3) + px(f, x - 1, y, 3)
+export const pxBlink = (n: number, seed: number, colors: string[]) => seeds(n, seed).map(([x, y, b]) => fx('turn', pxStar(colors[Math.floor(b * colors.length)], 1 + Math.floor(x * 38), -4 + Math.floor(y * 44)), 3 + b * 2, x * 5)).join('')
+export const flame = (h: number, w: number) => p('#e8402c', `M0 0C${-w} ${-h * 0.3} ${-w * 0.7} ${-h * 0.6} ${-w * 0.1} ${-h}C${w * 0.1} ${-h * 0.7} ${w * 1.1} ${-h * 0.5} 0 0Z`) + p('#ff9a3a', `M0 -1C${-w * 0.6} ${-h * 0.25} ${-w * 0.4} ${-h * 0.5} 0 ${-h * 0.76}C${w * 0.1} ${-h * 0.5} ${w * 0.6} ${-h * 0.36} 0 -1Z`) + p('#ffe08a', `M0 -2C${-w * 0.3} ${-h * 0.2} ${-w * 0.2} ${-h * 0.36} 0 ${-h * 0.5}C${w * 0.1} ${-h * 0.34} ${w * 0.3} ${-h * 0.24} 0 -2Z`)
+const PALE = '#ffe9a8'
+/** 稀有的闪光：几个点轮流亮一下 */
+export const glint = (f: string, ...at3: [number, number, number?][]): Pick<FxArt, 'front' | 'pxFront'> => ({
+  front: at3.map(([x, y, q = 9], i) => at(x, y, fx('twinkle', spark(f, 0, 0, q), 2.4 + i * 0.35, i * 0.8))).join(''),
+  pxFront: at3.map(([x, y], i) => fx('turn', pxStar(f, Math.round(x / 5), Math.round(y / 5)), 2.6 + i * 0.4, i * 0.9)).join(''),
+})
+export const legs = (f: string, shoe: string) => m(s(f, 15, 'M88 206V232') + p(shoe, 'M77 244q0-12 11-12h9v12Z'))
+export const flower = (f: string, x: number, y: number, q: number, mid = PALE) => at(x, y, ring(5, (_, d) => at(0, 0, e(f, 0, -q * 0.62, q * 0.44, q * 0.56), d)) + c(mid, 0, 0, q * 0.3))
+export const rose = (f: string, dark: string, x: number, y: number, q: number) => c(f, x, y, q) + s(dark, q * 0.2, `M${x - q * 0.55} ${y + q * 0.1}a${q * 0.55} ${q * 0.55} 0 1 1 ${q * 0.7} ${q * 0.45}M${x - q * 0.15} ${y + q * 0.05}a${q * 0.25} ${q * 0.25} 0 1 1 ${q * 0.35} ${q * 0.15}`)
+export const petal = (f: string, k = 1) => p(f, `M0 ${-7 * k}C${6 * k} ${-4 * k} ${5 * k} ${4 * k} 0 ${7 * k}C${-5 * k} ${4 * k} ${-6 * k} ${-4 * k} 0 ${-7 * k}Z`)
+export const bolt = (f: string, k = 1) => p(f, `M${4 * k} ${-18 * k}L${-9 * k} ${3 * k}H${-1 * k}L${-5 * k} ${18 * k}L${9 * k} ${-5 * k}H${1 * k}Z`)
+export const butterfly = (f: string, l: string) => m2(p(f, 'M0 0C-3-13-17-17-19-8S-10 3 0 1Z') + p(l, 'M-3-2C-5-9-13-12-15-7S-8 0-3-1Z') + p(f, 'M0 1C-6 2-13 6-11 12S-2 11 0 3Z')) + s('#1a1724', 2, 'M0-5V7')
+export const m2 = (x: string) => x + `<g transform="scale(-1 1)">${x}</g>`
+export const shard = (h: number, w: number) => p('#8fdcff', `M0 0L${-w} ${-h * 0.6}L0 ${-h}L${w} ${-h * 0.55}Z`) + p('#d9f6ff', `M0 0L${-w} ${-h * 0.6}L0 ${-h}Z`) + s('#5fb4e8', 1.4, `M0 0V${-h}`)
+export const blue = (h: number, w: number) => flame(h, w).replace('#e8402c', '#2f6fe0').replace('#ff9a3a', '#5fd0ff').replace('#ffe08a', '#e8fbff')
+/** 往下飘的（花瓣、雪） */
+export const falling = (n: number, seed: number, draw: (b: number) => string) => seeds(n, seed).map(([x, a, b]) => at(x * 210 - 5, -40, fx('fall', draw(b), 6 + a * 5, b * 11 + x * 3))).join('')
+export const pxFalling = (n: number, seed: number, colors: string[]) => seeds(n, seed).map(([x, a, b]) => fx('pdrop', px(colors[Math.floor(b * colors.length)], Math.floor(x * 40), 52, b > 0.5 ? 2 : 1), 6 + a * 4, b * 9 + x * 3)).join('')
+
+export const bubbles = (n: number, seed: number) => seeds(n, seed).map(([x, a, b]) => at(6 + x * 188, 256, fx('rise', `<circle r="${2 + b * 4}" fill="#c9f4ff" fill-opacity=".25" stroke="#e8fbff" stroke-width="1.3"/>`, 5 + a * 4, b * 9))).join('')
+export const blink = (f: string, ...pts: [number, number][]) => pts.map(([x, y], i) => fx('turn', pxStar(f, x, y), 2.4 + i * 0.4, i * 0.8)).join('')
+export const twinkles = (f: string, ...pts: [number, number, number?][]) => pts.map(([x, y, q = 10], i) => at(x, y, fx('twinkle', spark(f, 0, 0, q), 2.2 + i * 0.3, i * 0.7))).join('')
 
 // ——— 血月恶魔 ———
-const flame = (h: number, w: number) => p('#e8402c', `M0 0C${-w} ${-h * 0.3} ${-w * 0.7} ${-h * 0.6} ${-w * 0.1} ${-h}C${w * 0.1} ${-h * 0.7} ${w * 1.1} ${-h * 0.5} 0 0Z`) + p('#ff9a3a', `M0 -1C${-w * 0.6} ${-h * 0.25} ${-w * 0.4} ${-h * 0.5} 0 ${-h * 0.76}C${w * 0.1} ${-h * 0.5} ${w * 0.6} ${-h * 0.36} 0 -1Z`) + p('#ffe08a', `M0 -2C${-w * 0.3} ${-h * 0.2} ${-w * 0.2} ${-h * 0.36} 0 ${-h * 0.5}C${w * 0.1} ${-h * 0.34} ${w * 0.3} ${-h * 0.24} 0 -2Z`)
 const fiendWing = (up: number) => p('#19070f', `M86 152C72 ${112 - up} 44 ${62 - up} -6 ${-4 - up}C6 ${26 - up} 4 ${42 - up} -10 ${58 - up}C8 ${60 - up} 14 ${72 - up} 6 ${94 - up * 0.7}C22 ${90 - up * 0.7} 30 ${102 - up * 0.6} 24 ${124 - up * 0.5}C38 ${118 - up * 0.4} 48 ${128 - up * 0.3} 46 ${148 - up * 0.2}C60 142 74 148 86 166Z`)
   + p(g('fw', '#7d1420'), `M82 150C68 ${114 - up} 46 ${72 - up} 6 ${14 - up}C14 ${36 - up} 12 ${48 - up} 4 ${60 - up}C18 ${64 - up} 22 ${76 - up} 16 ${92 - up * 0.7}C30 ${90 - up * 0.7} 38 ${102 - up * 0.6} 33 ${118 - up * 0.5}C46 ${114 - up * 0.4} 55 ${126 - up * 0.3} 53 ${142 - up * 0.2}C64 138 74 142 82 156Z`)
   + s('#2a0a12', 3.4, `M84 150C66 ${106 - up} 40 ${56 - up} -4 ${-2 - up}M82 152C62 ${118 - up} 40 ${84 - up} 4 ${58 - up}M82 154C64 ${128 - up} 46 ${106 - up} 16 ${92 - up * 0.7}M82 156C68 ${138 - up * 0.3} 54 ${128 - up * 0.3} 33 ${118 - up * 0.5}`)
@@ -166,20 +188,31 @@ const lord: Record<string, FxArt> = {
   },
 }
 
-export const FX_ART: Record<string, FxArt> = { ...fiend, ...seer, ...lord }
+/** 三套传说的；稀有、史诗的在 lookPoolArt.ts */
+export const SET_ART: Record<string, FxArt> = { ...fiend, ...seer, ...lord }
 
 /** 传说套装：五件一套，抽到就整套都有，另带一个头像框 */
 export const FX_SETS = {
   fiend: { bg: 'bloodmoon', back: 'fiendwings', wear: 'fiendarmor', hat: 'fiendcrown', hand: 'fiendscythe' },
   seer: { bg: 'galaxy', back: 'astrolabe', wear: 'seerrobe', hat: 'seercrown', hand: 'galaxyorb' },
   lord: { bg: 'clockwork', back: 'greatclock', wear: 'clockcoat', hat: 'clockcrown', hand: 'timekey' },
+  abyss: { bg: 'abyss', back: 'abysstentacles', wear: 'abyssarmor', hat: 'abysscrown', hand: 'abysstrident' },
+  frost: { bg: 'icepalace', back: 'frosthalo', wear: 'frostgown', hat: 'frostcrown', hand: 'frostscepter' },
+  forest: { bg: 'fairywood', back: 'fairywings', wear: 'petalgown', hat: 'antlerwreath', hand: 'vinestaff' },
+  seraph: { bg: 'heaven', back: 'seraphwings', wear: 'seraphrobe', hat: 'seraphcrown', hand: 'holyspear' },
+  reaper: { bg: 'styx', back: 'bonewings', wear: 'reaperrobe', hat: 'skullcrown', hand: 'bonestaff' },
+  neon: { bg: 'neoncity', back: 'holowings', wear: 'neonjacket', hat: 'neonvisor', hand: 'lightblade' },
+  immortal: { bg: 'cloudpeaks', back: 'swordarray', wear: 'immortalrobe', hat: 'jadecrown', hand: 'immortalsword' },
+  thunder: { bg: 'thundertemple', back: 'thunderdrums', wear: 'thunderarmor', hat: 'thunderhelm', hand: 'thunderhammer' },
+  phoenix: { bg: 'phoenixsky', back: 'phoenixwings', wear: 'phoenixrobe', hat: 'phoenixcrown', hand: 'phoenixstaff' },
 } as const
 export type FxSet = keyof typeof FX_SETS
 
-const band = (f: string, w: number, rr = 46) => `<circle r="${rr}" fill="none" stroke="${f}" stroke-width="${w}"/>`
+export const band = (f: string, w: number, rr = 46) => `<circle r="${rr}" fill="none" stroke="${f}" stroke-width="${w}"/>`
 /** 头像框：画布 -60 到 60，中间半径 42 是头像 */
-export const FRAMES: Record<FxSet, string> = {
+export const SET_FRAMES = {
   fiend: rg('ff', [[0.7, '#ff4a2a', 0], [0.8, '#ff4a2a', 0.7], [1, '#ff4a2a', 0]]) + fx('glow', `<circle r="60" fill="url(#$ff)"/>`, 1.8) + band('#19070f', 8) + band('#c8323a', 3) + ring(12, (i, d) => at(0, 0, p(i % 3 ? '#a81f2a' : '#ff7a3a', 'M-4 -48L0 -57 4 -48Z'), d)) + `<g transform="translate(0 -46)">${p('#19070f', 'M-13 5C-22 0-26-6-25-14c5 6 11 8 17 9Z') + p('#19070f', 'M13 5C22 0 26-6 25-14c-5 6-11 8-17 9Z') + fx('flick', flame(17, 7), 0.9) + p('#ff4a3a', 'M0 -5l5 6-5 6-5-6Z')}</g>`,
   seer: band('#2a2470', 8) + band('#f0c558', 2.4, 49) + band('#9a8cff', 1.6, 43) + fx('spin', ring(8, (i, d) => at(0, 0, i % 2 ? c('#c9f2ff', 0, -46, 2.4) : star(GOLD, 0, -46, 5.4), d)), 18) + at(0, -48, p('#ffe9a8', 'M4 -9a10 10 0 1 0 6 14a8 8 0 1 1-6-14Z')) + [[-38, 30, 0], [40, 24, 1], [32, -38, 0.5]].map(([x, y, d]) => at(x, y, fx('twinkle', spark('#ffffff', 0, 0, 9), 2, d))).join(''),
   lord: fx('spin', ring(16, (_, d) => at(0, 0, r('#e2ab3c', -4, -57, 8, 10, 1.5), d)), 24) + band('#8a5a22', 9, 46.5) + band('#e2ab3c', 5, 46.5) + ring(12, (i, d) => at(0, 0, i % 3 ? r('#5a3812', -0.8, -48.5, 1.6, 4) : p('#a5242a', 'M0 -50l2.6 3.5L0 -43l-2.6-3.5Z'), d)) + at(0, -50, p('#f8d47a', 'M-13 6L-15 -7l7 5 8-9 8 9 7-5-2 13Z') + c('#a5242a', 0, 1, 2.4)),
+  phoenix: rg('fp', [[0.7, '#ffb04a', 0], [0.8, '#ffb04a', 0.75], [1, '#ffb04a', 0]]) + fx('glow', `<circle r="60" fill="url(#$fp)"/>`, 1.6) + fx('spin', ring(14, (i, d) => at(0, 0, p(i % 2 ? '#ff8a2a' : '#d8342a', 'M-6 -46Q-6 -56 0 -61 6 -56 6 -46Z') + p('#ffe08a', 'M-2 -50Q-2 -55 0 -58 2 -55 2 -50Z'), d)), 26) + band('#8e1420', 8) + band('#f0c558', 3.6) + at(0, -49, fx('flick', flame(15, 7), 0.9)) + `<g transform="translate(0 -46)">${p('#f0c558', 'M-11 5L-13-5l6 4 7-9 7 9 6-4-2 10Z')}${p('#d8342a', 'M0-3l4 4-4 5-4-5Z')}</g>`,
 }

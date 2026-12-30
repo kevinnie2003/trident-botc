@@ -119,4 +119,7 @@ export default {
   '仅支持半年内的时间': 'The time must be within six months.',
   '暂无年度总结': 'No Year in Review available.',
   '有未解锁的装扮': 'This outfit includes locked items',
+  '抽卡券不足': 'Not enough tickets',
+  '碎片不足': 'Not enough shards',
+  '已拥有该装扮': 'You already own this outfit',
 } satisfies Record<string, string>

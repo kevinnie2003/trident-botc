@@ -2,6 +2,8 @@
 // 常玩的角色、常一起玩的人、剧本、说书人战绩、对局列表（存了复盘的能点开）。统计在 stats.ts
 import { DEFAULT_LOOK, decodeLook, encodeLook, type LookSlot } from './look'
 import { newLooks } from './lookUnlock'
+import { loadDraw, useDrawState } from './drawStore'
+import { Bag } from './DrawStage'
 import { LookFigure } from './LookFigure'
 import { rarityOf } from './lookRarity'
 import { RarityTag } from './RarityTag'
@@ -846,6 +848,7 @@ export function EndAchievements({ gameId, version, onList }: { gameId: string; v
   const user = useAccount((s) => s.user)
   const [list, setList] = useState<ReturnType<typeof gameAchievements>>([])
   const [looks, setLooks] = useState<ReturnType<typeof newLooks>>([])
+  const [ready, setReady] = useState(0)
   useEffect(() => {
     if (!user || user.hideStats || !gameId) return
     let alive = true, tries = 0, timer = 0
@@ -861,6 +864,7 @@ export function EndAchievements({ gameId, version, onList }: { gameId: string; v
         const got = gameAchievements(plays, hosted, gameId)
         setList(got)
         setLooks(newLooks(plays, hosted, gameId))
+        setReady((n) => n + 1)
         // 告诉说书人（他的结算页做成就统计）
         onListRef.current?.(toNotes(got))
       } catch { /* 读不到就不显示 */ }
@@ -871,7 +875,7 @@ export function EndAchievements({ gameId, version, onList }: { gameId: string; v
   }, [user, gameId, version])
   // 隐藏了战绩就不显示（结算页上中途改了也马上收起来）
   if (user?.hideStats) return null
-  return <><GameAchievementGrid list={list} /><NewLooks list={looks} /></>
+  return <><GameAchievementGrid list={list} /><NewLooks list={looks} /><GotTickets id={gameId ? `p:${gameId}` : ''} ready={ready} /></>
 }
 
 /**
@@ -882,6 +886,7 @@ export function HostEndAchievements({ game }: { game: HostedGame }) {
   const user = useAccount((s) => s.user)
   const [list, setList] = useState<ReturnType<typeof gameAchievements>>([])
   const [looks, setLooks] = useState<ReturnType<typeof newLooks>>([])
+  const [ready, setReady] = useState(0)
   useEffect(() => {
     if (!user || user.hideStats) return
     let alive = true
@@ -889,12 +894,31 @@ export function HostEndAchievements({ game }: { game: HostedGame }) {
       if (!alive) return
       const hide = all.some((g) => g.id === game.id && g.hidden)
       setList(hide ? [] : hostGameAchievements(counted(all), game))
+      setReady((n) => n + 1)
       setLooks(hide ? [] : newLooks(plays, [game, ...all.filter((g) => g.id !== game.id)], game.id))
     }).catch(() => { /* 读不到就不显示 */ })
     return () => { alive = false }
   }, [user, game])
   if (!user || user.hideStats) return null
-  return <><GameAchievementGrid list={list} title={t('说书人这局达成的成就')} /><NewLooks list={looks} /></>
+  return <><GameAchievementGrid list={list} title={t('说书人这局达成的成就')} /><NewLooks list={looks} /><GotTickets id={`h:${game.id}`} ready={ready} /></>
+}
+
+/** 这局给了几张抽卡券；点开就是抽卡。战绩记好了（ready 变了）再读 */
+function GotTickets({ id, ready }: { id: string; ready: number }) {
+  const n = useDrawState()?.recent.find((r) => r.id === id)?.n
+  const [open, setOpen] = useState(false)
+  useEffect(() => { if (ready && id) loadDraw().catch(() => { /* 读不到就不显示 */ }) }, [ready, id])
+  if (!n) return null
+  return (
+    <>
+      <button onClick={() => setOpen(true)} style={{ ...card, flexShrink: 0, display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 12, width: '100%', boxSizing: 'border-box', color: 'var(--ink)', textAlign: 'left', animation: 'st-rise .4s cubic-bezier(.2,.8,.2,1)' }}>
+        <span style={{ width: 38, height: 42, flexShrink: 0 }}><Bag glow="#ffd46a" id="got" /></span>
+        <span style={{ ...rounded(17, 900), flex: 1, minWidth: 0 }}>{t('获得 {n} 张抽卡券', { n })}</span>
+        <span style={{ ...rounded(15, 900), padding: '8px 16px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)' }}>{t('抽卡')}</span>
+      </button>
+      {open ? <Wardrobe draw onClose={() => setOpen(false)} /> : null}
+    </>
+  )
 }
 
 /** “新解锁的装扮”（结算页）：点一件打开装扮页，已经穿上了 */

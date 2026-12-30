@@ -1,9 +1,9 @@
 // 装扮的小人：全身和头像两种，Q 版、像素两种画风（用户 2026-12-30 选的）。画在 lookArt.ts、lookPixel.ts，都是自己手写的 SVG
 import { memo, useId } from 'react'
-import { decodeLook, type Look, type LookSlot } from './look'
+import { decodeLook, DEFAULT_LOOK, type Look, type LookSlot } from './look'
 import './lookFx.css'
 import { dollSvg, fxLayer, fxSet, hasFx, LAYERS, type Layer } from './lookArt'
-import { FRAMES } from './lookFxArt'
+import { FRAMES } from './lookPoolArt'
 import { pixelSvg } from './lookPixel'
 
 const HEAD_LAYERS = LAYERS.filter((x) => x !== 'hand' && x !== 'pet')
@@ -21,18 +21,26 @@ const livePixel = (l: Look, layers: Layer[]) => {
   return swap(frame(false), frame(true)) + `<g shape-rendering="crispEdges">${fxLayer(l, 'pxBehind')}</g>` + swap(man(false), man(true)) + `<g shape-rendering="crispEdges">${fxLayer(l, 'pxFront')}</g>`
 }
 
+/** 滑到看得见的地方才动：抽卡页、社区一页有很多个 */
+const playInView = (el: SVGSVGElement | null) => {
+  if (!el) return
+  const io = new IntersectionObserver((l) => el.classList.toggle('fx-on', l[l.length - 1].isIntersecting))
+  io.observe(el)
+  return () => { io.disconnect(); el.classList.remove('fx-on') }
+}
+
 /** code 是存在头像里的那串字。crop：full 全身，head 头像（方的），round 圆头像；slot：挑东西的小图，方的，只照那个部位。live：带特效的装扮会动，只给大图用，列表里不要动 */
-export const LookFigure = memo(function LookFigure({ code, size, crop = 'full', slot, radius, live }: { code: string; size: number; crop?: 'full' | 'head' | 'round'; slot?: LookSlot; radius?: number; live?: boolean }) {
+export const LookFigure = memo(function LookFigure({ code, size, crop = 'full', slot, radius, live, bare }: { code: string; size: number; crop?: 'full' | 'head' | 'round'; slot?: LookSlot; radius?: number; live?: boolean; /** 不画背景 */ bare?: boolean }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
   const look = decodeLook(code)
   if (!look) return null
-  const full = crop === 'full' && !slot, layers = full ? LAYERS : slot === 'hand' ? LAYERS.filter((x) => x !== 'pet') : slot === 'pet' ? LAYERS.filter((x) => x !== 'hand') : HEAD_LAYERS
+  const full = crop === 'full' && !slot, all = full ? LAYERS : slot === 'hand' ? LAYERS.filter((x) => x !== 'pet') : slot === 'pet' ? LAYERS.filter((x) => x !== 'hand') : HEAD_LAYERS, layers = bare ? all.filter((x) => x !== 'bg') : all
   // 只有自己表里的编号能画出来，没有别人写的字
   const moves = !!live && hasFx(look), html = look.style === 'p' ? (moves ? livePixel(look, layers) : pixelSvg(look, layers)) : dollSvg(look, uid, layers, moves)
   const set = crop === 'round' ? fxSet(look) : undefined
   const figure = (
     <svg
-      className={moves ? 'fx-on' : undefined}
+      ref={moves ? playInView : undefined}
       width={size} height={full ? size * 1.43 : size} viewBox={full ? '0 -26 200 286' : slot ? BOX[slot] : headBox(look)} aria-hidden
       style={{ flexShrink: 0, display: 'block', borderRadius: crop === 'round' ? '50%' : radius ?? size * 0.1, overflow: 'hidden' }}
       dangerouslySetInnerHTML={{ __html: html }}
@@ -43,7 +51,21 @@ export const LookFigure = memo(function LookFigure({ code, size, crop = 'full', 
   return (
     <span style={{ position: 'relative', display: 'block', flexShrink: 0, width: size, height: size }}>
       {figure}
-      <svg className={live ? 'fx-on' : undefined} viewBox="-60 -60 120 120" aria-hidden style={{ position: 'absolute', left: -size * 0.215, top: -size * 0.215, width: size * 1.43, height: size * 1.43, pointerEvents: 'none' }} dangerouslySetInnerHTML={{ __html: FRAMES[set].replaceAll('$', `${uid}f`) }} />
+      <svg ref={live ? playInView : undefined} viewBox="-60 -60 120 120" aria-hidden style={{ position: 'absolute', left: -size * 0.215, top: -size * 0.215, width: size * 1.43, height: size * 1.43, pointerEvents: 'none' }} dangerouslySetInnerHTML={{ __html: FRAMES[set].replaceAll('$', `${uid}f`) }} />
     </span>
+  )
+})
+
+/** 抽卡页的大画面：背景和人分开画，各自铺满外面的框。背景铺满时多出来的裁掉，人完整 */
+export const LookScene = memo(function LookScene({ code, part, stretch }: { code: string; part: 'bg' | 'man'; /** 拉满，给糊成一片的底色用 */ stretch?: boolean }) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, ''), l = decodeLook(code)
+  if (!l) return null
+  // 特效是按身上的东西找的：画背景时把人的拿掉，画人时把背景的拿掉
+  const look: Look = part === 'bg' ? { ...DEFAULT_LOOK, style: l.style, bg: l.bg, hand: 'none', pet: 'none' } : { ...l, bg: DEFAULT_LOOK.bg }
+  const layers = part === 'bg' ? (['bg'] as Layer[]) : LAYERS.filter((x) => x !== 'bg')
+  return (
+    <svg ref={playInView} viewBox="0 -26 200 286" preserveAspectRatio={stretch ? 'none' : part === 'bg' ? 'xMidYMax slice' : 'xMidYMax meet'} aria-hidden
+      style={{ display: 'block', width: '100%', height: '100%', overflow: part === 'bg' ? 'hidden' : 'visible' }}
+      dangerouslySetInnerHTML={{ __html: look.style === 'p' ? livePixel(look, layers) : (part === 'man' ? fxLayer(look, 'behind').replaceAll('$', uid) : '') + dollSvg(look, uid, layers, true) }} />
   )
 })

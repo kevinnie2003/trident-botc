@@ -9,12 +9,13 @@ export const RARITY_COLOR = ['#8f959e', '#3f8ae0', '#a155e6', '#eda21f']
 
 /** 只有一级的成就里比较难的 */
 const EPIC = new Set(['snakeCharmer', 'peerEvilMvp', 'peerGoodMvp', 'peerBothSides', 'nineLives', 'ironWall', 'disguise', 'invisible', 'turncoat', 'ftFirstDemon', 'slayerShot', 'deadRevenge', 'professorRevive',
-  'hostAllLikes', 'hostBalance', 'goldenCicada', 'roles20', 'dayStreak', 'survivor', 'evilWin10', 'goodWin10', 'tearfulCut', 'shapeshifter', 'spotlight', 'epic', 'closeCall', 'king'])
+  'hostAllLikes', 'hostBalance', 'goldenCicada', 'roles20', 'dayStreak', 'survivor', 'evilWin10', 'goodWin10', 'tearfulCut', 'shapeshifter', 'spotlight', 'epic', 'closeCall', 'king', 'atheist', 'mastermind', 'alsaahir'])
 /** 分级的成就按第几级算，这几个比同级的难 */
 const HARDER: Record<string, Rarity> = { 'streak 2': 2, 'host 2': 2, 'host 3': 3, 'peerMvp 2': 2, 'peerVotes 2': 2, 'hostHours 2': 2, 'hours 2': 2, 'demonWin 2': 2 }
 
 const byUnlock = (u: Unlock | undefined): Rarity => {
   if (!u) return 0
+  if (u.by === 'draw') return u.rarity
   if (u.by === 'badge') return HARDER[`${u.id} ${u.level}`] ?? (u.level >= 4 ? 3 : u.level === 3 || EPIC.has(u.id) ? 2 : 1)
   return u.n >= 10 ? 2 : 1
 }

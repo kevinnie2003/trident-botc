@@ -4,12 +4,13 @@
 import { t } from '../i18n/core'
 import type { TEAMS } from './stats'
 
-/** 怎么解锁：成就（分级的写要到第几级）、当过某个角色、当过某类角色几次、玩过或带过多少 */
+/** 怎么解锁：成就（分级的写要到第几级）、当过某个角色、当过某类角色几次、玩过或带过多少；draw 是抽卡抽到的，prize 是抽到的那一份（一件，或者一整套传说） */
 export type Unlock =
   | { by: 'badge'; id: string; level: number }
   | { by: 'role'; role: string; n: number }
   | { by: 'team'; team: (typeof TEAMS)[number]; n: number }
   | { by: 'games' | 'scripts' | 'mates'; n: number }
+  | { by: 'draw'; prize: string; rarity: 1 | 2 | 3 }
 export interface LookItem { id: string; name: () => string; unlock?: Unlock }
 
 const badge = (id: string, level = 1): Unlock => ({ by: 'badge', id, level })
@@ -17,6 +18,8 @@ const role = (name: string, n = 1): Unlock => ({ by: 'role', role: name, n })
 const team = (name: (typeof TEAMS)[number], n: number): Unlock => ({ by: 'team', team: name, n })
 const count = (by: 'games' | 'scripts' | 'mates', n: number): Unlock => ({ by, n })
 const it = (id: string, name: () => string, unlock?: Unlock): LookItem => ({ id, name, unlock })
+/** 抽卡的：稀有、史诗一件一份，传说一套一份。稀有度一开始就定好，不跟着解锁条件算 */
+const draw = (rarity: 1 | 2 | 3, prize: string): Unlock => ({ by: 'draw', prize, rarity })
 const none = it('none', () => t('不戴##装扮'))
 
 export const SKINS = ['#f9e0cb', '#f3cba6', '#dfa877', '#bd8156', '#8a5a3c', '#b9c7b4']
@@ -29,6 +32,8 @@ const HAIR: LookItem[] = [
   it('tails', () => t('双马尾')), it('buns', () => t('丸子头')), it('braid', () => t('麻花辫')), it('curly', () => t('卷发')), it('mohawk', () => t('莫西干')),
   it('flame', () => t('火焰发'), badge('streak', 2)), it('snakes', () => t('蛇发'), badge('snakeCharmer')), it('starry', () => t('星空发'), badge('nightOwl')),
   it('ghost', () => t('幽魂长发'), badge('ghostVote')),
+  // 抽卡
+  it('rainbow', () => t('彩虹长发'), draw(1, 'hair.rainbow')), it('frost', () => t('霜雪卷发'), draw(1, 'hair.frost')),
 ]
 const FACE: LookItem[] = [
   it('calm', () => t('平静')), it('smile', () => t('微笑')), it('sly', () => t('坏笑')), it('shy', () => t('害羞')), it('shock', () => t('惊讶')),
@@ -38,6 +43,8 @@ const FACE: LookItem[] = [
   it('blood', () => t('血泪'), badge('tearfulCut')), it('plague', () => t('鸟嘴面具'), role('瘟疫医生')), it('clown', () => t('小丑妆'), role('杂耍艺人')), // i18n-ignore
   it('dizzy', () => t('晕头转向'), role('酒鬼')), it('stitch', () => t('缝线嘴'), role('提线木偶')), it('love', () => t('桃心眼'), role('心上人')), // i18n-ignore
   it('patch', () => t('眼罩'), badge('closeCall')), it('fangs', () => t('獠牙'), role('普卡')), // i18n-ignore
+  // 抽卡
+  it('gems', () => t('星钻妆'), draw(1, 'face.gems')),
 ]
 const WEAR: LookItem[] = [
   it('shirt', () => t('背带衬衫')), it('suit', () => t('礼服')), it('cloak', () => t('斗篷')), it('robe', () => t('长袍')), it('dress', () => t('围裙长裙')),
@@ -49,6 +56,19 @@ const WEAR: LookItem[] = [
   it('bones', () => t('骷髅装'), badge('evilWin10')), it('detective', () => t('侦探大衣'), badge('insight')), it('redcape', () => t('红披风'), role('红唇女郎')), // i18n-ignore
   it('farmer', () => t('背带裤'), role('农夫')), it('bard', () => t('吟游服'), role('吟游诗人')), it('priest', () => t('祭司袍'), role('女祭司')), // i18n-ignore
   it('maid', () => t('管家服'), role('管家')), it('patchwork', () => t('百衲衣'), badge('scripts', 3)), it('champion', () => t('冠军礼服'), badge('wins', 4)), // i18n-ignore
+  // 抽卡
+  it('fiendarmor', () => t('血月战甲'), draw(3, 'set.fiend')), it('seerrobe', () => t('星纹长袍'), draw(3, 'set.seer')), it('clockcoat', () => t('钟匠礼服'), draw(3, 'set.lord')),
+  it('gildtux', () => t('鎏金燕尾服'), draw(1, 'wear.gildtux')), it('kimono', () => t('樱花和服'), draw(1, 'wear.kimono')), it('moongown', () => t('月光礼裙'), draw(1, 'wear.moongown')),
+  it('dragonrobe', () => t('龙纹锦袍'), draw(1, 'wear.dragonrobe')), it('aurora', () => t('流光礼服'), draw(2, 'wear.aurora')),
+  // 最难的成就送的，会动
+  it('phoenixrobe', () => t('凤羽霓裳'), draw(3, 'set.phoenix')),
+  // 抽卡第二批
+  it('abyssarmor', () => t('海王战甲'), draw(3, 'set.abyss')), it('frostgown', () => t('霜雪长裙'), draw(3, 'set.frost')), it('petalgown', () => t('花瓣长裙'), draw(3, 'set.forest')),
+  it('lavaarmor', () => t('熔岩铠甲'), draw(2, 'wear.lavaarmor')), it('sailor', () => t('水手服'), draw(1, 'wear.sailor')), it('qipao', () => t('青花旗袍'), draw(1, 'wear.qipao')),
+  it('general', () => t('将军铠甲'), draw(1, 'wear.general')), it('fairy', () => t('精灵短裙'), draw(1, 'wear.fairy')), it('rocker', () => t('铆钉皮衣'), draw(1, 'wear.rocker')),
+  it('starpajama', () => t('星星睡衣'), draw(1, 'wear.starpajama')), it('witchgown', () => t('魔女礼裙'), draw(1, 'wear.witchgown')), it('spacesuit', () => t('宇航服'), draw(1, 'wear.spacesuit')),
+  it('seraphrobe', () => t('炽天使圣袍'), draw(3, 'set.seraph')), it('reaperrobe', () => t('死神长袍'), draw(3, 'set.reaper')), it('neonjacket', () => t('霓虹夹克'), draw(3, 'set.neon')),
+  it('immortalrobe', () => t('流云仙袍'), draw(3, 'set.immortal')), it('thunderarmor', () => t('雷霆战甲'), draw(3, 'set.thunder')),
 ]
 const HAT: LookItem[] = [
   none, it('top', () => t('礼帽')), it('beret', () => t('贝雷帽')), it('straw', () => t('草帽')), it('beanie', () => t('毛线帽')), it('hood', () => t('兜帽')),
@@ -65,6 +85,19 @@ const HAT: LookItem[] = [
   it('cowboy', () => t('牛仔帽'), role('枪手')), it('mitre', () => t('主教冠'), role('主教')), it('veil', () => t('头纱'), role('贞洁者')), // i18n-ignore
   it('tricorn', () => t('三角帽'), role('城镇公告员')), it('mayor', () => t('镇长高帽'), role('镇长')), it('nurse', () => t('头巾软帽'), role('洗衣妇')), // i18n-ignore
   it('moon', () => t('月牙'), role('月之子')), it('hatter', () => t('帽匠礼帽'), role('帽匠')), // i18n-ignore
+  // 抽卡
+  it('fiendcrown', () => t('炎角冠'), draw(3, 'set.fiend')), it('seercrown', () => t('新月冠'), draw(3, 'set.seer')), it('clockcrown', () => t('齿轮王冠'), draw(3, 'set.lord')),
+  it('icecrown', () => t('冰晶冠'), draw(1, 'hat.icecrown')), it('goldrose', () => t('金玫瑰冠'), draw(1, 'hat.goldrose')), it('peacock', () => t('孔雀羽帽'), draw(1, 'hat.peacock')),
+  it('stormcrown', () => t('雷云冠'), draw(2, 'hat.stormcrown')), it('butterflies', () => t('蝶舞花冠'), draw(2, 'hat.butterflies')),
+  // 最难的成就送的，会动
+  it('phoenixcrown', () => t('凤冠'), draw(3, 'set.phoenix')), it('brokenhalo', () => t('碎裂神环'), badge('atheist')),
+  // 抽卡第二批
+  it('abysscrown', () => t('珊瑚王冠'), draw(3, 'set.abyss')), it('frostcrown', () => t('雪花冠'), draw(3, 'set.frost')), it('antlerwreath', () => t('鹿角花冠'), draw(3, 'set.forest')),
+  it('planets', () => t('行星冠'), draw(2, 'hat.planets')), it('songbirds', () => t('百鸟枝冠'), draw(2, 'hat.songbirds')), it('tiara', () => t('公主冠'), draw(1, 'hat.tiara')),
+  it('spacehelmet', () => t('宇航头盔'), draw(1, 'hat.spacehelmet')), it('partyhat', () => t('派对帽'), draw(1, 'hat.partyhat')), it('foxears', () => t('狐耳'), draw(1, 'hat.foxears')),
+  it('kabuto', () => t('武士头盔'), draw(1, 'hat.kabuto')), it('thorns', () => t('荆棘冠'), draw(1, 'hat.thorns')), it('headphones', () => t('耳机'), draw(1, 'hat.headphones')),
+  it('seraphcrown', () => t('圣光冠'), draw(3, 'set.seraph')), it('skullcrown', () => t('骷髅冠'), draw(3, 'set.reaper')), it('neonvisor', () => t('霓虹目镜'), draw(3, 'set.neon')),
+  it('jadecrown', () => t('白玉冠'), draw(3, 'set.immortal')), it('thunderhelm', () => t('羽翼战盔'), draw(3, 'set.thunder')),
 ]
 const BACK: LookItem[] = [
   it('none', () => t('不背')), it('scarf', () => t('长围巾')), it('pack', () => t('背包')),
@@ -73,6 +106,19 @@ const BACK: LookItem[] = [
   it('aura', () => t('金色光芒'), badge('peerMvp', 4)), it('cards', () => t('悬浮纸牌'), badge('scripts', 2)), it('chains', () => t('锁链'), badge('fallen')),
   it('feathers', () => t('黑羽翼'), badge('turncoat')), it('quiver', () => t('箭袋'), role('猎手')), it('coffin', () => t('棺材'), role('送葬者', 3)), // i18n-ignore
   it('tentacles', () => t('触手'), role('利维坦')), it('web', () => t('蛛网'), role('寡妇')), // i18n-ignore
+  // 抽卡
+  it('fiendwings', () => t('血月魔翼'), draw(3, 'set.fiend')), it('astrolabe', () => t('星盘'), draw(3, 'set.seer')), it('greatclock', () => t('大钟盘'), draw(3, 'set.lord')),
+  it('starcape', () => t('星河披风'), draw(1, 'back.starcape')), it('velvetbow', () => t('丝绒蝴蝶结'), draw(1, 'back.velvetbow')), it('firewings', () => t('燃焰之翼'), draw(2, 'back.firewings')),
+  it('icewings', () => t('冰晶之翼'), draw(2, 'back.icewings')), it('orbitcards', () => t('环绕卡牌'), draw(2, 'back.orbitcards')),
+  // 最难的成就送的，会动
+  it('phoenixwings', () => t('凤凰金翼'), draw(3, 'set.phoenix')), it('godring', () => t('封神金轮'), badge('mvp', 4)), it('flyingbooks', () => t('飞舞群书'), badge('scripts', 4)),
+  // 抽卡第二批
+  it('abysstentacles', () => t('深渊触手'), draw(3, 'set.abyss')), it('frosthalo', () => t('雪花光轮'), draw(3, 'set.frost')), it('fairywings', () => t('精灵之翼'), draw(3, 'set.forest')),
+  it('ravens', () => t('群鸦环绕'), draw(2, 'back.ravens')), it('spirits', () => t('幽魂环绕'), draw(2, 'back.spirits')), it('balloons', () => t('气球束'), draw(2, 'back.balloons')),
+  it('silkribbon', () => t('流光飘带'), draw(2, 'back.silkribbon')), it('greatsword', () => t('巨剑'), draw(1, 'back.greatsword')), it('foxtail', () => t('狐尾'), draw(1, 'back.foxtail')),
+  it('jetpack', () => t('喷气背包'), draw(1, 'back.jetpack')), it('rosewreath', () => t('玫瑰花环'), draw(1, 'back.rosewreath')),
+  it('seraphwings', () => t('六翼'), draw(3, 'set.seraph')), it('bonewings', () => t('骸骨之翼'), draw(3, 'set.reaper')), it('holowings', () => t('全息光翼'), draw(3, 'set.neon')),
+  it('swordarray', () => t('御剑阵'), draw(3, 'set.immortal')), it('thunderdrums', () => t('雷鼓'), draw(3, 'set.thunder')),
 ]
 const HAND: LookItem[] = [
   it('none', () => t('空手')), it('lantern', () => t('提灯')), it('umbrella', () => t('雨伞')), it('book', () => t('旧书')), it('candle', () => t('烛台')),
@@ -90,6 +136,21 @@ const HAND: LookItem[] = [
   it('gun', () => t('左轮'), role('枪手')), it('dice', () => t('骰子'), role('赌徒')), it('magnifier', () => t('放大镜'), role('调查员')), it('gavel', () => t('法槌'), role('法官')), // i18n-ignore
   it('balloon', () => t('气球'), role('气球驾驶员')), it('rod', () => t('鱼竿'), role('渔夫')), it('basket', () => t('洗衣篮'), role('洗衣妇')), it('fork', () => t('草叉'), role('农夫')), // i18n-ignore
   it('bomb', () => t('炸弹'), role('炸弹人')), it('puppet', () => t('木偶'), role('提线木偶')), it('snakestaff', () => t('蛇杖'), role('舞蛇人')), it('bouquet', () => t('花束'), role('卖花女孩')), // i18n-ignore
+  // 抽卡
+  it('fiendscythe', () => t('炎月镰'), draw(3, 'set.fiend')), it('galaxyorb', () => t('银河水晶球'), draw(3, 'set.seer')), it('timekey', () => t('时之钥'), draw(3, 'set.lord')),
+  it('icesword', () => t('冰霜剑'), draw(1, 'hand.icesword')), it('starwand', () => t('星星杖'), draw(1, 'hand.starwand')), it('lotuslamp', () => t('莲花灯'), draw(1, 'hand.lotuslamp')),
+  it('goldfan', () => t('金羽扇'), draw(1, 'hand.goldfan')), it('soullamp', () => t('魂火灯'), draw(2, 'hand.soullamp')), it('thunderstaff', () => t('雷霆法杖'), draw(2, 'hand.thunderstaff')),
+  // 最难的成就送的，会动
+  it('phoenixstaff', () => t('涅槃权杖'), draw(3, 'set.phoenix')), it('goldbell', () => t('金钟'), badge('hostLikes', 4)), it('nightlantern', () => t('永夜灯'), badge('hostHours', 4)),
+  it('chess', () => t('悬浮棋子'), badge('mastermind')),
+  // 抽卡第二批
+  it('abysstrident', () => t('深海三叉戟'), draw(3, 'set.abyss')), it('frostscepter', () => t('霜雪权杖'), draw(3, 'set.frost')), it('vinestaff', () => t('藤蔓法杖'), draw(3, 'set.forest')),
+  it('fireball', () => t('掌中火球'), draw(2, 'hand.fireball')), it('harp', () => t('竖琴'), draw(2, 'hand.harp')), it('bubblewand', () => t('泡泡棒'), draw(2, 'hand.bubblewand')),
+  it('roses', () => t('玫瑰花束'), draw(1, 'hand.roses')), it('katana', () => t('武士刀'), draw(1, 'hand.katana')), it('guitar', () => t('电吉他'), draw(1, 'hand.guitar')),
+  it('lollipop', () => t('棒棒糖'), draw(1, 'hand.lollipop')), it('potion', () => t('魔药'), draw(1, 'hand.potion')), it('holyshield', () => t('圣盾'), draw(1, 'hand.holyshield')),
+  it('icecream', () => t('冰淇淋'), draw(1, 'hand.icecream')), it('oilparasol', () => t('油纸伞'), draw(1, 'hand.oilparasol')),
+  it('holyspear', () => t('圣光长枪'), draw(3, 'set.seraph')), it('bonestaff', () => t('冥火骨杖'), draw(3, 'set.reaper')), it('lightblade', () => t('光刃'), draw(3, 'set.neon')),
+  it('immortalsword', () => t('青锋剑'), draw(3, 'set.immortal')), it('thunderhammer', () => t('雷霆战锤'), draw(3, 'set.thunder')),
 ]
 const PET: LookItem[] = [
   it('none', () => t('不带')), it('cat', () => t('黑猫')), it('dog', () => t('小狗')), it('frog', () => t('青蛙')),
@@ -98,6 +159,13 @@ const PET: LookItem[] = [
   it('fox', () => t('狐狸'), badge('peerBothSides')), it('chick', () => t('小鸡'), badge('earlyBird')), it('slime', () => t('史莱姆'), badge('goldenCicada')),
   it('imp', () => t('小魔怪'), role('小恶魔')), it('snake', () => t('小蛇'), role('舞蛇人')), it('spider', () => t('蜘蛛'), role('寡妇')), it('wolf', () => t('小狼'), role('半兽人')), // i18n-ignore
   it('rabbit', () => t('兔子'), role('魔术师')), it('bat', () => t('蝙蝠'), count('mates', 5)), it('mouse', () => t('老鼠'), role('投毒者')), // i18n-ignore
+  // 抽卡
+  it('luckycat', () => t('招财猫'), draw(1, 'pet.luckycat')), it('crystaljelly', () => t('水晶水母'), draw(1, 'pet.crystaljelly')), it('stardragon', () => t('星辉幼龙'), draw(2, 'pet.stardragon')),
+  // 最难的成就送的，会动
+  it('alleye', () => t('全知之眼'), badge('f4Plays', 4)), it('dove', () => t('戏法白鸽'), badge('alsaahir')),
+  // 抽卡第二批
+  it('ninetails', () => t('九尾灵狐'), draw(2, 'pet.ninetails')), it('skywhale', () => t('空中小鲸'), draw(2, 'pet.skywhale')), it('panda', () => t('熊猫'), draw(1, 'pet.panda')),
+  it('penguin', () => t('企鹅'), draw(1, 'pet.penguin')), it('unicorn', () => t('独角兽'), draw(1, 'pet.unicorn')), it('robot', () => t('机器人'), draw(1, 'pet.robot')),
 ]
 const BG: LookItem[] = [
   it('night', () => t('夜空')), it('dusk', () => t('黄昏')), it('fog', () => t('晨雾')), it('violet', () => t('紫夜')), it('snow', () => t('雪夜')), it('plain', () => t('素色')),
@@ -106,7 +174,24 @@ const BG: LookItem[] = [
   it('stage', () => t('舞台'), badge('peerMvp', 3)), it('throne', () => t('王座'), badge('wins', 4)), it('grave', () => t('墓园'), role('送葬者')), // i18n-ignore
   it('sea', () => t('海上'), role('水手')), it('tavern', () => t('酒馆'), role('旅店老板')), it('chapel', () => t('彩窗教堂'), role('僧侣')), // i18n-ignore
   it('clock', () => t('钟面'), badge('hostHours', 2)), it('forest', () => t('森林'), team('outsider', 5)),
+  // 抽卡
+  it('bloodmoon', () => t('血月之夜'), draw(3, 'set.fiend')), it('galaxy', () => t('银河'), draw(3, 'set.seer')), it('clockwork', () => t('钟楼机芯'), draw(3, 'set.lord')),
+  it('goldnight', () => t('鎏金之夜'), draw(1, 'bg.goldnight')), it('crystalcave', () => t('水晶洞'), draw(1, 'bg.crystalcave')), it('sakura', () => t('落樱'), draw(2, 'bg.sakura')),
+  it('skylanterns', () => t('天灯夜'), draw(2, 'bg.skylanterns')), it('deepsea', () => t('深海'), draw(2, 'bg.deepsea')),
+  // 最难的成就送的，会动
+  it('phoenixsky', () => t('朝阳云海'), draw(3, 'set.phoenix')), it('idolstage', () => t('万众瞩目'), badge('peerVotes', 4)),
+  // 抽卡第二批
+  it('abyss', () => t('深海宫殿'), draw(3, 'set.abyss')), it('icepalace', () => t('极夜冰宫'), draw(3, 'set.frost')), it('fairywood', () => t('精灵之森'), draw(3, 'set.forest')),
+  it('storm', () => t('雷雨夜'), draw(2, 'bg.storm')), it('funfair', () => t('夜间游乐园'), draw(2, 'bg.funfair')), it('meteors', () => t('流星雨'), draw(2, 'bg.meteors')),
+  it('fireflies', () => t('萤火草原'), draw(2, 'bg.fireflies')), it('lavender', () => t('薰衣草田'), draw(1, 'bg.lavender')), it('beach', () => t('海滩落日'), draw(1, 'bg.beach')),
+  it('arcanelibrary', () => t('魔法书房'), draw(1, 'bg.arcanelibrary')), it('candyland', () => t('糖果屋'), draw(1, 'bg.candyland')), it('snowcabin', () => t('雪夜木屋'), draw(1, 'bg.snowcabin')),
+  it('heaven', () => t('天国之门'), draw(3, 'set.seraph')), it('styx', () => t('冥河'), draw(3, 'set.reaper')), it('neoncity', () => t('霓虹都市'), draw(3, 'set.neon')),
+  it('cloudpeaks', () => t('云海仙山'), draw(3, 'set.immortal')), it('thundertemple', () => t('雷霆神殿'), draw(3, 'set.thunder')),
 ]
+
+/** 传说套装的名字，键是抽到的那一份的编号 */
+export const FX_SET_NAMES: Record<string, () => string> = { 'set.fiend': () => t('血月恶魔'), 'set.seer': () => t('星空占卜师'), 'set.lord': () => t('钟楼之主##装扮'), 'set.abyss': () => t('深海君王'), 'set.frost': () => t('冰雪女王'), 'set.forest': () => t('森林女神'),
+  'set.phoenix': () => t('浴火凤凰'), 'set.seraph': () => t('炽天使'), 'set.reaper': () => t('幽冥死神'), 'set.neon': () => t('霓虹骇客'), 'set.immortal': () => t('云海剑仙'), 'set.thunder': () => t('雷霆战神') }
 
 /** 要挑的部位和里面的东西 */
 export const LOOK_ITEMS = { hair: HAIR, face: FACE, wear: WEAR, hat: HAT, back: BACK, hand: HAND, pet: PET, bg: BG }

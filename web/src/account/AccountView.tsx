@@ -10,6 +10,8 @@ import { rounded, STChoice, STPageHeader, STRow, STSection } from '../ui/kit'
 import { accountAvailable, changeUsername, deleteAccount, logout, logoutAll, useAccount } from '../net/account'
 import { Avatar } from './avatars'
 import { decodeLook, DEFAULT_LOOK, encodeLook, isLook, type Look } from './look'
+import { loadDraw, useDrawState } from './drawStore'
+import { Bag } from './DrawStage'
 import { LookFigure } from './LookFigure'
 import { Wardrobe } from './Wardrobe'
 import { syncNow, uploadOthers, useSync } from '../game/cloudSync'
@@ -156,6 +158,20 @@ const SAMPLES: Look[] = [
   { ...DEFAULT_LOOK, skin: 1, hair: 'tails', hairColor: 7, hat: 'horns', bg: 'fog' },
 ]
 
+/** 抽卡的入口：装扮下面一条，右边写还有几张券 */
+function DrawEntry({ onOpen }: { onOpen: () => void }) {
+  const state = useDrawState()
+  useEffect(() => { loadDraw().catch(() => { /* 打开抽卡页时会再读，那里有重试 */ }) }, [])
+  return (
+    <button onClick={onOpen} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 56, boxSizing: 'border-box', padding: '8px 14px 8px 12px', borderRadius: 16, background: 'var(--panel2)', color: 'var(--ink)', textAlign: 'left' }}>
+      <span style={{ width: 40, height: 44, flexShrink: 0 }}><Bag glow="#ffd46a" id="entry" /></span>
+      <span style={{ flex: 1, minWidth: 0, ...rounded(18, 900) }}>{t('抽卡')}</span>
+      {state ? <span style={{ ...rounded(14, 800), color: 'color-mix(in srgb, var(--ink) 65%, transparent)', whiteSpace: 'nowrap' }}>{t('抽卡券')} {state.tickets}</span> : null}
+      <SFIcon name="chevron.right" size={16} weight="bold" />
+    </button>
+  )
+}
+
 /** 装扮的入口：资料卡里整条的按钮。原来是和“修改用户名”并排的小按钮，用户说太小、注意不到（2026-12-30） */
 function LookEntry({ avatar, onOpen }: { avatar?: string; onOpen: () => void }) {
   const mine = decodeLook(avatar), list = mine ? [{ ...mine, style: 'q' as const }, { ...mine, style: 'p' as const }] : SAMPLES
@@ -178,7 +194,7 @@ export function Profile({ storyteller }: { storyteller: boolean }) {
   const user = useAccount((s) => s.user)!
   const [renaming, setRenaming] = useState(false)
   // “装扮系统已上线”的推送点开的（relay/src/news.ts）：直接打开装扮
-  const [picking, setPicking] = useState(() => new URLSearchParams(location.search).has('looks'))
+  const [picking, setPicking] = useState<false | 'look' | 'draw'>(() => (new URLSearchParams(location.search).has('looks') ? 'look' : false))
   useEffect(() => { if (new URLSearchParams(location.search).has('looks')) history.replaceState(history.state, '', location.pathname) }, [])
   const [binding, setBinding] = useState<'email' | 'google' | null>(null)
   const emailOn = useEmailOn()
@@ -190,7 +206,7 @@ export function Profile({ storyteller }: { storyteller: boolean }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 14, background: 'var(--paper)', borderRadius: 18, border: '1px solid var(--line)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
         {/* 穿了装扮的画全身，其他的是圆头像 */}
-        <button aria-label={t('装扮')} onClick={() => setPicking(true)} style={{ position: 'relative', borderRadius: isLook(user.avatar) ? 12 : '50%', flexShrink: 0, padding: 0 }}>
+        <button aria-label={t('装扮')} onClick={() => setPicking('look')} style={{ position: 'relative', borderRadius: isLook(user.avatar) ? 12 : '50%', flexShrink: 0, padding: 0 }}>
           {isLook(user.avatar) ? <LookFigure code={user.avatar!} size={78} radius={12} /> : <Avatar avatar={user.avatar} name={user.username} size={58} filled />}
           <span style={{ position: 'absolute', right: -6, bottom: -6, width: 26, height: 26, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'var(--accent)', color: 'var(--accentInk)', boxShadow: '0 0 0 2.5px var(--paper)' }}><SFIcon name="pencil" size={13} weight="bold" /></span>
         </button>
@@ -200,7 +216,8 @@ export function Profile({ storyteller }: { storyteller: boolean }) {
           {user.email ? <div style={{ ...rounded(13, 700), color: dim(60), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.email}</div> : null}
         </div>
       </div>
-      <LookEntry avatar={user.avatar} onOpen={() => setPicking(true)} />
+      <LookEntry avatar={user.avatar} onOpen={() => setPicking('look')} />
+      <DrawEntry onOpen={() => setPicking('draw')} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button style={pill} onClick={() => setRenaming(!renaming)}>{t('修改用户名')}</button>
         {emailOn ? <button style={pill} onClick={() => setBinding(binding === 'email' ? null : 'email')}>{user.email ? t('换邮箱') : t('绑定邮箱')}</button> : null}
@@ -216,7 +233,7 @@ export function Profile({ storyteller }: { storyteller: boolean }) {
           ],
         })}>{t('退出登录')}</button>
       </div>
-      {picking ? <Wardrobe onClose={() => setPicking(false)} /> : null}
+      {picking ? <Wardrobe draw={picking === 'draw'} onClose={() => setPicking(false)} /> : null}
       {renaming ? <ChangeUsername current={user.username} onDone={() => setRenaming(false)} /> : null}
       {binding === 'email' && emailOn ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 400 }}>

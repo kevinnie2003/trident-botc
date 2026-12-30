@@ -1,3 +1,4 @@
+import { FX_ART } from './lookPoolArt'
 import { rarityOf } from './lookRarity'
 import { describe, expect, it } from 'vitest'
 import type { PlayRecord } from '../net/protocol'
@@ -18,6 +19,11 @@ describe('装扮', () => {
     expect(Object.fromEntries(LOOK_SLOTS.map((s) => [s, LOOK_ITEMS[s].map((x) => x.id).join(' ')]))).toMatchSnapshot()
     expect([SKINS.length, HAIR_COLORS.length, COLORS.length]).toEqual([6, 12, 14])
     expect(encodeLook(DEFAULT_LOOK)).toBe('look-q000101000000000100010000')
+  })
+  it('同一个部位里编号不重复，名字全都不一样（重了就穿不上后面那件）', () => {
+    for (const s of LOOK_SLOTS) { const ids = LOOK_ITEMS[s].map((x) => x.id); expect(ids.filter((x, i) => ids.indexOf(x) !== i), s).toEqual([]) }
+    const names = LOOK_SLOTS.flatMap((s) => LOOK_ITEMS[s].filter((x) => x.id !== 'none').map((x) => x.name()))
+    expect(names.filter((x, i) => names.indexOf(x) !== i)).toEqual([])
   })
   it('存了能读回来，认不出的用默认，严格时不收', () => {
     const l = { ...DEFAULT_LOOK, style: 'p' as const, hat: 'crown', pet: 'mouse', bg: 'forest', hatColor: 13 }
@@ -73,5 +79,16 @@ describe('装扮', () => {
     expect(got).toContain('hat.helm')
     expect(got).toContain('wear.armor')
     expect(got).not.toContain('hat.chefhat')
+  })
+
+  it('不同部位的装扮里，渐变的编号不重名（一起穿时会串色）', () => {
+    const owner = new Map<string, string>()
+    for (const [id, a] of Object.entries(FX_ART)) {
+      const slot = id.split('.')[0]
+      for (const m of [a.art, a.art2, a.behind, a.front, a.pxArt].join('').matchAll(/ id="([^"]+)"/g)) {
+        expect([id, m[1], owner.get(m[1]) ?? slot]).toEqual([id, m[1], slot])
+        owner.set(m[1], slot)
+      }
+    }
   })
 })

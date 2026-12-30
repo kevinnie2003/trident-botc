@@ -3,7 +3,8 @@
 // 颜色写成记号，画的时候再换：@c 自己挑的颜色、@d 深一点、@l 浅一点、@s 肤色、@k 深一点的肤色、@h 发色、@H 深一点的发色。
 // 全是手写的，没用外面的图，也不照着官方的角色图标画。
 import { COLORS, HAIR_COLORS, SKINS, type Look, type LookSlot } from './look'
-import { FX_ART, FX_SETS, type FxSet } from './lookFxArt'
+import { FX_SETS, type FxSet } from './lookFxArt'
+import { FX_ART } from './lookPoolArt'
 
 const K = '#2b1b1c', R = '#c8352e', D = '#8e1f27', G = '#e0b04a', Y = '#ffd98a', W = '#7a4a24', S = '#aeb7c4', T = '#6d7683', B = '#f4efe6', N = '#1f1c26'
 const p = (f: string, d: string) => `<path fill="${f}" d="${d}"/>`
@@ -42,6 +43,8 @@ export const HAIR: Record<string, [string, string]> = {
   snakes: [m(s('#3f7a4a', 9, 'M62 80Q36 84 40 108T26 132')), p('#4c8f56', CAP) + m(s('#4c8f56', 9, 'M66 60Q44 54 46 34T34 18') + s('#6bb06a', 9, 'M84 48Q72 30 82 16T76 -6') + e('#4c8f56', 32, 16, 7, 5.5) + e('#6bb06a', 75, -8, 7, 6) + c(Y, 30, 14, 1.8) + c(Y, 73, -10, 1.8) + e('#3f7a4a', 25, 134, 6, 5))],
   starry: [p('#1a1840', 'M54 88c-4-38 20-50 46-50s50 12 46 50c-1 26 4 44 10 62-16 8-30 4-36-4H80c-8 10-22 12-36 4 8-20 11-40 10-62Z') + m(c('#8f8be8', 52, 128, 2.5) + c('#fff', 60, 142, 2)), p('#322c74', 'M56 98C48 54 74 38 100 38s52 16 44 60c-5-16-13-26-26-30-10 10-34 10-44 14-8 3-14 8-18 16Z') + star(Y, 78, 58, 6) + star('#fff', 122, 58, 4) + c('#fff', 98, 48, 2) + c('#b9b2ff', 134, 74, 2.2) + c('#fff', 64, 78, 1.8)],
   ghost: [o(.85, p('#8fc4c0', 'M54 84C48 48 74 36 100 36s52 12 46 48c2 30 12 44 6 70-6-8-10-8-14 0-4-10-10-12-16-4H78c-6-8-12-6-16 4-4-8-8-8-14 0-6-26 4-40 6-70Z')), p('#c9ece8', 'M56 98C48 54 74 38 100 38s52 16 44 60c-5-16-13-26-26-30-10 10-34 10-44 14-8 3-14 8-18 16Z') + s('#8fc4c0', 2.4, 'M80 62Q90 48 108 46')],
+  rainbow: [m(s('#f05a6a', 12, 'M58 74Q34 116 38 162') + s('#ffb03a', 12, 'M62 74Q46 120 48 166') + s('#ffe06a', 12, 'M68 76Q56 122 58 162') + s('#5fc88a', 12, 'M74 80Q66 124 68 156')) + s('#5fa8f0', 30, 'M100 80V140'), p('#8a6cf0', 'M56 98C48 54 74 38 100 38s52 16 44 60c-5-16-13-26-26-30-10 10-34 10-44 14-8 3-14 8-18 16Z') + s('#f05a6a', 5, 'M60 78Q66 48 96 43') + s('#ffb03a', 5, 'M70 72Q78 52 104 48') + s('#5fc8f0', 5, 'M118 44Q136 54 139 78')],
+  frost: [p('#8fc0ec', 'M54 84c-6-36 20-48 46-48s52 12 46 48c12 10 4 22 10 32 8 10 0 22 4 34-14 10-32 4-36-6H76c-6 10-24 14-36 6 6-12-4-22 4-34 8-10-2-22 10-32Z'), p('#dff2ff', 'M56 98C46 54 72 38 100 38s54 16 44 60c-6-8-4-16-12-22-6 2-12-2-16-8-10 12-28 6-36 14-10-2-16 6-24 16Z') + s('#9fd0f4', 2.6, 'M72 62Q86 46 108 48M118 52Q132 58 137 74') + [0, 60, 120].map((d) => at(126, 56, d, s('#ffffff', 2.6, 'M0-9V9M-3-7L0-4 3-7M-3 7L0 4 3 7'))).join('')],
 }
 
 // ——— 脸 ———
@@ -71,6 +74,7 @@ export const FACE: Record<string, string> = {
   love: m(p(R, 'M83 107q-11-8-9-15 5-6 9 0 4-6 9 0 2 7-9 15Z') + e('#e8806e', 72, 112, 8, 4)) + p(MOUTH, 'M91 111h18q-2 9-9 9t-9-9Z'),
   patch: e(K, 83, 98, 4.600, 6.200) + c('#fff', 84.600, 95.600, 1.800) + p(N, 'M105 90h24q0 18-12 18t-12-18Z') + s(N, 3, 'M57 78L142 92') + s(MOUTH, 2.600, 'M91 112q9 6 17 0'),
   fangs: m(s(K, 2.600, 'M75 91q7-4 14-1') + e('#8e1f27', 83, 100, 4.600, 5.600) + c('#fff', 84.600, 97.600, 1.600)) + s(MOUTH, 2.600, 'M87 111q13 7 26 0') + m(p('#fff', 'M91 113l3 8 3-7Z')),
+  gems: eyes() + smile + m(star('#ffd86a', 72, 109, 6.5) + c('#8fdcff', 82, 113, 2.6) + c('#ff9ad0', 65, 101, 2.4)) + p('#8fdcff', 'M100 62l6 8-6 9-6-9Z') + p('#e2f8ff', 'M100 62l-6 8h6Z'),
 }
 
 // ——— 衣服 ———
@@ -320,7 +324,7 @@ export const NECK = r('@k', 92, 126, 16, 18)
 export const wearColor = (l: Look) => COLORS[l.wearColor]
 export const hatColor = (l: Look) => COLORS[l.hatColor]
 /** 一件东西的画。抽卡的在 lookFxArt.ts；two：像素版的第二帧，没有就用第一帧 */
-export const artOf = (slot: Exclude<LookSlot, 'hair'>, id: string, two = false): string => { const x = FX_ART[`${slot}.${id}`]; return x ? (two && x.art2) || x.art : ARTS[slot][id] ?? '' }
+export const artOf = (slot: Exclude<LookSlot, 'hair'>, id: string, two = false): string => { const x = FX_ART[`${slot}.${id}`]; return x?.art ? (two && x.art2) || x.art : ARTS[slot][id] ?? '' }
 const ARTS = { hair: HAIR, face: FACE, wear: WEAR, hat: HAT, back: BACK, hand: HAND, pet: PET, bg: BG }
 export const hasArt = (slot: LookSlot, id: string) => id in ARTS[slot] || `${slot}.${id}` in FX_ART
 
@@ -338,7 +342,7 @@ export function layerSvg(l: Look, layer: Layer): string {
     case 'back': return draw(artOf('back', l.back), wearColor(l))
     case 'hairBack': return full ? '' : draw(clip(hair[0]), wearColor(l))
     case 'body': return draw(NECK + (artOf('wear', l.wear) || WEAR.shirt), wearColor(l))
-    case 'pet': return draw(PET[l.pet] ?? '', wearColor(l))
+    case 'pet': return draw(artOf('pet', l.pet), wearColor(l))
     case 'head': return masked ? '' : draw(HEAD + (FACE[l.face] ?? FACE.calm), wearColor(l))
     case 'hair': return masked ? '' : draw(clip(hair[1]), wearColor(l))
     case 'hat': return draw(artOf('hat', l.hat), hatColor(l))
@@ -346,7 +350,7 @@ export function layerSvg(l: Look, layer: Layer): string {
   }
 }
 /** 身上几件会动的东西的特效：behind 画在人后面，front 画在前面 */
-const FX_ORDER: LookSlot[] = ['bg', 'back', 'wear', 'hat', 'hand']
+const FX_ORDER: LookSlot[] = ['bg', 'back', 'wear', 'pet', 'hat', 'hand']
 export const hasFx = (l: Look) => FX_ORDER.some((s) => `${s}.${l[s]}` in FX_ART)
 export const fxLayer = (l: Look, where: 'behind' | 'front' | 'pxBehind' | 'pxFront') => FX_ORDER.map((s) => FX_ART[`${s}.${l[s]}`]?.[where] ?? '').join('')
 /** 穿齐了哪一套传说 */

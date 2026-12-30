@@ -12,6 +12,8 @@
 //   POST /me/email/verify {id, code}                验证码对了就绑定
 //   POST /me/google     {credential}                给用邮箱登录的账号绑定 Google
 //   POST /me/prefs      {hideStats?, privateStats?, avatar?}  隐藏或显示自己的战绩（战绩照样记）、给不给好友看、头像（null 是不用头像）
+//   GET/POST /me/draw   {times: 1|10}               抽卡：有几张券、抽过什么 DrawState；抽 {got, state}（web/src/account/drawPool.ts）
+//   POST /me/draw/exchange {prize}                  用碎片兑换一份
 //   GET  /me/friends                                好友列表（在哪个房间也在里面）
 //   POST /me/friends    {code}                      加好友（打开别人的好友链接，里面是随机码，不认账号编号），两边都加上
 //   POST /me/friends/<id>/remove                    删好友，两边都删
@@ -233,6 +235,13 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     // 装扮：没解锁的穿不上
     if (avatar && isLook(avatar) && !(await data.canWear(avatar, user.avatar, tzOf(String(b.tz ?? ''))))) return json({ error: '有未解锁的装扮' }, 400)
     return reply(await accounts.setPrefs(token, { hideStats: bool(b.hideStats), privateStats: bool(b.privateStats), avatar }))
+  }
+  if (parts[1] === 'draw') {
+    if (parts.length === 2 && method === 'GET') return json(await data.draws(tzOf(new URL(request.url).searchParams.get('tz'))))
+    const b = method === 'POST' ? (await body<{ times?: unknown; prize?: unknown; tz?: unknown }>(request)) ?? {} : null
+    if (b && parts.length === 2) return reply(await data.draw(Number(b.times), tzOf(String(b.tz ?? ''))))
+    if (b && parts[2] === 'exchange') return reply(await data.exchangePrize(String(b.prize ?? '')))
+    return json({ error: 'not found' }, 404)
   }
   if (parts[1] === 'push' && parts.length === 2 && method === 'POST') {
     const b = (await body<{ sub?: PushSub }>(request)) ?? {}

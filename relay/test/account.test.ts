@@ -1,5 +1,6 @@
 // 账号（Google 登录）、说书人存档同步、玩家战绩：在本机模拟的 Workers 里调接口、连房间（npm test）
 import { DEFAULT_LOOK, encodeLook, type Look } from '../../web/src/account/look'
+import { POOL, prizeOf } from '../../web/src/account/drawPool'
 import { env, exports } from 'cloudflare:workers'
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -2063,5 +2064,37 @@ describe('2026-12-22 检查出来的', () => {
   it('一次备份几个账号跟着人数走', () => {
     expect([1, 27, 240, 500, 5000].map(batchOf)).toEqual([10, 10, 12, 25, 40])
   })
+
+  it('抽卡：新手 20 张，券不能用超，抽到的才能穿，碎片不够不能换', async () => {
+    const { token } = await register()
+    interface State { tickets: number; shards: number; owned: string[]; sinceEpic: number; sinceLegend: number }
+    const draw = (times: number) => call<{ got: { prize: string; shards?: number }[]; state: State }>('/me/draw', { token, body: { times } })
+    expect((await call<State>('/me/draw?tz=480', { token })).body).toMatchObject({ tickets: 20, shards: 0, owned: [], sinceEpic: 0, sinceLegend: 0 })
+    // 再读一次不会再送
+    expect((await call<State>('/me/draw', { token })).body.tickets).toBe(20)
+    expect((await draw(3)).status).toBe(400)
+    // 同时点三次十连，只有两次成
+    const all = await Promise.all([draw(10), draw(10), draw(10)]), ok = all.filter((r) => r.status === 200)
+    expect(ok).toHaveLength(2)
+    for (const r of ok) { expect(r.body.got).toHaveLength(10); expect(r.body.got.some((g) => prizeOf(g.prize)!.rarity >= 2)).toBe(true) }
+    const got = ok.flatMap((r) => r.body.got), state = (await call<State>('/me/draw', { token })).body
+    expect(state.tickets).toBe(0)
+    expect(new Set(state.owned)).toEqual(new Set(got.map((g) => g.prize)))
+    expect(state.shards).toBe(got.reduce((n, g) => n + (g.shards ?? 0), 0))
+    expect(got.filter((g) => g.shards)).toHaveLength(got.length - state.owned.length)
+    expect((await draw(1)).status).toBe(400)
+    // 换：没有这一份的、已经有的、碎片不够的都不行
+    const swap = (prize: string) => call<State>('/me/draw/exchange', { token, body: { prize } })
+    expect((await swap('hat.nope')).status).toBe(400)
+    expect((await swap(state.owned[0])).status).toBe(400)
+    const lacking = POOL.find((p) => p.rarity === 3 && !state.owned.includes(p.id))!
+    expect((await swap(lacking.id)).status).toBe(400)
+    // 穿：抽到的能存，没抽到的不能
+    const wear = async (id: string) => (await call('/me/prefs', { token, body: { avatar: encodeLook({ ...DEFAULT_LOOK, ...Object.fromEntries(prizeOf(id)!.items.map((x) => [x.slot, x.id])) }), tz: 480 } })).status
+    expect(await wear(state.owned[0])).toBe(200)
+    expect(await wear(lacking.id)).toBe(400)
+    expect((await call('/me/draw')).status).toBe(401)
+  })
+
 })
 

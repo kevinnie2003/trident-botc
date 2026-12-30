@@ -22,10 +22,18 @@
 .fx-on .fx-sweep { --n: fx-sweep; --w: alternate; }
 .fx-on .fx-a { --n: fx-a; --e: steps(1); }
 .fx-on .fx-b { --n: fx-b; --e: steps(1); }
+.fx-on .fx-fall { --n: fx-fall; --e: linear; }
+.fx-on .fx-float { --n: fx-float; --e: linear; }
+.fx-on .fx-beat { --n: fx-beat; --w: alternate; }
+.fx-on .fx-sway { --n: fx-sway; --w: alternate; }
+.fx-on .fx-beat2 { --n: fx-beat2; --w: alternate; }
+.fx-on .fx-wave { --n: fx-wave; --e: ease-out; }
+.fx-on .fx-bolt { --n: fx-bolt; --e: steps(1); }
 /* 只有动起来才看得到的：第二帧、火星、闪光、流星 */
-.fx-b, .fx-rise, .fx-drop, .fx-mote, .fx-twinkle, .fx-meteor, .fx-prise, .fx-pfall, .fx-pfly, .fx-pmeteor, .fx-turn { opacity: 0; }
+.fx-b, .fx-rise, .fx-drop, .fx-mote, .fx-twinkle, .fx-meteor, .fx-fall, .fx-float, .fx-bolt, .fx-wave, .fx-prise, .fx-pdrop, .fx-pfall, .fx-pfly, .fx-pmeteor, .fx-turn { opacity: 0; }
 /* 像素版：一格一格地走 */
 .fx-on .fx-prise { --n: fx-prise; --e: steps(60); opacity: 1; }
+.fx-on .fx-pdrop { --n: fx-prise; --e: steps(60); --w: reverse; opacity: 1; }
 .fx-on .fx-pfall { --n: fx-pfall; --e: steps(20); opacity: 1; }
 .fx-on .fx-pfly { --n: fx-pfly; --e: steps(56); opacity: 1; }
 .fx-on .fx-pmeteor { --n: fx-pmeteor; --e: steps(90); opacity: 1; }
@@ -46,6 +54,12 @@
 @keyframes fx-rise { 0% { transform: none; opacity: 0 } 12% { opacity: 1 } 40% { transform: translate(7px, -90px) } 70% { transform: translate(-6px, -165px); opacity: .9 } 100% { transform: translate(5px, -235px); opacity: 0 } }
 @keyframes fx-mote { 0% { transform: none; opacity: 0 } 25% { opacity: 1 } 100% { transform: translate(4px, -60px); opacity: 0 } }
 @keyframes fx-drop { 0% { transform: none; opacity: 0 } 15% { opacity: 1 } 100% { transform: translate(-5px, 80px); opacity: 0 } }
+@keyframes fx-fall { 0% { transform: none; opacity: 0 } 8% { opacity: 1 } 35% { transform: translate(-22px, 105px) rotate(130deg) } 65% { transform: translate(8px, 200px) rotate(250deg) } 92% { opacity: 1 } 100% { transform: translate(-18px, 310px) rotate(390deg); opacity: 0 } }
+@keyframes fx-float { 0% { transform: none; opacity: 0 } 6% { opacity: 1 } 50% { transform: translate(12px, -160px) } 92% { opacity: 1 } 100% { transform: translate(-6px, -315px); opacity: 0 } }
+@keyframes fx-beat { from { transform: scaleX(1) } to { transform: scaleX(.3) } }
+@keyframes fx-beat2 { from { transform: rotate(12deg) scaleY(1) } to { transform: rotate(-24deg) scaleY(.45) } }
+@keyframes fx-wave { 0% { transform: scale(.7); opacity: .9 } 100% { transform: scale(2.2); opacity: 0 } }
+@keyframes fx-bolt { 0% { opacity: 1 } 5% { opacity: 0 } 9% { opacity: 1 } 15%, 100% { opacity: 0 } }
 @keyframes fx-drift { from { transform: translateX(-90px) } to { transform: translateX(290px) } }
 @keyframes fx-fly { from { transform: translate(230px, 14px) } 50% { transform: translate(100px, -14px) } to { transform: translate(-40px, 8px) } }
 @keyframes fx-twinkle { 0%, 100% { transform: scale(.2); opacity: 0 } 50% { transform: scale(1); opacity: 1 } }
@@ -56,3 +70,4 @@
 @media (prefers-reduced-motion: reduce) { .fx-on .fx { animation: none } }
 /* 社区“装扮”的格子：小人跟着格子变宽 */
 .look-fill svg { width: 100%; height: 100%; }
+@keyframes fx-sway { from { transform: rotate(-2.5deg) } to { transform: rotate(3deg) } }

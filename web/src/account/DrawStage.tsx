@@ -6,7 +6,8 @@ import { rounded } from '../ui/kit'
 import { t } from '../i18n'
 import { encodeLook, type Look, type LookSlot } from './look'
 import { LookFigure } from './LookFigure'
-import { FRAMES, type FxSet } from './lookFxArt'
+import type { FxSet } from './lookFxArt'
+import { FRAMES } from './lookPoolArt'
 import { RARITY_COLOR, RARITY_NAME, type Rarity } from './lookRarity'
 
 export interface DrawPrize { name: string; rarity: Rarity; /** 换上它的样子 */ wear: Partial<Look>; /** 单件的小图照哪个部位；整套没有 */ slot?: LookSlot; set?: FxSet; /** 已经有了，换成几片碎片 */ shards?: number }
@@ -18,11 +19,11 @@ const Rays = ({ color }: { color: string }) => (
   </svg>
 )
 /** 布袋：抽绳收口，正面一个钟楼 */
-const Bag = ({ glow }: { glow: string }) => (
-  <svg viewBox="0 0 200 220" className="dw-bagart" aria-hidden>
-    <defs><radialGradient id="dw-bag" cx=".38" cy=".35" r=".8"><stop offset="0" stopColor="#7a3344" /><stop offset=".6" stopColor="#4c1a2a" /><stop offset="1" stopColor="#260b15" /></radialGradient></defs>
+export const Bag = ({ glow, id = 'dw' }: { glow: string; id?: string }) => (
+  <svg viewBox="0 0 200 220" className="dw-bagart" aria-hidden style={{ display: 'block', width: '100%' }}>
+    <defs><radialGradient id={`${id}-bag`} cx=".38" cy=".35" r=".8"><stop offset="0" stopColor="#7a3344" /><stop offset=".6" stopColor="#4c1a2a" /><stop offset="1" stopColor="#260b15" /></radialGradient></defs>
     <ellipse cx="100" cy="206" rx="76" ry="10" fill="#000" opacity=".45" />
-    <path d="M62 60C10 92 2 206 40 206H160C198 206 190 92 138 60Z" fill="url(#dw-bag)" />
+    <path d="M62 60C10 92 2 206 40 206H160C198 206 190 92 138 60Z" fill={`url(#${id}-bag)`} />
     <path d="M66 62C48 42 46 24 54 14c8 10 14 4 20 0 6 8 14 6 20-2 8 8 14 8 22 0 6 6 14 8 20 2 8 12 14 28-2 48Z" fill="#5c2233" />
     <ellipse className="dw-mouth" cx="100" cy="20" rx="40" ry="9" fill={glow} />
     <path d="M60 62q40 14 80 0" fill="none" stroke="#e9c36a" strokeWidth="6" strokeLinecap="round" /><path d="M128 66q22 10 16 40M134 64q30 4 30 30" fill="none" stroke="#e9c36a" strokeWidth="4" strokeLinecap="round" /><circle cx="144" cy="109" r="6" fill="#e9c36a" /><circle cx="164" cy="98" r="6" fill="#e9c36a" />
@@ -66,7 +67,7 @@ export function DrawStage({ prizes, base, started = false, onClose, onAgain }: {
   const idle = step === 'idle', color = idle ? '#e9c36a' : RARITY_COLOR[best], star = grand[showing]
   const look = (p: DrawPrize) => encodeLook({ ...base, ...p.wear })
   return (
-    <div className="dw" role="dialog" aria-label={t('抽取装扮')} onClick={tap} style={{ '--c': color } as React.CSSProperties}>
+    <div className="dw" role="dialog" aria-label={t('抽卡')} onClick={tap} style={{ '--c': color } as React.CSSProperties}>
       {idle || step === 'bag' || step === 'fly' ? (
         <div className={`dw-bag dw-${step} dw-r${idle ? 0 : best}`}>
           {!idle && best >= 2 ? <Rays color={color} /> : null}

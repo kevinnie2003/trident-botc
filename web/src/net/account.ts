@@ -5,6 +5,7 @@ import { relayURL } from './relay'
 import { playerPushEndpoint } from './push'
 import { lang, t } from '../i18n'
 import type { AccountUser, AchievementNote, AchievementRates, AuthResult, PlayRecord, FinalInfo, FriendInfo, FriendRequest, FriendStats, HostedGame, RoomError } from './protocol'
+import type { Drawn, DrawState } from '../account/drawPool'
 import { HOME } from '../site'
 
 const TOKEN_KEY = 'AccountToken'
@@ -158,6 +159,12 @@ export async function setAvatar(avatar: string | null) {
   const user = await accountAPI<AccountUser>('/me/prefs', { body: { avatar, tz: new Date().getTimezoneOffset() } })
   saveSession(accountToken(), user)
 }
+
+/** 抽卡：现在的情况；抽几次；用碎片兑换 */
+const tz = () => new Date().getTimezoneOffset()
+export const fetchDraw = () => accountAPI<DrawState>(`/me/draw?tz=${tz()}`)
+export const drawPrizes = (times: 1 | 10) => accountAPI<{ got: Drawn[]; state: DrawState }>('/me/draw', { body: { times, tz: tz() } })
+export const exchangePrize = (prize: string) => accountAPI<DrawState>('/me/draw/exchange', { body: { prize } })
 
 /** 好友：一起玩过一局的自动互相加上（说书人和登录了的玩家），也能打开别人的好友链接加 */
 export const fetchFriends = () => accountAPI<FriendInfo[]>('/me/friends')

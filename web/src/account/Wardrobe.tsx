@@ -7,13 +7,15 @@ import { SFIcon } from '../ui/SFIcon'
 import { LoadState } from '../ui/LoadState'
 import { useCompact } from '../ui/compact'
 import { useBackLayer } from '../ui/backLayer'
+import { DrawPage } from './DrawPage'
+import { loadDraw, useDrawState } from './drawStore'
 import { rounded } from '../ui/kit'
 import { fetchHosted, fetchPlays, setAvatar, useAccount } from '../net/account'
 import { ROLES } from '../game/roleNames'
 import { isEnglish, t } from '../i18n'
 import { BADGES, type BadgeInfo } from './achievements'
 import { Avatar, AvatarPicker } from './avatars'
-import { COLORS, DEFAULT_LOOK, decodeLook, encodeLook, HAIR_COLORS, isLook, LOOK_ITEMS, LOOK_SLOTS, lookItem, SKINS, type Look, type LookItem, type LookSlot, type Unlock } from './look'
+import { COLORS, DEFAULT_LOOK, decodeLook, encodeLook, FX_SET_NAMES, HAIR_COLORS, isLook, LOOK_ITEMS, LOOK_SLOTS, lookItem, SKINS, type Look, type LookItem, type LookSlot, type Unlock } from './look'
 import { isUnlocked, lockedIn, lookRecord, unlockProgress, type LookRecord } from './lookUnlock'
 import { MASKED } from './lookArt'
 import { LookFigure } from './LookFigure'
@@ -35,6 +37,7 @@ export function unlockText(u: Unlock): string {
   if (u.by === 'badge') { const b = badgeOf(u); return t('达成成就“{name}”：{desc}', { name: b.name(), desc: b.desc() }) }
   if (u.by === 'role') { const name = isEnglish ? ROLES[u.role]?.[1] ?? u.role : u.role; return u.n > 1 ? t('当过 {n} 次{role}', { n: u.n, role: name }) : t('当过一次{role}', { role: name }) }
   if (u.by === 'team') return TEAM_TEXT[u.team](u.n)
+  if (u.by === 'draw') return FX_SET_NAMES[u.prize] ? t('抽卡获得，属于传说套装“{name}”', { name: FX_SET_NAMES[u.prize]() }) : t('抽卡获得')
   if (u.by === 'games') return t('玩过 {n} 局', { n: u.n })
   if (u.by === 'scripts') return t('玩过 {n} 个剧本', { n: u.n })
   return t('和 {n} 个人同过局', { n: u.n })
@@ -43,12 +46,13 @@ export function unlockText(u: Unlock): string {
 const GROUPS: { title: () => string; has: (x: LookItem) => boolean }[] = [
   { title: () => t('免费'), has: (x) => !x.unlock },
   { title: () => t('成就解锁'), has: (x) => x.unlock?.by === 'badge' },
-  { title: () => t('角色和局数解锁'), has: (x) => !!x.unlock && x.unlock.by !== 'badge' },
+  { title: () => t('抽卡'), has: (x) => x.unlock?.by === 'draw' },
+  { title: () => t('角色和局数解锁'), has: (x) => !!x.unlock && x.unlock.by !== 'badge' && x.unlock.by !== 'draw' },
 ]
 const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]
 
-/** wear：先换上这一件；outfit：穿同款，除了脸和头发都换成这一套 */
-export function Wardrobe({ onClose, wear, outfit }: { onClose: () => void; wear?: { slot: LookSlot; id: string }; outfit?: string }) {
+/** wear：先换上这一件；outfit：穿同款，除了脸和头发都换成这一套；draw：直接打开抽卡 */
+export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () => void; draw?: boolean; wear?: { slot: LookSlot; id: string }; outfit?: string }) {
   const user = useAccount((s) => s.user)
   const compact = useCompact()
   useBackLayer(true, onClose)
@@ -56,14 +60,19 @@ export function Wardrobe({ onClose, wear, outfit }: { onClose: () => void; wear?
   const [look, setLook] = useState<Look>(() => ({ ...sameOutfit(saved, decodeLook(outfit)), ...(wear ? { [wear.slot]: wear.id } : {}) }))
   const [icon, setIcon] = useState<string | null | undefined>(undefined)
   const [tab, setTab] = useState<LookSlot>(wear?.slot ?? (outfit ? 'wear' : 'hair'))
-  const [record, setRecord] = useState<LookRecord | null>(null)
+  const [mine, setMine] = useState<Parameters<typeof lookRecord> | null>(null)
+  // 等这一层的返回记录先加上再打开，不然顺序反了，一打开就被关掉
+  const [drawing, setDrawing] = useState(false)
+  useEffect(() => { if (draw) setDrawing(true) }, [draw])
+  const drawn = useDrawState()
+  const record = useMemo(() => (mine && drawn ? lookRecord(mine[0], mine[1], drawn.owned) : null), [mine, drawn])
   const [error, setError] = useState('')
   const [tries, setTries] = useState(0)
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     let alive = true
-    Promise.all([fetchPlays(), fetchHosted()])
-      .then(([plays, hosted]) => { if (alive) { setRecord(lookRecord(plays, hosted)); setError('') } })
+    Promise.all([fetchPlays(), fetchHosted(), loadDraw()])
+      .then(([plays, hosted]) => { if (alive) { setMine([plays, hosted]); setError('') } })
       .catch((e: Error) => { if (alive) setError(e.message) })
     return () => { alive = false }
   }, [tries])
@@ -129,9 +138,14 @@ export function Wardrobe({ onClose, wear, outfit }: { onClose: () => void; wear?
                 )
               })}
             </div>
-            <button disabled={!record} onClick={random} style={{ ...rounded(14.5, 800), height: 38, borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: record ? 1 : 0.5 }}>
-              <SFIcon name="shuffle" size={15} weight="bold" />{t('随机搭配')}
+            <div style={{ display: 'flex', gap: 8 }}>
+            <button onClick={() => setDrawing(true)} style={{ ...rounded(14.5, 900), flex: 1, height: 38, borderRadius: 999, background: 'var(--accent)', color: 'var(--accentInk)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, whiteSpace: 'nowrap' }}>
+              {t('抽卡')}{drawn?.tickets ? <span style={{ minWidth: 20, height: 20, padding: '0 6px', boxSizing: 'border-box', borderRadius: 999, background: 'var(--accentInk)', color: 'var(--accent)', ...rounded(12.5, 900), lineHeight: '20px', textAlign: 'center' }}>{drawn.tickets}</span> : null}
             </button>
+            <button aria-label={t('随机搭配')} disabled={!record} onClick={random} style={{ ...rounded(14.5, 800), flex: compact ? '0 0 46px' : 1, height: 38, whiteSpace: 'nowrap', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: record ? 1 : 0.5 }}>
+              <SFIcon name="shuffle" size={15} weight="bold" />{compact ? null : t('随机搭配')}
+            </button>
+            </div>
           </>
         )}
       </div>
@@ -195,7 +209,7 @@ export function Wardrobe({ onClose, wear, outfit }: { onClose: () => void; wear?
         })}
       </div>
       {blocked.length > 1 ? <LockList look={look} slots={blocked} tab={tab} onTab={setTab} onClear={() => setLook({ ...look, ...Object.fromEntries(blocked.map((s) => [s, saved?.[s] ?? LOOK_ITEMS[s][0].id])) })} /> : null}
-      {why ? <LockLine item={lookItem(why, look[why])} rarity={rarityOf(why, look[why])} record={record} /> : null}
+      {record ? <LockLine item={lookItem(why ?? tab, look[why ?? tab])} rarity={rarityOf(why ?? tab, look[why ?? tab])} record={record} onDraw={() => setDrawing(true)} /> : null}
     </div>
   )
 
@@ -212,6 +226,7 @@ export function Wardrobe({ onClose, wear, outfit }: { onClose: () => void; wear?
           {chooser}
         </div>
       </div>
+      {drawing ? <DrawPage base={look} onClose={() => setDrawing(false)} onWear={(w) => { setIcon(undefined); setLook({ ...look, ...w }); setTab((Object.keys(w) as LookSlot[]).includes(tab) ? tab : Object.keys(w)[0] as LookSlot); setDrawing(false) }} /> : null}
     </Sheet>
   )
 }
@@ -239,18 +254,19 @@ function Bar({ pct }: { pct: number }) {
   return <div style={{ height: 8, marginTop: 5, borderRadius: 999, background: dim(12), overflow: 'hidden' }}><div style={{ width: `${pct * 100}%`, height: '100%', borderRadius: 999, background: 'var(--ink)' }} /></div>
 }
 
-/** 穿着没解锁的：写怎么解锁、差多少 */
-function LockLine({ item, rarity, record }: { item: LookItem; rarity: Rarity; record: LookRecord | null }) {
+/** 正挑着的这一件怎么来的：没解锁的写差多少，解锁了的写是哪个成就（或抽卡）送的（用户 2026-12-30 要的） */
+function LockLine({ item, rarity, record, onDraw }: { item: LookItem; rarity: Rarity; record: LookRecord | null; onDraw: () => void }) {
   if (!item.unlock) return null
   const p = unlockProgress(item.unlock, record)
   return (
     <div className="st-raised" style={{ flexShrink: 0, padding: '11px 14px', borderRadius: 16, background: 'var(--paper)', display: 'flex', alignItems: 'center', gap: 11 }}>
-      <SFIcon name="lock" size={18} weight="bold" style={{ flexShrink: 0, color: dim(60) }} />
+      <SFIcon name={p.done ? 'checkmark' : 'lock'} size={18} weight="bold" style={{ flexShrink: 0, color: dim(60) }} />
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, ...rounded(14.5, 900) }}><span style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>{t('{name}未解锁', { name: item.name() })}<RarityTag rarity={rarity} size={11.5} /></span><span style={{ color: dim(55) }}>{p.have}/{p.need}</span></div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, ...rounded(14.5, 900) }}><span style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>{p.done ? item.name() : t('{name}未解锁', { name: item.name() })}<RarityTag rarity={rarity} size={11.5} /></span><span style={{ color: dim(55) }}>{p.done || item.unlock.by === 'draw' ? null : `${p.have}/${p.need}`}</span></div>
         <div style={{ ...rounded(13, 600), color: dim(65), lineHeight: 1.35 }}>{unlockText(item.unlock)}</div>
-        {p.need > 1 ? <Bar pct={p.have / p.need} /> : null}
+        {p.need > 1 && !p.done ? <Bar pct={p.have / p.need} /> : null}
       </div>
+      {item.unlock.by === 'draw' && !p.done ? <button onClick={onDraw} style={{ ...rounded(14.5, 900), height: 36, padding: '0 15px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', whiteSpace: 'nowrap', flexShrink: 0 }}>{t('抽卡')}</button> : null}
     </div>
   )
 }

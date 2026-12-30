@@ -6,15 +6,16 @@ import { decodeLook, LOOK_ITEMS, LOOK_SLOTS, lookItem, type Look, type LookItem,
 import { hostedStats, playStats, type PlayStats } from './stats'
 
 /** 算解锁要用的：他的战绩和带过的局（不计入的去掉） */
-export interface LookRecord { badges: Map<string, Achievement>; stats: PlayStats; plays: PlayRecord[] }
-export function lookRecord(plays: PlayRecord[], hosted: HostedGame[]): LookRecord {
+export interface LookRecord { badges: Map<string, Achievement>; stats: PlayStats; plays: PlayRecord[]; /** 抽卡抽到、兑换到的 */ prizes: Set<string> }
+export function lookRecord(plays: PlayRecord[], hosted: HostedGame[], prizes: string[] = []): LookRecord {
   const mine = hosted.filter((g) => !g.hidden), stats = playStats(plays), h = mine.length ? hostedStats(mine) : null
-  return { badges: new Map(achievements(stats, h, plays).map((a) => [a.id, a])), stats, plays }
+  return { badges: new Map(achievements(stats, h, plays).map((a) => [a.id, a])), stats, plays, prizes: new Set(prizes) }
 }
 /** 差多少：have / need。没有战绩（没登录）时 r 传 null */
 export function unlockProgress(u: Unlock | undefined, r: LookRecord | null): { have: number; need: number; done: boolean } {
   if (!u) return { have: 1, need: 1, done: true }
   const of = (have: number, need: number) => ({ have: Math.min(have, need), need, done: have >= need })
+  if (u.by === 'draw') return of(r?.prizes.has(u.prize) ? 1 : 0, 1)
   if (u.by === 'badge') {
     const a = r?.badges.get(u.id)
     if (a && a.level >= u.level) return { have: 1, need: 1, done: true }
@@ -38,7 +39,7 @@ export function newLooks(plays: PlayRecord[], hosted: HostedGame[], gameId: stri
 }
 
 /** 中转存之前核对：新换上的东西都解锁了没有（原来就穿着的不查，局被删了也不扒下来） */
-export function canWear(avatar: string, old: string | undefined, plays: PlayRecord[], hosted: HostedGame[]): boolean {
+export function canWear(avatar: string, old: string | undefined, plays: PlayRecord[], hosted: HostedGame[], prizes: string[] = []): boolean {
   const look = decodeLook(avatar, true), was = decodeLook(old)
-  return !!look && lockedIn(look, lookRecord(plays, hosted)).every((s) => was?.[s] === look[s])
+  return !!look && lockedIn(look, lookRecord(plays, hosted, prizes)).every((s) => was?.[s] === look[s])
 }
