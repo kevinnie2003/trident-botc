@@ -1181,6 +1181,35 @@ describe('同一个存档里接着玩的第二局', () => {
     const raw = await call<{ game: { allLogs: { id: string }[] } }>(`/admin/plays/${gameId}/detail?user=${alice.user.id}&raw=1`, { token: admin })
     expect(raw.body.game.allLogs.map((l) => l.id)).toEqual(['a', 'b', 'c', 'new', 'd'])
   })
+  it('改胜负：每个人的输赢按阵营重算，记录里最后那句也改（AI 说书判错了，2026-12-29）', async () => {
+    const [alice, bob] = [await register(uniq('爱丽丝')), await register(uniq('鲍勃'))]
+    const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 2 }) })
+    const { code, hostToken } = (await res.json()) as { code: string; hostToken: string }
+    for (const [seat, who] of [alice, bob].entries()) {
+      const p = await connect(code)
+      p.send({ type: 'hello' })
+      p.send({ type: 'claim', seat, name: who.username })
+      await p.waitFor('seated')
+      p.send({ type: 'account', token: who.token })
+      await p.waitFor('account')
+    }
+    const gameId = `winner-${uniq()}`, text = '游戏结束：善良阵营胜利'
+    const final = {
+      winner: 'good', results: [true, false], recap: null,
+      game: { gameID: gameId, playName: '静物', winner: 'good', allLogs: [{ id: 'z', type: 3, messager: 21, message: text, logText: `21号玩家：${text}`, playerNumbers: [], playerCharacters: [], playerTeams: [], characterName: '说书人' }] },
+      roles: [{ name: '哲学家', evil: false, team: 'townsfolk' }, { name: '普卡', evil: true, team: 'demon' }],
+    }
+    await exports.default.fetch(`${BASE}/rooms/${code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(final) })
+    const url = `/admin/plays/${gameId}/winner`
+    expect((await call(url, { token: alice.token, body: { winner: 'evil' } })).status).toBe(404)
+    expect((await call(url, { token: admin, body: { winner: '邪恶' } })).status).toBe(400)
+    const { body } = await call<{ changed: { username: string; win: boolean }[] }>(url, { token: admin, body: { winner: 'evil' } })
+    expect(Object.fromEntries(body.changed.map((x) => [x.username, x.win]))).toEqual({ [alice.username]: false, [bob.username]: true })
+    const play = (await call<PlayRecord[]>('/me/plays', { token: bob.token })).body.find((x) => x.gameId === gameId)!
+    expect(play).toMatchObject({ winner: 'evil', win: true, role: '普卡', nickname: bob.username })
+    const raw = await call<{ winner: string; results: boolean[]; game: { winner: string; allLogs: { message: string; logText: string }[] } }>(`/admin/plays/${gameId}/detail?user=${alice.user.id}&raw=1`, { token: admin })
+    expect(raw.body).toMatchObject({ winner: 'evil', results: [false, true], game: { winner: 'evil', allLogs: [{ message: '游戏结束：邪恶阵营胜利', logText: '21号玩家：游戏结束：邪恶阵营胜利' }] } })
+  })
   it('改一个座位的阵营，他的输赢和同桌的战绩一起重算（忘了改阵营的双面人，2026-12-28）', async () => {
     const [alice, bob] = [await register(uniq('爱丽丝')), await register(uniq('鲍勃'))]
     const res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 3 }) })

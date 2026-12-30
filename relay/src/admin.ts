@@ -26,6 +26,7 @@
 //   POST   /admin/plays/<gameId>/names {names}       补上结束前就离开座位的人的昵称：names 是 { 座位（从 0 开始）: 昵称 }，
 //                                                    只填空着的；同桌名单按现在记了这一局的账号重算（rebuild 补了人以后用）
 //   POST   /admin/plays/<gameId>/logs {logs}         换掉整局记录、按它重算每个人的表现：logs 是说书人存档里改好的整份 allLogs（漏记了一次提名时用）
+//   POST   /admin/plays/<gameId>/winner {winner}     改胜负（good、evil），每个人的输赢按座位的阵营重算（判错了时用）
 //   GET    /admin/users                              所有账号的编号和名字（对昵称用）
 //   DELETE /admin/users/<账号编号>                    删掉一个没人用的账号和它的存档（重复注册、登录不了的旧账号）；
 //                                                    站长、记了战绩的不删。改不回来，先问用户
@@ -424,6 +425,30 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
       out.push({ username: f.username, seat: play.seat, role: play.role, win: play.win })
     }
     return json({ changed: out })
+  }
+
+  // 改胜负（AI 说书判错了，2026-12-29）：{ winner: 'good' | 'evil' }。每个座位按自己的阵营重算输赢，记录里最后那句也改；改生产数据，先问用户
+  if (parts[3] === 'winner' && method === 'POST') {
+    const winner = ((await request.json().catch(() => null)) as { winner?: unknown } | null)?.winner
+    if (winner !== 'good' && winner !== 'evil') return json({ error: '要 winner：good 或 evil' }, 400)
+    const side = winner === 'evil' ? '邪恶' : '善良'
+    // 先全部算好、都没问题了才写
+    const fixed: { f: Found; play: PlayRecord; final: FinalInfo }[] = []
+    for (const f of found) {
+      const raw = await env.USERDATA.get(env.USERDATA.idFromName(f.userId)).playDetail(gameId)
+      const old = raw ? JSON.parse(raw) as FinalInfo : null
+      if (!old?.roles?.length) return json({ error: `${f.username} 的账号里没有这一局的复盘` }, 400)
+      const game = (old.game ?? {}) as { allLogs?: { message?: string; logText?: string }[] }
+      const said = (x?: string) => x?.replace(/(游戏结束：)(善良|邪恶)(阵营胜利)/, `$1${side}$3`)
+      const allLogs = game.allLogs?.map((l) => (l.message?.startsWith('游戏结束：') ? { ...l, message: said(l.message), logText: said(l.logText) } : l))
+      const final: FinalInfo = {
+        ...old, winner, results: old.roles.map((r) => !!r.evil === (winner === 'evil')),
+        ...(old.recap ? { recap: { ...old.recap, winner: side } } : {}), game: { ...game, winner, ...(allLogs ? { allLogs } : {}) },
+      }
+      fixed.push({ f, play: { ...f.play, winner, ...seatFields(final, f.play.seat, f.play.perf?.minutes) }, final })
+    }
+    for (const x of fixed) await env.USERDATA.get(env.USERDATA.idFromName(x.f.userId)).replacePlay(x.play, JSON.stringify(x.final))
+    return json({ changed: fixed.map(({ f, play }) => ({ username: f.username, seat: play.seat, role: play.role, win: play.win })) })
   }
 
   if (parts[3] === 'reseat' && method === 'POST') {
