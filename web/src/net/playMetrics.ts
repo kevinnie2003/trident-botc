@@ -6,6 +6,7 @@ import type { HostedGame, SeatPerf, SeatRole } from './protocol'
 import { isMarkerTarget, isPseudoRole, isRoleName, roleKey } from '../game/roleNames'
 import { rolesOf } from '../game/seatRoles'
 import { sideOf } from '../game/side'
+import { realLife, seenLife } from '../game/life'
 import { atEnd, bornEvil, secretRole, tidyGame } from '../game/tidyLogs'
 import { isSkip, picksOf, rolePicksOf, seatNumbers } from '../game/picks'
 import { sentInfo } from './sentInfo'
@@ -477,16 +478,18 @@ export function seatPerf(game: unknown, seat: number, sent?: SeatRole[]): SeatPe
         give(mine()?.death?.(c, who, hit ?? exiled))
         // 往后看认出来的提名只给这一次死亡用，真正的提名记录到了再算
         if (looked) c.pending = null
-        if (who === me) {
+        // 假死的人还活着
+        if (who === me && realLife(e)) {
           c.myDeath = { night: c.night, isDay: c.isDay, near: neighbors(c.isDay && !c.killedAt(c.night).includes(me) ? [] : c.killedAt(c.night)) }
           p.death = hit || virgin ? 'executed' : exiled ? 'exiled' : c.isDay ? 'day' : 'night'
           p.deathDay = c.isDay ? c.day : c.night
         }
-        c.dead.add(who)
+        if (seenLife(e)) c.dead.add(who)
         break
       }
       case 12:
-        c.dead.delete(e.messager)
+        if (seenLife(e)) c.dead.delete(e.messager)
+        if (!realLife(e)) break
         if (e.messager === me) { delete p.death; delete p.deathDay; bump('revived') }
         else give(mine()?.revive?.(c, e.messager))
         break
@@ -584,7 +587,7 @@ function nightsAndSwaps(game: unknown): Pick<HostedGame, 'calmNights' | 'swapped
     else if (e.type === 10) { started = true; dawn = true; day = true }
     else if (e.type === 4) close()
     else if (e.type === 6) {
-      if (night < 1 || (dawn && nominatedDeath(logs, i))) continue
+      if (night < 1 || !seenLife(e) || (dawn && nominatedDeath(logs, i))) continue
       // 天亮后有了提名（close 把 dawn 清掉）就是白天死的
       if (day && !dawn) continue
       quiet = false

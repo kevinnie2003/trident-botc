@@ -5,10 +5,12 @@
 // 开着房间时，天亮前还有人没回应“让他选”也写进确认框（不回应的那条要到下一晚才收回）；今晚还有谁没唤醒也写。
 // 白天有一次提名投到一半、票还没记下时，入夜的确认框也写（入夜后那几票就没了，2026-12-22）。
 // 新手教程里普通的确认不问，教程要玩家点一下就切过去；处决、“死亡”标签的提醒照样弹
-import { goDay, goNight, toggleAlive } from '../game/actions'
+import { goDay, goNight, killSeats } from '../game/actions'
+import { seenAlive } from '../game/life'
 import { game, setGame } from '../game/store'
 import { markedDead, waitingExecution, withoutDeathTags } from '../game/phasePrompts'
 import { notWoken } from '../game/nightOrder'
+import { leftToFollow } from '../online/follow'
 import { STORYTELLER_SEAT } from '../game/deathRules'
 import { registerUndo } from '../game/undo'
 import { useNav } from '../nav'
@@ -40,7 +42,7 @@ export function askGoNight() {
     message: [t('处决台上是 {who}，还没有处决。', { who: seatList([seat]) }), unsaved].filter(Boolean).join('\n'),
     buttons: [
       { label: t('取消'), role: 'cancel' },
-      { label: t('处决 {who} 并入夜', { who: seatList([seat]) }), action: () => { toggleAlive(seat); goNight() } },
+      { label: t('处决 {who} 并入夜', { who: seatList([seat]) }), action: () => killSeats([seat], goNight) },
       { label: t('直接入夜'), role: 'plain', action: goNight },
     ],
   })
@@ -53,10 +55,12 @@ export function askGoDay() {
   const demo = useNav.getState().demo
   const waiting = demo ? [] : unansweredChoose()
   // 今晚还没唤醒的：多了只写前几个
-  const rest = demo ? [] : notWoken(s)
+  const { only, left } = demo ? { only: () => false, left: [] } : leftToFollow()
+  const rest = demo ? [] : notWoken(s).filter((r) => !only(r))
   const names = rest.slice(0, 5).map((r) => (r.playerID >= 0 ? `${t('{n}号', { n: r.playerID + 1 })} ${r.characterName}` : r.characterName)).join(t('、'))
   const waitLine = [
     rest.length ? (rest.length > 5 ? t('今晚还没唤醒：{who}，一共 {n} 个。', { who: names, n: rest.length }) : t('今晚还没唤醒：{who}。', { who: names })) : '',
+    left.length ? t('还没告知：{who}。', { who: left.map(({ follow }) => (follow.seats.length ? t('{seats}（{role}）', { seats: seatList(follow.seats), role: follow.role }) : t('一名玩家（{role}）', { role: follow.role }))).join(t('、')) }) : '',
     waiting.length ? t('{who} 还没回应“让他选”。', { who: seatList(waiting) }) : '',
   ].filter(Boolean).join('\n')
   if (!seats.length && demo) { goDay(); return }
@@ -74,28 +78,31 @@ export function askGoDay() {
     message: [t('{who} 挂着“死亡”标记，还活着。', { who: seatList(seats) }), waitLine].filter(Boolean).join('\n'),
     buttons: [
       { label: t('取消'), role: 'cancel' },
-      { label: t('天亮，{who} 死亡', { who: seatList(seats) }), action: () => { dieAtDawn(seats); goDay() } },
+      { label: t('天亮，{who} 死亡', { who: seatList(seats) }), action: () => dieAtDawn(seats, goDay) },
       { label: t('只天亮'), role: 'plain', action: goDay },
     ],
   })
 }
 
-/** 天亮时点死挂着“死亡”标签的人，移除他们的“死亡”标签；撤销时复活、标签放回去 */
-function dieAtDawn(seats: number[]) {
+/** 天亮时点死挂着“死亡”标签的人（按能力可能是假死、活尸的先问），移除他们的“死亡”标签，然后天亮；撤销时复活、标签放回去 */
+function dieAtDawn(seats: number[], then: () => void) {
   const before = game()
   const had = new Set(before.allLogs.map((l) => l.id))
-  seats.forEach((i) => toggleAlive(i))
-  const added = new Set(game().allLogs.filter((l) => !had.has(l.id)).map((l) => l.id))
-  setGame((s) => ({ playersStates: withoutDeathTags(s.playersStates, seats) }))
-  registerUndo(t('{who} 已死亡', { who: seatList(seats) }), () => setGame((s) => {
-    const revived = seats.filter((i) => before.playersIsAlive[i] && !s.playersIsAlive[i]).length
-    const back = <T,>(now: T[], was: T[]) => now.map((x, i) => (seats.includes(i) && i < was.length ? was[i] : x))
-    return {
-      playersIsAlive: back(s.playersIsAlive, before.playersIsAlive),
-      playersHasDeathVote: back(s.playersHasDeathVote, before.playersHasDeathVote),
-      playersStates: back(s.playersStates, before.playersStates),
-      aliveCount: s.aliveCount + revived,
-      allLogs: s.allLogs.filter((l) => !added.has(l.id)),
-    }
-  }))
+  killSeats(seats, () => {
+    const added = new Set(game().allLogs.filter((l) => !had.has(l.id)).map((l) => l.id))
+    setGame((s) => ({ playersStates: withoutDeathTags(s.playersStates, seats) }))
+    registerUndo(t('{who} 已死亡', { who: seatList(seats) }), () => setGame((s) => {
+      const back = <T,>(now: T[], was: T[]) => now.map((x, i) => (seats.includes(i) && i < was.length ? was[i] : x))
+      const playersIsAlive = back(s.playersIsAlive, before.playersIsAlive)
+      const seemSeats = [...s.seemSeats.filter((i) => !seats.includes(i)), ...before.seemSeats.filter((i) => seats.includes(i))].sort((a, b) => a - b)
+      return {
+        playersIsAlive, seemSeats,
+        playersHasDeathVote: back(s.playersHasDeathVote, before.playersHasDeathVote),
+        playersStates: back(s.playersStates, before.playersStates),
+        aliveCount: seenAlive(playersIsAlive, seemSeats).filter(Boolean).length,
+        allLogs: s.allLogs.filter((l) => !added.has(l.id)),
+      }
+    }))
+    then()
+  })
 }

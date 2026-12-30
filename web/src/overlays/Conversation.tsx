@@ -14,14 +14,15 @@ import { HeaderButton } from '../mobile/MobilePage'
 import { Page } from '../ui/Page'
 import { SelectField } from '../ui/SelectField'
 import { ConversationLogView } from './ConversationLog'
-import { dropEmptyHeads, logsOfKind, logsOfSeat, type LogKind } from '../game/logSeat'
+import { dropEmptyHeads, logsOfKind, logsOfSeat } from '../game/logSeat'
+import { lastLogTab, showLogTab, type LogTab } from '../game/logTab'
 import { renderToPng, saveImages, timestampName } from './exportImage'
-import { useHost } from '../net/host'
+import { sendTalkFix, useHost } from '../net/host'
 import { RecordStatus } from '../online/RecordButton'
 import { useRecorder, useTalkCount } from '../online/recorder'
 import { TranscriptView } from '../ai/TranscriptView'
 import { SetSegments } from '../settings/SettingsKit'
-import type { TranscriptLine } from '../game/transcript'
+import { putLines, type TranscriptLine } from '../game/transcript'
 import { t } from '../i18n'
 
 export function Conversation() {
@@ -72,16 +73,21 @@ function Empty({ text }: { text: string }) {
 
 const NONE: TranscriptLine[] = []
 
-type Tab = 'all' | LogKind | 'talk'
-/** 上次看的是哪一页：关了再打开还在那一页（翻昨天的提名往往要看好几次） */
-let lastTab: Tab = 'all'
+type Tab = LogTab
 
 /** 录下来转成的文字：打开时在最后一段，来了新的接着往下滚；往上翻着看以前的时不动 */
 function TalkPage({ compact }: { compact: boolean }) {
   const lines = useGame((s) => s.transcript) ?? NONE
   const { count } = useTalkCount()
+  const players = useGame((s) => s.playersAssignedCharacters.length)
   const scroller = useRef<HTMLDivElement>(null)
   const atEnd = useRef(true)
+  // 改字时不要跟着滚到最后
+  const saveLive = (changed: TranscriptLine[]) => {
+    atEnd.current = false
+    setGame((s) => ({ transcript: putLines(s.transcript, changed) }))
+    sendTalkFix(changed, true)
+  }
   useLayoutEffect(() => {
     const el = scroller.current
     if (el && atEnd.current) el.scrollTop = el.scrollHeight
@@ -94,7 +100,7 @@ function TalkPage({ compact }: { compact: boolean }) {
       style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: compact ? '12px 12px calc(20px + env(safe-area-inset-bottom))' : '14px 22px 20px' }}
     >
       {count.total ? <div style={{ marginBottom: 10, padding: '2px 6px 2px 12px', borderRadius: 12, background: 'var(--paper)' }}><RecordStatus /></div> : null}
-      {lines.length ? <TranscriptView lines={lines} note="" /> : (
+      {lines.length ? <TranscriptView lines={lines} note="" edit={{ players, onSave: saveLive }} /> : (
         <div style={{ ...rounded(15, 700), color: 'color-mix(in srgb, var(--ink) 55%, transparent)', textAlign: 'center', padding: '30px 0', lineHeight: 1.5 }}>
           {t('正在录音，转写文本每 30 秒左右自动更新于此。')}
         </div>
@@ -118,8 +124,8 @@ function ConversationView() {
   const [seat, setSeat] = useState(-1)
   const hasTalk = useGame((s) => !!s.transcript?.length)
   const recording = useRecorder((s) => s.on)
-  const [tab, setTabNow] = useState<Tab>(() => (useRecorder.getState().read ? 'talk' : lastTab))
-  const setTab = (v: Tab) => { lastTab = v; setTabNow(v) }
+  const [tab, setTabNow] = useState<Tab>(() => (useRecorder.getState().read ? 'talk' : lastLogTab()))
+  const setTab = (v: Tab) => { showLogTab(v); setTabNow(v) }
   useEffect(() => () => useRecorder.setState({ read: false }), [])
   const recorded = useTalkCount().count.total > 0
   const showTalk = hasTalk || recording || recorded

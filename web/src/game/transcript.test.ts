@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addLine, applyFixes, cleanTranscript, dropEcho, rawText, similarity, talkContext, transcriptChunks, type TranscriptLine } from './transcript'
+import { addLine, applyFixes, cleanTranscript, countWord, dropEcho, editLine, putLines, rawText, replaceWord, similarity, spokenText, talkContext, transcriptChunks, type TranscriptLine } from './transcript'
 
 const transcriptForAI = (lines?: TranscriptLine[]) => transcriptChunks(lines, Infinity)[0] ?? ''
 
@@ -100,5 +100,30 @@ describe('AI 校对改过的地方', () => {
     expect(a.text).toBe('异端分子上处决台了异端分子')
     expect(rawText(a)).toBe(l.text)
     expect(applyFixes(line, [])).toEqual({ ...line, fixes: [] })
+  })
+})
+
+describe('说书人手动改转写', () => {
+  const line: TranscriptLine = { at: 1, phase: '第1天', text: '我是溺死人。那你昨晚的信息呢？', fixes: [{ i: 2, from: '你是', to: '溺死' }] }
+  const raw = '我是你是人。那你昨晚的信息呢？'
+  it('拆成几句、标说话人和重点，原文留着，能退回去', () => {
+    const next = editLine(line, [{ text: ' 我是逆时针。 ', who: [3], mark: true }, { text: '' }, { text: '那你昨晚的信息呢？', who: [-1, 1] }])
+    expect(next).toMatchObject({ text: '我是逆时针。 那你昨晚的信息呢？', raw, fixes: [] })
+    expect(next.parts).toHaveLength(2)
+    expect(rawText(next)).toBe(raw)
+    expect(spokenText(next)).toBe('（重点）4号说：我是逆时针。 说书人、2号说：那你昨晚的信息呢？')
+    const back = editLine(next, [{ text: raw }])
+    expect([back.text, back.parts, back.raw]).toEqual([raw, undefined, undefined])
+  })
+  it('AI 校对只换词，不动手动标的说话人，也不退回原文', () => {
+    const next = applyFixes(editLine(line, [{ text: '我是圣图', who: [3] }]), [['圣图', '圣徒']])
+    expect(next.parts).toEqual([{ text: '我是圣徒', who: [3] }])
+    expect(next.raw).toBe(raw)
+  })
+  it('批量替换整局的', () => {
+    const lines: TranscriptLine[] = [line, { at: 2, phase: '第1天', text: '没有' }, { at: 2, phase: '第1天', text: '溺死人和溺死人', private: { seat: 1, name: '' } }]
+    expect(countWord(lines, '溺死人')).toBe(3)
+    const changed = replaceWord(lines, '溺死人', '逆时针')
+    expect(putLines(lines, changed).map((l) => l.text)).toEqual(['我是逆时针。那你昨晚的信息呢？', '没有', '逆时针和逆时针'])
   })
 })

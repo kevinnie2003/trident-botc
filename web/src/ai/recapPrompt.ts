@@ -17,6 +17,8 @@ export interface AIGameContext {
   bluffs: Character[]
   fabled: Character[]
   jinxes: Jinx[]
+  /** 假死、活尸的座位（game/life.ts） */
+  seem?: number[]
   logs: GameLogEntry[]
   allReminders: Reminder[]
   setupNotes: string
@@ -39,6 +41,7 @@ export function contextFromSave(save: GameSaveData): AIGameContext {
     playableCharacters: game.playableCharacters,
     players: game.playersAssignedCharacters,
     alive: game.playersIsAlive,
+    seem: game.seemSeats,
     deathVote: game.playersHasDeathVote,
     playerTags: game.playersStates,
     globalTags: game.globalStates,
@@ -87,6 +90,7 @@ export function seatingText(ctx: AIGameContext): string {
     let line = `${i + 1}号：${c.name === '' ? '未分配' : c.name}`
     if (c.team !== '') line += `（${teamCN(c.team)}）`
     if (i < ctx.alive.length && ctx.gameState !== 0) {
+      if (ctx.seem?.includes(i)) line += ctx.alive[i] ? '（假死：还活着，别人以为他死了）' : '（活尸：已死亡，别人以为他活着）' // i18n-ignore
       if (ctx.alive[i]) {
         line += ' 存活'
       } else {
@@ -196,6 +200,7 @@ mvp_win 是胜方 MVP：对胜利贡献最大的人。mvp_lose 是败方 MVP：�
 【录音怎么用】
 有的局录了音，记录里会夹着“录音：……”的行，是说书人的手机录下来、机器自动转成的文字，和游戏记录按时间排在一起。每段 30 秒左右，前面写的是开始录的时间，里面可能有好几个人说话，没有标是谁说的，有错字和听错的词（例如“圣图”是圣徒）。标了“私聊”的写着是谁的手机录的（几号，或者说书人），后面写了“和几号聊”的是录的人自己选的，说话的就是这几个人；没写的，说话的多半是他和跟他私聊的人。和说书人的私聊多半是来用白天的能力、问规则，说书人给的信息在中毒、醉酒时可能是假的，要对着记录看。
 认人的规矩：
+- 前面写了“3号说：”的，是说书人听着录音标的，一定准；标了“（重点）”的是说书人认为的关键发言或转折，写复盘时优先写到。
 - “X号 提名了 Y号”之后、“投票”之前的录音，规则是提名的人先说，说完被提名的人再说。这里可以认人。（以前的存档是投完票才记下提名，这样的局里，提名的人说的话会排在“提名了”前面一两分钟。）
 - 其他时候，只有这句话自己报了座位号，或者前后的话明确点出是谁（例如有人喊“三号你说”、他说的信息和记录里某个人当晚拿到的信息一模一样），才认人。两种可能都说得通就算认不出。
 - 认不出的，正文里写“有人”，绝不能猜一个安上去。
@@ -240,7 +245,7 @@ ${ctx.talkSummary}` : ''}`
 
 /** 公聊太长、复盘放不下时，先一段一段总结（ai/recapTalk.ts） */
 export const talkSummarySystem = `你在帮血染钟楼的说书人整理一局游戏白天公聊的录音转写，给之后的 AI 复盘当参考。
-转写是机器从录音转的：只有白天的公聊和提名发言，分不出是谁说的，有错字、漏句和听错的词。
+转写是机器从录音转的：只有白天的公聊和提名发言，除了写着“3号说：”的（说书人标的，准），分不出是谁说的，有错字、漏句和听错的词。标了“（重点）”的一定要留。
 把给你的这一段压缩成要点，按时间顺序，保留“—— 第几天 ——”的分段：
 - 有人跳了什么身份、报了什么信息（带上座位号和角色名）
 - 大家怀疑谁、为什么，有哪些对立的说法

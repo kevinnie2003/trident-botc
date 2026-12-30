@@ -25,6 +25,7 @@ export function emptySeats(n: number) {
     playersAssignedCharacters: fill(defaultCharacter),
     playersStates: Array.from({ length: n }, () => []),
     playersIsAlive: fill(true),
+    seemSeats: [],
     playersHasDeathVote: fill(true),
   }
 }

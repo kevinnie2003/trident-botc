@@ -2,13 +2,15 @@
 // 一步一步来：点提名者、点被提名者（点了就到下一步）、点投票的人，底下一个大按钮记下来。
 // 正在进行的那次在 store 的 voteDraft 里（存进存档），记下了的从整局记录里算（game/voting.ts），刷新、换设备都不丢
 import { nominateFrom, nominateTo } from '../game/nominate'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { isTravelerSeat } from '../game/traveler'
 import { recordVote } from '../game/voteRecord'
 import { dayState, draftCount, draftExtra, noDraft, tableCount, type DayState, type DayVote } from '../game/voting'
 import { useGame } from '../game/store'
+import { seenAlive } from '../game/life'
 import { isPlayerTeam, teamInk } from '../game/teams'
-import { useSettings } from '../settings/store'
+import { settings, useSettings } from '../settings/store'
+import { canSpeak, hush, speak } from '../ui/speak'
 import { mono, rounded } from '../ui/kit'
 import { barButton } from '../setup/styles'
 import { askGoNight } from '../town/phaseSwitch'
@@ -232,7 +234,10 @@ export function VotingView() {
   const playersAssignedCharacters = useGame((s) => s.playersAssignedCharacters)
   const playerCount = useGame((s) => s.playerCount)
   const aliveCount = useGame((s) => s.aliveCount)
-  const playersIsAlive = useGame((s) => s.playersIsAlive)
+  const realAlive = useGame((s) => s.playersIsAlive)
+  const seem = useGame((s) => s.seemSeats)
+  // 谁算活着、谁用死人票：按大家以为的（假死、活尸见 game/life.ts）
+  const playersIsAlive = useMemo(() => seenAlive(realAlive, seem), [realAlive, seem])
   const playersHasDeathVote = useGame((s) => s.playersHasDeathVote)
   // 结束了就停在“处决”那一页：没有下一个提名了，底下是“看复盘”
   const votingPhase = useGame((s) => (s.gameWinner ? 2 : s.votingPhase))
@@ -254,15 +259,27 @@ export function VotingView() {
 
   const pickNominator = () => set({ voteDraft: noDraft, nominationPhase: 0, votingPhase: 0 })
   const startVote = (to: number) => { setExtraOpen(false); nominateTo(to) }
-  const toggleVote = (v: number) => set((s) => ({
-    voteDraft: { ...s.voteDraft, votes: s.voteDraft.votes.includes(v) ? s.voteDraft.votes.filter((x) => x !== v) : [...s.voteDraft.votes, v] },
-  }))
+  const toggleVote = (v: number) => {
+    set((s) => ({
+      voteDraft: { ...s.voteDraft, votes: s.voteDraft.votes.includes(v) ? s.voteDraft.votes.filter((x) => x !== v) : [...s.voteDraft.votes, v] },
+    }))
+    sayCount()
+  }
+  /** 念出现在几票；刚好够票时多念一句 */
+  const sayCount = () => {
+    if (!settings().sayVotes) return
+    const s = useGame.getState(), n = draftCount(s.voteDraft)
+    const need = Math.max(Math.ceil((exile ? s.playersAssignedCharacters.length : s.aliveCount) / 2), exile ? 0 : day.top + 1)
+    speak(n === need ? t('{n}票，票数够了', { n }) : t('{n}票', { n }))
+  }
   /** 加票、减票改成多少张（以前草稿里写成 22～27 的一起换成数字） */
   const setExtra = (key: 'plus' | 'minus', n: number) => set((s) => {
     const d = s.voteDraft
     const now = draftExtra(d)
     return { voteDraft: { ...d, votes: d.votes.filter((v) => v <= STORYTELLER), ...now, [key]: Math.max(0, Math.min(99, n)) } }
   })
+  const say = useSettings((s) => s.sayVotes)
+  useEffect(() => hush, [])
 
   // ——— 提名：第一步点提名者，第二步点被提名者，点了就到下一步 ———
   const second = draft.from >= 0
@@ -296,7 +313,7 @@ export function VotingView() {
     const to = s.voteDraft.to
     const { logs, deathVotes } = recordVote({
       draft: s.voteDraft, characters: s.playersAssignedCharacters, playerCount: s.playerCount, aliveCount: s.aliveCount,
-      alive: s.playersIsAlive, deathVotes: s.playersHasDeathVote, storytellerName: t('说书人'),
+      alive: seenAlive(s.playersIsAlive, s.seemSeats), deathVotes: s.playersHasDeathVote, storytellerName: t('说书人'),
       exile: to < s.playersAssignedCharacters.length && isTravelerSeat(s, to),
     })
     set({ allLogs: [...s.allLogs, ...logs], playersHasDeathVote: deathVotes, voteDraft: noDraft, nominationPhase: 0, votingPhase: 2 })
@@ -360,7 +377,7 @@ export function VotingView() {
                   </div>
                 ) : null}
                 {/* 台上的人还活着：点这里处决（按设置先确认）。处决了也不死的情况（茶艺师这类）就不点 */}
-                {on && v.to !== STORYTELLER && v.to < playersIsAlive.length && playersIsAlive[v.to] && !ended ? (
+                {on && v.to !== STORYTELLER && v.to < realAlive.length && realAlive[v.to] && !ended ? (
                   <button
                     onClick={() => requestExecute(v.to)}
                     style={{
@@ -430,7 +447,17 @@ export function VotingView() {
             </div>
           )}
         </Scroll>
-        <Footer status={verdict(count, need, exile, day)}>
+        <Footer status={
+          <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+            <span style={{ minWidth: 0 }}>{verdict(count, need, exile, day)}</span>
+            {canSpeak() ? (
+              <button
+                data-tour="vote.say" aria-pressed={say} onClick={() => { settings().set('sayVotes', !say); if (say) hush(); else speak(t('{n}票', { n: count })) }}
+                style={{ ...rounded(13.5, 800), flexShrink: 0, display: 'flex', alignItems: 'center', gap: 5, padding: '6px 11px', borderRadius: 999, background: say ? 'var(--ink)' : 'var(--panel2)', color: say ? 'var(--paper)' : 'var(--ink)' }}
+              ><SFIcon name={say ? 'speaker.wave.2' : 'speaker.slash'} size={14} weight="bold" />{t('朗读票数')}</button>
+            ) : null}
+          </span>
+        }>
           <button style={{ ...barButton(), flex: '0 0 84px' }} onClick={() => nominateFrom(draft.from)}>{t('返回')}</button>
           <button style={barButton(true)} onClick={submitVote}>{t('记下 {n} 票', { n: count })}</button>
         </Footer>
@@ -467,6 +494,13 @@ export function VotingView() {
             onChange={(v) => set({ votingPhase: v === 2 ? 2 : second && draft.to >= 0 ? 1 : 0 })}
           />
         </div>
+        {/* 提名时有人对话：语音请大家安静（2026-12-30 说书人要的，不用自己喊） */}
+        {canSpeak() ? (
+          <button
+            data-tour="vote.quiet" aria-label={t('语音提醒不要对话')} title={t('语音提醒不要对话')} onClick={() => speak(t('提名阶段，请不要对话。'))}
+            style={{ ...rounded(14, 800), flexShrink: 0, height: 38, padding: '0 11px', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 5, background: 'var(--panel2)', color: 'var(--ink)' }}
+          ><SFIcon name="megaphone" size={16} weight="bold" />{t('请安静')}</button>
+        ) : null}
       </div>}
       <RecordingBar />
       {/* 正在数票时底下写着还差几票，这一行让给座位号 */}

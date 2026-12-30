@@ -6,8 +6,9 @@ import { Vote } from 'lucide-react'
 import { useGame } from '../game/store'
 import { useSettings } from '../settings/store'
 import { isPlayerTeam, teamIdInk, teamInk } from '../game/teams'
-import { getImageURL, openCharacterSelection, openTagPicker, toggleAlive } from '../game/actions'
+import { getImageURL, openCharacterSelection, killSeats, openTagPicker, toggleAlive } from '../game/actions'
 import { nominateTo, pickingNominee } from '../game/nominate'
+import { seenAlive } from '../game/life'
 import { nightRanks, tonight } from '../game/nightOrder'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
@@ -17,6 +18,8 @@ import { useCompact } from '../ui/compact'
 import { toggleCover, useCover } from '../ui/cover'
 import { useSeatNickname } from '../net/host'
 import { useChipPress } from './chipMenu'
+import { SeemBadge, useSeem } from './seatLife'
+import { showSeat } from './PlayerCard'
 import { NAME_H, nightDot, nightDotAt, placePlus, placeReminders, plateWidth, ringShape, TOKEN_BOX, type Point } from './ringLayout'
 import type { Reminder } from '../game/types'
 import { t } from '../i18n'
@@ -106,10 +109,11 @@ function RingSeat({ index, size, selected, more, plusHere, left, ranks, onSelect
   const nickname = useSeatNickname(index)
   const covered = useCover((s) => s.on)
   const alive = useGame((s) => {
-    const now = index < s.playersIsAlive.length ? s.playersIsAlive[index] : true
+    const now = index < s.playersIsAlive.length ? seenAlive(s.playersIsAlive, s.seemSeats)[index] : true
     // 遮挡着、还在夜里：今晚死的人天亮才公开，先不盖黑布
     return now || (covered && (s.gameState === 1 || s.gameState === 3) && tonight(s.allLogs).died.has(index))
   })
+  const seem = useSeem(index)
   const vote = useGame((s) => s.playersHasDeathVote[index] ?? true)
   const started = useGame((s) => s.gameState !== 0 && index < s.playersIsAlive.length)
   const picking = useGame((s) => pickingNominee(s))
@@ -145,7 +149,8 @@ function RingSeat({ index, size, selected, more, plusHere, left, ranks, onSelect
           <button
             className={alive ? 'shroud-tap' : undefined}
             aria-label={alive ? t('{n}号死亡', { n: index + 1 }) : t('{n}号复活', { n: index + 1 })}
-            onClick={() => toggleAlive(index)}
+            // 假死、活尸的：盖上还是揭掉说不清，弹出来选
+            onClick={() => { if (seem) showSeat(index, nickname); else if (alive) killSeats([index]); else toggleAlive(index) }}
             style={{ position: 'absolute', left: size * 0.22, right: size * 0.22, top: -size * 0.05, height: size * (alive ? 0.36 : 0.52), display: 'flex', justifyContent: 'center', alignItems: 'flex-start', zIndex: 1 }}
           ><Shroud size={size} /></button>
         ) : started && !alive ? <div style={{ position: 'absolute', left: size * 0.3, top: -size * 0.05, pointerEvents: 'none' }}><Shroud size={size} /></div> : null}
@@ -156,6 +161,7 @@ function RingSeat({ index, size, selected, more, plusHere, left, ranks, onSelect
             <Vote size={nightDot(size) * 0.68} strokeWidth={2.4} />
           </span>
         ) : null}
+        {seem && !covered ? <div style={{ position: 'absolute', left: 0, right: 0, top: size * 0.42, display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: 2 }}><SeemBadge kind={seem} size={big ? 14 : 12} /></div> : null}
       </div>
       {/* 名牌：号码和昵称，点一下在中间看这个座位 */}
       <button

@@ -1,5 +1,6 @@
 // 今天的提名和投票：从整局记录里现算（提名 type 4 后面紧跟着投票 type 5），不另外存，刷新、换设备接着带都还在。纯函数，测试在 voting.test.ts
 import { executionOf, isExile, voteCount, STORYTELLER_SEAT } from './deathRules'
+import { seenLife } from './life'
 import type { GameLogEntry } from './types'
 
 /**
@@ -71,7 +72,7 @@ export function dayState(logs: readonly GameLogEntry[], aliveNow: number, player
   // 以前的记录没写投票时活着几个：从现在往回推
   const aliveAfter = (i: number) => {
     let n = aliveNow
-    for (let k = i + 1; k < logs.length; k++) n += logs[k].type === 6 ? 1 : logs[k].type === 12 ? -1 : 0
+    for (let k = i + 1; k < logs.length; k++) n += !seenLife(logs[k]) ? 0 : logs[k].type === 6 ? 1 : logs[k].type === 12 ? -1 : 0
     return n
   }
   for (let i = start; i < logs.length; i++) {

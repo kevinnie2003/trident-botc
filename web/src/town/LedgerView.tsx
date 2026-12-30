@@ -9,6 +9,7 @@ import { rounded } from '../ui/kit'
 import { useSeatNickname } from '../net/host'
 import { FitText } from './FitText'
 import { PlusButton, ReminderChip, showSeat } from './PlayerCard'
+import { seemText, useSeem, useSeen } from './seatLife'
 import { t } from '../i18n'
 
 function LedgerRow({ index, wide }: { index: number; wide: boolean }) {
@@ -16,7 +17,7 @@ function LedgerRow({ index, wide }: { index: number; wide: boolean }) {
   const nickname = useSeatNickname(index)
   const reminders = useGame((s) => s.playersStates[index]) ?? []
   const aliveKnown = useGame((s) => index < s.playersIsAlive.length)
-  const alive = useGame((s) => s.playersIsAlive[index])
+  const alive = useSeen(index), seem = useSeem(index)
   const awake = useGame((s) => s.currentlyAwakePlayerIndex === index && (s.gameState === 1 || s.gameState === 3))
   const hide = useSettings((s) => s.hideTeamColors)
   const fontScale = useSettings((s) => s.cardFontScale)
@@ -67,9 +68,9 @@ function LedgerRow({ index, wide }: { index: number; wide: boolean }) {
               minScale={0.6}
               style={{ ...rounded(cardFont(16, fontScale), 800), color: character.name ? ink : 'var(--muted)', lineHeight: 1.2 }}
             />
-            {nickname || dead ? (
+            {nickname || dead || seem ? (
               <div style={{ ...rounded(cardFont(11, fontScale), 600), color: 'var(--muted)', lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {[nickname, dead ? t('已死亡') : ''].filter(Boolean).join('　')}
+                {[nickname, seem ? '' : dead ? t('已死亡') : ''].filter(Boolean).join('　')}{seem ? <b style={{ color: 'var(--ink)', marginLeft: nickname ? 8 : 0 }}>{seemText(seem)}</b> : null}
               </div>
             ) : null}
           </div>

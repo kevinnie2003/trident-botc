@@ -2,10 +2,12 @@
 import { game, useGame } from '../game/store'
 import { useSettings } from '../settings/store'
 import type { Reminder } from '../game/types'
+import { seemOf } from '../game/life'
 import { teamIdColor } from '../game/teams'
-import { getImageURL, openCharacterSelection, openTagPicker, toggleAlive } from '../game/actions'
+import { getImageURL, openCharacterSelection, lifeButtons, openTagPicker } from '../game/actions'
 import { useChipPress } from './chipMenu'
 import { CompactSeatCard, PlusMark, ReminderChipView } from './SeatCardView'
+import { seemText, useSeem, useSeen } from './seatLife'
 import { showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
 import { openWhisper, seatTaken, useSeatNickname } from '../net/host'
@@ -51,16 +53,15 @@ export function PlusButton({ index, size = 26 }: { index: number; size?: number 
 export function showSeat(index: number, nickname: string) {
   const s = game()
   const character = s.playersAssignedCharacters[index]
-  const life = s.gameState !== 0 && index < s.playersIsAlive.length
+  const life = lifeButtons(index), seem = seemOf(s.playersIsAlive, s.seemSeats, index)
   // 还没有角色的座位：开局后照样能改死活，配板时没什么可看
-  if (!character || (!character.name && !life)) return
-  const alive = s.playersIsAlive[index]
+  if (!character || (!character.name && !life.length)) return
   showAlert({
-    title: `${t('{n}号', { n: index + 1 })}${nickname ? ` ${nickname}` : ''} ${character.name || t('未分配')}`,
+    title: [t('{n}号', { n: index + 1 }), nickname, character.name || t('未分配'), seem ? `（${seemText(seem)}）` : ''].filter(Boolean).join(' '),
     message: character.name ? character.ability || t('这个角色没有能力描述') : undefined,
     buttons: [
       ...(seatTaken(index) ? [{ label: t('私信'), action: () => openWhisper(index) }] : []),
-      ...(life ? [{ label: alive ? t('{n}号死亡', { n: index + 1 }) : t('{n}号复活', { n: index + 1 }), role: 'destructive' as const, action: () => toggleAlive(index) }] : []),
+      ...life.map((x) => ({ label: x.label, role: 'destructive' as const, action: x.act })),
       { label: t('知道了'), role: 'cancel' },
     ],
   })
@@ -81,7 +82,7 @@ function CompactPlayerCard({ index }: { index: number }) {
   const nickname = useSeatNickname(index)
   const reminders = useGame((s) => s.playersStates[index])
   const aliveKnown = useGame((s) => index < s.playersIsAlive.length)
-  const alive = useGame((s) => s.playersIsAlive[index])
+  const alive = useSeen(index), seem = useSeem(index)
   const hide = useSettings((s) => s.hideTeamColors)
   const fontScale = useSettings((s) => s.cardFontScale)
   const awake = useGame((s) => s.currentlyAwakePlayerIndex === index && (s.gameState === 1 || s.gameState === 3))
@@ -89,7 +90,7 @@ function CompactPlayerCard({ index }: { index: number }) {
   return (
     <CompactSeatCard
       index={index} name={character.name} nickname={nickname} team={character.team} imageURL={character.imageURL}
-      alive={!!alive} aliveKnown={aliveKnown} hide={hide} fontScale={fontScale} first={index === 0} awake={awake}
+      alive={alive} aliveKnown={aliveKnown} seem={seemText(seem)} hide={hide} fontScale={fontScale} first={index === 0} awake={awake}
       onNumber={() => showSeat(index, nickname)}
       onName={() => showSeat(index, nickname)}
       onIcon={() => openCharacterSelection(index)}
@@ -107,7 +108,7 @@ function FullPlayerCard({ index }: { index: number }) {
   const nickname = useSeatNickname(index)
   const reminders = useGame((s) => s.playersStates[index])
   const aliveKnown = useGame((s) => index < s.playersIsAlive.length)
-  const alive = useGame((s) => s.playersIsAlive[index])
+  const alive = useSeen(index), seem = useSeem(index)
   const hide = useSettings((s) => s.hideTeamColors)
   const fontScale = useSettings((s) => s.cardFontScale)
   const awake = useGame((s) => s.currentlyAwakePlayerIndex === index && (s.gameState === 1 || s.gameState === 3))
@@ -116,7 +117,7 @@ function FullPlayerCard({ index }: { index: number }) {
     <CompactSeatCard
       big ability={character.ability}
       index={index} name={character.name} nickname={nickname} team={character.team} imageURL={character.imageURL}
-      alive={!!alive} aliveKnown={aliveKnown} hide={hide} fontScale={fontScale} first={index === 0} awake={awake}
+      alive={alive} aliveKnown={aliveKnown} seem={seemText(seem)} hide={hide} fontScale={fontScale} first={index === 0} awake={awake}
       onNumber={() => showSeat(index, nickname)}
       onName={() => showSeat(index, nickname)}
       onIcon={() => openCharacterSelection(index)}

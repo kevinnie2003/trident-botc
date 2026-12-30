@@ -49,6 +49,8 @@ export interface Settings {
   /** 座位上的字放大几倍，设置页按 5% 一格调（2026-12-25，以前是 0.85、1、1.15 三档） */
   cardFontScale: number
   confirmDeath: boolean
+  /** 点票时念出累计几票（panels/VotingView） */
+  sayVotes: boolean
   undoEnabled: boolean
   /** 座位怎么排：卡片、圆桌、名册（2026-12-19 加的；以前只有网格、圆桌两种，存在 settings.circleLayout，没选过的照它） */
   seatLayout: SeatLayout
@@ -76,6 +78,7 @@ const keys: Record<string, string> = {
   cardsPerRow: 'settings.cardsPerRow',
   cardFontScale: 'settings.cardFontScale',
   confirmDeath: 'settings.confirmDeath',
+  sayVotes: 'settings.sayVotes',
   undoEnabled: 'settings.undoEnabled',
   seatLayout: 'settings.seatLayout',
   ringToken: 'settings.ringToken',
@@ -97,6 +100,7 @@ export const useSettings = create<Settings>((set) => ({
   cardsPerRow: read('settings.cardsPerRow', 3),
   cardFontScale: read('settings.cardFontScale', 1.0),
   confirmDeath: read('settings.confirmDeath', true),
+  sayVotes: read('settings.sayVotes', false),
   undoEnabled: read('settings.undoEnabled', true),
   seatLayout: read<SeatLayout>('settings.seatLayout', read('settings.circleLayout', false) ? 'ring' : 'cards'),
   ringToken: read('settings.ringToken', false),

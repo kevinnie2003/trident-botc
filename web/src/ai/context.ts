@@ -11,6 +11,7 @@ export function makeAIContext(): AIGameContext {
     playableCharacters: s.playableCharacters,
     players: s.playersAssignedCharacters,
     alive: s.playersIsAlive,
+    seem: s.seemSeats,
     deathVote: s.playersHasDeathVote,
     playerTags: s.playersStates,
     globalTags: s.globalStates,

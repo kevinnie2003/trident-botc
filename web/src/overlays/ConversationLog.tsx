@@ -1,7 +1,7 @@
 // 整局记录的列表，存长图时用 fixed = true 的版本
 import { createContext, useContext, useMemo } from 'react'
 import type { GameLogEntry } from '../game/types'
-import { deathKinds, isExile, voteCount, STORYTELLER_SEAT, type DeathKind } from '../game/deaths'
+import { deathKinds, isExile, lifeText, voteCount, STORYTELLER_SEAT, type DeathKind } from '../game/deaths'
 import { teamIdInk } from '../game/teams'
 import { isAnswer, isPrompt } from '../game/logSeat'
 import { abilitiesOf, repicked } from '../game/tidyLogs'
@@ -213,7 +213,8 @@ function Entry({ entry, index, allLogs, playerCount, fixed, sticky, deathKind, o
       return (
         <Line gap>
           <Who num={nums[0] ?? 0} name={char0} team={team0} />
-          {entry.type === 6 ? strong(deathKind ? t(deathKind) : t('死亡'), RED) : strong(t('复活'), GREEN)}
+          {entry.type === 6 ? strong(deathKind ? t(deathKind) : t('死亡'), RED) : entry.life ? null : strong(t('复活'), GREEN)}
+          {entry.life ? strong(lifeText(entry), entry.type === 6 ? RED : GREEN) : null}
         </Line>
       )
     case 7:

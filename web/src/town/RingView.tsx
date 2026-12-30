@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useGame } from '../game/store'
 import { useSettings } from '../settings/store'
 import { isPlayerTeam, teamIdInk, teamInk } from '../game/teams'
-import { getImageURL, openCharacterSelection, openTagPicker, toggleAlive } from '../game/actions'
+import { getImageURL, openCharacterSelection, lifeButtons, openTagPicker } from '../game/actions'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
@@ -17,6 +17,7 @@ import { RingTokens, tokenSize } from './RingTokens'
 import { PlusButton, ReminderChip, showSeat } from './PlayerCard'
 import type { Reminder } from '../game/types'
 import { useCompact } from '../ui/compact'
+import { SeemBadge, seemText, useSeem, useSeen } from './seatLife'
 import { t } from '../i18n'
 
 /** 圈上最多直接挂几个标签，多的写“+n”，点开中间看 */
@@ -29,7 +30,7 @@ function seatSize(count: number) {
 function RingSeat({ index, size, selected, onSelect }: { index: number; size: number; selected: boolean; onSelect: () => void }) {
   const character = useGame((s) => s.playersAssignedCharacters[index])
   const nickname = useSeatNickname(index)
-  const alive = useGame((s) => (index < s.playersIsAlive.length ? s.playersIsAlive[index] : true))
+  const alive = useSeen(index), seem = useSeem(index)
   const awake = useGame((s) => s.currentlyAwakePlayerIndex === index && (s.gameState === 1 || s.gameState === 3))
   const hide = useSettings((s) => s.hideTeamColors)
   if (!character) return null
@@ -74,6 +75,7 @@ function RingSeat({ index, size, selected, onSelect }: { index: number; size: nu
           <SFIcon name="plus" size={12} weight="bold" />
         </button>
       </div>
+      {seem ? <div style={{ position: 'relative', height: 0, zIndex: 1 }}><div style={{ position: 'absolute', left: '50%', bottom: size * 0.32, transform: 'translateX(-50%)' }}><SeemBadge kind={seem} size={11} /></div></div> : null}
       {/* 角色名：点一下在中间看这个座位 */}
       <button
         onClick={onSelect}
@@ -142,8 +144,9 @@ function SeatTags({ index, width, align, onMore }: { index: number; width: numbe
 function SeatPanel({ seat, width, nominate, onClose }: { seat: number; width: number; /** 官方魔典样式、大屏：白天能从这里发起提名，右栏的提名面板跟着走 */ nominate: boolean; onClose: () => void }) {
   const character = useGame((s) => s.playersAssignedCharacters[seat])
   const reminders = useGame((s) => s.playersStates[seat]) ?? []
-  // 配板时没有死活可改
-  const alive = useGame((s) => (s.gameState === 0 ? undefined : s.playersIsAlive[seat]))
+  // 配板时没有死活可改；死活变了要重画
+  useGame((s) => `${s.gameState}${s.playersIsAlive[seat]}${s.seemSeats.includes(seat)}`)
+  const life = lifeButtons(seat), seem = useSeem(seat)
   const nickname = useSeatNickname(seat)
   const taken = useHost((s) => !!s.code && !!s.room?.seats[seat]?.taken)
   const fontScale = useSettings((s) => s.cardFontScale)
@@ -158,7 +161,7 @@ function SeatPanel({ seat, width, nominate, onClose }: { seat: number; width: nu
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
         <button onClick={() => showSeat(seat, nickname)} style={{ flex: 1, minWidth: 0, textAlign: 'left', color: ink }}>
-          <div style={{ ...rounded(15, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('{n}号', { n: seat + 1 })} {character.name || t('未分配')}</div>
+          <div style={{ ...rounded(15, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('{n}号', { n: seat + 1 })} {character.name || t('未分配')}{seem ? `（${seemText(seem)}）` : ''}</div>
           {nickname ? <div style={{ ...rounded(11, 600), color: 'var(--muted)' }}>{nickname}</div> : null}
         </button>
         <button data-close aria-label={t('关闭')} onClick={onClose} style={{ width: 28, height: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted)', flexShrink: 0 }}>
@@ -174,15 +177,13 @@ function SeatPanel({ seat, width, nominate, onClose }: { seat: number; width: nu
         <div className="scroll-hidden" style={{ ...rounded(12, 600), color: 'var(--muted)', lineHeight: 1.4, maxHeight: 70, overflowY: 'auto', flexShrink: 0 }}>{character.ability}</div>
       ) : null}
       {/* 和点号码弹的窗口里那个一样（2026-12-23 用户要的：圆桌点角色名以前只看得到能力） */}
-      {alive === undefined && !taken ? null : (
-        <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+      {!life.length && !taken ? null : (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, flexShrink: 0 }}>
           {taken ? <button onClick={() => openWhisper(seat)} style={{ ...rounded(15, 800), whiteSpace: 'nowrap', flex: '1 1 auto', padding: '0 8px', minHeight: 40, borderRadius: 12, background: 'var(--accent)', color: 'var(--accentInk)' }}>{t('私信')}</button> : null}
           {canNow ? <button onClick={() => { nominateFrom(seat); onClose() }} style={{ ...rounded(15, 800), whiteSpace: 'nowrap', flex: '1 1 auto', padding: '0 8px', minHeight: 40, borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)' }}>{t('提名')}</button> : null}
-          {alive === undefined ? null : (
-            <button onClick={() => toggleAlive(seat)} style={{ ...rounded(15, 800), whiteSpace: 'nowrap', flex: '1 1 auto', padding: '0 8px', minHeight: 40, borderRadius: 12, background: 'var(--panel2)', color: 'var(--warningRed)' }}>
-              {alive ? t('{n}号死亡', { n: seat + 1 }) : t('{n}号复活', { n: seat + 1 })}
-            </button>
-          )}
+          {life.map((x) => (
+            <button key={x.label} onClick={x.act} style={{ ...rounded(15, 800), whiteSpace: 'nowrap', flex: '1 1 auto', padding: '0 8px', minHeight: 40, borderRadius: 12, background: 'var(--panel2)', color: 'var(--warningRed)' }}>{x.label}</button>
+          ))}
         </div>
       )}
     </div>

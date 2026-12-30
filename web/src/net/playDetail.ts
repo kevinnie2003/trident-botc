@@ -4,6 +4,7 @@
 // 没有说书人存着的局（noHost）多留写 AI 复盘要的（recapFields）：退出房间以后玩家还能在战绩里补复盘。
 // 测试在 relay/test/account.test.ts
 import type { FinalInfo, TalkLine } from './protocol'
+import type { TalkPart } from '../game/transcript'
 import { mvpWinners } from './mvpVotes'
 import { realRoles, seatInText } from './playMetrics'
 import { needsAbility } from './roleFeats'
@@ -60,6 +61,12 @@ function slimLog(v: unknown, timed = false) {
   }
 }
 
+/** 说书人手动改过的一段：分成的几句，只留该有的字段 */
+export const slimParts = (v: unknown): TalkPart[] => list(v).slice(0, 60).map(obj).filter((p) => typeof p.text === 'string' && p.text).map((p) => {
+  const who = list(p.who).filter((n): n is number => Number.isInteger(n) && (n as number) >= -1 && (n as number) < 30).slice(0, 30)
+  return { text: (p.text as string).slice(0, 4000), ...(who.length ? { who } : {}), ...(p.mark ? { mark: true } : {}) }
+})
+
 /** 录音转的文字：只留该有的字段，最多 3000 段 */
 function slimTalk(v: unknown): TalkLine[] {
   return list(v).slice(-3000).flatMap((x) => {
@@ -68,6 +75,7 @@ function slimTalk(v: unknown): TalkLine[] {
     const p = obj(l.private)
     return [{
       at: l.at, phase: String(l.phase ?? '').slice(0, 20), text: l.text.slice(0, 4000),
+      ...(list(l.parts).length ? { parts: slimParts(l.parts) } : {}), ...(typeof l.raw === 'string' ? { raw: l.raw.slice(0, 4000) } : {}),
       ...(list(l.fixes).length ? { fixes: list(l.fixes).slice(0, 50).map(obj).filter((f) => typeof f.i === 'number' && typeof f.from === 'string' && typeof f.to === 'string').map((f) => ({ i: f.i as number, from: f.from as string, to: f.to as string })) } : {}),
       ...(typeof p.seat === 'number' ? { private: { seat: p.seat, name: String(p.name ?? '').slice(0, 40), ...(list(p.with).length ? { with: nums(p.with).slice(0, 30) } : {}) } } : {}),
     }]

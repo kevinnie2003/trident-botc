@@ -6,12 +6,17 @@ import { t } from '../i18n/core'
 export { STORYTELLER_SEAT, executionOf, isExile, voteCount } from './deathRules'
 import { STORYTELLER_SEAT, executionOf, exileNeed, isExile, virginAfter, voteCount } from './deathRules'
 import { dropMisclicks } from './tidyLogs'
+import { seenLife } from './life'
 
 // 这两个值是数据（拿来比较），显示时用 deathKindText 翻译
 export type DeathKind = '被处决' | '被流放' // i18n-ignore 数据值
 
 /** 显示用的文字 */
 export const deathKindText = (k: DeathKind): string => t(k)
+
+/** 假死、活尸的死亡和复活（GameLogEntry.life），平常的是空的 */
+export const lifeText = (e: GameLogEntry): string =>
+  (!e.life ? '' : e.type === 6 ? (e.life === 'seen' ? t('被当作死亡') : t('真正死亡')) : e.life === 'seen' ? t('被当作存活') : t('真正复活'))
 
 /** 投票里的一项：座位号是投票的玩家；21 号是说书人那几种特殊票（“说”说书人票、“正”加票、“负”负票） */
 function voterText(num: number, character: string): string {
@@ -87,6 +92,7 @@ export function publicDeaths(all: GameLogEntry[], alive: boolean[]): PublicDeath
       case 10: day += 1; isDay = true; dayStart = e.timestamp; nominated = false; break
       case 4: nominated = true; break
       case 6: {
+        if (!seenLife(e)) break
         const seat = e.messager - 1
         const kind = kinds.get(e.id)
         const cause = kind === '被处决' ? 'executed' : kind === '被流放' ? 'exiled' : 'died' // i18n-ignore 数据值
@@ -94,7 +100,7 @@ export function publicDeaths(all: GameLogEntry[], alive: boolean[]): PublicDeath
         last.set(seat, isDay && !dawn ? { seat, cause, night: false, n: day } : { seat, cause, night: true, n: night })
         break
       }
-      case 12: last.delete(e.messager - 1); break
+      case 12: if (seenLife(e)) last.delete(e.messager - 1); break
     }
   }
   return alive.flatMap((a, i) => (a === false ? [last.get(i) ?? { seat: i, cause: 'died' as const }] : []))

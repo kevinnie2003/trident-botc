@@ -19,8 +19,8 @@ import { cancelAIJob, runAIJob, useAIJob, type AIJobIO } from './jobs'
 import { withHouseRules } from './prompts'
 import { contextFromSave, recapSystem } from './recapPrompt'
 import { recapJSON } from './recapTalk'
-import { checkTalk, saveChecked } from './talkFix'
-import { fixCount, unchecked } from '../game/transcript'
+import { checkTalk, saveChecked, saveEdited } from './talkFix'
+import { fixCount, putLines, unchecked, type TranscriptLine } from '../game/transcript'
 import { AIActions, AIButton, AIErrorText, downloadBlob, useAIReady } from './common'
 import { shareFiles } from '../ui/shareFiles'
 import { AISettingsView } from './AISettingsView'
@@ -185,6 +185,13 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary: o
     if (alive.current) setGame(next)
     return next
   }
+  /** 手动改过的几段：先换上再存 */
+  const editTalk = async (changed: TranscriptLine[]) => {
+    const g = latest.current.game
+    if (!g) return
+    setGame({ ...g, transcript: putLines(g.transcript ?? [], changed) })
+    await saveEdited(g, changed)
+  }
   const checkOnly = () => runAIJob('talkfix', gameID, { title: t('录音校对') }, async (io) => (game ? fixCount((await fixTalk(game, io)).transcript) : 0))
 
   const generate = async (g: GameSaveData | null = game) => {
@@ -298,7 +305,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary: o
     </div>
   )
   const talkView = (which: 'talk' | 'group') => {
-    if (which === 'talk') return game?.transcript?.length ? <TranscriptView lines={game.transcript} tools={talkTools} /> : null
+    if (which === 'talk') return game?.transcript?.length ? <TranscriptView lines={game.transcript} tools={talkTools} edit={source ? undefined : { players: game.playersAssignedCharacters.length, onSave: (changed) => { void editTalk(changed) } }} /> : null
     return game?.groupChats?.length ? <GroupChatView groups={game.groupChats} logs={game.allLogs} players={(shown ?? game).playersAssignedCharacters} names={seatNames(game)} /> : null
   }
 

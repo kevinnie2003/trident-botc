@@ -79,6 +79,8 @@ export interface GameLogEntry {
   /** 说书人从联机发给玩家手机的（type 3，messager 21）：发给了几号（从 1 开始）、发的是什么（信息、让他选、魔典、角色） */
   sentTo?: number
   sentKind?: SentKind
+  /** 死亡、复活（type 6、12）：real 是只有真的死活变了、大家不知道，seen 是只有大家以为的变了（game/life.ts）。平常的两样一起变，不写 */
+  life?: 'real' | 'seen'
 }
 
 export type SentKind = 'text' | 'choose' | 'grimoire' | 'role'
@@ -101,7 +103,10 @@ export interface GameSaveData {
   characters: Character[]
   playersAssignedCharacters: Character[]
   playersIsAlive: boolean[]
+  /** 假死、活尸的座位（从 0 数）：大家以为的死活和 playersIsAlive 相反（game/life.ts）。没有就不写 */
+  seemSeats?: number[]
   playersHasDeathVote: boolean[]
+  /** 大家以为活着几个（假死的不算，活尸算） */
   aliveCount: number
   playableCharacters: Character[]
   travelers: Character[]

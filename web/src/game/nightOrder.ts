@@ -4,6 +4,7 @@ import { isDeathTag } from './phasePrompts'
 import { demonInfo, minionInfo } from './builtins'
 import { cardIs, isFakeCard, poppyInPlay } from './rules'
 import { disablingTag } from './sourceTags'
+import { realLife } from './life'
 
 /**
  * 剧本没写“所有爪牙”“恶魔”排第几时用的位置。角色的夜晚顺序有两套编号：一套是一两位数（哲学家 3、疯子 7、国王 9），
@@ -94,8 +95,10 @@ export function tonight(logs: GameLogEntry[]): { woken: Set<string>; died: Set<n
   const woken = new Set<string>()
   const died = new Set<number>()
   for (const l of logs.slice(from)) {
-    if (l.type === 2) woken.add(nightRowKey({ playerID: l.messager - 1, characterName: l.characterName }))
-    if (l.type === 6 && l.playerNumbers?.[0]) died.add(l.playerNumbers[0] - 1)
+    // 接着唤醒的另一个人（nightFollow.ts）不算叫过他自己那一行
+    if (l.type === 2 && !l.source?.startsWith('follow:')) woken.add(nightRowKey({ playerID: l.messager - 1, characterName: l.characterName }))
+    // 假死的人还活着，照样叫
+    if (l.type === 6 && realLife(l) && l.playerNumbers?.[0]) died.add(l.playerNumbers[0] - 1)
     // 点错了又点活、被救活的，不算今晚死的
     if (l.type === 12) died.delete(l.messager - 1)
   }

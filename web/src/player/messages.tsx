@@ -267,7 +267,7 @@ export function GrimoireGrid({ grimoire }: { grimoire: GrimoireInfo }) {
         {grimoire.seats.map((s, i) => (
           <div key={i} style={{ display: 'flex', minWidth: 0 }}>
             <CompactSeatCard
-              index={i} name={s.role.name} nickname={names[i] ?? ''} team={s.role.team} imageURL={s.role.imageURL} alive={s.alive} fontScale={1}
+              index={i} name={s.role.name} nickname={names[i] ?? ''} team={s.role.team} imageURL={s.role.imageURL} alive={s.alive !== !!s.seem} seem={s.seem ? (s.alive ? t('假死') : t('活尸')) : ''} fontScale={1}
               onName={() => showAbility(i, s.role.name)}
               below={!s.alive && !s.deadVote ? <div style={{ ...rounded(10, 800), color: secondaryColor(s.role.team), opacity: 0.75, padding: '0 1px' }}>{t('无死人票')}</div> : null}
               chips={s.reminders.map((r, k) => chip(r, `${k}-${r.from}-${r.effect}`))}

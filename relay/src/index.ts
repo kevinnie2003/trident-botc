@@ -25,11 +25,11 @@ import { Community } from './community'
 import { handleLibrary, Library, noteScriptPlayed } from './library'
 import { handleErrors } from './errors'
 import { handleTranscribe, gptTranscribe, whisperTranscribe } from './transcribe'
-import { applyFixes, cleanTranscript, dropEcho, talkContext } from '../../web/src/game/transcript'
+import { applyFixes, cleanTranscript, dropEcho, editLine, talkContext } from '../../web/src/game/transcript'
 import { isEmoji, putReaction } from '../../web/src/game/emoji'
 import { withoutGroups } from '../../web/src/game/groupChat'
 import { MAX_ICONS, MAX_ICONS_TEXT, type IconMap } from '../../web/src/net/icons'
-import { playIcon, slimFinal, withWinner } from '../../web/src/net/playDetail'
+import { playIcon, slimFinal, slimParts, withWinner } from '../../web/src/net/playDetail'
 import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
 import { mvpWinners } from '../../web/src/net/mvpVotes'
 
@@ -160,7 +160,7 @@ function cleanGrimoire(g: unknown): GrimoireInfo | undefined {
   if (!Array.isArray(src.seats)) return undefined
   return {
     seats: src.seats.slice(0, MAX_SEATS).map((s) => ({
-      role: role(s?.role), alive: s?.alive !== false, deadVote: s?.deadVote !== false, reminders: reminders(s?.reminders),
+      role: role(s?.role), alive: s?.alive !== false, ...(s?.seem ? { seem: true } : {}), deadVote: s?.deadVote !== false, reminders: reminders(s?.reminders),
     })),
     bluffs: (Array.isArray(src.bluffs) ? src.bluffs : []).slice(0, 6).map(role),
     globals: reminders(src.globals),
@@ -1864,22 +1864,23 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  /** 说书人用 AI 校对过：把存着的文字换掉（原来的字留在 fixes 里），看得到的人重发一份，结束了的战绩也跟着改 */
+  /** 说书人用 AI 校对过、手动改过：把存着的文字换掉（原来的字留在 fixes 里），看得到的人重发一份，结束了的战绩也跟着改 */
   private async fixTalk(data: RoomData, raw: unknown[]) {
     const str = (x: unknown): x is string => typeof x === 'string' && x.length > 0 && x.length <= 40
-    const edits = new Map<string, [string, string][]>()
+    const edits = new Map<string, (l: TalkLine) => TalkLine>()
     for (const x of raw.slice(0, MAX_TALK_LINES)) {
-      const l = x as { at?: unknown; seat?: unknown; pairs?: unknown }
+      const l = x as { at?: unknown; seat?: unknown; pairs?: unknown; parts?: unknown }
       if (!l || typeof l !== 'object' || !Array.isArray(l.pairs)) continue
+      const at = `${String(l.at)}/${String(l.seat ?? '')}`
+      if (Array.isArray(l.parts)) { const parts = slimParts(l.parts); edits.set(at, (had) => editLine(had, parts)); continue }
       const pairs = l.pairs.filter((p): p is [string, string] => Array.isArray(p) && str(p[0]) && str(p[1])).slice(0, 50)
-      if (pairs.length) edits.set(`${String(l.at)}/${String(l.seat ?? '')}`, pairs)
+      if (pairs.length) edits.set(at, (had) => applyFixes(had, pairs))
     }
     const had = (await this.ctx.storage.get<TalkLine[]>('talkText')) ?? []
     let changed = false
     const text = had.map((l) => {
-      const pairs = edits.get(`${l.at}/${l.private?.seat ?? ''}`)
-      const next = pairs && applyFixes(l, pairs)
-      if (!next?.fixes?.length || next.text.length > 4000) return l
+      const next = edits.get(`${l.at}/${l.private?.seat ?? ''}`)?.(l)
+      if (!next || next.text.length > 4000 || (next.text === l.text && !next.parts && !l.parts)) return l
       changed = true
       return next
     })

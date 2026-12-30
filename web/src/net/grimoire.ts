@@ -19,12 +19,13 @@ const reminder = (r: Reminder): GrimoireReminder => ({
 
 /** 魔典此刻的样子：每个座位的角色、死活、死人票、标记，加上恶魔伪装和全局标记。说书人看到什么，他就看到什么 */
 export function grimoireSnapshot(s: Pick<GameSaveData,
-  'playersAssignedCharacters' | 'playersIsAlive' | 'playersHasDeathVote' | 'playersStates' | 'notPresentedGoodCharacters' | 'globalStates'
+  'playersAssignedCharacters' | 'playersIsAlive' | 'playersHasDeathVote' | 'playersStates' | 'notPresentedGoodCharacters' | 'globalStates' | 'seemSeats'
 >): GrimoireInfo {
   return {
     seats: s.playersAssignedCharacters.map((c, i) => ({
       role: role(c),
       alive: s.playersIsAlive[i] !== false,
+      ...(s.seemSeats?.includes(i) ? { seem: true } : {}),
       deadVote: s.playersHasDeathVote[i] !== false,
       reminders: (s.playersStates[i] ?? []).map(reminder),
     })),

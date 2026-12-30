@@ -2,9 +2,12 @@
 // 正在打字、弹着确认框、配板、选角色时不管；新手教程里不开。Esc 等于点最上面那一页的关闭（带 data-close 的按钮）
 import { useEffect } from 'react'
 import { create } from 'zustand'
-import { game, setGame } from '../game/store'
+import { game, setGame, useGame } from '../game/store'
 import { closeWhisperList, openWhisperList, useHost } from '../net/host'
-import { seatMode, settings, useSettings } from '../settings/store'
+import { settings } from '../settings/store'
+import { addPlayer } from '../game/actions'
+import { openSetup } from '../setup/setupDraft'
+import { showLogTab } from '../game/logTab'
 import { Page } from '../ui/Page'
 import { mono, rounded } from '../ui/kit'
 import { t } from '../i18n'
@@ -39,6 +42,11 @@ const SCREENS: Record<string, { on: () => boolean; open: () => void; close: () =
   7: { on: () => game().showSettings, open: () => setGame({ showSettings: true }), close: () => setGame({ showSettings: false, predefinedTags: settings().notepadTags }) },
 }
 
+function closeAll() {
+  closeSheet(); closeNightSheet()
+  for (const s of Object.values(SCREENS)) if (s.on()) s.close()
+}
+
 /** 配板、选角色、选标记这些页面开着：数字键不把它们换掉，免得选到一半丢了 */
 const picking = () => {
   const s = game()
@@ -69,23 +77,35 @@ export function pressKey(key: string): boolean {
   if (screen) {
     if (picking()) return false
     const on = screen.on()
-    closeSheet(); closeNightSheet()
-    for (const s of Object.values(SCREENS)) if (s.on()) s.close()
+    closeAll()
     if (!on) screen.open()
     return true
   }
   const s = game()
   if (picking()) return false
+  // 字母键和官方魔典一样（2026-12-30 用户要的，四种摆法都一样）：H 隐藏、R 能力表、N 夜晚顺序表、V 投票记录、L 传奇角色、C 房间、I 发角色、Q 昼夜、A 加座位，配板时 O 分配角色。
+  // 官方的 J（玩家加入）、P（选剧本）这里没有对应的
   if (key === 'h') { toggleCover(); return true }
-  // 和官方魔典一样的几个键：R 角色能力表、Q 昼夜都能用；N 在官方魔典样式里是夜晚顺序，别的摆法照旧是入夜、天亮
   if (key === 'r') return pressKey('2')
-  if (key === 'n' && seatMode(settings()) === 'token') {
+  if (key === 'c') return pressKey('6')
+  if (key === 'n') {
     const open = !useNightSheet.getState().open
-    closeSheet()
-    for (const x of Object.values(SCREENS)) if (x.on()) x.close()
+    closeAll()
     useNightSheet.setState({ open })
     return true
   }
+  if (key === 'l') { closeAll(); setGame({ showFabledCharactersSelection: true }); return true }
+  if (key === 'v') {
+    const on = game().showConversation
+    closeAll()
+    if (!on) { showLogTab('noms'); setGame({ showConversation: true }) }
+    return true
+  }
+  // 只打开发角色的页面，发不发还要点
+  if (key === 'i' && online()) { closeAll(); useHost.setState({ showPanel: true, openDeal: true }); return true }
+  // 开局后加的是中途来的旅行者，点新座位选角色；加错了有“撤销”
+  if (key === 'a' && !s.gameWinner) { addPlayer(); return true }
+  if (key === 'o' && s.gameState === 0) { closeAll(); openSetup(); return true }
   if (s.gameState === 0 || s.gameWinner) return false
   if (key === ' ') {
     // 倒计时到点了和点计时器一样，归零
@@ -93,7 +113,7 @@ export function pressKey(key: string): boolean {
     if (countdownSeconds > 0 && timerElapsedNow() >= countdownSeconds) resetTimer(); else toggleTimer()
   } else if (key === '+' || key === '=') nudgeTimer(NUDGE)
   else if (key === '-' || key === '_') nudgeTimer(-NUDGE)
-  else if (key === 'n' || key === 'q') { if (s.gameState === 2) askGoNight(); else askGoDay() } else return false
+  else if (key === 'q') { if (s.gameState === 2) askGoNight(); else askGoDay() } else return false
   return true
 }
 
@@ -114,10 +134,17 @@ export function TownShortcuts() {
 
 function ShortcutSheet() {
   const room = useHost((s) => !!s.code)
-  const token = useSettings(seatMode) === 'token'
+  const setup = useGame((s) => s.gameState === 0)
   const groups: [string, string][][] = [
-    [['1', t('AI 助手')], ['2 R', t('角色能力')], ['3', t('记录')], ['4', room ? t('私信') : t('记事本')], ['5', t('更多')], ['6', t('联机房间')], ['7', t('设置')]],
-    [[t('空格'), t('计时器开始、暂停')], ['+ −', t('倒计时加减 {n} 秒', { n: NUDGE })], ...(token ? [['Q', t('入夜、天亮')], ['N', t('夜晚顺序')]] as [string, string][] : [['N Q', t('入夜、天亮')] as [string, string]]), ['H', t('遮挡、显示魔典')], ['Esc', t('关闭当前页面')], ['?', t('快捷键')]],
+    [
+      ['H', t('遮挡、显示魔典')], ['R', t('角色能力')], ['N', t('夜晚顺序')], ['Q', t('入夜、天亮')], ['V', t('提名和投票记录')], ['L', t('加入传奇角色')], ['C', t('联机房间')],
+      ...(room ? [['I', t('发角色')]] as [string, string][] : []),
+      ['A', t('增加一人')], ...(setup ? [['O', t('配板')]] as [string, string][] : []),
+    ],
+    [
+      ['1', t('AI 助手')], ['2', t('角色能力')], ['3', t('记录')], ['4', room ? t('私信') : t('记事本')], ['5', t('更多')], ['6', t('联机房间')], ['7', t('设置')],
+      [t('空格'), t('计时器开始、暂停')], ['+ −', t('倒计时加减 {n} 秒', { n: NUDGE })], ['Esc', t('关闭当前页面')],
+    ],
   ]
   return (
     <Page title={t('快捷键')} zIndex={1100} width={620} height="auto" onClose={closeSheet} bodyStyle={{ padding: '8px 20px 12px' }}>

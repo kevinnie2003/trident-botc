@@ -7,7 +7,7 @@ import {
   Pencil, RotateCcw, Users, Clock, Info, AlertTriangle, ArrowUp, ArrowDown, ArrowRight, ArrowUpRight, Search, Camera, type LucideIcon,
 } from 'lucide-react'
 import { Flag as FlagIcon } from 'lucide-react'
-import { ShieldCheck, Pin, WifiOff } from 'lucide-react'
+import { Megaphone, ShieldCheck, Pin, VolumeX, WifiOff } from 'lucide-react'
 import { Keyboard, Smile, Bell, BellOff, ChevronsUpDown, Compass, MapPin, Ellipsis, House, LibraryBig, SquarePlus, Lock, LockOpen, CircleUserRound, MessagesSquare } from 'lucide-react'
 
 const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
@@ -71,6 +71,8 @@ const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
   'paperplane.fill': { icon: Send, fill: true },
   'mic': { icon: Mic },
   'speaker.wave.2': { icon: Volume2 },
+  'speaker.slash': { icon: VolumeX },
+  'megaphone': { icon: Megaphone },
   'pencil': { icon: Pencil },
   'lock': { icon: Lock },
   'lock.open': { icon: LockOpen },

@@ -63,6 +63,7 @@ export function setupDemo() {
     playerCount: count,
     aliveCount: count,
     playersIsAlive: Array(count).fill(true),
+    seemSeats: [],
     playersHasDeathVote: Array(count).fill(true),
     playersStates: Array.from({ length: count }, () => []),
     notPresentedGoodCharacters: bluffTrio([]),

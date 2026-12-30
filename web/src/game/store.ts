@@ -22,9 +22,12 @@ export interface GameState {
 
   // 座位
   playerCount: number
+  /** 大家以为活着几个（假死的不算，活尸算） */
   aliveCount: number
   playersAssignedCharacters: Character[]
   playersIsAlive: boolean[]
+  /** 假死、活尸的座位（game/life.ts） */
+  seemSeats: number[]
   playersHasDeathVote: boolean[]
   playersStates: Reminder[][]
   globalStates: Reminder[]
@@ -95,6 +98,7 @@ export const initialGameState: Omit<GameState, 'set'> = {
   aliveCount: 0,
   playersAssignedCharacters: [],
   playersIsAlive: [],
+  seemSeats: [],
   playersHasDeathVote: [],
   playersStates: [],
   globalStates: [],

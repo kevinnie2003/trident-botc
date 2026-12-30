@@ -1,5 +1,5 @@
 // 联机系统的消息格式：网页（说书人、玩家）和中转服务（relay/）共用这一份
-import type { TalkEdit } from '../game/transcript'
+import type { TalkEdit, TalkPart } from '../game/transcript'
 import type { TableCount } from '../game/voting'
 import type { Input, Refused } from '../aist/engine'
 import type { RolePlan, Script } from '../aist/types'
@@ -40,6 +40,8 @@ export interface GrimoireReminder {
 export interface GrimoireSeat {
   role: Pick<RoleInfo, 'name' | 'imageURL' | 'team'>
   alive: boolean
+  /** 假死（alive 是 true）、活尸（alive 是 false）：大家以为的死活和真的相反 */
+  seem?: boolean
   deadVote: boolean
   reminders: GrimoireReminder[]
 }
@@ -1181,6 +1183,9 @@ export interface TalkLine {
   private?: { seat: number; name: string; with?: number[] }
   /** AI 校对改过的地方（game/transcript.ts），没校对过的没有 */
   fixes?: TalkEdit[]
+  /** 说书人手动改过的（game/transcript.ts）：分成几句，写着谁说的、是不是重点 */
+  parts?: TalkPart[]
+  raw?: string
 }
 
 /**
@@ -1337,7 +1342,7 @@ export type ClientMessage =
   | { type: 'talkSetup'; setup: TalkSetup }
   | { type: 'talkAck'; ids: string[] }
   /** 说书人用 AI 校对过录音：哪一段（开始的时刻、谁录的私聊）的哪几个字换成什么。中转自己换，不收整段文字 */
-  | { type: 'talkFix'; lines: { at: number; seat?: number; pairs: [from: string, to: string][] }[] }
+  | { type: 'talkFix'; lines: { at: number; seat?: number; pairs: [from: string, to: string][]; /** 手动改成的几句；空的是退回原文 */ parts?: TalkPart[] }[] }
   /** 转好的公聊文字发给旁观的人：reset 是整份重来（连上房间时），不然接在后面 */
   /**
    * logsFrom：story.logs 从第几条开始，前面的用中转已经有的（不写就是整份，以前的网页）；more：后面还有，收齐了再给旁观的人看。

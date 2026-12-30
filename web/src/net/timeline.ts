@@ -1,6 +1,7 @@
 // 结算页“我的表现 / 全场表现”的时间线：把整局记录按第几夜、第几天摆开，每个座位每个阶段发生了什么。
 // 纯数据，不翻译（显示在 online/PerfCard.tsx）。提名、处决的认法和 playMetrics.ts 的 seatPerf 一样（deathRules.ts 的 executionOf）
 import { STORYTELLER_SEAT, executionOf, exileNeed, isExile, virginAfter, voteCount } from '../game/deathRules'
+import { seenLife } from '../game/life'
 import { bornEvil, secretRole, tidyGame } from '../game/tidyLogs'
 import { alignment } from './playMetrics'
 import { picksOf, rolePicksOf } from '../game/picks'
@@ -31,8 +32,8 @@ export type SeatEvent =
   | { k: 'mark'; tag: string; from: string }
   /** 转了阵营 */
   | { k: 'turned'; side: 'good' | 'evil' }
-  | { k: 'death'; how: DeathHow }
-  | { k: 'revived' }
+  | { k: 'death'; how: DeathHow; life?: 'real' | 'seen' }
+  | { k: 'revived'; life?: 'real' | 'seen' }
   /** 说书人发到他手机上的信息（让他选、魔典、角色不算） */
   | { k: 'info'; text: string }
   /** 他在手机上打字回答的（“请发动能力”这类） */
@@ -279,12 +280,12 @@ export function timelineOf(game: unknown): Timeline {
             execFrom = today.filter((x) => !x.exile).length
           }
         }
-        add(who, { k: 'death', how })
-        dead.add(who)
+        add(who, { k: 'death', how, ...(e.life ? { life: e.life } : {}) })
+        if (seenLife(e)) dead.add(who)
         break
       }
       case 12:
-        if (valid(e.messager) && started) { dead.delete(e.messager); add(e.messager, { k: 'revived' }) }
+        if (valid(e.messager) && started) { if (seenLife(e)) dead.delete(e.messager); add(e.messager, { k: 'revived', ...(e.life ? { life: e.life } : {}) }) }
         break
     }
   }

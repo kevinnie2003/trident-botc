@@ -6,7 +6,7 @@
 // - 白天黑夜带编号：第1夜、第1天、第2夜……
 // - 白天被提名、票数最多的那个人死了，标成“被处决”；被提名的是旅行者就标“被流放”
 import type { GameLogEntry } from '../game/types'
-import { clockOf, privateNote, type TranscriptLine } from '../game/transcript'
+import { clockOf, privateNote, spokenText, type TranscriptLine } from '../game/transcript'
 import { groupLines } from '../game/groupChat'
 import type { GroupInfo } from '../net/protocol'
 import { deathKinds, isExile, STORYTELLER_SEAT, voteText } from '../game/deaths'
@@ -67,7 +67,7 @@ function aiLogEntries(logs: GameLogEntry[]): AILogLine[] {
         break
       }
       case 6:
-        add(`${who(e.messager, e.characterName)} ${kinds.get(e.id) ?? '死亡'}`) // i18n-ignore
+        add(`${who(e.messager, e.characterName)} ${kinds.get(e.id) ?? (e.life ? '' : '死亡')}${e.life === 'seen' ? '被当作死亡，实际还活着' : e.life ? '真正死亡（别人不知道变化）' : ''}`) // i18n-ignore
         break
       default: {
         // 其他（发角色、标签、伪装、开局……）沿用记录自带的文字，去掉分隔线；说书人编号换成“说书人”
@@ -95,7 +95,7 @@ export function aiTimeline(logs: GameLogEntry[], transcript: readonly Transcript
   // 提名的时刻比它的记录早：同一天里按时刻排（以前的存档有没记时刻的，就照原来的顺序）
   for (const b of blocks) if (b.lines.every((l) => ok(l.at))) b.lines.sort((x, y) => x.at - y.at)
   const extra = [
-    ...transcript.map((t) => ({ phase: t.phase, at: t.at, text: `录音${privateNote(t)}：${t.text}` })), // i18n-ignore
+    ...transcript.map((t) => ({ phase: t.phase, at: t.at, text: `录音${privateNote(t)}：${spokenText(t)}` })), // i18n-ignore
     ...groupLines(groups, logs).map((m) => ({ phase: m.phase, at: m.at, text: `群聊（${m.seats.map((s) => `${s + 1}号`).join('、')}）${m.from < 0 ? '说书人' : `${m.from + 1}号`}：${m.text}` })), // i18n-ignore
   ]
   for (const t of extra.sort((x, y) => x.at - y.at)) {

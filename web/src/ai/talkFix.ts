@@ -3,7 +3,7 @@
 // AI 只交“哪一行的哪几个字换成什么”，由代码核对过再换（checkPairs），它没有机会改写、补写玩家说的话；
 // 原来的字留在 fixes 里（game/transcript.ts），随时能对比
 import type { GameSaveData } from '../game/types'
-import { applyFixes, clockOf, privateNote, rawText, unchecked, type TranscriptLine } from '../game/transcript'
+import { applyFixes, clockOf, privateNote, putLines, rawText, unchecked, type TranscriptLine } from '../game/transcript'
 import { game, setGame } from '../game/store'
 import { archiveLoad, archiveSave, saveGame } from '../game/persistence'
 import { shortName, talkVocabulary, type TalkVocabulary } from '../online/talkWords'
@@ -96,8 +96,26 @@ export async function checkTalk(g: GameSaveData, names: readonly string[], { pro
 export function mergeChecked(lines: readonly TranscriptLine[], checked: readonly TranscriptLine[]): TranscriptLine[] {
   return lines.map((l) => {
     const c = checked.find((x) => x.at === l.at && x.private?.seat === l.private?.seat && rawText(x) === rawText(l))
-    return c ? { ...l, text: c.text, fixes: c.fixes } : l
+    if (!c) return l
+    // 校对的时候又手动改了的：留手动改的
+    if (l.parts || c.parts) return l.parts?.length === c.parts?.length ? { ...l, text: c.text, parts: c.parts, fixes: [] } : { ...l, fixes: [] }
+    return { ...l, text: c.text, fixes: c.fixes }
   })
+}
+
+/** 手动改好的几段存下来，房间里存的一起改。返回这一局现在的全部录音 */
+export async function saveEdited(g: GameSaveData, changed: readonly TranscriptLine[]): Promise<TranscriptLine[]> {
+  if (!changed.length) return g.transcript ?? []
+  if (game().gameID === g.gameID) {
+    setGame((s) => ({ transcript: putLines(s.transcript, changed) }))
+    sendTalkFix(changed, true)
+    await saveGame().catch(() => {})
+    return game().transcript
+  }
+  const d = (g.gameID ? await archiveLoad(g.gameID).catch(() => null) : null) ?? g
+  const transcript = putLines(d.transcript ?? [], changed)
+  await archiveSave({ ...d, transcript }).catch(() => {})
+  return transcript
 }
 
 /** 存下来：正开着的这一局连房间里的一起改（结束后玩家看的也是校对过的），别的改存档。返回这一局现在的全部录音 */

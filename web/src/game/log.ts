@@ -23,9 +23,10 @@ export interface LogParams {
   ghosts?: number[]
   sentTo?: number
   sentKind?: SentKind
+  life?: GameLogEntry['life']
 }
 
-function toText(p: Required<Omit<LogParams, 'audioURL' | 'at' | 'alive' | 'players' | 'ghosts' | 'sentTo' | 'sentKind'>>): string {
+function toText(p: Required<Omit<LogParams, 'audioURL' | 'at' | 'alive' | 'players' | 'ghosts' | 'sentTo' | 'sentKind' | 'life'>> & Pick<LogParams, 'life'>): string {
   const { message, messager, type, characterName, playerNumbers: n, playerCharacters: c } = p
   // 标签来源前面的座位号（全局标签、开局标签有）
   const from = (k: number) => `${n[k] >= 0 ? `${n[k] + 1} ` : ''}`
@@ -46,14 +47,16 @@ ${message}`
     case 3: return t('{n}号玩家：{text}', { n: messager, text: message })
     case 4: return t('{n}号玩家 {name} 提名了 {m} 号玩家 {target}', { n: messager, name: characterName, m: n[1], target: c[1] })
     case 5: return message
-    case 6: return t('{n}号玩家 {name} 死亡', { n: messager, name: characterName })
+    case 6: if (p.life) return p.life === 'seen' ? t('{n}号玩家 {name} 被当作死亡', { n: messager, name: characterName }) : t('{n}号玩家 {name} 真正死亡', { n: messager, name: characterName })
+      return t('{n}号玩家 {name} 死亡', { n: messager, name: characterName })
     case 7: return t('{n}号玩家 加入游戏', { n: messager })
     // 分隔线 ---- 同上
     case 8: return `------------${t('游戏开始了')}------------`
     case 9: return `------------${t('第一晚开始了')}------------`
     case 10: return `------------${t('白天开始了')}------------`
     case 11: return `------------${t('晚上开始了')}------------`
-    case 12: return t('{n}号玩家 {name} 复活', { n: messager, name: characterName })
+    case 12: if (p.life) return p.life === 'seen' ? t('{n}号玩家 {name} 被当作存活', { n: messager, name: characterName }) : t('{n}号玩家 {name} 真正复活', { n: messager, name: characterName })
+      return t('{n}号玩家 {name} 复活', { n: messager, name: characterName })
     case 13: return t('恶魔得知伪装：{role}', { role: c[0] })
     case 14: return t('{n}号玩家 {name} 失去标记 {tag}，来源为：{from}', { n: messager, name: c[0], tag: message, from: c[1] })
     case 15: return t('{n}号玩家 {name} 倒置标记 {tag}，来源为：{from}', { n: messager, name: c[0], tag: message, from: c[1] })
@@ -83,9 +86,10 @@ export function makeLog(p: LogParams): GameLogEntry {
     ...(p.players !== undefined ? { players: p.players } : null),
     ...(p.ghosts?.length ? { ghosts: p.ghosts } : null),
     ...(p.sentTo ? { sentTo: p.sentTo, sentKind: p.sentKind } : null),
+    ...(p.life ? { life: p.life } : null),
     id: uuid(),
     timestamp: Date.now(),
     audioURL: p.audioURL ?? '',
-    logText: toText({ ...full, exile: p.exile ?? false }),
+    logText: toText({ ...full, exile: p.exile ?? false, life: p.life }),
   }
 }

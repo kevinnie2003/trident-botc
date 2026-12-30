@@ -1621,6 +1621,25 @@ describe('录音统一传到房间转（公聊、私聊）、旁观和结束后�
     })
   })
 
+  it('说书人手动改过录音：几句、说话人、重点都换上，不合规的字段扔掉，空的退回原文', async () => {
+    const { code, hostToken, host, players } = await openRoom(2)
+    host.send({ type: 'talkSetup', setup: setup('sk-test-0120-key') })
+    await host.waitFor('room', (m) => !m.room.talkWav)
+    expect((await talk(code, hostToken, 'POST', { audio, seconds: 10 })).status).toBe(200)
+    const { at, text: raw } = (await host.waitFor('talkDone')).lines[0]
+    await endGame(code, hostToken, 2)
+    await players[0].waitFor('talk', (m) => m.lines.length > 0)
+    let n = players[0].log.length
+    host.send({ type: 'talkFix', lines: [{ at, pairs: [], parts: [{ text: '我是圣徒', who: [1, 99, 'x'], mark: true, other: 1 }, { text: '' }, { text: '我不信', who: [0] }] }] })
+    const got = await players[0].waitFor('talk', (m) => m.lines.length > 0, n)
+    expect(got.lines).toMatchObject([{ at, text: '我是圣徒 我不信', raw, parts: [{ text: '我是圣徒', who: [1], mark: true }, { text: '我不信', who: [0] }] }])
+    expect(got.lines[0].parts?.[0]).not.toHaveProperty('other')
+    n = players[0].log.length
+    host.send({ type: 'talkFix', lines: [{ at, pairs: [], parts: [] }] })
+    const back = (await players[0].waitFor('talk', (m) => m.lines.length > 0, n)).lines[0]
+    expect([back.text, back.parts, back.raw]).toEqual([raw, undefined, undefined])
+  })
+
   it('结束以后才坐下的：也收到录音转的文字', async () => {
     const { code, hostToken, host } = await openRoom(2, 1)
     expect((await talk(code, hostToken, 'POST', { audio, type: 'audio/wav', seconds: 6 })).status).toBe(200)

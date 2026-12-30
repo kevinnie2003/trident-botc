@@ -6,7 +6,7 @@ import { SendingBubbles } from './SendingBubbles'
 import { ChatInput } from './ChatInput'
 import { emojiStyle, Reactable } from './Reactions'
 import { createPortal } from 'react-dom'
-import { wakeIfTonight } from '../game/actions'
+import { wakeFollow, wakeIfTonight } from '../game/actions'
 import { useGame } from '../game/store'
 import { NUMBER_WORDS, useSettings } from '../settings/store'
 import { Sheet } from '../ui/Sheet'
@@ -557,7 +557,10 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
     // 从夜晚顺序那一行点开的：发了就算唤醒了他，和“让他选”一样
     const row = useHost.getState().chatRow
     if (row?.playerID === seat) wakeIfTonight(row)
+    const follow = useHost.getState().chatFollow
+    if (follow?.seat === seat) wakeFollow(follow.role, [seat], text.trim())
     if (!sendText(seat, text.trim())) return
+    useHost.setState({ chatFollow: undefined })
     setText('')
     if (row?.playerID === seat) nightSent(row)
   }

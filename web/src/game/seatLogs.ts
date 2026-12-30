@@ -6,11 +6,11 @@ import { makeLog } from './log'
 /** 标签在哪：'global' 全局标签，数字是座位 */
 export type ReminderTarget = 'global' | number
 
-/** 某个座位死了（type 6）或复活了（type 12） */
-export function aliveLog(index: number, character: Character, nowAlive: boolean): GameLogEntry {
+/** 某个座位死了（type 6）或复活了（type 12）。life 见 GameLogEntry */
+export function aliveLog(index: number, character: Character, nowAlive: boolean, life?: GameLogEntry['life']): GameLogEntry {
   return makeLog({
     message: '', messager: index + 1, source: '说书人', type: nowAlive ? 12 : 6, characterName: character.name, // i18n-ignore 记录的字段是数据
-    playerNumbers: [index + 1], playerCharacters: [character.name], playerTeams: [team2Int(character.team)],
+    playerNumbers: [index + 1], playerCharacters: [character.name], playerTeams: [team2Int(character.team)], life,
   })
 }
 

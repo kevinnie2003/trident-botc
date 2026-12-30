@@ -100,7 +100,7 @@ export function Nickname({ name, color, size }: { name: string; color: string; s
  * 没有标签时 ⊕ 放在第一行右边（卡片高度和以前一样）。
  * 点哪里做什么由外面给：说书人能切死活、换角色、加标签，旁观的人只能点角色名看能力
  */
-export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, aliveKnown = true, hide = false, fontScale, chips, first = false, awake = false, onNumber, onName, onIcon, extra, below, ability, big = false }: {
+export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, aliveKnown = true, hide = false, fontScale, chips, first = false, awake = false, onNumber, onName, onIcon, extra, below, ability, seem = '', big = false }: {
   index: number
   name: string
   nickname: string
@@ -126,6 +126,8 @@ export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, 
   /** 大屏：卡片大一号，能力写在卡片上，⊕ 一直放在标签那一行 */
   big?: boolean
   ability?: string
+  /** “假死”“活尸”（只有说书人和看魔典的人看得到） */
+  seem?: string
 }) {
   const ink = hide && isPlayerTeam(team) ? 'var(--muted)' : teamInk(team)
   const token = big ? 48 : 36
@@ -158,7 +160,7 @@ export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, 
             }}>{index + 1}</span>
           </button>
         ) : null}
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, opacity: !aliveKnown ? 0 : dead ? 0.45 : 1, transition: 'opacity .3s ease-in-out' }}>
+        <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 6, opacity: !aliveKnown ? 0 : dead ? (seem ? 0.7 : 0.45) : 1, transition: 'opacity .3s ease-in-out' }}>
         <div
           onClick={onIcon}
           data-tour={first ? 'card.icon' : undefined}
@@ -182,11 +184,11 @@ export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, 
               minScale={0.55}
               style={{ ...rounded(cardFont(big ? 20 : 16, fontScale), 800), color: name ? ink : 'var(--muted)', lineHeight: 1.15 }}
             />
-            {nickname || dead ? (
+            {nickname || dead || seem ? (
               // 手机上有昵称就只写昵称：“已死亡”会把两个字的昵称挤没，号码划掉、整张变淡已经看得出来
               <div style={{ ...rounded(cardFont(big ? 13 : 11, fontScale), 600), color: 'var(--muted)', lineHeight: 1.25, whiteSpace: 'nowrap', display: 'flex', gap: 4 }}>
                 {nickname ? <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{nickname}</span> : null}
-                {dead && (big || !nickname) ? <span style={{ flexShrink: 0 }}>{t('已死亡')}</span> : null}
+                {seem ? <span style={{ flexShrink: 0, fontWeight: 900, color: 'var(--ink)' }}>{seem}</span> : dead && (big || !nickname) ? <span style={{ flexShrink: 0 }}>{t('已死亡')}</span> : null}
               </div>
             ) : null}
             {below}

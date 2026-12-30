@@ -4,6 +4,7 @@ import type { GameLogEntry } from './types'
 import { STORYTELLER_SEAT, isExile, voteCount } from './deathRules'
 import { PSEUDO, isRoleName, markedRoleName, roleKey } from './roleNames'
 import { sideOf, type Side } from './side'
+import { realLife, seenLife } from './life'
 import { isSkip, picksOf, rolePicksOf } from './picks'
 
 const MINION = 2, DEMON = 3, TRAVELER = 4
@@ -20,7 +21,7 @@ export function dropMisclicks(logs: GameLogEntry[]): GameLogEntry[] {
   const out: GameLogEntry[] = []
   for (const e of logs) {
     const last = out.at(-1)
-    if (last && last.messager === e.messager && ((e.type === 12 && last.type === 6) || (e.type === 6 && last.type === 12))) out.pop()
+    if (last && last.messager === e.messager && last.life === e.life && ((e.type === 12 && last.type === 6) || (e.type === 6 && last.type === 12))) out.pop()
     else out.push(e)
   }
   return out
@@ -50,7 +51,7 @@ function dropUndoneDeaths(logs: GameLogEntry[], game: Record<string, unknown>): 
   for (const e of logs) {
     if (isPhase(e.type)) died.clear()
     const at = died.get(e.messager)
-    if (e.type === 12 && at !== undefined) { out[at] = null; died.delete(e.messager); continue }
+    if (e.type === 12 && at !== undefined && out[at]?.life === e.life) { out[at] = null; died.delete(e.messager); continue }
     if (e.type === 6) died.set(e.messager, out.length)
     out.push(e)
   }
@@ -253,8 +254,8 @@ function finalExecution(logs: GameLogEntry[], winner: unknown, seats: number, de
       open.at = i
     }
     // 今天有人死了（处决了，或者别的死法）：只看之后的提名
-    else if (e.type === 6) { dead.add(e.messager); round = []; open = null }
-    else if (e.type === 12) dead.delete(e.messager)
+    else if (e.type === 6) { if (seenLife(e)) dead.add(e.messager); round = []; open = null }
+    else if (e.type === 12) { if (seenLife(e)) dead.delete(e.messager) }
   })
   if (!day || !round.length) return none
   const top = Math.max(...round.map((x) => x.votes))
@@ -280,7 +281,7 @@ export function atEnd<T>(game: T): T {
   const logs = g.allLogs as (GameLogEntry | null)[], end = logs.findLastIndex((e) => e?.source === 'end')
   if (end < 0 || end === logs.length - 1 || logs.slice(end + 1).some((e) => e && isPhase(e.type))) return game
   const alive = Array.isArray(g.playersIsAlive) ? [...g.playersIsAlive] as unknown[] : null
-  for (const e of logs.slice(end + 1).reverse()) if (alive && e && (e.type === 6 || e.type === 12) && e.messager >= 1 && e.messager <= alive.length) alive[e.messager - 1] = e.type === 6
+  for (const e of logs.slice(end + 1).reverse()) if (alive && e && realLife(e) && (e.type === 6 || e.type === 12) && e.messager >= 1 && e.messager <= alive.length) alive[e.messager - 1] = e.type === 6
   return { ...game, allLogs: logs.slice(0, end + 1), ...(alive ? { playersIsAlive: alive } : {}) }
 }
 

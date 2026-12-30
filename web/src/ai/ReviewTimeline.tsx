@@ -1,7 +1,7 @@
 // 复盘的时间线：按开局、第几夜、第几天排的整局记录，上面一排座位。
 // 说书人的复盘页（手机布局）和三叉戟联机玩家结束游戏后看到的是同一个
 import type { GameLogEntry, GameSaveData } from '../game/types'
-import { deathKinds, isExile, STORYTELLER_SEAT, voteText, type DeathKind } from '../game/deaths'
+import { deathKinds, isExile, lifeText, STORYTELLER_SEAT, voteText, type DeathKind } from '../game/deaths'
 import { teamInk } from '../game/teams'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
@@ -75,6 +75,7 @@ export const ReviewBuilder = {
         return voteText(entry)
       case 6: {
         const who = t('{seat}号玩家 {character}', { seat: entry.messager, character: entry.characterName })
+        if (entry.life) return `${who} ${lifeText(entry)}`
         const kind = kinds?.get(entry.id)
         if (kind === '被处决') return t('{who} 被处决', { who }) // i18n-ignore DeathKind 是数据值
         if (kind === '被流放') return t('{who} 被流放', { who }) // i18n-ignore DeathKind 是数据值

@@ -171,7 +171,8 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
                 </div>
               </SetRow>
             ) : null}
-            <SetRow title={t('卡片字号')} hint={t('调整座位上角色名、昵称与标记的显示大小')} right={
+            {/* 只有卡片时显示（2026-12-30 用户定的）；名册沿用调好的大小 */}
+            {s.seatLayout === 'cards' ? <SetRow title={t('卡片字号')} hint={t('调整座位上角色名、昵称与标记的显示大小')} right={
               <SetStepper
                 text={`${fontPercent}%`}
                 minusOff={fontPercent <= cardFontRange.min} plusOff={fontPercent >= cardFontRange.max}
@@ -179,7 +180,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
               />
             }>
               <FontPreview scale={s.cardFontScale} compact={compact} />
-            </SetRow>
+            </SetRow> : null}
           </SetGroup>
 
           <SetGroup title={t('带局习惯')}>

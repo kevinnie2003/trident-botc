@@ -8,6 +8,7 @@ import { makeLog } from '../game/log'
 import { phaseLabel } from '../game/phase'
 import { publicDeaths } from '../game/deaths'
 import { isNight, shareableStatus } from '../game/rules'
+import { seenAlive } from '../game/life'
 import { isTravelerSeat } from '../game/traveler'
 import { grimoireSnapshot } from './grimoire'
 import { liveFrames } from './live'
@@ -52,6 +53,8 @@ interface HostState {
   chatInPanel: boolean
   /** 从夜晚顺序的哪一行点开的私信：这时发出去的一句算唤醒了这一行 */
   chatRow?: OrderInfo
+  /** 从“接着唤醒”点开的私信：发出去就算唤醒了他（online/FollowRow.tsx） */
+  chatFollow?: { seat: number; role: string }
   /** 私信列表开着（底栏、左边菜单的“私信”）：每个座位一行，点进去私信 */
   chatList: boolean
   /** 拉的群（全部） */
@@ -220,13 +223,13 @@ export const whisperText = (w: Whisper) => (w.text ? t('{label}：{text}', { lab
  */
 export function openWhisper(seat: number, inPanel = false, row?: OrderInfo) {
   if (seat < 0) { openWhisperList(); return }
-  useHost.setState({ showPanel: true, chatSeat: seat, chatInPanel: inPanel, chatRow: row, openGroup: '', openWatch: false })
+  useHost.setState({ showPanel: true, chatSeat: seat, chatInPanel: inPanel, chatRow: row, chatFollow: undefined, openGroup: '', openWatch: false })
 }
 
 /** 关掉私信：从面板或私信列表点开的回到那里，从别处点开的连面板一起关 */
 export function closeWhisper() {
   const { chatInPanel, chatList } = useHost.getState()
-  useHost.setState(chatInPanel || chatList ? { chatSeat: -1 } : { chatSeat: -1, showPanel: false })
+  useHost.setState({ chatFollow: undefined, ...(chatInPanel || chatList ? { chatSeat: -1 } : { chatSeat: -1, showPanel: false }) })
 }
 
 /** 私信列表：每个座位一行（最后一句、几条未读），点进去和他私信 */
@@ -609,8 +612,9 @@ function watchGame() {
     socket?.send({ type: 'phase', phase: phaseLabel(s.gameState, s.allLogs), night: isNight(s.gameState) })
     // 谁死了、谁还有死人票是公开的，玩家的座位列表里要显示。
     // 但夜里的死亡要等天亮说书人宣布：夜里不同步，天亮时再一起同步
-    const status = shareableStatus(s.gameState, s.playersIsAlive, s.playersHasDeathVote)
-    if (status) socket?.send({ type: 'status', ...status, deaths: publicDeaths(s.allLogs, s.playersIsAlive) })
+    const alive = seenAlive(s.playersIsAlive, s.seemSeats) // 假死、活尸按大家以为的发
+    const status = shareableStatus(s.gameState, alive, s.playersHasDeathVote)
+    if (status) socket?.send({ type: 'status', ...status, deaths: publicDeaths(s.allLogs, alive) })
     sendTimer()
   }
   let last = ''
@@ -620,7 +624,7 @@ function watchGame() {
   const unsubGameOnly = useGame.subscribe((s) => {
     scheduleLive()
     const phase = phaseLabel(s.gameState, s.allLogs)
-    const key = `${s.playersAssignedCharacters.length}|${phase}|${s.playersIsAlive.join()}|${s.playersHasDeathVote.join()}`
+    const key = `${s.playersAssignedCharacters.length}|${phase}|${s.playersIsAlive.join()}|${s.seemSeats.join()}|${s.playersHasDeathVote.join()}`
     if (key !== last) { last = key; push() }
     // 发角色、挂标记会改变旅行者座位数（travelerSeats）；pushScript 里内容没变就不发
     const chars = [s.playableCharacters, s.travelers, s.fabled, s.playName, s.playersAssignedCharacters, s.playersStates, s.jinxList]
@@ -962,10 +966,13 @@ export function ackTalk(ids: string[]): boolean {
   return !!socket?.send({ type: 'talkAck', ids })
 }
 
-/** AI 校对过的录音：房间里存的一起改，玩家结束后看的、存进战绩的也是校对过的 */
-export function sendTalkFix(lines: readonly TranscriptLine[]) {
+/** AI 校对过、手动改过的录音：房间里存的一起改，玩家结束后看的、存进战绩的也是改过的。edited：这几段是手动改的（退回原文的也要发） */
+export function sendTalkFix(lines: readonly TranscriptLine[], edited = false) {
   if (!hostRoomAuth()) return
-  const all = lines.filter((l) => l.fixes?.length).map((l) => ({ at: l.at, ...(l.private ? { seat: l.private.seat } : {}), pairs: l.fixes!.map((f): [string, string] => [f.from, f.to]) }))
+  const all = lines.filter((l) => edited || l.parts || l.fixes?.length).map((l) => ({
+    at: l.at, ...(l.private ? { seat: l.private.seat } : {}), pairs: (l.fixes ?? []).map((f): [string, string] => [f.from, f.to]),
+    ...(edited || l.parts ? { parts: l.parts ?? [] } : {}),
+  }))
   for (let i = 0; i < all.length; i += 100) socket?.send({ type: 'talkFix', lines: all.slice(i, i + 100) })
 }
 

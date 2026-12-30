@@ -4,7 +4,8 @@ import { useGame } from '../game/store'
 import type { OrderInfo, Reminder } from '../game/types'
 import { teamIdInk } from '../game/teams'
 import { isAbsentRow, isAwakeRow, isDying, nextToWake, nightOrder, nightRowKey, skipsTonight, tonight, type NightTable } from '../game/nightOrder'
-import { wake } from '../game/actions'
+import { followSteps, isFollowed, nextStep, type FollowStep } from '../game/nightFollow'
+import { wake, wakeFollow } from '../game/actions'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
@@ -14,6 +15,8 @@ import { SetSegments } from '../settings/SettingsKit'
 import { useCompact } from '../ui/compact'
 import { showAlert } from '../ui/Alert'
 import { OrderActions } from '../online/OrderActions'
+import { FollowRow } from '../online/FollowRow'
+import { useFollow } from '../online/follow'
 import { NightAIBar } from '../online/NightAI'
 import { t } from '../i18n'
 
@@ -39,7 +42,7 @@ function RowTags({ tags }: { tags: Reminder[] }) {
   )
 }
 
-function NightRow({ info, ability, isAlive, dying = false, awake, done, quiet, tags = [] }: {
+function NightRow({ info, ability, isAlive, dying = false, awake, done, quiet, tags = [], follow }: {
   info: OrderInfo
   /** 角色能力：点图标看。“所有爪牙”“恶魔”那两行没有 */
   ability?: string
@@ -53,6 +56,8 @@ function NightRow({ info, ability, isAlive, dying = false, awake, done, quiet, t
   done: boolean
   /** 不用叫的：不在场的、今晚不唤醒的 */
   quiet?: boolean
+  /** 接着要唤醒的另一个人 */
+  follow?: React.ReactNode
 }) {
   const compact = useCompact()
   const press = usePress({ onTap: () => wake(info, true) })
@@ -84,6 +89,7 @@ function NightRow({ info, ability, isAlive, dying = false, awake, done, quiet, t
         <div style={{ ...rounded(15, 600), letterSpacing: -0.3 }}>{info.reminder}</div>
         {/* 三叉戟联机：开着房间时，发信息、让他选 */}
         {quiet ? null : <div style={{ color: 'var(--ink)' }}><OrderActions info={info} /></div>}
+        {follow ? <div style={{ alignSelf: 'stretch' }}>{follow}</div> : null}
       </div>
       {done && !awake ? <span style={{ flexShrink: 0, color: soft, display: 'flex' }}><SFIcon name="checkmark" size={18} weight="bold" /></span> : null}
     </div>
@@ -145,7 +151,10 @@ export function OrderView() {
   const table: NightTable = { seats, states, alive, died, today }
   // 今晚刚死的、挂上“死亡”标签等天亮再死的：那一行写“今晚死亡”
   const dying = (id: number) => isTonight && isDying(id, table)
-  const next = isTonight ? nextToWake(rows, awakeID, woken, (r) => skipsTonight(r, table)) : undefined
+  const follow = useFollow()
+  const stepsOf = (r: OrderInfo): FollowStep[] => (follow ? followSteps(r, follow.table) : [])
+  const upNext = !isTonight ? undefined : follow ? nextStep(rows, awakeID, woken, follow.done, follow.table) : { row: nextToWake(rows, awakeID, woken, (r) => skipsTonight(r, table)) }
+  const next = upNext?.row, nextFollow = upNext && 'follow' in upNext ? upNext.follow : undefined
 
   // 正在叫的那行滚到列表上面。不用 scrollIntoView，它会带着外层一起滚
   const list = useRef<HTMLDivElement>(null)
@@ -157,6 +166,14 @@ export function OrderView() {
     else if (el) el.scrollTo({ top: 0 })
     first.current = false
   }, [awakeID, firstNight])
+  // 轮到“接着唤醒”时滚到看得见
+  const followNow = nextFollow ? `${next?.playerID}|${nextFollow.role}` : ''
+  useLayoutEffect(() => {
+    const el = list.current, row = followNow ? el?.querySelector<HTMLElement>('[data-follow]') : null
+    if (!el || !row) return
+    const top = row.getBoundingClientRect().top - el.getBoundingClientRect().top, over = top + row.offsetHeight - el.clientHeight
+    if (over > 0 || top < 0) el.scrollTo({ top: el.scrollTop + (top < 0 ? top - 6 : over + 10), behavior: 'smooth' })
+  }, [followNow])
 
   const bar: React.CSSProperties = {
     ...rounded(17, 900), flex: 1, minWidth: 0, minHeight: 44, padding: '8px 14px', borderRadius: 14, background: 'var(--accent)', color: 'var(--accentInk)',
@@ -171,12 +188,14 @@ export function OrderView() {
       </div>
       <div ref={list} className="scroll-hidden" style={{ position: 'relative', flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '6px 4px 14px' }}>
-          {rows.map((info) => (
-            <NightRow
+          {rows.map((info) => {
+            const steps = stepsOf(info)
+            return <NightRow
               key={nightRowKey(info)} info={info} ability={abilityOf(info)} isAlive={aliveOf(info.playerID)} dying={dying(info.playerID)} quiet={absent(info)} tags={info.playerID >= 0 ? states[info.playerID] : undefined}
-              awake={isAwake(info)} done={isTonight && woken.has(nightRowKey(info))}
+              awake={isAwake(info)} done={isTonight && (woken.has(nightRowKey(info)) || (steps.length > 0 && steps.every((x) => x.only && isFollowed(x, follow!.done))))}
+              follow={steps.length ? steps.map((x) => <FollowRow key={x.role} step={x} done={follow!.done} current={x.role === nextFollow?.role && next === info} />) : undefined}
             />
-          ))}
+          })}
           {idlePresent.length ? (
             <Fold open={showIdle} onToggle={() => setShowIdle(!showIdle)}>
               {showIdle ? t('收起不需要唤醒的角色') : t('不需要唤醒的 {n} 个角色', { n: idlePresent.length })}
@@ -207,6 +226,10 @@ export function OrderView() {
             <button style={bar} onClick={() => set({ showEndReview: true })}>{t('看复盘')}</button>
           ) : !isTonight ? (
             <button style={bar} onClick={() => set({ firstNightOrder: gameState === 1 })}>{t('回到今晚的顺序')}</button>
+          ) : next && nextFollow ? (
+            <button data-tour="order.next" disabled={!nextFollow.seats.length} style={{ ...bar, opacity: nextFollow.seats.length ? 1 : 0.55 }} onClick={() => wakeFollow(nextFollow.role, nextFollow.seats, nextFollow.text)}>
+              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{nextFollow.seats.length ? t('接着唤醒 {who}', { who: nextFollow.seats.map((i) => t('{n}号', { n: i + 1 })).join(t('、')) }) : t('选择{role}后唤醒的玩家', { role: nextFollow.role })}</span>
+            </button>
           ) : next ? (
             <button data-tour="order.next" style={bar} onClick={() => wake(next)}>
               <span style={{ flexShrink: 0, ...rounded(15, 700) }}>{woken.size ? t('下一个') : t('第一个')}</span>

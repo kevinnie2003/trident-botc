@@ -89,7 +89,7 @@ function TopBar({ onExit }: { onExit: () => void }) {
       <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
         <BarButton hotkey="H" icon={covered ? 'eye' : 'eye.slash'} label={covered ? t('显示##魔典') : t('遮挡')} tour="menu.cover" active={covered} onClick={toggleCover} />
         <BarButton hotkey="1" icon="sparkles" label="AI" tour="menu.ai" onClick={() => setGame({ showAIAdvisor: true })} />
-        <BarButton hotkey="2" icon="person.2.crop.square.stack" label={t('角色能力##顶栏')} tour="menu.infos" onClick={() => setGame({ showAllCharacterInfos: true })} />
+        <BarButton hotkey="R" icon="person.2.crop.square.stack" label={t('角色能力##顶栏')} tour="menu.infos" onClick={() => setGame({ showAllCharacterInfos: true })} />
         <BarButton hotkey="3" icon="list.bullet.clipboard" label={t('记录')} tour="menu.log" onClick={() => setGame({ showConversation: true })} />
         {online
           ? <BarButton hotkey="4" icon="bubble.left.and.bubble.right" label={t('私信')} tour="menu.whispers" onClick={openWhisperList} badge={unread} />

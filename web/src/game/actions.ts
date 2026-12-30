@@ -1,8 +1,9 @@
 // 小镇里需要组合几个状态的操作
 import { noDeathVoteOnDeath } from './traveler'
-import type { Character, OrderInfo, Reminder } from './types'
+import type { Character, GameLogEntry, OrderInfo, Reminder } from './types'
 import { noDraft } from './voting'
 import { nightRowKey, tonight } from './nightOrder'
+import { FOLLOW, followedTonight, followKey } from './nightFollow'
 import { isNight } from './rules'
 import { game, setGame, type GameState } from './store'
 import { makeLog } from './log'
@@ -11,45 +12,92 @@ import { addSeat, canDropLastSeat, dropLastSeat, openingLogs, restoreLastSeat } 
 import { clearUndo, registerUndo } from './undo'
 import { team2Int } from './loadScript'
 import { settings } from '../settings/store'
+import { hasSeem, seemOf, seemWhenDying, seenAlive } from './life'
 import { showAlert } from '../ui/Alert'
 import { t } from '../i18n'
 import { offerSourceTags } from '../overlays/SourceTags'
 
 const dropLog = (id: string) => setGame((s) => ({ allLogs: s.allLogs.filter((l) => l.id !== id) }))
 
-/** 切换某名玩家的死亡/复活，写记录，并登记撤销 */
-export function toggleAlive(index: number) {
+/**
+ * 改一个座位的死活，写记录，并登记撤销。real 是真的死活，seen 是大家以为的（玩家手机、票数按它算），两样不一样就是假死、活尸（game/life.ts）
+ */
+export function setLife(index: number, real: boolean, seen = real) {
   const s = game()
   const character = s.playersAssignedCharacters[index]
   if (!character || index >= s.playersIsAlive.length) return
-  const nowAlive = !s.playersIsAlive[index]
+  const was = { real: s.playersIsAlive[index], seen: seenAlive(s.playersIsAlive, s.seemSeats)[index] }
+  if (was.real === real && was.seen === seen) return
   const hadDeathVote = s.playersHasDeathVote[index] ?? true
-  const entry = aliveLog(index, character, nowAlive)
-  const flip = (alive: boolean) => (st: GameState) => {
+  const entries: GameLogEntry[] = was.real !== real && was.seen !== seen
+    ? (real === seen ? [aliveLog(index, character, real)] : [aliveLog(index, character, real, 'real'), aliveLog(index, character, seen, 'seen')])
+    : was.real !== real ? [aliveLog(index, character, real, 'real')] : [aliveLog(index, character, seen, 'seen')]
+  const put = (to: typeof was) => (st: GameState) => {
     if (index >= st.playersIsAlive.length) return {}
+    const before = seenAlive(st.playersIsAlive, st.seemSeats)[index]
+    const others = st.seemSeats.filter((i) => i !== index)
     return {
-      playersIsAlive: st.playersIsAlive.map((a, i) => (i === index ? alive : a)),
-      aliveCount: st.aliveCount + (alive ? 1 : -1),
+      playersIsAlive: st.playersIsAlive.map((a, i) => (i === index ? to.real : a)),
+      seemSeats: to.real === to.seen ? others : [...others, index].sort((a, b) => a - b),
+      aliveCount: st.aliveCount + (to.seen === before ? 0 : to.seen ? 1 : -1),
     }
   }
   setGame((st) => ({
-    ...flip(nowAlive)(st),
+    ...put({ real, seen })(st),
     // 旅行者今天被流放（处决）死了，没有死人票
-    playersHasDeathVote: deathVotesAfterToggle(st.playersHasDeathVote, index, nowAlive, !nowAlive && noDeathVoteOnDeath(st, index)),
-    allLogs: [...st.allLogs, entry],
+    ...(was.seen === seen ? {} : { playersHasDeathVote: deathVotesAfterToggle(st.playersHasDeathVote, index, seen, !seen && noDeathVoteOnDeath(st, index)) }),
+    allLogs: [...st.allLogs, ...entries],
   }))
   // 死了的人放在别人身上的标签（“受保护”“中毒”这类）问一下要不要移除、倒置
-  if (!nowAlive) offerSourceTags(index)
-  registerUndo(nowAlive ? t('{n}号已复活', { n: index + 1 }) : t('{n}号已死亡', { n: index + 1 }), () => {
+  if (was.real && !real) offerSourceTags(index)
+  const n = index + 1
+  registerUndo(real !== seen ? (real ? t('{n}号已假死', { n }) : t('{n}号已成为活尸', { n })) : real ? t('{n}号已复活', { n }) : t('{n}号已死亡', { n }), () => {
     setGame((st) => {
       if (index >= st.playersIsAlive.length) return {}
       return {
-        ...flip(!nowAlive)(st),
+        ...put(was)(st),
         playersHasDeathVote: st.playersHasDeathVote.map((v, i) => (i === index ? hadDeathVote : v)),
-        allLogs: st.allLogs.filter((l) => l.id !== entry.id),
+        allLogs: st.allLogs.filter((l) => !entries.some((e) => e.id === l.id)),
       }
     })
   })
+}
+
+/** 切换某名玩家的死亡/复活（假死、活尸的按真的死活翻，翻完就和大家以为的一样了） */
+export function toggleAlive(index: number) {
+  setLife(index, !game().playersIsAlive[index])
+}
+
+/** 按能力可能是假死、活尸的（僵怖首次死亡、赶尸人两边的镇民）先问是哪种，别的直接死。seats 逐个来，都定了再做 then */
+export function killSeats(seats: readonly number[], then?: () => void) {
+  const [seat, ...rest] = seats
+  if (seat === undefined) { then?.(); return }
+  const next = (real: boolean, seen: boolean) => { setLife(seat, real, seen); killSeats(rest, then) }
+  const ask = seemWhenDying(game(), seat)
+  if (!ask) { next(false, false); return }
+  const who = `${t('{n}号', { n: seat + 1 })} ${game().playersAssignedCharacters[seat].name}`
+  showAlert({
+    title: ask.kind === 'fake' ? t('{who} 首次死亡后仍存活，但被当作死亡', { who }) : t('{who} 首次死亡时，因{role}被当作存活', { who, role: ask.role }),
+    buttons: [
+      { label: t('取消'), role: 'cancel' },
+      ask.kind === 'fake' ? { label: t('假死'), action: () => next(true, false) } : { label: t('活尸'), action: () => next(false, true) },
+      { label: t('真正死亡'), role: 'plain', action: () => next(false, false) },
+    ],
+  })
+}
+
+/** 座位面板、弹窗里改死活的按钮：平时只有“死亡 / 复活”，剧本里有假死、活尸的能力时多两个 */
+export function lifeButtons(index: number): { label: string; act: () => void }[] {
+  const s = game(), n = index + 1
+  if (s.gameState === 0 || index >= s.playersIsAlive.length) return []
+  const alive = s.playersIsAlive[index], seem = seemOf(s.playersIsAlive, s.seemSeats, index)
+  const revive = { label: t('{n}号复活', { n }), act: () => setLife(index, true) }
+  if (seem) return [{ label: seem === 'fake' ? t('真正死亡') : t('公开死亡'), act: () => setLife(index, false) }, revive]
+  const more = hasSeem([...s.playableCharacters, ...s.travelers, ...s.fabled, ...s.playersAssignedCharacters])
+  return [
+    alive ? { label: t('{n}号死亡', { n }), act: () => killSeats([index]) } : revive,
+    ...(more ? [{ label: t('假死'), act: () => setLife(index, true, false) }, { label: t('活尸'), act: () => setLife(index, false, true) }] : []),
+  ]
 }
 
 export type { ReminderTarget }
@@ -66,12 +114,13 @@ function setTags(target: ReminderTarget, list: Reminder[]) {
 export function requestExecute(index: number) {
   const s = game()
   if (s.gameState === 0 || !s.playersIsAlive[index]) return
-  if (!settings().confirmDeath) return toggleAlive(index)
+  // 按能力要问是不是假死的，那个弹窗就是确认
+  if (!settings().confirmDeath || seemWhenDying(s, index)) return killSeats([index])
   showAlert({
     title: t('将 {n}号标记为死亡？', { n: index + 1 }),
     buttons: [
       { label: t('取消'), role: 'cancel' },
-      { label: t('确定'), role: 'destructive', action: () => toggleAlive(index) },
+      { label: t('确定'), role: 'destructive', action: () => killSeats([index]) },
     ],
   })
 }
@@ -254,4 +303,18 @@ export function wakeIfTonight(info: OrderInfo) {
   if (!isNight(s.gameState) || s.firstNightOrder !== (s.gameState === 1)) return
   if (s.currentlyAwakePlayerIndex === info.playerID && tonight(s.allLogs).woken.has(nightRowKey(info))) return
   wake(info)
+}
+
+/** 接着唤醒的另一个人（nightFollow.ts）：记进整局记录，正在叫的还是原来那一行 */
+export function wakeFollow(role: string, seats: number[], text: string) {
+  const s = game(), done = followedTonight(s.allLogs)
+  if (!isNight(s.gameState)) return
+  const logs = seats.filter((i) => !done.has(followKey(role, i))).map((i) => makeLog({
+    message: text, messager: i + 1, source: FOLLOW + role, type: 2,
+    characterName: s.playersAssignedCharacters[i]?.name ?? '', playerTeams: [team2Int(s.playersAssignedCharacters[i]?.team ?? '')],
+  }))
+  if (!logs.length) return
+  setGame({ allLogs: [...s.allLogs, ...logs] })
+  const ids = new Set(logs.map((l) => l.id))
+  registerUndo(t('已唤醒 {who}', { who: seats.map((i) => t('{n}号', { n: i + 1 })).join(t('、')) }), () => setGame((st) => ({ allLogs: st.allLogs.filter((l) => !ids.has(l.id)) })))
 }

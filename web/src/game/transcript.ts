@@ -11,19 +11,58 @@ export interface TranscriptLine {
   private?: { seat: number; name: string; with?: number[] }
   /** AI 校对改过的地方（ai/talkFix.ts）：在 text 的第几个字、原来是什么、改成了什么。校对过、没有要改的是空的，没校对过的没有 */
   fixes?: TalkEdit[]
+  /** 说书人自己改过（ai/TalkEditor.tsx）：拆成几句，每句可以写是谁说的、标重点。text 是这几句连起来的，raw 是改以前转出来的原文 */
+  parts?: TalkPart[]
+  raw?: string
 }
 
 export interface TalkEdit { i: number; from: string; to: string }
+/** 一句话：who 是谁说的（座位从 0 开始，-1 是说书人，可以几个人），mark 是重点 */
+export interface TalkPart { text: string; who?: number[]; mark?: boolean }
 
-/** 校对以前的文字 */
-export function rawText(l: Pick<TranscriptLine, 'text' | 'fixes'>): string {
+/** 校对、手动改以前的文字 */
+export function rawText(l: Pick<TranscriptLine, 'text' | 'fixes' | 'raw'>): string {
+  if (l.raw !== undefined) return l.raw
   let out = l.text
   for (const f of [...(l.fixes ?? [])].sort((a, b) => b.i - a.i)) out = out.slice(0, f.i) + f.from + out.slice(f.i + f.to.length)
   return out
 }
 
+const joinParts = (parts: readonly TalkPart[]) => parts.map((p) => p.text).join(' ')
+
+/** 这一段的几句：没手动改过的整段算一句 */
+export const partsOf = (l: Pick<TranscriptLine, 'text' | 'parts'>): TalkPart[] => l.parts ?? [{ text: l.text }]
+
+/** 手动改这一段：空的句子扔掉，全空了或者和原文一样的退回原文 */
+export function editLine<T extends Pick<TranscriptLine, 'text' | 'fixes' | 'raw' | 'parts'>>(line: T, to: readonly TalkPart[]): T {
+  const raw = rawText(line)
+  const parts = to.map((p): TalkPart => ({ text: p.text.replace(/\s+/g, ' ').trim(), ...(p.who?.length ? { who: [...p.who].sort((a, b) => a - b) } : {}), ...(p.mark ? { mark: true } : {}) })).filter((p) => p.text)
+  const { parts: _p, raw: _r, fixes, ...rest } = line
+  void _p; void _r
+  if (!parts.length || (parts.length === 1 && !parts[0].who && !parts[0].mark && parts[0].text === raw.replace(/\s+/g, ' ').trim())) return { ...rest, text: raw } as T
+  return { ...rest, text: joinParts(parts), raw, parts, ...(fixes ? { fixes: [] } : {}) } as unknown as T
+}
+
+/** 整局里有几处 from */
+export const countWord = (lines: readonly TranscriptLine[] | undefined, from: string) => (from ? (lines ?? []).reduce((n, l) => n + partsOf(l).reduce((k, p) => k + p.text.split(from).length - 1, 0), 0) : 0)
+/** 整局批量替换，返回改过的那几段 */
+export const replaceWord = (lines: readonly TranscriptLine[], from: string, to: string): TranscriptLine[] =>
+  lines.filter((l) => partsOf(l).some((p) => p.text.includes(from))).map((l) => editLine(l, partsOf(l).map((p) => ({ ...p, text: p.text.replaceAll(from, to) }))))
+
+const lineKey = (l: TranscriptLine) => `${l.at}/${l.private?.seat ?? ''}`
+/** 手动改好的几段换进去 */
+export function putLines(lines: readonly TranscriptLine[], changed: readonly TranscriptLine[]): TranscriptLine[] {
+  const by = new Map(changed.map((l) => [lineKey(l), l]))
+  return lines.map((l) => by.get(lineKey(l)) ?? l)
+}
+
 /** 把听错的词换掉，记下改了哪里：从校对以前的文字算起，重新校对不会一层一层改上去。同一处两个词都对得上时换长的 */
-export function applyFixes<T extends Pick<TranscriptLine, 'text' | 'fixes'>>(line: T, pairs: readonly (readonly [from: string, to: string])[]): T {
+export function applyFixes<T extends Pick<TranscriptLine, 'text' | 'fixes' | 'raw' | 'parts'>>(line: T, pairs: readonly (readonly [from: string, to: string])[]): T {
+  // 手动改过的：在改好的几句里换，不动说话人和重点，也不退回原文
+  if (line.parts) {
+    const parts = line.parts.map((p) => ({ ...p, text: pairs.reduce((x, [from, to]) => (from && !x.includes(to) ? x.replaceAll(from, to) : x), p.text) }))
+    return { ...line, parts, text: joinParts(parts), fixes: [] }
+  }
   const raw = rawText(line), fixes: TalkEdit[] = []
   const list = pairs.filter(([from, to]) => from && from !== to).sort((a, b) => b[0].length - a[0].length)
   let text = ''
@@ -147,6 +186,10 @@ const whoZh = (seat: number) => (seat < 0 ? '说书人' : `${seat + 1}号`) // i
 export const privateNote = (l: TranscriptLine): string =>
   (l.private ? `（私聊，${whoZh(l.private.seat)}${l.private.name}的手机录的${l.private.with?.length ? `，和${l.private.with.map(whoZh).join('、')}聊` : ''}）` : '') // i18n-ignore 给 AI 的提示词
 
+/** 给 AI 看的一段话：手动标过说话人的写“3号说：……”，标了重点的写“（重点）” */
+export const spokenText = (l: TranscriptLine): string =>
+  (l.parts?.some((p) => p.who || p.mark) ? l.parts.map((p) => `${p.mark ? '（重点）' : ''}${p.who ? `${p.who.map(whoZh).join('、')}说：` : ''}${p.text}`).join(' ') : l.text) // i18n-ignore 给 AI 的提示词
+
 /** 几点几分 */
 export const clockOf = (at: number): string => { const d = new Date(at); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
 
@@ -159,7 +202,7 @@ export function transcriptChunks(lines: TranscriptLine[] | undefined, size: numb
   const chunks: string[] = []
   let cur: string[] = [], len = 0, phase = ''
   for (const l of lines) {
-    const line = `[${clockOf(l.at)}]${privateNote(l)} ${l.text}`
+    const line = `[${clockOf(l.at)}]${privateNote(l)} ${spokenText(l)}`
     const head = l.phase !== phase || !cur.length ? `—— ${l.phase} ——` : ''
     const add = (head ? head.length + 1 : 0) + line.length + 1
     if (cur.length && len + add > size) {
