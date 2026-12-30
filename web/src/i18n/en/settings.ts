@@ -29,7 +29,7 @@ export default {
   "死亡、复活、移除标记后，底下显示“撤销”": 'After a death, revival or removed reminder, show an Undo bar',
   '默认玩家人数': 'Default player count',
   '点击即可插入记事本或私信': 'Tap to insert into the notepad or whispers.',
-  '供 AI 说书参考的本地规则': 'House rules for the AI Storyteller.',
+  '供 AI 助手参考的本地规则': 'House rules for the AI Assistant.',
   '玩家昵称': 'Nickname',
   '卡片字号': 'Card text size',
   // 示例卡片上占卜师的能力，和 officialRoles.en.json 里的一样

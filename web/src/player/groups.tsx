@@ -7,7 +7,7 @@ import { t } from '../i18n'
 import { askGroup, clearGroupAsk, sayInGroup, usePlayer } from '../net/player'
 import type { GroupInfo } from '../net/protocol'
 import { rounded } from '../ui/kit'
-import { bigButton, page, field } from './styles'
+import { bigButton, page, field, tabButton } from './styles'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { useBackLayer } from '../ui/backLayer'
 import { SendingBubbles } from '../online/SendingBubbles'
@@ -65,18 +65,18 @@ export function CountDot({ n }: { n: number }) {
  * 主页面上的群入口：人人都有（不写群名，免得被旁边的人看到）。
  * 有新消息只在右上角放一个和字同色的小点，不用红色数字，旁边的人瞄一眼看不出来
  */
-export function GroupButton({ onClick }: { onClick: () => void }) {
+export function GroupButton({ onClick, tab = false }: { onClick: () => void; /** 上面那种小的（正在选人时底下没有地方） */ tab?: boolean }) {
   const unread = useGroupUnread(0)
   const total = Object.values(unread).reduce((a, b) => a + b, 0)
   return (
-    <button data-tour="group-button" onClick={onClick} aria-label={total ? t('群聊，有新消息') : t('群聊')} style={{ ...bigButton(false), flex: 1, position: 'relative', padding: '15px 4px' }}>
-      {t('群聊')}
+    <button data-tour="group-button" onClick={onClick} aria-label={total ? t('群聊，有新消息') : t('群聊')} className={tab ? 'player-tab' : undefined} style={{ ...(tab ? tabButton : { ...bigButton(false), flex: 1, padding: '15px 4px' }), position: 'relative' }}>
+      {tab ? <SFIcon name="person.2.crop.square.stack" size={18} /> : null}{t('群聊')}
       {total ? <span style={{ position: 'absolute', top: 8, right: 9, width: 7, height: 7, borderRadius: '50%', background: 'var(--ink)', opacity: 0.75 }} /> : null}
     </button>
   )
 }
 /** 拉群申请：选要拉进群的人（群名可以不写），发给说书人，同意了才建群，被拉的人才看得到 */
-export function GroupAskPage({ onClose }: { onClose: () => void }) {
+export function GroupAskPage({ onClose, direct = false }: { onClose: () => void; /** 不用说书人同意，直接建（AI 说书的局） */ direct?: boolean }) {
   useBackLayer(true, onClose)
   const [name, setName] = useState('')
   const [picked, setPicked] = useState<number[]>([])
@@ -88,14 +88,14 @@ export function GroupAskPage({ onClose }: { onClose: () => void }) {
         <div style={{ ...rounded(22, 900), flex: 1 }}>{t('拉群##申请')}</div>
         <CloseButton onClick={onClose} />
       </div>
-      <div style={{ ...rounded(14, 700), lineHeight: 1.45, opacity: 0.65 }}>{t('选择成员并发起申请，经说书人批准后建群并对成员可见。')}</div>
+      <div style={{ ...rounded(14, 700), lineHeight: 1.45, opacity: 0.65 }}>{direct ? t('群聊仅成员可见。') : t('选择成员并发起申请，经说书人批准后建群并对成员可见。')}</div>
       <PlainTextArea singleLine value={name} onChange={setName} maxLength={20} placeholder={t('群名（选填）')} style={field} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         <SeatPick picked={picked} onChange={setPicked} />
       </div>
       {flash ? <div style={{ ...rounded(14, 800), color: 'var(--warningRed)' }}>{flash}</div> : null}
       <button disabled={!picked.length} onClick={send} style={bigButton(true, !picked.length)}>
-        {picked.length ? t('发给说书人（{n} 人）', { n: picked.length }) : t('发给说书人')}
+        {direct ? t('创建群聊') : picked.length ? t('发给说书人（{n} 人）', { n: picked.length }) : t('发给说书人')}
       </button>
     </div>
   )
@@ -133,7 +133,7 @@ export function AskGroupButton({ onClick }: { onClick: () => void }) {
   )
 }
 /** 群聊页：说书人拉进来的人和说书人都能发；几个群就上面切换。右上角可以申请拉群 */
-export function GroupPage({ onClose }: { onClose: () => void }) {
+export function GroupPage({ onClose, direct }: { onClose: () => void; direct?: boolean }) {
   useBackLayer(true, onClose)
   const groups = usePlayer((s) => s.groups)
   const seat = usePlayer((s) => s.seat)
@@ -141,6 +141,9 @@ export function GroupPage({ onClose }: { onClose: () => void }) {
   const myName = usePlayer((s) => s.name)
   const [asking, setAsking] = useState(false)
   const [current, setCurrent] = useState(groups[0]?.id ?? '')
+  // 自己直接建的群：建好就切过去
+  const [count, setCount] = useState(groups.length)
+  if (count !== groups.length) { setCount(groups.length); if (direct && groups.length > count) setCurrent(groups[groups.length - 1].id) }
   const [version, setVersion] = useState(0)
   const unread = useGroupUnread(version)
   const g = groups.find((x) => x.id === current) ?? groups[0]
@@ -170,9 +173,9 @@ export function GroupPage({ onClose }: { onClose: () => void }) {
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center', opacity: 0.6 }}>
           <SFIcon name="bubble.left.and.bubble.right" size={44} />
           <div style={rounded(17, 800)}>{t('暂未加入任何群聊')}</div>
-          <div style={{ ...rounded(14, 600), lineHeight: 1.45 }}>{t('加入群聊后消息将显示于此。也可点击“拉群”发起申请，经说书人批准后创建。')}</div>
+          <div style={{ ...rounded(14, 600), lineHeight: 1.45 }}>{direct ? t('加入群聊后消息将显示于此，也可点击“拉群”创建。') : t('加入群聊后消息将显示于此。也可点击“拉群”发起申请，经说书人批准后创建。')}</div>
         </div>
-        {asking ? <GroupAskPage onClose={() => setAsking(false)} /> : null}
+        {asking ? <GroupAskPage direct={direct} onClose={() => setAsking(false)} /> : null}
       </div>
     )
   }
@@ -239,7 +242,7 @@ export function GroupPage({ onClose }: { onClose: () => void }) {
         <PlainTextArea key={g.id} value={text} onChange={setText} maxLength={500} placeholder={t('发到群里')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
         <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
       </div>
-      {asking ? <GroupAskPage onClose={() => setAsking(false)} /> : null}
+      {asking ? <GroupAskPage direct={direct} onClose={() => setAsking(false)} /> : null}
     </div>
   )
 }

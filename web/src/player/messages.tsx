@@ -5,7 +5,7 @@ import { usePlayer, seenMessage, ackMessage, replyMessage } from '../net/player'
 import type { GrimoireReminder, GrimoireInfo, RoomMessage } from '../net/protocol'
 import { rounded } from '../ui/kit'
 import { PlainTextArea } from '../ui/PlainTextArea'
-import { ChooseMessage, LeaveButton } from './choose'
+import { ChooseMessage } from './choose'
 import { bigButton, field, teamName, teamColor, page } from './styles'
 import { inkOf, teamIdColor } from '../game/teams'
 import { CachedImage } from '../ui/CachedImage'
@@ -16,7 +16,7 @@ import { ReminderChipView, CompactSeatCard, secondaryColor } from '../town/SeatC
 import { showAlert } from '../ui/Alert'
 
 /** 一条要处理的：信息、选人、角色、发动能力 */
-export function PendingMessage({ message: m, onLeave }: { message: RoomMessage; onLeave: () => void }) {
+export function PendingMessage({ message: m }: { message: RoomMessage }) {
   const room = usePlayer((s) => s.room)
   // 之前已经发过角色：这是换了的新角色（比如舞蛇人换了恶魔）
   const renewed = usePlayer((s) => s.inbox.some((x) => x.kind === 'role' && x.id !== m.id && !x.cancelled && x.sentAt <= m.sentAt))
@@ -34,7 +34,7 @@ export function PendingMessage({ message: m, onLeave }: { message: RoomMessage; 
     return () => document.removeEventListener('visibilitychange', mark)
   }, [m.id, m.seenAt, m.readAt])
 
-  if (m.kind === 'choose') return <ChooseMessage m={m} seats={seats} seatNames={seatNames} alive={alive} mySeat={mySeat} onLeave={onLeave} />
+  if (m.kind === 'choose') return <ChooseMessage m={m} seats={seats} seatNames={seatNames} alive={alive} mySeat={mySeat} />
 
   if (m.kind === 'role' && m.role) {
     return (
@@ -76,10 +76,7 @@ export function PendingMessage({ message: m, onLeave }: { message: RoomMessage; 
           style={{ ...field, lineHeight: 1.4, flexShrink: 0, minHeight: 120, maxHeight: 220 }}
         />
         <div style={{ flex: 1 }} />
-        <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-          <LeaveButton onClick={onLeave} />
-          <button style={{ ...bigButton(true, !reply.trim()), width: 'auto', flex: 1 }} disabled={!reply.trim()} onClick={() => replyMessage(m.id, reply.trim())}>{t('发给说书人')}</button>
-        </div>
+        <button style={bigButton(true, !reply.trim())} disabled={!reply.trim()} onClick={() => replyMessage(m.id, reply.trim())}>{t('发给说书人')}</button>
         <button style={bigButton(false)} onClick={() => replyMessage(m.id, '')}>{t('这次不发动')}</button>
       </div>
     )

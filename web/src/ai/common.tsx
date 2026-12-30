@@ -360,7 +360,7 @@ export function AIToggle({ on, onChange, label, children }: { on: boolean; onCha
 }
 
 /** AI 的一段回答：空行分段，“- ”“1. ”开头的排成列表，“# ”开头的当小标题，其他照行内的写法 */
-export function AIAnswer({ text, special }: { text: string; /** 有的行不当普通文字，自己画（AI 说书里给玩家看的话） */ special?: (line: string) => React.ReactNode }) {
+export function AIAnswer({ text, special }: { text: string; /** 有的行不当普通文字，自己画（AI 助手给玩家看的话） */ special?: (line: string) => React.ReactNode }) {
   const blocks: React.ReactNode[] = []
   const lines = text.split('\n')
   for (let i = 0; i < lines.length; i++) {

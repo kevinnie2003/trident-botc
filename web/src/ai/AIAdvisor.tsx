@@ -1,4 +1,4 @@
-// AI 说书：游戏中给说书人的建议。
+// AI 助手：游戏中给说书人的建议。
 // 对话记录按 gameID 存在 localStorage（只存最近一局的），刷新、重开网页还在。
 // 生成交给 jobs.ts 在后台跑，关掉面板也照样生成，回答存进对话
 import { useEffect, useRef, useState } from 'react'
@@ -57,7 +57,7 @@ function updateChat(gameID: string, update: (chat: AIChatMessage[]) => AIChatMes
 /** 按这段对话让 AI 回答最后一个问题，答完接到对话后面（面板关着也一样） */
 function answer(gameID: string, history: AIChatMessage[], effort?: string) {
   const system = withHouseRules(advisorSystem(makeAIContext()))
-  void runAIJob('advisor', gameID, { title: t('AI 说书'), open: () => useGame.setState({ showAIAdvisor: true }) }, async (io) => {
+  void runAIJob('advisor', gameID, { title: t('AI 助手'), open: () => useGame.setState({ showAIAdvisor: true }) }, async (io) => {
     const reply = await aiSendStreaming({
       system, messages: history, maxTokens: 32000, effort: effort ?? null, signal: io.signal,
       onThinking: (thought) => io.progress(aiThinkingTail(thought)),
@@ -139,7 +139,7 @@ function AdvisorBody({ onClose }: { onClose: () => void }) {
 
   return (
     <AIPanel
-      title={t('AI 说书')} onClose={onClose}
+      title={t('AI 助手')} onClose={onClose}
       scroll={{ ref: scroller, onScroll: () => { const el = scroller.current; if (el) following.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60 } }}
       footer={ready ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

@@ -4,10 +4,17 @@
 import { DurableObject } from 'cloudflare:workers'
 import {
   CODE_CHARS, CODE_LENGTH, normalizeCode,
-  type AchievementNote, type ClientMessage, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type RecapBy, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type WatchMessage, type Whisper,
+  type AchievementNote, type ClientMessage, type CountInfo, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type RecapBy, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type WatchMessage, type Whisper,
   HostRoom, TakenRoom, type TalkLine, type TalkChunk, type TalkDone, type TalkSetup, type TalkStat, type TalkErrorCode, type RoomError, type RoomErrorCode
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
+import { Aist, MAX_PLAYERS, MIN_PLAYERS, type AistHost, type AistRoom } from './aist'
+import { publicState, scriptInfo } from '../../web/src/aist/public'
+import type { Refused } from '../../web/src/aist/engine'
+import { finalOf } from '../../web/src/aist/record'
+import { canJoin } from '../../web/src/aist/table'
+import { viewOf, type View } from '../../web/src/aist/view'
+import type { Game } from '../../web/src/aist/types'
 import { Accounts, UserData, cleanNotes } from './accounts'
 import { handleAccount, handleEndNotes, viewerOf } from './accountRoutes'
 import { runDaily } from './daily'
@@ -58,6 +65,8 @@ export interface Env {
   AI?: Ai
   /** 测试用：不调 AI，假装转好了 */
   ASR_FAKE?: string
+  /** 本机、测试时 AI 说书用假的 AI，不花钱；写大于 1 的数是把时间走快几倍（aist.ts） */
+  AI_FAKE?: string
 }
 
 const MAX_SEATS = 20
@@ -100,7 +109,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ...cors } })
 
 /** 房间接口报错：状态码按代号定，没有代号的是 400 */
-const ROOM_ERROR_STATUS: Record<RoomErrorCode, number> = { forbidden: 403, 'not-seated': 403, 'has-recap': 409, 'too-fast': 429, 'queue-full': 429, quota: 429 }
+const ROOM_ERROR_STATUS: Record<RoomErrorCode, number> = { forbidden: 403, 'not-seated': 403, 'has-recap': 409, 'too-fast': 429, 'queue-full': 429, quota: 429, taken: 409 }
 const roomError = (e: RoomError) => json({ error: e.error, ...(e.code ? { code: e.code } : {}) }, e.code ? ROOM_ERROR_STATUS[e.code] : 400)
 
 const CHOOSE_TEAMS = ['townsfolk', 'outsider', 'minion', 'demon']
@@ -311,6 +320,12 @@ export default {
         const res = await stub.putTalk(token, body)
         return 'error' in res ? roomError(res) : json({ ok: true, stat: res })
       }
+      // AI 说书的房间：开房的人选剧本、改人数、开始、处理 AI 出错（带开房间时给的口令）
+      if (parts[2] === 'aist' && request.method === 'POST') {
+        const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
+        const res = await stub.aistOrder(token, await request.text())
+        return res === 'ok' ? json({ ok: true }) : roomError(res)
+      }
       if (parts[2] === 'ws') {
         if (request.headers.get('Upgrade') !== 'websocket') return new Response('需要 WebSocket', { status: 426 })
         return stub.fetch(request)
@@ -406,6 +421,8 @@ interface RoomData {
   ratingClosed?: boolean
   /** 公布那一刻的赞踩数：之后有人离座、被移出也不变（2026-12-21 以前按还坐着的人现数，走一个少一个） */
   ratingResult?: { up: number; down: number }
+  /** AI 说书的局计不计入战绩：座位口令 → 计入还是不计入，定下来以后存结果和票数。没定、定了不计入时不记战绩（recordPlays） */
+  count?: { votes: Record<string, boolean>; result?: boolean; yes?: number; no?: number }
   /** 到这个时刻 MVP 和赞踩还没公布就自动公布（游戏结束后 1 小时，2026-12-18 用户要的） */
   revealAt?: number
   /** 说书人为下一局开的新房间：还停在这个房间的人点一下就过去 */
@@ -452,6 +469,8 @@ interface RoomData {
   talkRetryAt?: number
   /** 结束后收录音收到什么时候 */
   talkUntil?: number
+  /** AI 说书的房间：没有说书人，hostToken 是房主的口令，房主也坐在桌上（aist.ts） */
+  aist?: AistRoom
   live?: GrimoireInfo | null
   /** 说书人拉的群 */
   groups?: GroupInfo[]
@@ -492,11 +511,21 @@ export class Room extends DurableObject<Env> {
   private talkAt = new Map<string, number>()
   /** 说书人发来的魔典、夜晚顺序和记录（旁观的人看），单独存一个键（记录可能很长，不跟着房间每次都写） */
   private liveData: { grimoire: GrimoireInfo; story: LiveStory | null } | null | undefined
+  /** AI 说书的一局（data.aist 有才用得上） */
+  private aist: Aist
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
     // 心跳不用叫醒房间
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"type":"ping"}', '{"type":"pong"}'))
+    this.aist = new Aist(ctx, env, {
+      room: () => this.data?.aist,
+      seats: () => this.data?.seats.length ?? 0,
+      changed: async () => { if (this.data) { await this.save(); this.broadcastRoom(this.data) } },
+      arm: () => this.arm(),
+      show: (g) => this.showTable(g),
+      table: (script, plans) => { for (const ws of this.sockets()) if (this.who(ws).role === 'player') this.send(ws, { type: 'table', script, plans }) },
+    } satisfies AistHost)
   }
 
   private async load(): Promise<RoomData | null> {
@@ -514,9 +543,16 @@ export class Room extends DurableObject<Env> {
     if (active) this.data.updatedAt = Date.now()
     // 结束了、还没都公布的一定有自动公布的时刻（这个功能上线前就结束的局没有，从现在起算）
     const d = this.data
-    if (d.ended && !d.revealAt && !(d.mvp?.result && d.ratingClosed)) d.revealAt = Date.now() + REVEAL_MS
+    if (d.ended && !d.revealAt && !(d.mvp?.result && d.ratingClosed && (!d.count || d.count.result !== undefined))) d.revealAt = Date.now() + REVEAL_MS
     await this.ctx.storage.put('room', this.data)
-    await this.ctx.storage.setAlarm(Math.min(this.data.updatedAt + EXPIRE_MS, this.data.revealAt ?? Infinity, this.data.talkRetryAt ?? Infinity))
+    await this.arm()
+  }
+
+  /** 一个房间只有一个闹钟：过期、自动公布、再转录音、AI 说书到点，哪个先到定哪个 */
+  private async arm() {
+    const d = this.data
+    if (!d) return
+    await this.ctx.storage.setAlarm(Math.min(d.updatedAt + EXPIRE_MS, d.revealAt ?? Infinity, d.talkRetryAt ?? Infinity, (d.aist && this.aist.wakeAt()) ?? Infinity))
   }
 
   /** 新开房间：已经有人用这个房间号就返回 null */
@@ -691,7 +727,9 @@ export class Room extends DurableObject<Env> {
         delete data.ratingClosed
         delete data.ratingResult
         delete data.achievements
+        delete data.count
       }
+      if (data.aist) data.count = { votes: {} }
       data.endSeats = { key, seats: this.withLeavers(data) }
       delete data.leavers
       data.revealAt = Date.now() + REVEAL_MS
@@ -844,11 +882,13 @@ export class Room extends DurableObject<Env> {
     const alive = (final.game as { playersIsAlive?: unknown } | null)?.playersIsAlive
     // 一个座位坐了两个人：两个人的战绩都记这个座位
     const people = seats.flatMap((s, seat) => peopleOf(s).map((p) => ({ p, seat })))
+    // AI 说书的局，大家还没投出来、投了不计入的：不记战绩。好友、能给剧本打分照旧
+    const held = !!data.count && data.count.result !== true
     // 入座以后把账号删了的不记：不然又给他存下一份，删不掉了。查不到（出错）就照记
     const ids = [...new Set(people.flatMap(({ p }) => (p.userId ? [p.userId] : [])))]
     const there = new Set(ids.length ? await this.accounts.existing(ids).catch(() => ids) : [])
     await Promise.all(people.map(async ({ p: s, seat }) => {
-      if (!s.userId || !there.has(s.userId) || (only !== undefined && seat !== only)) return
+      if (held || !s.userId || !there.has(s.userId) || (only !== undefined && seat !== only)) return
       const role = final.roles?.[seat]
       const icon = playIcon(role?.icon)
       try {
@@ -875,7 +915,7 @@ export class Room extends DurableObject<Env> {
     }))
     // 对照表：这一局记在了哪些账号上（说书人结算页取重算的成就用）
     const users = people.flatMap(({ p: s, seat }) => (s.userId && there.has(s.userId) && (only === undefined || seat === only) ? [{ gameId, userId: s.userId }] : []))
-    if (users.length) {
+    if (users.length && !held) {
       try { await this.accounts.addPlayUsers(users) } catch (e) { console.log('play users failed', String(e)) }
     }
     if (data.hostUserId && only === undefined) {
@@ -909,15 +949,22 @@ export class Room extends DurableObject<Env> {
     if (data && Date.now() - data.updatedAt < EXPIRE_MS) {
       if (data.revealAt && Date.now() >= data.revealAt) await this.autoReveal(data)
       if (data.talkRetryAt && Date.now() >= data.talkRetryAt) { delete data.talkRetryAt; await this.checkTalkLater(); this.kickTalk() }
+      if (data.aist) await this.aist.wake()
       // 重新定闹钟：下一次自动公布、再试没转成的录音，或者房间过期
       await this.save(false)
       return
     }
+    await this.wipe(data?.code)
+  }
+
+  /** 关掉房间，存的全删 */
+  private async wipe(code?: string) {
     this.closeAll()
+    this.aist.drop()
     await this.ctx.storage.deleteAll()
     this.data = null
     this.liveData = null
-    await this.roomGone(data?.code)
+    await this.roomGone(code)
   }
 
   async fetch(): Promise<Response> {
@@ -957,7 +1004,8 @@ export class Room extends DurableObject<Env> {
       ...(data.icons ? { icons: data.icons } : {}),
       phase: data.phase,
       night: data.night,
-      alive: data.alive ?? [],
+      // AI 说书的局里正在等着加入的人，座位已经有了、桌上还没有他
+      alive: data.aist && data.alive ? data.seats.map((_, i) => data.alive?.[i] ?? true) : data.alive ?? [],
       deadVote: data.deadVote ?? [],
       deaths: data.deaths ?? [],
       ended: data.ended ? {
@@ -967,10 +1015,12 @@ export class Room extends DurableObject<Env> {
         rating: data.ratingResult ?? this.countRatings(data),
         ...(data.endSeats ? { names: data.endSeats.seats.map((s) => (s.token !== null ? seatNameOf(s) : '')) } : {}),
         ...(data.ratingClosed ? { ratingClosed: true } : {}),
+        ...(data.count ? { count: this.countInfo(data) } : {}),
       } : null,
       timer: data.timer ?? null,
       serverTime: Date.now(),
-      hostOnline,
+      // AI 说书的房间没有说书人，不写他在不在线
+      hostOnline: hostOnline || !!data.aist,
       ...(data.host ? { host: data.host } : {}),
       seats: data.seats.map((s, i) => {
         const ps = peopleOf(s)
@@ -987,6 +1037,7 @@ export class Room extends DurableObject<Env> {
       ...(data.talkKey ? {} : { talkWav: true }),
       ...(data.talking?.length ? { talking: data.talking } : {}),
       ...(data.nextRoom ? { nextRoom: data.nextRoom } : {}),
+      ...(data.aist ? { aist: { stage: data.aist.stage, ...(data.aist.stuck ? { stuck: data.aist.stuck } : {}), ...(data.aist.cannot ? { cannot: data.aist.cannot } : {}), ...(data.aist.join ? { join: true as const } : {}), ...(data.aist.recorder === undefined ? {} : { recorder: data.aist.recorder }) } } : {}),
     }
   }
 
@@ -1015,6 +1066,7 @@ export class Room extends DurableObject<Env> {
     const endSeat = this.endSeatOf(data, token)
     this.send(ws, { type: 'mvpPick', seat: data.mvp?.votes[token] ?? null, ...(endSeat === undefined ? {} : { endSeat }) })
     this.send(ws, { type: 'ratePick', up: data.rating?.[token] ?? null })
+    if (data.count) this.send(ws, { type: 'countPick', yes: data.count.votes[token] ?? null })
   }
 
   /**
@@ -1029,6 +1081,7 @@ export class Room extends DurableObject<Env> {
     const move = (rec: Record<string, unknown> | undefined) => { if (rec && rec[from] !== undefined) { rec[to] = rec[from]; delete rec[from] } }
     move(data.mvp?.votes)
     move(data.rating)
+    move(data.count?.votes)
     move(data.achievements)
   }
 
@@ -1037,6 +1090,7 @@ export class Room extends DurableObject<Env> {
       if (!p.token) continue
       if (data.rating) delete data.rating[p.token]
       if (data.mvp && !data.mvp.result) delete data.mvp.votes[p.token]
+      if (data.count && data.count.result === undefined) delete data.count.votes[p.token]
       if (data.achievements) delete data.achievements[p.token]
     }
   }
@@ -1070,6 +1124,7 @@ export class Room extends DurableObject<Env> {
   private async settleAfterLeave(data: RoomData) {
     if (!data.ended) return
     if (this.allRated(data)) this.closeRating(data)
+    if (this.countSure(data)) await this.closeCount(data)
     if (!data.mvp?.result && this.allVoted(data)) await this.revealMvp(data)
   }
 
@@ -1081,12 +1136,43 @@ export class Room extends DurableObject<Env> {
 
   private mvpInfo(data: RoomData): MvpInfo {
     const result = data.mvp?.result
-    const played = this.playedEnd(data)
-    // 还坐着的人，加上投完走了的
-    const seated = new Set(this.seatedPlayers(data).map((s) => s.token!))
-    const total = seated.size + this.voters(data).filter((t) => !seated.has(t) && data.mvp?.votes[t] !== undefined).length
+    const total = this.turnout(data, data.mvp?.votes)
     if (result) return { voted: result.counts.reduce((a, b) => a + b, 0), total, counts: result.counts, winners: mvpWinners(result.counts) }
     return { voted: this.mvpVotes(data).length, total }
+  }
+
+  /** 一共几个人能投：还坐着的，加上投完走了的 */
+  private turnout(data: RoomData, votes: Record<string, unknown> | undefined): number {
+    const seated = new Set(this.seatedPlayers(data).map((s) => s.token!))
+    return seated.size + this.voters(data).filter((t) => !seated.has(t) && votes?.[t] !== undefined).length
+  }
+
+  /** 计不计入战绩的票 */
+  private countVotes(data: RoomData): { yes: number; no: number } {
+    const votes = this.voters(data).flatMap((t) => data.count?.votes[t] ?? [])
+    return { yes: votes.filter((x) => x).length, no: votes.filter((x) => !x).length }
+  }
+
+  private countInfo(data: RoomData): CountInfo {
+    const c = data.count!, now = this.countVotes(data)
+    if (c.result === undefined) return { voted: now.yes + now.no, total: this.turnout(data, c.votes) }
+    return { voted: (c.yes ?? 0) + (c.no ?? 0), total: this.turnout(data, c.votes), yes: c.yes, no: c.no, result: c.result }
+  }
+
+  /** 剩下的人怎么投都改不了结果了：一半的人投了计入（平票也算计入），或者过半投了不计入 */
+  private countSure(data: RoomData): boolean {
+    const { yes, no } = this.countVotes(data), total = this.turnout(data, data.count?.votes)
+    return yes * 2 >= total || no * 2 > total
+  }
+
+  /** 定下来计不计入，计入的这时才记战绩 */
+  private async closeCount(data: RoomData, active = true) {
+    if (!data.ended || !data.count || data.count.result !== undefined) return
+    const { yes, no } = this.countVotes(data)
+    data.count = { ...data.count, yes, no, result: yes >= no }
+    await this.save(active)
+    this.broadcastRoom(data)
+    if (yes >= no) await this.recordAgain(data)
   }
 
   /**
@@ -1097,6 +1183,7 @@ export class Room extends DurableObject<Env> {
     delete data.revealAt
     if (!data.ended) return
     this.closeRating(data)
+    await this.closeCount(data, false)
     if (data.mvp?.result) { await this.save(false); this.broadcastRoom(data) }
     else await this.revealMvp(data, false)
   }
@@ -1114,6 +1201,7 @@ export class Room extends DurableObject<Env> {
 
   /** 这一局的票要清掉了（开新的一局、关房间、接着玩又结束一次）：MVP 还没公布、有人投了就先公布，记进战绩，免得票白投 */
   private async revealIfVoted(data: RoomData) {
+    await this.closeCount(data)
     if (data.ended && !data.mvp?.result && this.mvpVotes(data).length) await this.revealMvp(data)
   }
 
@@ -1180,9 +1268,177 @@ export class Room extends DurableObject<Env> {
 
   /** 这个座位换了人（离开、被移出）：他的拉群申请也删掉 */
   private dropTalking(data: RoomData, seat: number) {
+    if (data.aist?.recorder === seat) this.stopRecorder(data.aist)
     if (!data.talking?.includes(seat)) return
     data.talking = data.talking.filter((s) => s !== seat)
     if (!data.talking.length) delete data.talking
+  }
+
+  // ——— AI 说书的房间 ———
+  /** 房主对房间做的事（POST /rooms/<房间号>/aist） */
+  async aistOrder(token: string, raw: string): Promise<'ok' | RoomError> {
+    const data = await this.load()
+    if (!data) return { error: '房间不存在' }
+    if (!token || token !== data.hostToken) return { error: '无权操作此房间', code: 'forbidden' }
+    let b: Record<string, unknown>
+    try { b = JSON.parse(raw) as Record<string, unknown> } catch { return { error: '格式不正确' } }
+    if (!b || typeof b !== 'object') return { error: '格式不正确' }
+    const waiting = !data.aist || data.aist.stage === 'read' || data.aist.stage === 'lobby'
+    if (b.op === 'close') {
+      await this.revealIfVoted(data)
+      await this.wipe(data.code)
+      return 'ok'
+    }
+    if (b.op === 'open') {
+      if (!waiting) return { error: '对局已开始' }
+      const got = await this.aist.open(b)
+      if ('error' in got) return got
+      data.aist = got
+      data.script = scriptInfo(b.script as Parameters<typeof scriptInfo>[0])
+      for (const c of [...data.script.characters, ...(data.script.travelers ?? [])]) if (!String(c.imageURL).startsWith('https://')) c.imageURL = ''
+      this.aist.release()
+      if (b.talk) await this.setTalk(data, b.talk)
+      await this.save()
+      for (const ws of this.sockets()) if (this.who(ws).role === 'player') this.send(ws, { type: 'script', script: data.script })
+      this.broadcastRoom(data)
+      return 'ok'
+    }
+    const r = data.aist
+    if (!r) return { error: '房间不存在' }
+    switch (b.op) {
+      case 'seats': {
+        const n = Math.floor(Number(b.count))
+        if (!waiting) return { error: '对局已开始' }
+        if (!(n >= MIN_PLAYERS && n <= MAX_PLAYERS)) return { error: 'AI 说书支持 5 至 15 人' }
+        await this.setSeats(data, n)
+        return 'ok'
+      }
+      case 'kick': await this.kickSeat(data, Math.floor(Number(b.seat))); return 'ok'
+      case 'start': {
+        if (!waiting) return { error: '对局已开始' }
+        if (r.stage !== 'lobby') return { error: '正在读取剧本，请稍候' }
+        if (r.cannot?.length) return { error: 'AI 说书暂不支持此剧本' }
+        if (data.seats.length < MIN_PLAYERS || data.seats.length > MAX_PLAYERS) return { error: 'AI 说书支持 5 至 15 人' }
+        if (data.seats.some((s) => s.token === null)) return { error: '仍有座位空缺，请等待玩家入座或减少人数' }
+        r.stage = 'deal'
+        data.privateTalk = true
+        await this.save()
+        this.broadcastRoom(data)
+        this.aist.start()
+        return 'ok'
+      }
+      case 'retry': return (await this.aist.retry(b)) ?? 'ok'
+      case 'skip': return r.stage === 'play' && !r.stuck && await this.aist.skip() ? 'ok' : { error: '当前无需等待' }
+      case 'end': {
+        if (r.stage !== 'play') return { error: '对局未在进行' }
+        await this.aist.end(b.side === 'evil' ? 'evil' : 'good')
+        return 'ok'
+      }
+      default: return { error: '格式不正确' }
+    }
+  }
+
+  /** 连上、坐下时：剧本的处理方式、自己看到的这一局 */
+  private async aistHello(ws: WebSocket) {
+    if (!this.data?.aist) return
+    const table = await this.aist.tableMsg(), who = this.who(ws)
+    if (table) this.send(ws, { type: 'table', ...table })
+    const view = who.role === 'player' ? await this.aist.view(who.seat) : null
+    if (view) this.sendView(ws, view)
+  }
+
+  private sentViews = new WeakMap<WebSocket, string>()
+  private sendView(ws: WebSocket, view: View) {
+    const text = JSON.stringify({ type: 'view', view } satisfies ServerMessage)
+    this.sentViews.set(ws, text)
+    try { ws.send(text) } catch { /* 已经断了 */ }
+  }
+
+  private showing: Game | null = null
+  /** 桌面变了。一步里常常连着变几次，合成一次发，发最后那份（刚重启就结束对局时，前后是两份） */
+  private showTable(g: Game) {
+    const queued = this.showing
+    this.showing = g
+    if (queued) return
+    setTimeout(() => { const last = this.showing!; this.showing = null; void this.pushTable(last).catch((e) => console.error('pushTable', String(e))) }, 5)
+  }
+
+  /** 每个座位上一次提醒到哪了：又问了他、又告诉了他什么，才再提醒 */
+  private nudged = new Map<number, string>()
+  private async pushTable(g: Game) {
+    const data = await this.load()
+    if (!data?.aist) return
+    const pub = viewOf(g, -1), next = publicState(pub)
+    const now = { phase: data.phase, night: data.night, alive: data.alive, deadVote: data.deadVote, deaths: data.deaths, timer: data.timer }
+    if (JSON.stringify(now) !== JSON.stringify(next)) {
+      Object.assign(data, next)
+      if (next.night) { delete data.talking; this.stopRecorder(data.aist) }
+      await this.save()
+      this.broadcastRoom(data)
+    }
+    // 能不能中途加入写在房间信息里，没入座的人也要看到
+    if (canJoin(g) !== !!data.aist.join) {
+      if (canJoin(g)) data.aist.join = true
+      else delete data.aist.join
+      await this.save()
+      this.broadcastRoom(data)
+    }
+    // 旅行者加入了：处理方式多了一条，默认配置里要减掉他
+    const guests = g.seats.filter((s) => s.traveler).length
+    if (data.script && guests !== (data.script.travelerSeats ?? 0)) {
+      data.script.travelerSeats = guests
+      await this.save()
+      const table = await this.aist.tableMsg()
+      for (const ws of this.sockets()) {
+        if (this.who(ws).role !== 'player') continue
+        this.send(ws, { type: 'script', script: data.script })
+        if (table) this.send(ws, { type: 'table', ...table })
+      }
+    }
+    if (g.over) {
+      // 还没拿到角色就结束了的人不算这一局
+      if (data.seats.length > g.seats.length) await this.setSeats(data, g.seats.length)
+      await this.settleTable(data, data.aist, g)
+    }
+    data.seats.forEach((_, seat) => {
+      const view = viewOf(g, seat), text = JSON.stringify({ type: 'view', view } satisfies ServerMessage)
+      for (const ws of this.sockets()) {
+        const w = this.who(ws)
+        if (w.role !== 'player' || w.seat !== seat || this.sentViews.get(ws) === text) continue
+        this.sentViews.set(ws, text)
+        try { ws.send(text) } catch { /* 已经断了 */ }
+      }
+      // 轮到他、收到信息：没在看页面的推送提醒。中转刚重启时不知道提醒过没有，先不提醒
+      const key = `${view.mine.filter((e) => e.k !== 'mine').length}|${view.ask ? `${view.ask.role}${view.ask.ask.line ?? ''}${view.ask.understood ?? ''}` : ''}`
+      const before = this.nudged.get(seat)
+      this.nudged.set(seat, key)
+      if (before !== undefined && before !== key && !g.over && (view.ask || before.split('|')[0] !== key.split('|')[0])) this.notify(data, seat)
+    })
+  }
+
+  /** 分出胜负：和说书人结束游戏走同一条路。结束后又更正了胜负就再结算一次 */
+  private async settleTable(data: RoomData, r: AistRoom, g: Game) {
+    const result = JSON.stringify(g.over)
+    if (r.settled === result) return
+    r.settled = result
+    r.stage = 'over'
+    this.stopRecorder(r)
+    // 用不到了，不留着房主的 Key
+    await this.ctx.storage.delete('aistKey')
+    if (r.used) console.log('aist game', JSON.stringify({ calls: r.calls, ...r.used, seats: g.seats.length, n: g.n }))
+    const names = (data.endSeats?.seats ?? this.withLeavers(data)).map((s) => (s.token !== null ? seatNameOf(s) : ''))
+    const final = finalOf(g, r.gameId, names, (await this.ctx.storage.get<TalkLine[]>('talkText')) ?? [])
+    const done = final && await this.setFinal(data.hostToken, JSON.stringify(final))
+    if (done && done !== 'ok') console.error('aist final', done.error)
+  }
+
+  /** 手机发来的操作做得怎么样了，按座位和编号 */
+  private aistDone = new Map<string, { ws: WebSocket; no?: Refused | null }>()
+
+  private stopRecorder(r: AistRoom) {
+    if (r.recorder === undefined) return
+    r.heard = { seat: r.recorder, at: Date.now() }
+    delete r.recorder
   }
 
   private dropAsks(data: RoomData, seat: number) {
@@ -1287,7 +1543,7 @@ export class Room extends DurableObject<Env> {
    * 传一段录音：说书人口令是公聊，座位口令是私聊（要说书人允许）。成功返回这个人录的几段怎么样了，不收的返回原因。
    * phase、ago 是开始录的那一刻是第几天、离现在多少毫秒（入夜时手上那段是入夜以后才传上来的，按传到的时候算就成了夜里说的）
    */
-  async putTalk(token: string, body: { audio?: unknown; type?: unknown; seconds?: unknown; phase?: unknown; ago?: unknown; with?: unknown; private?: unknown; id?: unknown }): Promise<RoomError | TalkStat> {
+  async putTalk(token: string, body: { audio?: unknown; type?: unknown; seconds?: unknown; phase?: unknown; ago?: unknown; with?: unknown; private?: unknown; public?: unknown; id?: unknown }): Promise<RoomError | TalkStat> {
     const data = await this.load()
     if (!data) return { error: '房间不存在' }
     const host = !!token && token === data.hostToken
@@ -1299,7 +1555,10 @@ export class Room extends DurableObject<Env> {
       }
     }
     if (!host && seat < 0) return { error: '当前未入座此房间', code: 'not-seated' }
-    if (!host && !data.privateTalk) return { error: '说书人未开启私聊录音' }
+    // AI 说书的房间没有说书人的手机，公聊由一名玩家录；刚停下、刚入夜时手上那段也收
+    const r = data.aist, open = !host && body.public === true
+    if (open && !(r && (r.recorder === seat || (r.heard?.seat === seat && Date.now() - r.heard.at < TALK_LATE_MS)))) return { error: '另一名玩家正在录公聊', code: 'taken' }
+    if (!host && !open && !data.privateTalk) return { error: '说书人未开启私聊录音' }
     if (data.ended && Date.now() > (data.talkUntil ?? 0)) return { error: '对局已结束' }
     // 收到过的又传来一次（上次收到了、回音没送到，手机当没传上去）：不再转一遍，免得文字重复、额度算两次
     const sent = typeof body.id === 'string' && body.id ? body.id.slice(0, 40) : ''
@@ -1318,10 +1577,10 @@ export class Room extends DurableObject<Env> {
     const id = crypto.randomUUID().slice(0, 8)
     const ago = Math.max(seconds * 1000, Math.min(15 * 60_000, Number(body.ago) || 0))
     // 私聊（玩家录的都是，说书人录的看 private）：录的人选的和几号聊（-1 是说书人），只留这个房间有的、不是自己的座位
-    const secret = !host || body.private === true
+    const secret = open ? false : !host || body.private === true
     const withSeats = secret && Array.isArray(body.with) ? [-1, ...data.seats.map((_, i) => i)].filter((i) => i !== seat && (body.with as unknown[]).includes(i)) : []
     const chunk: StoredChunk = {
-      id, from, seat, name: name.slice(0, 40), ...(secret ? { private: true as const } : {}), ...(withSeats.length ? { with: withSeats } : {}), at: now - ago, phase: typeof body.phase === 'string' && body.phase ? body.phase.slice(0, 20) : data.phase, seconds,
+      id, from, seat: open ? -1 : seat, name: open ? '' : name.slice(0, 40), ...(secret ? { private: true as const } : {}), ...(withSeats.length ? { with: withSeats } : {}), at: now - ago, phase: typeof body.phase === 'string' && body.phase ? body.phase.slice(0, 20) : data.phase, seconds,
       type: typeof body.type === 'string' ? body.type.slice(0, 60) : 'audio/webm', audio,
     }
     await this.ctx.storage.put(`talk:${id}`, chunk)
@@ -1752,6 +2011,7 @@ export class Room extends DurableObject<Env> {
     delete data.rating
     delete data.ratingClosed
     delete data.ratingResult
+    delete data.count
     delete data.revealAt
     delete data.nextRoom
     data.groups = []
@@ -1769,6 +2029,34 @@ export class Room extends DurableObject<Env> {
     this.pushHost(data)
     this.pushGroups(data)
     this.pushGroupAsks(data)
+  }
+
+  /** 改座位数，多出来的座位上的人请下去 */
+  private async setSeats(data: RoomData, count: number) {
+    const changed = count !== data.seats.length
+    const out = data.seats.slice(count).flatMap(peopleOf)
+    for (let i = count; i < data.seats.length; i++) if (data.seats[i].token) this.unseat(i)
+    data.seats = Array.from({ length: count }, (_, i) => data.seats[i] ?? { token: null, name: '' })
+    await this.save(changed)
+    this.broadcastRoom(data)
+    for (const p of out) await this.presence(p.userId, data.code, 'noPlayer')
+  }
+
+  /** 把一个座位上的人移出 */
+  private async kickSeat(data: RoomData, seat: number) {
+    if (!(seat >= 0 && seat < data.seats.length)) return
+    const out = peopleOf(data.seats[seat])
+    this.unseat(seat)
+    this.dropVotes(data, data.seats[seat])
+    data.seats[seat] = { token: null, name: '' }
+    this.dropAsks(data, seat)
+    this.dropTalking(data, seat)
+    if (data.aist) await this.aist.unjoin(seat, () => data.seats.pop())
+    await this.settleAfterLeave(data)
+    await this.save()
+    this.broadcastRoom(data)
+    this.pushGroupAsks(data)
+    for (const p of out) await this.presence(p.userId, data.code, 'noPlayer')
   }
 
   private closeAll() {
@@ -1790,6 +2078,8 @@ export class Room extends DurableObject<Env> {
       this.send(ws, { type: 'error', code: 'bad-seat', message: '座位不存在' })
       return
     }
+    // AI 说书的一局开始以后不能换座位，不然看得到别人的身份；离开了的可以坐回来
+    if (data.aist && who.role === 'player' && who.seat !== seat && ['deal', 'play'].includes(data.aist.stage)) return
     // 坐回自己的座位：昵称一样、原来那台手机已经不在线（比如 iPhone 从 Safari 换到主屏幕）
     const name = String(msg.name ?? '').trim().slice(0, 20)
     const target = data.seats[seat]
@@ -1836,6 +2126,7 @@ export class Room extends DurableObject<Env> {
     this.send(ws, { type: 'groups', groups: this.groupsFor(data, seat) })
     // 结束以后才坐下（比如从主屏幕打开、坐回自己的座位）：录音转的文字也给他，和重新连上一样
     if (data.ended) await this.sendAllTalk(ws)
+    await this.aistHello(ws)
     this.send(ws, { type: 'talkStat', stat: await this.talkStatOf(seatToken) })
     this.broadcastRoom(data)
   }
@@ -1859,7 +2150,8 @@ export class Room extends DurableObject<Env> {
 
       case 'hello': {
         if (msg.hostToken) {
-          if (msg.hostToken !== data.hostToken) {
+          // AI 说书的房间没有说书人：房主也是玩家，不能用说书人的身份连上来
+          if (msg.hostToken !== data.hostToken || data.aist) {
             this.send(ws, data.oldHostTokens?.includes(msg.hostToken) ? MOVED : { type: 'error', code: 'bad-token', message: '无权操作此房间' })
             return
           }
@@ -1924,6 +2216,7 @@ export class Room extends DurableObject<Env> {
           this.send(ws, { type: 'talkStat', stat: await this.talkStatOf(msg.seatToken) })
           this.send(ws, { type: 'groups', groups: this.groupsFor(data, seat) })
           this.send(ws, { type: 'groupAsks', asks: this.asksFor(data, seat) })
+          await this.aistHello(ws)
           this.broadcastRoom(data)
           return
         }
@@ -2168,6 +2461,19 @@ export class Room extends DurableObject<Env> {
         return
       }
 
+      case 'countVote': {
+        if (who.role !== 'player' || !data.ended || !data.count || data.count.result !== undefined) return
+        const token = this.personOf(data, who)?.token
+        if (!token) return
+        if (!this.playedEnd(data)(token)) { this.sendPicks(ws, data, token); return }
+        data.count.votes[token] = !!msg.yes
+        this.send(ws, { type: 'countPick', yes: !!msg.yes })
+        if (this.countSure(data)) { await this.closeCount(data); return }
+        await this.save()
+        this.broadcastRoom(data)
+        return
+      }
+
       case 'achievements': {
         if (who.role !== 'player' || !data.ended) return
         const token = this.personOf(data, who)?.token
@@ -2290,6 +2596,17 @@ export class Room extends DurableObject<Env> {
 
       // 说书人开始、停止录公聊（玩家手机上写着“说书人正在录音”）
       case 'recording': {
+        // AI 说书的房间由玩家录，同时只有一台：别人在录、还在线，就不能再开
+        if (who.role === 'player' && data.aist) {
+          const r = data.aist, mine = r.recorder === who.seat
+          const other = r.recorder !== undefined && !mine && this.sockets().some((x) => { const w = this.who(x); return w.role === 'player' && w.seat === r.recorder })
+          if (mine === !!msg.on || other || (msg.on && (r.stage !== 'play' || data.night))) return
+          if (msg.on) r.recorder = who.seat
+          else this.stopRecorder(r)
+          await this.save(false)
+          this.broadcastRoom(data)
+          return
+        }
         if (who.role !== 'host' || !!data.recording === !!msg.on) return
         if (msg.on) data.recording = true
         else delete data.recording
@@ -2348,6 +2665,33 @@ export class Room extends DurableObject<Env> {
         else delete data.talking
         await this.save(false)
         this.broadcastRoom(data)
+        return
+      }
+
+      case 'aist': {
+        if (who.role !== 'player' || !data.aist) return
+        const id = String(msg.id ?? '').slice(0, 64), key = `${who.seat}:${id}`
+        // 断线重连后手机会把没收到回音的再发一次：做过的只回结果，还在做的回给新的连接
+        const old = this.aistDone.get(key)
+        if (old) {
+          old.ws = ws
+          if (old.no !== undefined) this.send(ws, { type: 'aistDone', id, no: old.no })
+          return
+        }
+        const act: { ws: WebSocket; no?: Refused | null } = { ws }
+        this.aistDone.set(key, act)
+        if (this.aistDone.size > 300) this.aistDone.delete(this.aistDone.keys().next().value!)
+        await this.aist.input(who.seat, msg.input, (no) => { act.no = no; this.send(act.ws, { type: 'aistDone', id, no }) })
+        return
+      }
+
+      // AI 说书的局开始以后加入：多一个座位，当旅行者
+      case 'join': {
+        if (!data.aist || (who.role !== 'guest' && who.role !== 'spectator')) return
+        let seat = -1
+        if (data.seats.length < MAX_SEATS) await this.aist.join(() => { seat = data.seats.push({ token: null, name: '' }) - 1 })
+        if (seat < 0) { this.send(ws, { type: 'error', code: 'bad-seat', message: '当前无法加入' }); return }
+        await this.claim(ws, data, { type: 'claim', seat, name: msg.name, watchToken: msg.watchToken })
         return
       }
 
@@ -2411,6 +2755,7 @@ export class Room extends DurableObject<Env> {
         this.removePerson(data, who.seat, me.token)
         if (data.seats[who.seat]?.token === null) { this.dropAsks(data, who.seat); this.dropTalking(data, who.seat) }
         ws.serializeAttachment({ role: 'guest' } satisfies Who)
+        if (data.aist && data.seats[who.seat]?.token === null) await this.aist.unjoin(who.seat, () => data.seats.pop())
         await this.settleAfterLeave(data)
         await this.save()
         this.broadcastRoom(data)
@@ -2423,15 +2768,7 @@ export class Room extends DurableObject<Env> {
 
       // ——— 说书人 ———
       case 'seats': {
-        if (who.role !== 'host') return
-        const count = Math.max(0, Math.min(MAX_SEATS, Math.floor(msg.count)))
-        const changed = count !== data.seats.length
-        const out = data.seats.slice(count).flatMap(peopleOf)
-        for (let i = count; i < data.seats.length; i++) if (data.seats[i].token) this.unseat(i)
-        data.seats = Array.from({ length: count }, (_, i) => data.seats[i] ?? { token: null, name: '' })
-        await this.save(changed)
-        this.broadcastRoom(data)
-        for (const p of out) await this.presence(p.userId, data.code, 'noPlayer')
+        if (who.role === 'host') await this.setSeats(data, Math.max(0, Math.min(MAX_SEATS, Math.floor(msg.count))))
         return
       }
 
@@ -2581,20 +2918,7 @@ export class Room extends DurableObject<Env> {
       }
 
       case 'kick': {
-        if (who.role !== 'host') return
-        const seat = Math.floor(msg.seat)
-        if (!(seat >= 0 && seat < data.seats.length)) return
-        const out = peopleOf(data.seats[seat])
-        this.unseat(seat)
-        this.dropVotes(data, data.seats[seat])
-        data.seats[seat] = { token: null, name: '' }
-        this.dropAsks(data, seat)
-        this.dropTalking(data, seat)
-        await this.settleAfterLeave(data)
-        await this.save()
-        this.broadcastRoom(data)
-        this.pushGroupAsks(data)
-        for (const p of out) await this.presence(p.userId, data.code, 'noPlayer')
+        if (who.role === 'host') await this.kickSeat(data, Math.floor(msg.seat))
         return
       }
 
@@ -2602,11 +2926,7 @@ export class Room extends DurableObject<Env> {
         if (who.role !== 'host') return
         // MVP 还没公布、有人投了：先公布，记进战绩（和沿用房间开新的一局一样）
         await this.revealIfVoted(data)
-        this.closeAll()
-        await this.ctx.storage.deleteAll()
-        this.data = null
-        this.liveData = null
-        await this.roomGone(data.code)
+        await this.wipe(data.code)
         return
       }
     }

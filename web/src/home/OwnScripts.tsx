@@ -13,7 +13,7 @@ const LibraryView = lazy(() => import('../screens/LibraryView').then((m) => ({ d
 
 type Items = Record<string, unknown>[]
 
-async function readJSON(file: File) {
+async function readJSON(file: File, onUse: (items: Items) => unknown) {
   const fail = (message: string) => showAlert({ title: t('剧本读取失败'), message, buttons: [{ label: t('好') }] })
   let text: string
   try { text = await file.text() } catch { fail(t('文件读取失败。如果存在网盘中，请先下载到手机再试。')); return }
@@ -21,26 +21,28 @@ async function readJSON(file: File) {
   const { parseScriptJSON } = await import('../game/parseScript')
   const parsed = parseScriptJSON(text)
   if ('error' in parsed) fail(parsed.error)
-  else await playInGrimoire(parsed.items)
+  else await onUse(parsed.items)
 }
 
-/** bar：电脑大屏上放在剧本库标题的右边，一排小按钮（剧本工坊在左边的导航里） */
-export function OwnScripts({ onImage, bar = false }: { onImage: () => void; bar?: boolean }) {
+/** bar：电脑大屏上放在剧本库标题的右边，一排小按钮（剧本工坊在左边的导航里）。onUse：给 AI 说书选剧本，只能导入 */
+export function OwnScripts({ onImage, onUse, bar = false }: { onImage: () => void; onUse?: (items: Items) => void; bar?: boolean }) {
   const file = useRef<HTMLInputElement>(null)
   const pick = () => { if (file.current) { file.current.value = ''; file.current.click() } }
-  const input = <input ref={file} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void readJSON(f) }} />
+  const input = <input ref={file} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void readJSON(f, onUse ?? playInGrimoire) }} />
   if (bar) return (
     <>
       <BarButton icon="doc" title={t('导入剧本')} onClick={pick} />
-      <BarButton icon="photo" title={t('图片生成')} onClick={onImage} />
+      {onUse ? null : <BarButton icon="photo" title={t('图片生成')} onClick={onImage} />}
       {input}
     </>
   )
   return (
     <div style={{ display: 'flex', gap: 10, marginBottom: 18 }}>
       <HomeTile icon="doc" title={t('导入剧本')} sub={t('JSON 文件')} onClick={pick} />
-      <HomeTile icon="photo" title={t('图片生成')} sub={t('拍一张剧本图')} onClick={onImage} />
-      <HomeTile icon="pencil" title={t('剧本工坊')} sub={t('自己做剧本')} onClick={() => { location.href = MAKER }} />
+      {onUse ? null : <>
+        <HomeTile icon="photo" title={t('图片生成')} sub={t('拍一张剧本图')} onClick={onImage} />
+        <HomeTile icon="pencil" title={t('剧本工坊')} sub={t('自己做剧本')} onClick={() => { location.href = MAKER }} />
+      </>}
       {input}
     </div>
   )

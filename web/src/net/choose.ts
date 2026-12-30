@@ -1,6 +1,6 @@
 // 让玩家在手机上选：选几个人、几个角色，说书人那边怎么写结果。说书人、玩家两边共用
 import type { RoomMessage } from './protocol'
-import { t } from '../i18n'
+import { t } from '../i18n/core' // 中转也会用到，不能带上界面的 i18n
 
 /** 说书人发“让他选”时的设置。notLast（不能选上一晚选过的）、notUsed（不能选以前选过的）只在说书人这边，发的时候换成 notSeats */
 export type ChooseSettings = Pick<RoomMessage, 'count' | 'roles' | 'roleTeams' | 'fewer' | 'oneEach' | 'notSelf' | 'aliveOnly' | 'deadOnly' | 'canSkip' | 'withNote'> & { notLast?: boolean; notUsed?: boolean }

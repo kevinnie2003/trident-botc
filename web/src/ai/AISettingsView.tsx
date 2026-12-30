@@ -105,7 +105,7 @@ function AISettingsBody({ onClose }: { onClose: () => void }) {
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: compact ? '0 16px' : '0 28px' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 22, paddingBottom: 30 }}>
           <LentGroup ownKey={!noKey} />
-          <SetGroup title={t('AI 模型')} footer={t('用于配板、AI 说书、夜晚信息及复盘。Key 仅保存在本地浏览器，请求直连所选服务商。')}>
+          <SetGroup title={t('AI 模型')} footer={t('用于配板、AI 助手、夜晚信息及复盘。Key 仅保存在本地浏览器，请求直连所选服务商。')}>
             <SetRow title={t('提供商')} right={<Select label={t('提供商')} value={providerID} options={aiProviders.map((p) => [p.id, p.name])} onChange={choose} />}>
               {provider.note ? <Note>{provider.note}</Note> : null}
             </SetRow>

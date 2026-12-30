@@ -1,0 +1,359 @@
+// 特殊的角色：没有恶魔的局、看魔典、中途换来的能力、不在场也有用的、暴乱、闭眼投票。能力文字照真实剧本写
+import { expect, test } from 'vitest'
+import { NOMS_GAP, VOTE_LEAD, VOTE_STEP, type AI } from './engine'
+import { readWakes } from './night'
+import { apply, readPlans } from './ops'
+import { dealGame, reviewBag } from './setup'
+import { seeded } from './simulate'
+import { cannotRoles, guessPlan, offstage, rowsLeft, showsFirst, standing } from './table'
+import { c, desk, plans, script, table8 } from './desk.test-helper'
+import { isUnable } from './unable'
+import { viewOf } from './view'
+import type { Event, Script } from './types'
+
+const more = (...add: Script['characters']): Script => ({ ...script, characters: [...script.characters, ...add] })
+const kills = (e: Event) => (e.k === 'wake' && e.role === '小恶魔' ? e.reply!.seats.map((s) => ({ do: 'die', seat: s + 1 })) : [])
+const became = (d: ReturnType<typeof desk>, seat: number) => viewOf(d.g, seat).mine.filter((e) => e.k === 'became')
+
+test('发动能力：要选人的必须选，博学者什么都不用填', async () => {
+  const d = desk(table8)
+  await d.t.start(); await d.toDay()
+  const blank = { seats: [], roles: [], text: '', option: '', skipped: false }
+  expect(await d.go({ t: 'act', seat: 0, role: '猎手', reply: blank })).toBe('count')
+  expect(await d.go({ t: 'act', seat: 0, role: '猎手', reply: { ...blank, seats: [3] } })).toBeNull()
+  expect(await d.go({ t: 'consult', seat: 2, role: '博学者', reply: blank })).toBeNull()
+})
+
+test('公开发动的能力、宣布只留到这个白天结束', async () => {
+  const d = desk(table8, (e) => (e.k === 'act' ? [{ do: 'say', text: '1号 用猎手的能力选择了 4号，没有事情发生' }] : []))
+  await d.t.start(); await d.toDay()
+  await d.go({ t: 'act', seat: 0, role: '猎手', reply: { seats: [3], roles: [], text: '', option: '', skipped: false } })
+  const kinds = () => viewOf(d.g, 5).log.map((e) => e.k)
+  expect(kinds()).toEqual(expect.arrayContaining(['act', 'say']))
+  await d.open(); await d.wait(NOMS_GAP)
+  expect(d.g.phase).toBe('night')
+  expect(kinds()).not.toContain('act'); expect(kinds()).not.toContain('say')
+})
+
+test('舞蛇人选中恶魔：两个人换角色和阵营，老恶魔今晚不再行动，新恶魔接着行动，两个人都收到通知', async () => {
+  const on = more(c('舞蛇人', 'townsfolk', 20, 11, '每个夜晚，你要选择一名存活玩家：如果你选中了恶魔，你和他交换角色和阵营，然后他中毒。'))
+  const d = desk(['舞蛇人', '投毒者', '厨师', '僧侣', '小恶魔', '守鸦人', '士兵', '共情者'], (e, g) => (e.k === 'wake' && e.role === '舞蛇人' && g.n === 2 ? [
+    { do: 'role', seat: 1, role: '小恶魔', side: 'evil' }, { do: 'role', seat: 5, role: '舞蛇人', side: 'good' }, { do: 'mark', seat: 5, mark: '中毒', kind: 'impair', until: 'end', by: 1, keep: true },
+  ] : kills(e)), undefined, undefined, { on })
+  await d.t.start(); await d.toDay(); await d.open(); await d.wait(NOMS_GAP)
+  while (d.g.wait?.t === 'answer' && d.g.wait.asks[0].role !== '舞蛇人') await d.reply(d.g.wait.asks[0].seat, { seats: [2] })
+  await d.reply(0, { seats: [4] })
+  while (d.g.wait?.t === 'answer' && d.g.wait.asks[0].role !== '小恶魔') await d.reply(d.g.wait.asks[0].seat, { seats: [2] })
+  // 现在叫的是新恶魔（1号），不是老恶魔（5号）
+  expect(d.g.wait).toMatchObject({ t: 'answer', asks: [{ seat: 0, role: '小恶魔' }] })
+  await d.reply(0, { seats: [6] })
+  expect(d.g.seats[6].alive).toBe(false)
+  expect(became(d, 0)).toMatchObject([{ role: '小恶魔', side: 'evil' }])
+  expect(became(d, 4)).toMatchObject([{ role: '舞蛇人', side: 'good' }])
+  expect(became(d, 2)).toEqual([])
+})
+
+const VALKYRIE = '每个夜晚*，死亡延迟到你同意死亡名单之后才会发生。如果你不同意，当晚有且只有你死亡。'
+test('女武神：先判定名单，问她的时候带上名单，处理方式和安排里写成直接问也一样', async () => {
+  const on = more(c('女武神', 'townsfolk', 0, 90, VALKYRIE)), blind = { options: ['同意', '不同意'], line: '看过今晚的死亡名单后选择：同意或不同意' }
+  const got = readPlans({ roles: [{ role: '女武神', first: 'no', other: blind }] }, on, on.characters.map(guessPlan)).find((p) => p.role === '女武神')!
+  expect(got).toMatchObject({ first: 'no', other: 'judge' })
+  let asked = false
+  const d = desk(['女武神', '厨师', '投毒者', '僧侣', '小恶魔', '守鸦人', '士兵', '共情者'], (e) => {
+    if (e.k === 'wake' && e.role === '小恶魔') return [{ do: 'mark', seat: 7, mark: '死亡名单', kind: 'doomed', until: 'dawn' }]
+    if (e.k === 'wake' && e.role === '女武神') { asked = true; return [{ do: 'ask', seat: 1, ask: { options: ['同意', '不同意'], line: '死亡名单：7号。同意则名单上的玩家死亡，不同意则只有你死亡' } }] }
+    return []
+  }, undefined, undefined, { on })
+  await d.t.start(); await d.toDay(); await d.open(); await d.wait(NOMS_GAP)
+  while (d.g.wait?.t === 'answer' && d.g.wait.asks[0].role !== '女武神') await d.reply(d.g.wait.asks[0].seat, { seats: [d.g.wait.asks[0].role === '小恶魔' ? 6 : 1] })
+  expect(asked).toBe(true)
+  expect(d.g.wait).toMatchObject({ t: 'answer', asks: [{ seat: 0, ask: { line: '死亡名单：7号。同意则名单上的玩家死亡，不同意则只有你死亡' } }] })
+  // 夜里改安排时直接写了问法（写在 ask 里的也读得到），她仍然轮到时再问
+  expect(readWakes([{ seat: 1, role: '女武神', do: 'ask', ask: blind }], d.g)).toMatchObject({ wakes: [{ seat: 0, do: 'judge' }], bad: [] })
+  expect(readWakes([{ seat: 6, role: '守鸦人', do: 'ask', ask: { seats: 1, line: '选择一名玩家' } }], d.g)).toMatchObject({ wakes: [{ do: { count: 1, line: '选择一名玩家' } }], bad: [] })
+})
+
+test('要先看内容才能选的：只算写着的那一夜，普通选人的不算', () => {
+  expect([true, false].map((f) => showsFirst(VALKYRIE, f))).toEqual([false, true])
+  expect([true, false].map((f) => showsFirst('每个夜晚，说书人会向你展示两种能力，你可以选择其中一种：它替代你的原能力。', f))).toEqual([true, true])
+  expect([true, false].map((f) => showsFirst('在你的首个夜晚，你得知所有的外来者玩家，然后选择其中一名玩家：他中毒。每个夜晚*，你要选择一名玩家：他死亡。', f))).toEqual([true, false])
+  for (const x of ['每个夜晚，你要选择两名玩家：你会得知他们之中是否有恶魔。', '在你的首个夜晚，你会得知有哪些外来者角色在场。如果有外来者在白天死亡，你会在当晚被唤醒并且你要选择一名玩家：他死亡。', '每局游戏限一次，在夜晚时，你可以选择一名其他玩家：你会得知两名玩家。'])
+    expect([true, false].map((f) => showsFirst(x, f))).toEqual([false, false])
+})
+
+test('小恶魔自杀传给座位在后面的爪牙：今晚不再杀一次，明晚才行动', async () => {
+  const d = desk(['小恶魔', '厨师', '投毒者', '僧侣', '占卜师', '守鸦人', '士兵', '共情者'], (e, g) => (e.k === 'wake' && e.role === '小恶魔' && g.n === 2 ? [{ do: 'die', seat: 1 }, { do: 'role', seat: 3, role: '小恶魔' }] : []))
+  await d.t.start(); await d.toDay(); await d.open(); await d.wait(NOMS_GAP)
+  while (d.g.wait?.t === 'answer' && d.g.wait.asks[0].role !== '小恶魔') await d.reply(d.g.wait.asks[0].seat, { seats: [4, 5].slice(0, d.g.wait.asks[0].ask.count) })
+  await d.reply(0, { seats: [0] })
+  expect(d.g.seats[2].role).toBe('小恶魔')
+  expect(rowsLeft(d.g).some((r) => r.seat === 2)).toBe(false)
+  await d.toDay()
+  expect(d.g).toMatchObject({ phase: 'day', n: 2, over: null })
+  await d.open(); await d.wait(NOMS_GAP)
+  expect(rowsLeft(d.g).some((r) => r.seat === 2 && r.role === '小恶魔') || d.g.woken.includes('2|小恶魔')).toBe(true)
+})
+
+test('夜里变成厨师：“首个夜晚”的能力当晚补上，只补一次', async () => {
+  const d = desk(['占卜师', '投毒者', '士兵', '僧侣', '小恶魔', '守鸦人', '贞洁者', '共情者'], (e, g) => (e.k === 'wake' && e.role === '投毒者' && g.n === 2 ? [{ do: 'role', seat: 3, role: '厨师' }] : e.k === 'wake' && e.role === '厨师' ? [{ do: 'tell', seat: 3, text: '1', info: true }] : []))
+  await d.t.start(); await d.toDay(); await d.open(); await d.wait(NOMS_GAP); await d.toDay()
+  const told = () => viewOf(d.g, 2).mine.filter((e) => e.k === 'told')
+  expect(told()).toMatchObject([{ text: '1' }])
+  expect(d.sent.some((m) => m[0].includes('中途才得到这个能力'))).toBe(true)
+  await d.open(); await d.wait(NOMS_GAP); await d.toDay()
+  expect(told().length).toBe(1)
+})
+
+test('间谍看魔典：座位、角色、标记由程序写', async () => {
+  const on = more(c('间谍', 'minion', 49, 69, '每个夜晚，你能查看魔典。你可能会被当作善良阵营、镇民角色或外来者角色。'))
+  const d = desk(['占卜师', '间谍', '厨师', '僧侣', '小恶魔', '守鸦人', '士兵', '共情者'], (e) => (e.k === 'wake' && e.role === '间谍' ? [{ do: 'tell', seat: 2, grimoire: true }] : []),
+    (g) => { Object.assign(g.seats[6], { role: '酒鬼' }) }, undefined, { on })
+  await d.t.start(); await d.toDay()
+  const text = viewOf(d.g, 1).mine.flatMap((e) => (e.k === 'told' ? [e.text] : [])).at(-1)!
+  expect(text.split('\n').length).toBe(9)
+  expect(text).toContain('7号 酒鬼（以为自己是士兵）')
+  expect(JSON.stringify(viewOf(d.g, 2))).not.toContain('以为自己是')
+})
+
+const summoner = c('召唤师', 'minion', 17, 5, '你会得知三个伪装。在第三个夜晚，你要选择一名玩家：他变成你选择的一个邪恶恶魔。[无恶魔在场]')
+test('召唤师：开局没有恶魔，召唤以后照一般规则判胜负；邪恶都死了善良获胜', async () => {
+  const on = more(summoner), bag = ['占卜师', '召唤师', '厨师', '僧侣', '贞洁者', '守鸦人', '士兵', '共情者']
+  const ai: AI = async (q) => (q.kind === 'bag' ? JSON.stringify({ bag, extras: [], why: '' }) : JSON.stringify({ bluffs: ['猎手', '博学者', '圣徒'], marks: [] }))
+  const g = await dealGame(ai, on, on.characters.map(guessPlan), 8, seeded(120))
+  expect(g).toMatchObject({ odd: true, bluffs: ['猎手', '博学者', '圣徒'] })
+  const d = desk(bag, () => [], (x) => { x.odd = true }, undefined, { on })
+  await d.t.start(); await d.toDay()
+  expect(standing(d.g)).toBeNull()
+  d.g.seats[1].alive = false
+  expect(standing(d.g)).toBe('good')
+  d.g.seats[1].alive = true
+  apply(d.g, [{ do: 'role', seat: 4, role: '小恶魔', side: 'evil', tell: true }])
+  expect(d.g.odd).toBe(false)
+  d.g.seats[4].alive = false
+  expect(standing(d.g)).toBe('good')
+})
+
+test('失忆者的能力由说书人写，漏了要重写；炼金术士开局就知道自己有哪个爪牙的能力', async () => {
+  const on = more(c('失忆者', 'townsfolk', 0, 0, '你不知道你的能力。每个白天，你可以询问说书人一次来猜测你的能力，你会得知你的猜测有多准确。'), c('炼金术士', 'townsfolk', 0, 0, '你拥有一个爪牙角色的能力。当你使用该能力时，说书人可能会要求你重新选择。'))
+  let n = 0
+  const ai: AI = async (q) => {
+    if (q.kind === 'bag') return JSON.stringify({ bag: ['失忆者', '投毒者', '厨师', '炼金术士', '小恶魔', '守鸦人', '士兵', '共情者'], extras: [], why: '' })
+    n++
+    const at = (role: string) => Number(new RegExp(`(\\d+)号：${role}`).exec(q.messages[0].text)![1])
+    return JSON.stringify({ bluffs: ['猎手', '贞洁者', '博学者'], gains: [{ seat: at('炼金术士'), role: '投毒者' }], ...(n > 1 ? { abilities: [{ seat: at('失忆者'), text: '每个夜晚，你会得知一名玩家今晚有没有醒来。' }] } : {}) })
+  }
+  const g = await dealGame(ai, on, on.characters.map(guessPlan), 8, seeded(120))
+  expect(n).toBe(2)
+  const lost = g.seats.findIndex((s) => s.role === '失忆者'), alch = g.seats.findIndex((s) => s.role === '炼金术士')
+  expect(g.seats[lost].ability).toContain('有没有醒来')
+  expect(g.seats[alch].gains).toEqual(['投毒者'])
+  const d = desk(g.seats.map((s) => s.card), () => [], (x) => { x.seats[lost].ability = g.seats[lost].ability; x.seats[alch].gains = ['投毒者'] }, undefined, { on })
+  await d.t.start()
+  expect(d.g.wait?.t === 'answer' && [alch, g.seats.findIndex((s) => s.role === '投毒者')].includes(d.g.wait.asks[0].seat)).toBe(true)
+  await d.toDay()
+  // 失忆者每晚交给 AI 看，但他看不到自己的能力是什么
+  expect(d.asked.some((e) => e.k === 'wake' && e.seat === lost)).toBe(true)
+  expect(JSON.stringify(viewOf(d.g, lost))).not.toContain('有没有醒来')
+  expect(became(d, alch)).toMatchObject([{ gain: '投毒者' }])
+})
+
+test('重力不在场：等所有人行动完再问恶魔，阻止死亡并变成重力', async () => {
+  const on = more(c('重力', 'demon', 0, 26, '每个夜晚*，你要选择两名玩家：他们死亡。如果你不在场，恶魔可以阻止当晚全部死亡，变为重力。[一名爪牙失去能力]'))
+  const d = desk(table8, (e, g) => {
+    if (e.k === 'wake' && e.role === '重力') return g.n === 1 ? [] : [{ do: 'ask', seat: 5, ask: { options: ['阻止', '不阻止'], line: '是否阻止今晚的死亡并变成重力' } }]
+    if (e.k === 'answers') return e.items[0].reply.option === '阻止' ? [{ do: 'revive', seat: 7 }, { do: 'role', seat: 5, role: '重力' }] : []
+    return kills(e)
+  }, undefined, undefined, { on })
+  await d.t.start()
+  expect(offstage(d.g)).toEqual(['重力'])
+  await d.toDay(); await d.open(); await d.wait(NOMS_GAP)
+  while (d.g.wait?.t === 'answer' && !d.g.wait.asks[0].ask.options) await d.reply(d.g.wait.asks[0].seat, { seats: d.g.wait.asks[0].role === '小恶魔' ? [6] : [2, 3].slice(0, d.g.wait.asks[0].ask.count) })
+  expect(d.g.seats[6].alive).toBe(false)
+  expect(d.g.wait).toMatchObject({ t: 'answer', asks: [{ seat: 4 }] })
+  await d.reply(4, { option: '阻止' })
+  // 今晚没有人死，重力明晚才行动，也不再算不在场
+  expect(d.g).toMatchObject({ phase: 'day', n: 2 })
+  expect(d.g.seats.every((s) => s.alive)).toBe(true)
+  expect(viewOf(d.g, 0).log.findLast((e) => e.k === 'dawn')).toMatchObject({ dead: [] })
+  expect(d.g.seats[4].role).toBe('重力'); expect(offstage(d.g)).toEqual([])
+})
+
+test('夜里有事的特殊规则也叫；做不到的特殊规则列出来', async () => {
+  const on: Script = { ...script, rules: [{ name: '暴风捕手', text: '游戏开始时，宣布一个善良角色。如果该角色在场，他只能死于处决，但所有邪恶玩家会在首个夜晚得知他是哪一名玩家。', night: [3, 0] }, { name: '决斗环节', text: '每个白天，两名玩家掷骰子决斗。' }] }
+  const d = desk(table8, () => [], undefined, undefined, { on })
+  await d.t.start()
+  expect(d.asked[0]).toMatchObject({ k: 'wake', seat: -1, role: '暴风捕手' })
+  expect(d.sent[0][0]).toContain('他只能死于处决')
+  const read = readPlans({ roles: [], rules_cannot: ['决斗环节', '没有这条'] }, on, plans)
+  expect(read.filter((p) => p.cannot).map((p) => p.role)).toEqual(['洗脑师', '决斗环节'])
+})
+
+test('暴乱：被提名的人立刻死亡，不发言也不投票，接着提名', async () => {
+  const d = desk(table8, (e) => (e.k === 'nominate' ? [{ do: 'die', seat: e.to + 1 }, { do: 'noVote' }] : []), (g) => { g.plans = g.plans.map((p) => (p.role === '小恶魔' ? { ...p, on: ['nominate'] } : p)) })
+  await d.t.start(); await d.toDay(); await d.open()
+  expect(await d.go({ t: 'nominate', from: 0, to: 2 })).toBeNull()
+  expect(d.g.wait?.t).toBe('noms'); expect(d.g.seats[2].alive).toBe(false)
+  expect(await d.go({ t: 'nominate', from: 3, to: 5 })).toBeNull()
+  expect(d.g.wait?.t).toBe('noms')
+  expect(d.g.log.some((e) => e.k === 'vote')).toBe(false)
+})
+
+test('街头风琴手：别人看不到谁举手、几票、谁在处决台上，结束后才公开', async () => {
+  const on = more(c('街头风琴手', 'minion', 0, 0, '所有玩家在投票时闭眼，且票数会秘密统计。每个夜晚，你可以选择让自己醉酒直到下个黄昏。'))
+  const d = desk(['占卜师', '街头风琴手', '厨师', '僧侣', '小恶魔', '守鸦人', '士兵', '共情者'], () => [], (g) => { g.seats[7].alive = g.seats[7].seen = false }, undefined, { on })
+  await d.t.start(); await d.toDay(); await d.open()
+  await d.go({ t: 'nominate', from: 0, to: 3 }); await d.go({ t: 'spoken', seat: 0 }); await d.go({ t: 'spoken', seat: 3 })
+  for (const seat of [0, 1, 2, 5, 7]) await d.go({ t: 'hand', seat, up: true })
+  expect(viewOf(d.g, 6).vote).toMatchObject({ hands: [], secret: true })
+  expect(viewOf(d.g, 0).vote?.hands).toEqual([0])
+  await d.wait(VOTE_LEAD + VOTE_STEP * 8)
+  const seen = viewOf(d.g, 6)
+  expect(seen.block).toBe('secret')
+  expect(seen.log.findLast((e) => e.k === 'vote')).toMatchObject({ voters: [], ghosts: [], count: 0, secret: true })
+  // 死人票用掉了也只有他自己知道
+  expect(seen.seats[7].ghost).toBe(true); expect(viewOf(d.g, 7).seats[7].ghost).toBe(false)
+  await d.wait(NOMS_GAP)
+  expect(d.g.seats[3].alive).toBe(false)
+  d.g.over = { side: 'good', seats: [] }
+  expect(viewOf(d.g, 6).log.findLast((e) => e.k === 'vote')).toMatchObject({ voters: [5, 7, 0, 1, 2], count: 5 })
+})
+
+test('配板人数对不上、放了两张一样的，问一次；酒鬼不放进去、写了会改人数的不问', () => {
+  const seven = ['占卜师', '厨师', '僧侣', '士兵', '共情者', '投毒者', '小恶魔']
+  expect(reviewBag(script, seven, [], 7)).toEqual([])
+  expect(reviewBag(script, [...seven.slice(0, 4), '圣徒', '投毒者', '小恶魔'], [], 7).length).toBe(1)
+  expect(reviewBag(script, [...seven.slice(0, 4), '占卜师', '投毒者', '小恶魔'], [], 7).join()).toContain('占卜师 放了不止一张')
+  // 九人局有两个外来者的位置，酒鬼手里是镇民牌
+  expect(reviewBag(script, [...seven, '守鸦人', '圣徒'], [], 9)).toEqual([])
+  const baron = more(c('男爵', 'minion', 0, 0, '会有额外的外来者在场。[+2外来者]'))
+  expect(reviewBag(baron, ['占卜师', '厨师', '僧侣', '圣徒', '管家', '男爵', '小恶魔'], [], 7)).toEqual([])
+})
+
+test('做不到的角色：要听的、要看现场的；猜拳、问说书人的能带', () => {
+  const list = [
+    c('歌伶', 'townsfolk', 0, 0, '每局游戏限一次，在白天时，你可以提议所有玩家观看你的演出，并从同意参加的玩家中选择你的观众。如果恶魔成为了观众，你会在当晚死亡。'),
+    c('谜语人', 'townsfolk', 0, 0, '如果白天有玩家对你的公开提问保持沉默或拒绝回答，他可能会在当晚死亡。'),
+    c('送报童', 'townsfolk', 0, 0, '每个白天，你可以私下询问说书人以得知一条“新闻”，如果你公开宣读了该“新闻”，当天晚上你会得知它是否正确。'),
+    c('将军', 'townsfolk', 0, 0, '每个夜晚，你会得知说书人认为哪个阵营更有优势：善良、邪恶或均势。'),
+    c('艺术家', 'townsfolk', 0, 0, '每局游戏限一次，你可以在白天时私下询问说书人一个是非问题，你会得知该问题的答案。'),
+    c('造谣者', 'townsfolk', 0, 1, '每个白天，你可以公开发表一个声明。如果该声明正确，在当晚会有一名玩家死亡。'),
+  ]
+  expect(cannotRoles({ ...script, characters: list })).toEqual(['歌伶', '谜语人', '送报童'])
+  expect(guessPlan(list[4])).toMatchObject({ day: 'private', dayAsk: { withNote: true } })
+  expect(guessPlan(list[5])).toMatchObject({ day: 'public', dayAsk: { withNote: true } })
+  expect(plans.find((p) => p.role === '博学者')).not.toHaveProperty('dayAsk')
+})
+
+/** 第一天讨论时，座位 0 申请，凑够 yes 个人同意（申请的人算一个） */
+async function fiddling(yes: number, seat = 0) {
+  const d = desk(table8, () => [])
+  await d.t.start(); await d.toDay()
+  expect(await d.go({ t: 'fiddle', seat })).toBeNull()
+  for (const i of [0, 1, 2, 3, 4, 5, 6, 7].filter((x) => x !== seat).slice(0, yes - 1)) expect(await d.go({ t: 'poll', seat: i, ok: true })).toBeNull()
+  return d
+}
+
+test('小提琴手：随时能申请，全体表决，没过半回到刚才的讨论，每人每天申请一次', async () => {
+  const d = desk(table8, () => [])
+  await d.t.start(); await d.toDay()
+  await d.go({ t: 'ready', seat: 6, on: true })
+  expect(viewOf(d.g, 0).fiddle).toBe('open')
+  expect(await d.go({ t: 'fiddle', seat: 0 })).toBeNull()
+  // 大家看到有人申请，不知道是谁；申请的人算同意
+  expect(viewOf(d.g, 1).log.at(-1)).toMatchObject({ k: 'poll' })
+  expect(JSON.stringify(viewOf(d.g, 1).log.at(-1))).not.toContain('seat')
+  expect(viewOf(d.g, 1)).toMatchObject({ stage: 'poll', fiddle: 'wait', poll: { yes: 1, no: 0, need: 5, mine: undefined } })
+  // 选了还能改；凑不够五个人了就结束
+  await d.go({ t: 'poll', seat: 1, ok: false }); await d.go({ t: 'poll', seat: 1, ok: true })
+  for (const seat of [2, 3, 4]) await d.go({ t: 'poll', seat, ok: false })
+  expect(d.g.wait?.t).toBe('poll')
+  await d.go({ t: 'poll', seat: 5, ok: false })
+  expect(d.g.wait).toMatchObject({ t: 'talk', ready: [6] })
+  expect(viewOf(d.g, 1).log.at(-1)).toMatchObject({ k: 'polled', yes: 2, ok: false })
+  expect(await d.go({ t: 'fiddle', seat: 0 })).toBe('asked')
+  expect([viewOf(d.g, 0).fiddle, viewOf(d.g, 3).fiddle]).toEqual(['asked', 'open'])
+  expect(await d.go({ t: 'fiddle', seat: 3 })).toBeNull()
+  expect(d.g.wait?.t).toBe('poll')
+})
+
+test('小提琴手：夜里申请的，天亮以后再问大家；提名间隙问的，没通过接着提名', async () => {
+  const d = desk(table8, () => [])
+  await d.t.start(); await d.toDay()
+  await d.open()
+  expect(d.g.wait?.t).toBe('noms')
+  await d.go({ t: 'fiddle', seat: 2 })
+  // 表决不限时，提名的倒计时不走
+  await d.wait(NOMS_GAP * 9)
+  expect(d.g.wait?.t).toBe('poll')
+  expect(await d.go({ t: 'nominate', from: 0, to: 1 })).toBe('late')
+  await d.go({ t: 'skip' })
+  expect(d.g.wait?.t).toBe('noms'); expect(d.g.n).toBe(1)
+  await d.wait(NOMS_GAP)
+  expect(d.g.phase).toBe('night')
+  expect(await d.go({ t: 'fiddle', seat: 2 })).toBeNull()
+  expect(viewOf(d.g, 5)).toMatchObject({ stage: 'night', fiddle: 'wait' })
+  await d.toDay()
+  expect(d.g.wait).toMatchObject({ t: 'poll', votes: { 2: true } })
+})
+
+test('小提琴手：过半同意就启用，恶魔选对立阵营的，全体（死人也算）选谁获胜，票多的阵营赢，平票邪恶赢', async () => {
+  for (const good of [5, 4]) {
+    const d = await fiddling(4)
+    d.g.seats[7].alive = d.g.seats[7].seen = false
+    expect(await d.go({ t: 'poll', seat: 7, ok: true })).toBeNull()
+    expect(viewOf(d.g, 0).log.slice(-2)).toMatchObject([{ k: 'polled', yes: 5, ok: true }, { k: 'fiddler' }])
+    // 恶魔（5号）选人，选同阵营的不行；别人不知道在等谁
+    expect(viewOf(d.g, 4).ask).toBeDefined(); expect(viewOf(d.g, 0).ask).toBeUndefined()
+    expect(await d.reply(4, { seats: [1] })).toBe('side')
+    // 恶魔慢慢选，不限时
+    await d.wait(3600_000)
+    expect(await d.reply(4, { seats: [2] })).toBeNull()
+    expect(viewOf(d.g, 0).duel).toEqual({ seats: [2, 4], mine: undefined, done: 0 })
+    // 对决开始以后不能再发动能力、再申请
+    expect(await d.go({ t: 'act', seat: 0, role: '猎手', reply: { seats: [4], roles: [], text: '', option: '', skipped: false } })).toBe('late')
+    expect(await d.go({ t: 'fiddle', seat: 3 })).toBe('late')
+    expect(await d.go({ t: 'back', seat: 0, to: 3 })).toBe('who')
+    // 选了还能改，不限时
+    await d.go({ t: 'back', seat: 0, to: 4 })
+    await d.wait(3600_000)
+    for (let i = 0; i < 8; i++) { expect(d.g.over).toBeNull(); expect(await d.go({ t: 'back', seat: i, to: i < good ? 2 : 4 })).toBeNull() }
+    expect(d.g.over?.side).toBe(good > 4 ? 'good' : 'evil')
+    expect(d.g.log.findLast((e) => e.k === 'duelled')).toMatchObject({ voters: [expect.any(Array), expect.arrayContaining([7])] })
+  }
+})
+
+test('小提琴手：恶魔不选、有人不表决，房主可以跳过等待', async () => {
+  const d = await fiddling(5)
+  expect(await d.go({ t: 'skip' })).toBeNull()
+  expect(d.g.wait?.t).toBe('duel')
+  const w = d.g.wait?.t === 'duel' ? d.g.wait.seats : [0, 0]
+  expect(d.g.seats[w.find((s) => s !== 4)!].side).toBe('good')
+  await d.go({ t: 'back', seat: 0, to: w.find((s) => s !== 4)! })
+  expect(await d.go({ t: 'skip' })).toBeNull()
+  expect(d.g.over?.side).toBe('good')
+})
+
+test('小提琴手：没有活着的恶魔时程序挑两个人，不露出来', async () => {
+  const d = await fiddling(4)
+  for (const s of d.g.seats) s.side = 'good'
+  d.g.odd = true; d.g.seats[4].role = d.g.seats[4].card = '猎手'
+  await d.go({ t: 'poll', seat: 7, ok: true })
+  expect(d.g.wait).toMatchObject({ t: 'duel' })
+  for (let i = 0; i < 8; i++) await d.go({ t: 'back', seat: i, to: d.g.wait?.t === 'duel' ? d.g.wait.seats[0] : 0 })
+  expect(d.g.over?.side).toBe('good')
+})
+
+test('小提琴手：私信里说也行', async () => {
+  const d = desk(table8, () => [], () => {}, () => JSON.stringify({ reply: '好的，白天讨论时会问大家', mistake: '', fiddler: true }))
+  await d.t.start(); await d.toDay()
+  await d.go({ t: 'dm', seat: 3, text: '太晚了，想用小提琴手结束' })
+  await d.settle()
+  expect(d.g.wait).toMatchObject({ votes: { 3: true } })
+})
+
+test('许愿的（巫师）做不到，失忆者可以', () => {
+  expect(isUnable('每局游戏限一次，你可以向说书人许愿。如果愿望被实现，可能会伴随着代价和线索。')).toBe(true)
+  // 镇民版的谜语人只是来听一条谜语，不用听他说话
+  expect(isUnable('每个白天，你可以从说书人处得知一条谜语。谜语的谜底指向一个在场角色。')).toBe(false)
+  expect(isUnable('你不知道你的能力是什么。每个白天你可以找说书人猜测一次，你会得知你的猜测有多准确。')).toBe(false)
+})

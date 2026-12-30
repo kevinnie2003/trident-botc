@@ -26,12 +26,12 @@ const StatsSummary = lazy(() => import('../account/StatsView').then((m) => ({ de
 
 const readOpen = () => ({ room: myRoom(), game: openGame() })
 
-export function HomeTab({ narrow, right, onStart, onImage, onRecords, onLibrary, onMe }: { narrow: boolean; right: React.ReactNode; onStart: () => void; onImage: () => void; onRecords: () => void; onLibrary: (openId?: string, search?: boolean) => void; onMe: () => void }) {
+export function HomeTab({ narrow, right, onStart, onAist, onImage, onRecords, onLibrary, onMe }: { narrow: boolean; right: React.ReactNode; onStart: () => void; /** AI 说书：去选剧本 */ onAist: () => void; onImage: () => void; onRecords: () => void; onLibrary: (openId?: string, search?: boolean) => void; onMe: () => void }) {
   const desktop = useDesktop()
   if (desktop) return (
     <div className="scroll-y" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '28px 32px 24px' }}>
       <div style={{ maxWidth: 1440, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 32 }}>
-        <Banner narrow={false} desktop onStart={onStart} />
+        <Banner narrow={false} desktop onStart={onStart} onAist={onAist} />
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 330px', gap: 32, alignItems: 'start' }}>
           <Scripts narrow={false} desktop onLibrary={onLibrary} />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
@@ -57,7 +57,7 @@ export function HomeTab({ narrow, right, onStart, onImage, onRecords, onLibrary,
             {right}
           </div>
         ) : null}
-        <Banner narrow={narrow} onStart={onStart} />
+        <Banner narrow={narrow} onStart={onStart} onAist={onAist} />
         <div style={{ display: 'grid', gridTemplateColumns: narrow ? 'minmax(0, 1fr)' : 'minmax(0, 2.1fr) minmax(0, 1fr)', gap: narrow ? 14 : 20 }}>
           <Scripts narrow={narrow} onLibrary={onLibrary} />
           {narrow ? null : (
@@ -74,7 +74,7 @@ export function HomeTab({ narrow, right, onStart, onImage, onRecords, onLibrary,
   )
 }
 
-function Banner({ narrow, desktop = false, onStart }: { narrow: boolean; desktop?: boolean; onStart: () => void }) {
+function Banner({ narrow, desktop = false, onStart, onAist }: { narrow: boolean; desktop?: boolean; onStart: () => void; onAist: () => void }) {
   // 从玩家页、魔典返回时页面可能是浏览器留着的，再看一遍
   const [{ room, game }, setOpen] = useState(readOpen)
   const friends = useFriendRooms()
@@ -109,7 +109,10 @@ function Banner({ narrow, desktop = false, onStart }: { narrow: boolean; desktop
       right={desktop ? null : <NightButton small ghost onClick={startTutorial}>{t('新手教程')}</NightButton>}
     >
       {game ? <NightRow title={gameName} sub={gameSub} button={t('继续带局')} onClick={resumeGame} /> : null}
-      <NightButton onClick={onStart} style={{ marginTop: 'auto' }}>{t('开始说书')}</NightButton>
+      <div style={{ display: 'flex', gap: 10, marginTop: 'auto' }}>
+        <NightButton onClick={onStart} style={{ flex: 1.5 }}>{t('开始说书')}</NightButton>
+        <NightButton ghost onClick={onAist} style={{ flex: 1, padding: '0 12px' }}>{t('AI 说书')}</NightButton>
+      </div>
     </NightCard>
   )
   const player = (

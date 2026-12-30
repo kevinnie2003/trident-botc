@@ -1,7 +1,7 @@
-// AI 功能（ai/）：AI 说书、配板、补完配板、图片生成剧本、AI 设置、复盘和复盘长图、请求出错的提示
+// AI 功能（ai/）：AI 助手、配板、补完配板、图片生成剧本、AI 设置、复盘和复盘长图、请求出错的提示
 export default {
-  // AI 说书
-  'AI 说书': 'AI Storyteller',
+  // AI 助手
+  'AI 助手': 'AI Assistant',
   'AI 将读取当前魔典、标记、完整记录及录音与群聊转写文本。': 'AI can read the current Grimoire, reminders, full log, recordings, and group chats.',
   '汇总各玩家声称的角色': "Summarize everyone's claims",
   '生成灵言师暗语候选': 'Suggest Mezepheles words',
@@ -214,7 +214,7 @@ export default {
   'OpenAI Key': 'OpenAI key',
   '输入 OpenAI Key': 'Enter OpenAI key',
   'AI 模型': 'AI model',
-  '用于配板、AI 说书、夜晚信息及复盘。Key 仅保存在本地浏览器，请求直连所选服务商。': 'Used for setup, advisor, night info, and recaps. Stored locally; requests go directly to your selected provider.',
+  '用于配板、AI 助手、夜晚信息及复盘。Key 仅保存在本地浏览器，请求直连所选服务商。': 'Used for setup, the AI Assistant, night info, and recaps. Stored locally; requests go directly to your selected provider.',
   '未填写 OpenAI Key，当前使用免费转写（每日限量）。': 'No OpenAI key configured; currently using free transcription (daily limit).',
   '{text}（{seconds} 秒）': '{text} ({seconds}s)',
 

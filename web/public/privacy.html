@@ -24,7 +24,7 @@
   <p class="dim">适用于三叉戟主网站、三叉戟魔典、三叉戟联机及剧本工坊。更新于 2026 年 12 月。</p>
 
   <h2>未登录状态</h2>
-  <p>存档、设置及 AI Key 仅保存在本地浏览器中，不会上传（录音转文字功能除外，详见下文“录音转文字”）。开启联机房间时，房间消息经由中转服务器转发，闲置超过 24 小时的房间将自动删除。使用剧本库中的剧本完成对局时，服务器累计该剧本的对局总次数；已登录的说书人与玩家另会记录在各自账号下，用于剧本评分。网页发生错误时，会自动上报错误报告，包含页面路径、错误信息、浏览器类型及站点版本，不包含账号或昵称，保留 7 天后自动删除。</p>
+  <p>存档、设置及 AI Key 仅保存在本地浏览器中，不会上传（录音转文字及由 AI 说书的联机对局除外，详见下文）。开启联机房间时，房间消息经由中转服务器转发，闲置超过 24 小时的房间将自动删除。使用剧本库中的剧本完成对局时，服务器累计该剧本的对局总次数；已登录的说书人与玩家另会记录在各自账号下，用于剧本评分。网页发生错误时，会自动上报错误报告，包含页面路径、错误信息、浏览器类型及站点版本，不包含账号或昵称，保留 7 天后自动删除。</p>
 
   <h2>Google 账号登录</h2>
   <p>使用 Google 登录时，本服务仅获取以下信息：Google 账号唯一标识（用于识别身份）、Google 显示名称（首次登录时用作默认用户名，后续可修改）及电子邮箱（用于与邮箱验证码登录关联至同一账号）。本服务不会获取你的密码。</p>
@@ -36,7 +36,7 @@
   <p>服务器将保存以下信息：</p>
   <ul>
     <li>用户名。</li>
-    <li>作为说书人时的对局存档与 AI 复盘（用于跨设备同步）。存档包含本局私信及群聊记录；对局结束后，完整群聊仅对说书人可见，不会发送给其他玩家。使用 AI 复盘或 AI 说书时，群聊内容会一并提交给说书人所选的 AI 服务，生成的复盘可能概括或引用群聊内容，对有权查看复盘的用户可见。</li>
+    <li>作为说书人时的对局存档与 AI 复盘（用于跨设备同步）。存档包含本局私信及群聊记录；对局结束后，完整群聊仅对说书人可见，不会发送给其他玩家。使用 AI 复盘或 AI 助手时，群聊内容会一并提交给说书人所选的 AI 服务，生成的复盘可能概括或引用群聊内容，对有权查看复盘的用户可见。</li>
     <li>作为玩家时各局的角色、阵营、胜负、提名投票与存活状态，以及该局精简复盘（用于“我的战绩”展示）。</li>
     <li>同局已登录玩家的账号标识（用于“常一起玩的人”统计，界面仅展示其当前用户名）。</li>
     <li>好友关系（同局完成对局的已登录说书人与玩家自动成为好友，也可通过好友链接添加）及当前所在房间号（开房或入座时记录，离开后清除，仅对好友可见）。好友默认可查看你的战绩，可在账号页关闭此权限。</li>
@@ -48,7 +48,7 @@
     <li>完成过对局的剧本库剧本，以及给剧本打的评分。仅公开平均分与评分人数，不展示评分者身份，删除账号时一并删除。</li>
     <li>针对剧本库剧本提交的反馈及自愿填写的联系方式。仅网站管理员可见，处理完成后删除。</li>
   </ul>
-  <p>AI Key 不会保存至账号。使用站长提供的 AI 时，提交给 AI 的内容经中转服务器转发至站长所选的 AI 服务商，服务器仅记录使用次数，不保存内容。上述数据托管于 Cloudflare 服务器，仅用于提供对应功能。除公开上传至剧本库的剧本及用于投递验证码邮件的电子邮箱（交由 Resend 处理）外，本服务不会出售、向第三方共享上述数据，亦不用于广告投放。</p>
+  <p>AI Key 不会保存至账号。由 AI 说书的联机对局在服务器上运行，房主的 AI Key 会暂存在当前房间（不向任何人展示），对局结束或房间删除时清除；对局内容会提交给房主所选的 AI 服务商。使用站长提供的 AI 时，提交给 AI 的内容经中转服务器转发至站长所选的 AI 服务商，服务器仅记录使用次数，不保存内容。上述数据托管于 Cloudflare 服务器，仅用于提供对应功能。除公开上传至剧本库的剧本及用于投递验证码邮件的电子邮箱（交由 Resend 处理）外，本服务不会出售、向第三方共享上述数据，亦不用于广告投放。</p>
 
   <h2>录音转文字</h2>
   <ul>
@@ -71,7 +71,7 @@
     <p class="dim">Applies to the Trident website, Trident Grimoire, Trident Online, and Script Maker. Updated December 2026.</p>
 
     <h2>When not signed in</h2>
-    <p>Saves, settings, and AI keys are stored only in your local browser and are not uploaded (except for audio transcription; see "Recording to text" below). When an online room is open, room messages are forwarded through our relay server, and rooms inactive for over 24 hours are deleted automatically. When a game with a script from the library ends, the server increments the script's total play count. For signed-in Storytellers and players, it is also recorded in their account so they can rate the script. When a web error occurs, an error report is sent automatically with the page path, error details, browser type, and site version; it excludes your account and nickname and is deleted after 7 days.</p>
+    <p>Saves, settings, and AI keys are stored only in your local browser and are not uploaded (except for audio transcription and online games run by the AI Storyteller; see below). When an online room is open, room messages are forwarded through our relay server, and rooms inactive for over 24 hours are deleted automatically. When a game with a script from the library ends, the server increments the script's total play count. For signed-in Storytellers and players, it is also recorded in their account so they can rate the script. When a web error occurs, an error report is sent automatically with the page path, error details, browser type, and site version; it excludes your account and nickname and is deleted after 7 days.</p>
 
     <h2>Google sign-in</h2>
     <p>When you sign in with Google, we retrieve only three items: your Google account ID (to identify your account), your Google display name (used as your initial username and editable later), and your email address (so email-code sign-in maps to the same account). We never receive your password.</p>
@@ -83,7 +83,7 @@
     <p>Our servers store the following information:</p>
     <ul>
       <li>your username;</li>
-      <li>game saves and AI recaps from games you run as Storyteller (for cross-device sync). Saves include private messages and group chats; after the game ends, full group chats are visible only to the Storyteller and are not sent to players. When generating an AI recap or using AI Storyteller, group chats are sent to the Storyteller's selected AI provider, and the resulting recap may summarize or quote them for anyone permitted to view the recap;</li>
+      <li>game saves and AI recaps from games you run as Storyteller (for cross-device sync). Saves include private messages and group chats; after the game ends, full group chats are visible only to the Storyteller and are not sent to players. When generating an AI recap or using the AI Assistant, group chats are sent to the Storyteller's selected AI provider, and the resulting recap may summarize or quote them for anyone permitted to view the recap;</li>
       <li>your character, team, result, nominations, votes, survival status, and a summary recap for each game as a player (displayed in "My stats");</li>
       <li>account IDs of other signed-in players in the same game (used for "Played with", displaying only their current usernames);</li>
       <li>friends (signed-in Storytellers and players who finish a game together become friends automatically, or you can add friends via a link) and your current room code (recorded when opening or joining a room, cleared when you leave, visible only to friends). Friends can view your stats by default; you can disable this on the account page;</li>
@@ -95,7 +95,7 @@
       <li>library scripts you have finished a game with, and the ratings you give them. Only the average and the number of ratings are public, never who rated. Deleted with your account;</li>
       <li>feedback you submit about library scripts, including any optional contact details. Visible only to site administrators and deleted once resolved.</li>
     </ul>
-    <p>AI keys are not saved to your account. When you use AI provided by the site owner, the content you send is forwarded through our relay server to the owner's selected AI provider; the server records only the number of uses and does not store the content. This data is hosted on Cloudflare servers and used solely to provide these features. Except for scripts you publicly upload to the library and email addresses passed to Resend for verification delivery, data is never sold, shared with third parties, or used for advertising.</p>
+    <p>AI keys are not saved to your account. Online games run by the AI Storyteller run on our server: the host's AI key is held in that room (never shown to anyone) and deleted when the game ends or the room is deleted, and game content is sent to the host's selected AI provider. When you use AI provided by the site owner, the content you send is forwarded through our relay server to the owner's selected AI provider; the server records only the number of uses and does not store the content. This data is hosted on Cloudflare servers and used solely to provide these features. Except for scripts you publicly upload to the library and email addresses passed to Resend for verification delivery, data is never sold, shared with third parties, or used for advertising.</p>
 
     <h2>Recording to text</h2>
     <ul>

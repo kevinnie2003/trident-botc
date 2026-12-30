@@ -12,13 +12,13 @@ const needsEnglish = /[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef]/
 
 // 这些文件里的中文是故意不翻的：AI 提示词（让 AI 用英文回答）、内置的中文角色数据、角色专属成就表（键是认角色用的中文名）
 const SKIP = new Set([
-  'ai/prompts.ts', 'ai/knowledge.ts', 'maker/prompts.ts', 'game/builtins.ts', 'net/roleFeats.ts',
+  'ai/prompts.ts', 'ai/craft.ts', 'ai/knowledge.ts', 'aist/prompts.ts', 'aist/setup.ts', 'aist/simulate.ts', 'aist/ops.ts', 'aist/night.ts', 'maker/prompts.ts', 'game/builtins.ts', 'net/roleFeats.ts',
 ].map((p) => path.join(root, p)))
 
 function walk(p, out = []) {
   const st = fs.statSync(p)
   if (st.isDirectory()) { for (const f of fs.readdirSync(p)) walk(path.join(p, f), out) }
-  else if (/\.(ts|tsx)$/.test(p) && !/\.test\.ts$/.test(p) && !p.includes(`${path.sep}i18n${path.sep}en${path.sep}`)) out.push(p)
+  else if (/\.(ts|tsx)$/.test(p) && !/\.test(-helper)?\.ts$/.test(p) && !p.includes(`${path.sep}i18n${path.sep}en${path.sep}`)) out.push(p)
   return out
 }
 
@@ -60,7 +60,7 @@ for (const f of fs.existsSync(dictDir) ? fs.readdirSync(dictDir) : []) {
 
 const quiet = process.argv.includes('--quiet')
 const targets = process.argv.slice(2).filter((a) => a !== '--quiet').map((p) => path.resolve(p))
-const files = (targets.length ? targets : [root]).flatMap((p) => walk(p)).filter((f) => !SKIP.has(f))
+const files = (targets.length ? targets : [root]).flatMap((p) => walk(p)).filter((f) => !SKIP.has(f) && !f.includes(path.join('aist', 'demo')))
 let missing = 0, raw = 0
 const ROLE_CALL = /\b(?:seatIs|cardIs|isRoleName|marked|is)\((?:[^()]|\([^()]*\))*?(['"])[一-鿿]+\1\)/g
 const keyRe =/\bt(?:In)?\(\s*(?:[a-zA-Z_.]+\s*,\s*)?(['"`])((?:\\.|(?!\1).)*?)\1/g

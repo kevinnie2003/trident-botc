@@ -224,7 +224,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
 
           <SetGroup title="AI">
             <SetRow onClick={() => setShowAISettings(true)} chevron title={t('AI 设置')} hint={aiHint} />
-            <SetRow title={t('本店规矩')} hint={t('供 AI 说书参考的本地规则')}>
+            <SetRow title={t('本店规矩')} hint={t('供 AI 助手参考的本地规则')}>
               <HouseRulesEditor value={s.houseRules} onChange={(v) => set('houseRules', v)} />
             </SetRow>
           </SetGroup>

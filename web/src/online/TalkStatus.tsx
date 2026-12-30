@@ -64,7 +64,7 @@ export function TalkStatus({ count, stuck, urgent, help }: { count: TalkCount; s
 export const talkPill: CSSProperties = { ...rounded(14, 800), height: 34, padding: '0 12px', borderRadius: 17, background: 'var(--paper)', color: 'var(--ink)', whiteSpace: 'nowrap', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 5 }
 
 /** 录着时的一条，只占一行：左边红点、录了多久、转了几段（点了看说明），children 是中间的（说书人切换公聊私聊，玩家选和谁聊），右边停止 */
-export function TalkRunning({ name, since, count, stuck, urgent, help, onRead, onStop, children }: { name?: string; since: number; count: TalkCount; stuck?: boolean; urgent?: string; help: ReactNode; onRead?: () => void; onStop: () => void; children: ReactNode }) {
+export function TalkRunning({ name, since, count, stuck, urgent, help, onRead, onStop, children }: { name?: string; since: number; count: TalkCount; stuck?: boolean; urgent?: string; help: ReactNode; onRead?: () => void; onStop: () => void; children?: ReactNode }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000)

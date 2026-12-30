@@ -6,7 +6,7 @@ import type { AuthResult, ClientMessage, FinalInfo, PlayRecord, ServerMessage, S
 import { planSync } from '../../web/src/net/accountSync'
 import { batchOf } from '../src/daily'
 import { HOSTED_VERSION, PERF_VERSION } from '../../web/src/net/playMetrics'
-import { TEST_CLIENT_ID, TEST_PRIVATE_JWK } from './googleTestKey'
+import { googleToken } from './googleTestKey'
 
 const BASE = 'https://relay.test'
 let n = 0
@@ -24,17 +24,6 @@ async function call<T = unknown>(path: string, init: { method?: string; body?: u
   return { status: res.status, body: body as T }
 }
 
-// ——— 假装是 Google：用测试密钥签一个 ID token ———
-const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-const b64json = (v: unknown) => b64url(new TextEncoder().encode(JSON.stringify(v)))
-async function googleToken(claims: Record<string, unknown>, opts: { kid?: string; key?: JsonWebKey } = {}): Promise<string> {
-  const header = b64json({ alg: 'RS256', kid: opts.kid ?? TEST_PRIVATE_JWK.kid, typ: 'JWT' })
-  const now = Math.floor(Date.now() / 1000)
-  const payload = b64json({ iss: 'https://accounts.google.com', aud: TEST_CLIENT_ID, iat: now, exp: now + 3600, ...claims })
-  const key = await crypto.subtle.importKey('jwk', opts.key ?? TEST_PRIVATE_JWK, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign'])
-  const sig = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(`${header}.${payload}`)))
-  return `${header}.${payload}.${b64url(sig)}`
-}
 const googleLogin = async (claims: Record<string, unknown>) =>
   call<AuthResult & { newUser: boolean; error?: string }>('/auth/google', { body: { credential: await googleToken(claims) } })
 

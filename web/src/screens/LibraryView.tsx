@@ -12,7 +12,8 @@ import { shrinkLogo } from '../game/shrinkLogo'
 import { LibraryPick } from '../ai/LibraryPick'
 import { OPEN_PICK } from '../ai/openPick'
 import { useAccount } from '../net/account'
-import { clearLinkedScript, deleteMyScript, fetchLibrary, rememberShelf, fetchLibraryScript, fetchMyLibrary, libraryLogo, rateScript, scriptLink, sendFeedback, syncFavorites, uploadScript } from '../net/library'
+import { unableRoles } from '../aist/unable'
+import { clearLinkedScript, deleteMyScript, fetchLibrary, fetchUnable, rememberShelf, fetchLibraryScript, fetchMyLibrary, libraryLogo, rateScript, scriptLink, sendFeedback, syncFavorites, uploadScript } from '../net/library'
 import { CharacterInfosBody } from '../overlays/AllCharacterInfos'
 import { showAlert } from '../ui/Alert'
 import { useBackLayer } from '../ui/backLayer'
@@ -113,12 +114,12 @@ function shareScript(entry: LibraryEntry) {
 const SORTS: [LibrarySort, string][] = [['default', t('默认')], ['new', t('最新')], ['hot', t('最热')], ['rating', t('评分')]]
 
 /** embedded：放在主网站的“剧本”一栏里，一直在，没有“关闭”；focusSearch：打开就停在搜索框里（点首页的搜索框过来的）；title：换掉“剧本库”这几个字；head：没搜、没选时放在列表最上面 */
-export function LibraryContent({ openId, startPicking, startQuery = '', upload, embedded = false, focusSearch = false, title, head, onClose, onUse, onLogin }: { openId: string; startPicking: boolean; /** 一打开就搜这个（从角色大全过来的） */ startQuery?: string; upload?: Item[]; embedded?: boolean; focusSearch?: boolean; title?: string; head?: React.ReactNode; onClose: () => void; onUse: (items: Item[]) => void; onLogin: () => void }) {
+export function LibraryContent({ openId, startPicking, startQuery = '', upload, embedded = false, focusSearch = false, title, head, ai = false, onClose, onUse, onLogin }: { openId: string; startPicking: boolean; /** 一打开就搜这个（从角色大全过来的） */ startQuery?: string; upload?: Item[]; embedded?: boolean; focusSearch?: boolean; title?: string; head?: React.ReactNode; /** 给 AI 说书选剧本 */ ai?: boolean; onClose: () => void; onUse: (items: Item[]) => void; onLogin: () => void }) {
   const compact = useCompact()
   // 主网站的电脑大屏：列表一直在左边，点开的剧本在右边
   const desktop = useDesktop() && embedded
   const user = useAccount((s) => s.user)
-  const [list, setList] = useState<LibraryEntry[] | null>(null)
+  const [all, setList] = useState<LibraryEntry[] | null>(null)
   const [error, setError] = useState('')
   const [mine, setMine] = useState<Set<string>>(new Set())
   // 我打过的分、玩过能打分的；没登录、还没取到是 null
@@ -135,6 +136,10 @@ export function LibraryContent({ openId, startPicking, startQuery = '', upload, 
   const [stars, setStars] = useState(favorites)
   const [recent] = useState(recentScripts)
   const [draft, setDraft] = useState<Draft | null>(null)
+  // 给 AI 说书选：用了要听玩家说话的角色的不列（取不到名单就都列，点开再说）
+  const [deaf, setDeaf] = useState<Set<string> | null>(null)
+  useEffect(() => { if (ai) fetchUnable().then((r) => setDeaf(new Set(r.ids)), () => setDeaf(new Set())) }, [ai])
+  const list = useMemo(() => (!ai ? all : deaf && all ? all.filter((e) => !deaf.has(e.id)) : null), [ai, all, deaf])
   const fileRef = useRef<HTMLInputElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   // 滑动返回和左上角的返回一样，一次退一层（先后按盖在上面的顺序）
@@ -146,9 +151,9 @@ export function LibraryContent({ openId, startPicking, startQuery = '', upload, 
   const load = async () => {
     setError('')
     try {
-      const all = await fetchLibrary()
-      rememberShelf(all)
-      const l = sortLibrary(all, 'default')
+      const got = await fetchLibrary()
+      rememberShelf(got)
+      const l = sortLibrary(got, 'default')
       setList(l)
       return l
     } catch (e) {
@@ -186,8 +191,8 @@ export function LibraryContent({ openId, startPicking, startQuery = '', upload, 
   /** 选了上面那排（收藏、新手、比赛优选这些）以后剩下的，下面那排角色再从里面挑 */
   const picked = useMemo(() => {
     // 收藏按收藏的先后排；搜的时候先看对得上多少，一样的再按选的排
-    const all = sortLibrary(list ?? [], sort)
-    return tag === 'star' ? pick(all, stars) : tag === 'mine' ? all.filter((e) => mine.has(e.id)) : tag ? all.filter((e) => hasTag(e, tag)) : all
+    const l = sortLibrary(list ?? [], sort)
+    return tag === 'star' ? pick(l, stars) : tag === 'mine' ? l.filter((e) => mine.has(e.id)) : tag ? l.filter((e) => hasTag(e, tag)) : l
   }, [list, tag, mine, stars, sort])
   const sets = useMemo(() => { const has = new Set(picked.map(setOf)); return SCRIPT_SETS.filter((s) => has.has(s)) }, [picked])
   // 换了上面那排以后没有这套角色的剧本了，就当没选
@@ -297,6 +302,7 @@ export function LibraryContent({ openId, startPicking, startQuery = '', upload, 
           onScroll={(e) => { const el = e.currentTarget; if (shown < found.length && el.scrollTop + el.clientHeight > el.scrollHeight - 900) setShown((n) => n + PAGE) }}
           style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: `2px ${side}px 24px` }}
         >
+          {ai && all && list && all.length > list.length ? <div style={{ ...rounded(14, 700), color: dim(65), lineHeight: 1.5, marginBottom: 14 }}>{t('已隐藏 {n} 份含疯狂等角色的剧本，AI 说书暂不支持。', { n: all.length - list.length })}</div> : null}
           {!desktop && !tag && !only && !query.trim() ? head : null}
           {error && !list ? (
             <LoadState error={error} onRetry={() => { void loadLinked() }} />
@@ -329,7 +335,7 @@ export function LibraryContent({ openId, startPicking, startQuery = '', upload, 
       {openEntry ? (
         <div key={openEntry.id} style={desktop ? { width: ASIDE, flexShrink: 0, minHeight: 0, display: 'flex', flexDirection: 'column', borderLeft: '1px solid var(--line)' } : { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         <ScriptPage
-          aside={desktop} entry={openEntry} mine={mine.has(openEntry.id)} onBack={closeEntry} onUse={(items) => { usedScript(openEntry.id); if (list) rememberShelf(list); onUse(items) }}
+          aside={desktop} entry={openEntry} mine={mine.has(openEntry.id)} onBack={closeEntry} ai={ai} onUse={(items) => { usedScript(openEntry.id); if (all) rememberShelf(all); onUse(items) }}
           myStars={rated ? rated.ratings[openEntry.id] ?? 0 : 0} canRate={!user ? 'login' : !rated ? null : rated.played.includes(openEntry.id) ? 'yes' : 'play'}
           onLogin={() => askLogin(onLogin, t('请登录后评分'), t('说书人和玩家完成一局后均可评分。'))}
           onRated={(id, stars, rating) => {
@@ -337,7 +343,7 @@ export function LibraryContent({ openId, startPicking, startQuery = '', upload, 
             setRated((r) => r && { ...r, ratings: { ...r.ratings, [id]: stars } })
             setList((l) => l?.map(put) ?? l); setOpenEntry((e) => e && put(e))
           }}
-          starred={stars.includes(openEntry.id)} onStar={() => { setStars(toggleFavorite(openEntry.id)); if (list) rememberShelf(list); if (user) void syncFavorites().then(setStars) }}
+          starred={stars.includes(openEntry.id)} onStar={() => { setStars(toggleFavorite(openEntry.id)); if (all) rememberShelf(all); if (user) void syncFavorites().then(setStars) }}
           onDeleted={() => { closeEntry(); setList((l) => l?.filter((e) => e.id !== openEntry.id) ?? l); setMine((m) => new Set([...m].filter((id) => id !== openEntry.id))) }}
         />
         </div>
@@ -405,9 +411,11 @@ function BackHeader({ title, onBack }: { title: string; onBack: () => void }) {
 }
 
 /** 一份剧本：全部角色能力，底下“用这个剧本开始” */
-function ScriptPage({ aside = false, entry, mine, myStars, canRate, onLogin, onRated, starred, onStar, onBack, onUse, onDeleted }: {
+function ScriptPage({ aside = false, ai, entry, mine, myStars, canRate, onLogin, onRated, starred, onStar, onBack, onUse, onDeleted }: {
   /** 电脑大屏：放在列表右边，关掉的按钮在右上角 */
   aside?: boolean
+  /** 给 AI 说书选 */
+  ai: boolean
   entry: LibraryEntry
   mine: boolean
   /** 我打了几星，0 是还没打 */
@@ -466,6 +474,7 @@ function ScriptPage({ aside = false, entry, mine, myStars, canRate, onLogin, onR
     }
   }
   const data = script?.data
+  const cannot = ai && data ? unableRoles(data.playableCharacters) : []
   const round = (icon: 'chevron.left' | 'xmark' | 'trash', label: string, onClick: () => void, side: React.CSSProperties) => (
     <button aria-label={label} onClick={onClick} style={{
       position: 'absolute', top: 10, zIndex: 3, width: 42, height: 42, borderRadius: '50%', background: 'var(--paper)', color: 'var(--ink)', border: '1px solid var(--line)',
@@ -540,6 +549,7 @@ function ScriptPage({ aside = false, entry, mine, myStars, canRate, onLogin, onR
             </button>
             </div>
           ) : null}
+          {cannot.length ? <div style={{ ...rounded(15, 800), lineHeight: 1.45, color: 'var(--warningRed)', textAlign: 'center' }}>{t('AI 说书暂不支持这些角色：{roles}', { roles: cannot.join(t('、')) })}</div> : null}
           {data ? (
             /* 剧本里没写的官方旅行者不列 */
             <CharacterInfosBody data={{
@@ -555,7 +565,7 @@ function ScriptPage({ aside = false, entry, mine, myStars, canRate, onLogin, onR
       <div style={{ flexShrink: 0, padding: '10px 16px 14px', display: 'flex', gap: 10, justifyContent: 'center', borderTop: `2px solid ${dim(15)}` }}>
         {tool(starred ? 'star.fill' : 'star', starred ? t('取消收藏') : t('收藏'), onStar)}
         {tool('square.and.arrow.up', t('分享'), () => shareScript(entry))}
-        <STBigButton title={t('用这个剧本开始')} systemImage="play.fill" filled onClick={() => { if (script) onUse(script.items) }} style={{ maxWidth: 420, opacity: script ? 1 : 0.4 }} />
+        <STBigButton title={cannot.length ? t('AI 说书暂不支持此剧本') : t('用这个剧本开始')} systemImage={cannot.length ? undefined : 'play.fill'} filled onClick={() => { if (script && !cannot.length) onUse(script.items) }} style={{ maxWidth: 420, opacity: script && !cannot.length ? 1 : 0.4 }} />
       </div>
     </div>
   </>)

@@ -7,7 +7,7 @@ import { create } from 'zustand'
 import { blobToBase64, canRecord, micChunks, toWav } from '../online/micChunks'
 import { toastLost } from '../online/toastLost'
 import { countTalk, gotTalk, type TalkCount } from '../online/talkCount'
-import { setTalking, uploadTalk, usePlayer } from '../net/player'
+import { setPublicRecording, setTalking, uploadTalk, usePlayer } from '../net/player'
 import { PLAYER_DEMO_CODE } from '../net/playerDemo'
 import { talkRetryLater, type RoomInfo } from '../net/protocol'
 import { showAlert } from '../ui/Alert'
@@ -29,9 +29,11 @@ interface TalkState {
   lost: number
   /** 和几号私聊（从 0 开始，录的人自己选，可以不选，录着时也能改） */
   with: number[]
+  /** 录的是公聊：AI 说书的房间没有说书人的手机，由一名玩家录 */
+  open: boolean
 }
 
-export const useTalk = create<TalkState>(() => ({ on: false, closed: false, room: '', since: 0, busy: 0, ids: [], lost: 0, with: [] }))
+export const useTalk = create<TalkState>(() => ({ on: false, closed: false, room: '', since: 0, busy: 0, ids: [], lost: 0, with: [], open: false }))
 
 /** 我这一局录了几段、转好几段、失败几段：传到房间的由中转数，还没传上去的这台手机数 */
 export function useMyTalkCount(): TalkCount {
@@ -48,7 +50,8 @@ function lost(offline: boolean) {
 }
 
 /** 这一次录音是和谁聊：一段录完时才看，录到一半改了，手上这一段也按改过的算；停了再录是另一份 */
-let session: { with: number[] } = { with: [] }
+interface Session { with: number[]; open?: true }
+let session: Session = { with: [] }
 
 export function setTalkWith(seats: number[]) {
   session.with = seats
@@ -58,40 +61,52 @@ export function setTalkWith(seats: number[]) {
 /** 现在能不能录私聊：说书人开了、白天、游戏没结束、这个浏览器能录 */
 export const talkAllowed = (room: RoomInfo | null | undefined) => !!room?.privateTalk && !room.night && !room.ended && canRecord()
 
-const mic = micChunks<{ phase: string; session: { with: number[] } }>({
+/** 哪个座位在录公聊，没有人录是 null（AI 说书的房间） */
+export const publicRecorder = (room: RoomInfo | null | undefined) => room?.aist?.recorder ?? null
+/** 现在能不能由玩家录公聊：AI 说书的房间、对局中的白天 */
+export const publicAllowed = (room: RoomInfo | null | undefined) => room?.aist?.stage === 'play' && !room.night && canRecord()
+
+const mic = micChunks<{ phase: string; session: Session }>({
   bitrate: 24_000,
   meta: () => ({ phase: usePlayer.getState().room?.phase ?? '', session }),
-  onChunk: (blob, at, seconds, m) => { void send(blob, seconds, m.phase, at, m.session.with) },
+  onChunk: (blob, at, seconds, m) => { void send(blob, seconds, m.phase, at, m.session) },
   onLost: () => {
     if (!useTalk.getState().on) return
     stopTalk()
-    showAlert({ title: t('私聊录音已停止'), message: t('麦克风连接已断开，请检查设备权限后重新开始录音。') })
+    showAlert({ title: stopped(), message: t('麦克风连接已断开，请检查设备权限后重新开始录音。') })
   },
 })
 
-export async function startTalk() {
+/** 刚停的是哪一种 */
+const stopped = () => (useTalk.getState().open ? t('公聊录音已停止') : t('私聊录音已停止'))
+const allowed = (room: RoomInfo | null, open: boolean) => (open ? publicAllowed(room) : talkAllowed(room))
+const tell = (open: boolean, on: boolean) => { if (open) setPublicRecording(on); else setTalking(on) }
+
+/** open 是录公聊，不是就录私聊 */
+export async function startTalk(open = false) {
   if (useTalk.getState().on) return
   const s = usePlayer.getState()
-  if (s.seat < 0 || !talkAllowed(s.room)) return
+  if (s.seat < 0 || !allowed(s.room, open)) return
   // 新手教程的演示房间：不要麦克风权限、不录
   if (s.code === PLAYER_DEMO_CODE) { showAlert({ title: t('演示中不录音'), message: t('正式对局中可正常使用。') }); return }
-  session = { with: useTalk.getState().with }
+  session = open ? { with: [], open } : { with: useTalk.getState().with }
   if (!(await mic.start())) {
     showAlert({ title: t('无法录音'), message: t('未获得麦克风权限，请在系统设置中授权后重试。') })
     return
   }
-  useTalk.setState((r) => ({ on: true, closed: false, since: Date.now(), ...(r.room === s.code ? {} : { room: s.code, lost: 0 }) }))
-  setTalking(true)
+  asked = Date.now()
+  useTalk.setState((r) => ({ on: true, open, closed: false, since: Date.now(), ...(r.room === s.code ? {} : { room: s.code, lost: 0 }) }))
+  tell(open, true)
 }
 
 export function stopTalk() {
   if (!useTalk.getState().on) return
   useTalk.setState({ on: false })
   mic.stop()
-  setTalking(false)
+  tell(useTalk.getState().open, false)
 }
 
-async function send(blob: Blob, seconds: number, phase: string, at: number, withSeats: number[]) {
+async function send(blob: Blob, seconds: number, phase: string, at: number, by: Session) {
   // 每段一个编号：中转收到了、回音没送到时会再传一次，中转按编号认出来，不会转两遍
   const id = uuid()
   useTalk.setState((s) => ({ busy: s.busy + 1, ids: [...s.ids, id] }))
@@ -101,18 +116,18 @@ async function send(blob: Blob, seconds: number, phase: string, at: number, with
     const audio = await blobToBase64(file)
     let offline = false
     for (let attempt = 0; attempt < 4; attempt++) {
-      const r = await uploadTalk(audio, file.type, Math.round(seconds), phase, at, withSeats, id)
+      const r = await uploadTalk(audio, file.type, Math.round(seconds), phase, at, by.with, id, by.open)
       if (!r.error) return
       offline = r.status === 0
       // 断网、传得太快（刚停下时最后一小段）：过一会再传
       if (r.status === 0 || talkRetryLater(r.code)) { await new Promise((res) => setTimeout(res, [5000, 10_000, 20_000, 30_000][attempt])); if (gotTalk(usePlayer.getState().talkStat, id)) return; continue }
       // 说书人关掉了、游戏结束了、不在座位上了、今天的额度用完了：停下来说一声
       // （已经停了的是手上最后那一段，不用再说）
-      if (r.status === 400 || r.status === 403 || r.status === 429) {
+      if (r.status === 400 || r.status === 403 || r.status === 409 || r.status === 429) {
         useTalk.setState((s) => ({ lost: s.lost + 1 }))
         if (!useTalk.getState().on) return
         stopTalk()
-        showAlert({ title: t('私聊录音已停止'), message: t(r.error) })
+        showAlert({ title: stopped(), message: t(r.error) })
         return
       }
       break
@@ -126,10 +141,20 @@ async function send(blob: Blob, seconds: number, phase: string, at: number, with
 // 入夜、游戏结束、说书人关掉、离开座位：自动停。每次连上、坐回座位后告诉中转这台没在录（刷新了页面、上次没来得及说）。
 // 刚连上时座位和房间信息还没到，要等都到了再说，不然说书人那边一直写着“正在录”
 let ready = false
+/** 上次请中转记下“这台在录公聊”的时刻 */
+let asked = 0
 usePlayer.subscribe((s) => {
-  if (useTalk.getState().on && (s.seat < 0 || !talkAllowed(s.room))) stopTalk()
+  const { on, open } = useTalk.getState()
+  if (on && (s.seat < 0 || !allowed(s.room, open))) { stopTalk(); return }
+  if (s.status === 'online' && s.seat >= 0 && s.room?.aist) {
+    const who = publicRecorder(s.room)
+    // 别人先开始了；断线时被中转记成没在录，再报一次
+    if (on && open && who !== null && who !== s.seat) { stopTalk(); showAlert({ title: stopped(), message: t('另一名玩家正在录公聊') }) }
+    else if (on && open && who === null && Date.now() - asked > 3000) { asked = Date.now(); setPublicRecording(true) }
+    else if (!(on && open) && who === s.seat && Date.now() - asked > 3000) { asked = Date.now(); setPublicRecording(false) }
+  }
   const now = s.status === 'online' && s.seat >= 0 && !!s.room?.privateTalk
   if (now === ready) return
   ready = now
-  if (now && !useTalk.getState().on) setTalking(false)
+  if (now && !(on && !open)) setTalking(false)
 })

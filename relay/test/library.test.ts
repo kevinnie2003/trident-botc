@@ -281,4 +281,13 @@ describe('角色总表', () => {
     expect(after.etag).not.toBe(got.etag)
     expect(after.body.roles.some((r) => r.name === `${mark}角色5`)).toBe(false)
   })
+
+  it('AI 说书开不了的剧本：按每份剧本自己写的能力算，同名的角色能力不一样就分开算', async () => {
+    const mark = uniq(), me = await login(), list = roles(mark)
+    const add = async (name: string, ability: string) => (await call<{ id: string }>('/me/library', { token: me.token, body: { name, author: '', items: list.map((r, i) => (i === 3 ? { ...r, ability } : r)) } })).body.id
+    const mad = await add(`${mark}一`, '每个夜晚，选择一名玩家：他明天需要“疯狂”地证明自己是某个角色。'), fine = await add(`${mark}二`, '每个夜晚，选择一名玩家：他死亡。')
+    const { ids } = (await call<{ ids: string[] }>('/library/unable')).body
+    expect(ids).toContain(mad)
+    expect(ids).not.toContain(fine)
+  })
 })

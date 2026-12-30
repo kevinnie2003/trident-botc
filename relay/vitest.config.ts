@@ -10,6 +10,6 @@ export default defineConfig({
     remoteBindings: false,
     // Google 登录：测试里用自己的密钥假装是 Google
     // BACKUP：线上还没绑 R2，测试里先模拟一个，测备份和恢复
-    miniflare: { r2Buckets: ['BACKUP'], bindings: { GOOGLE_CLIENT_ID: TEST_CLIENT_ID, GOOGLE_TEST_JWKS: JSON.stringify(TEST_PUBLIC_JWKS), ADMIN_TOKEN: 'test-admin', RESEND_API_KEY: 'test-key', ASR_FAKE: '1' } },
+    miniflare: { r2Buckets: ['BACKUP'], bindings: { GOOGLE_CLIENT_ID: TEST_CLIENT_ID, GOOGLE_TEST_JWKS: JSON.stringify(TEST_PUBLIC_JWKS), ADMIN_TOKEN: 'test-admin', RESEND_API_KEY: 'test-key', ASR_FAKE: '1', AI_FAKE: '100' } },
   })],
 })

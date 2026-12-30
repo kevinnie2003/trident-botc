@@ -14,6 +14,7 @@ import { recapIconURLs } from './recapSeats'
 import { t } from '../i18n'
 import { shareFiles } from '../ui/shareFiles'
 
+type Tab = 'timeline' | 'recap' | 'talk' | 'extra'
 const saveButton: React.CSSProperties = {
   ...rounded(19, 900), width: '100%', padding: '15px 0', borderRadius: 16, textAlign: 'center',
   background: 'transparent', color: 'var(--ink)', border: '1px solid var(--line)', flexShrink: 0,
@@ -23,12 +24,15 @@ const saveButton: React.CSSProperties = {
  * noRecap：没有 AI 复盘时那一页写什么（结算页还在等说书人生成，战绩里的就是没有了）；
  * maker：没有 AI 复盘时放在下面（结算页上玩家用自己的 AI 代替说书人生成，ai/PlayerRecap）
  */
-/** talk：录音转的文字（玩家结算页用房间里发来的，战绩里点开的用存下的 final.talk），有才多一个“录音”分页 */
-export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后将在此展示'), maker, talk }: { final: FinalInfo; noRecap?: string; maker?: React.ReactNode; talk?: TalkLine[] }) {
+/**
+ * talk：录音转的文字（玩家结算页用房间里发来的，战绩里点开的用存下的 final.talk），有才多一个“录音”分页；
+ * extra：再多一个分页（AI 说书的判定）
+ */
+export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后将在此展示'), maker, talk, extra }: { final: FinalInfo; noRecap?: string; maker?: React.ReactNode; talk?: TalkLine[]; extra?: { label: string; view: React.ReactNode } }) {
   // 挂着“是酒鬼”的座位显示酒鬼，不显示手上那张牌（结束游戏时算好的 roles）
   const game = useMemo(() => withTrueRoles(final.game as GameSaveData, final.roles), [final])
   const recap = useMemo(() => normalizeRecap(final.recap ?? null), [final])
-  const [tab, setTab] = useState<'timeline' | 'recap' | 'talk'>('timeline')
+  const [tab, setTab] = useState<Tab>('timeline')
   const lines = talk?.length ? talk : final.talk ?? []
   const [poster, setPoster] = useState<Blob | null>(null)
   const [posterURL, setPosterURL] = useState('')
@@ -74,9 +78,9 @@ export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后�
 
   return (
     <>
-      <STChoiceRow<'timeline' | 'recap' | 'talk'> options={[['timeline', t('时间线')], ['recap', t('AI 复盘')], ...(lines.length ? [['talk', lines.some((l) => l.private) ? t('录音') : t('公聊')] as ['talk', string]] : [])]} value={tab} onChange={setTab} />
+      <STChoiceRow<Tab> options={[['timeline', t('时间线')], ['recap', t('AI 复盘')], ...(lines.length ? [['talk', lines.some((l) => l.private) ? t('录音') : t('公聊')] as ['talk', string]] : []), ...(extra ? [['extra', extra.label] as ['extra', string]] : [])]} value={tab} onChange={setTab} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, flexShrink: 0 }}>
-        {tab === 'timeline' ? <ReviewTimeline game={game} names={final.names} /> : tab === 'talk' ? <TranscriptView lines={lines} note={t('将录制的公聊与私聊每 30 秒自动转写为文字，可能存在识别误差。')} /> : posterURL ? (
+        {tab === 'extra' ? extra?.view : tab === 'timeline' ? <ReviewTimeline game={game} names={final.names} /> : tab === 'talk' ? <TranscriptView lines={lines} note={t('将录制的公聊与私聊每 30 秒自动转写为文字，可能存在识别误差。')} /> : posterURL ? (
           <>
             {final.recapBy ? (
               <div style={{ ...rounded(14, 700), opacity: 0.6, textAlign: 'center' }}>
@@ -89,9 +93,9 @@ export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后�
           </>
         ) : (
           <>
-            <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center', marginTop: 20, lineHeight: 1.5 }}>
+            {recap || noRecap ? <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center', marginTop: 20, lineHeight: 1.5 }}>
               {recap ? t('正在画复盘图…') : noRecap}
-            </div>
+            </div> : null}
             {recap ? null : maker}
           </>
         )}

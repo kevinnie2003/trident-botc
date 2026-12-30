@@ -1,7 +1,7 @@
 // 整局记录的文字。logText 按写记录时的界面语言生成，存进存档
 import type { GameLogEntry, SentKind } from './types'
 import { uuid } from './uuid'
-import { t } from '../i18n'
+import { t } from '../i18n/core' // 中转也会用到，不能带上界面的 i18n
 
 export interface LogParams {
   message: string

@@ -392,7 +392,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
       t('在卡片下方或右上角齿轮菜单点击“开联机房间”，玩家输入房间号入座后，夜间可通过“发信息”“让他选”直接向其手机发送。'),
       t('可在右上角齿轮菜单“说书记录”中载入历史对局、查看复盘或生成 AI 复盘长图。'),
       t('点击左上角返回首页，已分配角色的对局均自动存档；多数操作后可通过底部“撤销”还原。'),
-      t('主要流程已完成，可继续了解计时器、传奇角色、旅行者、座位摆法、AI 说书等功能。'),
+      t('主要流程已完成，可继续了解计时器、传奇角色、旅行者、座位摆法、AI 助手等功能。'),
     ], prepare: () => { reopenGame(); closePanels() }, branch: t('继续了解') },
     { targets: ['timer'], title: t('计时器'), lines: [
       t('上方显示对局总时长与当前昼夜时长。'),
@@ -413,7 +413,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     { targets: ['gear.settings'], title: t('座位摆法'), lines: [
       t('在“设置”中可将座位切换为卡片、圆桌或名册，并调整卡片字号与深色模式。'),
     ], prepare: () => closePanels(true), extra: true },
-    { targets: ['menu.ai'], title: t('AI 说书'), lines: [
+    { targets: ['menu.ai'], title: t('AI 助手'), lines: [
       t('对局中可随时询问 AI（如“生成今晚占卜师信息”或“今晚行动建议”），AI 将结合魔典与完整记录作答。'),
       t('需先在 AI 设置中填写 API Key；使用站长提供的 AI 时无需填写。'),
     ], prepare: () => closePanels(), extra: true },
@@ -719,7 +719,7 @@ function applyPhone(steps: TourStep[]) {
       t('下方分类列出相克及提名、投票、处决相关能力与条数。'),
     ], after: openInfo },
     [t('传奇角色')]: { lines: [t('点击 ⊕ 添加传奇角色，点击已选角色可查看能力或移除。')], after: openInfo },
-    [t('AI 说书')]: { lines: [
+    [t('AI 助手')]: { lines: [
       t('对局中可随时询问 AI（如“生成今晚占卜师信息”），AI 将结合魔典与完整记录作答。'),
       t('需先在 AI 设置中填写 API Key；使用站长提供的 AI 时无需填写。'),
     ] },

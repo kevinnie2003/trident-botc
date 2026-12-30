@@ -1,4 +1,4 @@
-// AI 说书的回答里要给玩家看的那一行（【给3号】……，advice.ts 认）：做成一张卡片，开着房间的直接发到他手机，
+// AI 助手的回答里要给玩家看的那一行（【给3号】……，advice.ts 认）：做成一张卡片，开着房间的直接发到他手机，
 // 没开的写进记事本。发之前问一句：夜里点错一下，假信息就发出去收不回来了
 import { setGame, useGame } from '../game/store'
 import { messageStatus, sendText, useHost } from '../net/host'

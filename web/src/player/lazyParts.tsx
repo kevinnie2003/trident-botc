@@ -24,12 +24,16 @@ export const PlayerRecapMaker = lazy(() => opened(() => import('../ai/PlayerReca
 export const PerfFromFinal = lazy(() => opened(loadPerf).then((m) => ({ default: m.PerfFromFinal })))
 export const PerfCard = lazy(() => opened(loadPerf).then((m) => ({ default: m.PerfCard })))
 export const RateScript = lazy(() => opened(loadRate).then((m) => ({ default: m.RateScript })))
+export const ShareEnd = lazy(() => opened(() => import('../online/ShareEnd')).then((m) => ({ default: m.ShareEnd })))
 export const SpectatorOrder = lazy(() => opened(loadSpectator).then((m) => ({ default: m.SpectatorOrder })))
 export const SpectatorLog = lazy(() => opened(loadSpectator).then((m) => ({ default: m.SpectatorLog })))
 export const CharacterInfosPage = lazy(() => opened(loadCharacterInfos).then((m) => ({ default: m.CharacterInfosPage })))
 export const SeatNotes = lazy(() => opened(() => import('./SeatNotes')).then((m) => ({ default: m.SeatNotes })))
 export const PlayerTour = lazy(() => opened(() => import('./PlayerTour')).then((m) => ({ default: m.PlayerTour })))
 export const RulesPage = lazy(() => opened(() => import('../learn/RulesPage')).then((m) => ({ default: m.RulesPage })))
+/** AI 说书的房间入座以后 */
+export const loadTable = () => import('../aist/ui/OnlineTable')
+export const OnlineTable = lazy(() => opened(loadTable).then((m) => ({ default: m.OnlineTable })))
 let prefetched = false
 export function prefetchEnd() {
   if (prefetched) return

@@ -3,7 +3,6 @@
 // 房间里结束的就是这一局时看房间里的（MVP 还能公布）；别的存档、房间已经关了，看存档里存下的（game.endSummary，net/host.ts 存的）。
 // 站长后台（home/OwnerPage.tsx）也用它替说书人存图分享：owner 里是中转给的说书人看到的房间，不能公布、不算站长自己的说书人成就
 import { useEffect, useMemo, useState } from 'react'
-import { Share2 } from 'lucide-react'
 import type { GameSaveData } from '../game/types'
 import type { AchievementNote, FinalInfo, MvpInfo, RoomInfo, Winner } from '../net/protocol'
 import { revealRating, useHost } from '../net/host'
@@ -14,10 +13,8 @@ import { MvpCard } from './MvpCard'
 import { PerfCard } from './PerfCard'
 import { RateScript } from './RateScript'
 import { rolesOf } from '../game/seatRoles'
-import { ImagePreview } from '../account/ShareStats'
-import { Sheet } from '../ui/Sheet'
+import { ShareEnd } from './ShareEnd'
 import { rounded, STChoice } from '../ui/kit'
-import { showAlert } from '../ui/Alert'
 import { lazyPart } from '../ui/lazyPart'
 import { t } from '../i18n'
 import { hostedSummary } from '../net/playMetrics'
@@ -72,32 +69,9 @@ export function HostEndSummary({ game, owner }: { game: GameSaveData; owner?: { 
   // 这局的说书人摘要（算说书人成就用）：存档里的赞踩可能还没存进去，用正在显示的
   const hostedNow = useMemo(() => game.gameID && game.gameID !== 'demo' ? hostedSummary(game.gameID, gameEndedAt(game) || Date.now(), { ...game, endSummary: { names: [], ...saved, ...(rating ? { rating } : {}) } }) : null, [game, saved, rating])
   const startedAt = gameStartedAt(game), endedAt = gameEndedAt(game)
-  const [busy, setBusy] = useState(false)
-  const [image, setImage] = useState<Blob | null>(null)
-
-  const share = async () => {
-    if (busy) return
-    setBusy(true)
-    try {
-      const { renderEndPoster } = await import('./EndPoster')
-      const blob = await renderEndPoster({ playName: game.playName, winner, final, names, mvp, achievements: lists, rating, startedAt, endedAt })
-      if (blob) setImage(blob)
-      else throw new Error('empty')
-    } catch {
-      showAlert({ title: t('图片生成失败'), message: t('请重试。'), buttons: [{ label: t('好') }] })
-    }
-    setBusy(false)
-  }
-
   return (
     <>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, flexShrink: 0 }}>
-        <STChoice selected={false} onClick={() => { void share() }} disabled={busy}>
-          <span style={{ ...rounded(16, 800), display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Share2 size={16} strokeWidth={2.4} />{busy ? t('正在画…') : t('存图分享')}
-          </span>
-        </STChoice>
-      </div>
+      <ShareEnd playName={game.playName} winner={winner} final={final} names={names} mvp={mvp} achievements={lists} rating={rating} startedAt={startedAt} endedAt={endedAt} />
       {startedAt && endedAt > startedAt ? <TimeCard start={startedAt} end={endedAt} /> : null}
       {/* 房间里还在评选（或刚公布）就用能公布的那张；房间关了、看别的存档就画存下的结果 */}
       {ended && !owner ? <HostMvp /> : ended?.mvp?.winners ? <MvpCard mvp={ended.mvp} seats={names.map((nick, i) => ({ nick, role: final.roles?.[i] }))} /> : savedMvp ? <MvpCard mvp={savedMvp} seats={names.map((nick, i) => ({ nick, role: final.roles?.[i] }))} /> : null}
@@ -108,9 +82,6 @@ export function HostEndSummary({ game, owner }: { game: GameSaveData; owner?: { 
       {lists?.some((l) => l !== null) ? (
         <AchievementStats lists={lists} names={names} />
       ) : null}
-      <Sheet open={!!image} onClose={() => setImage(null)} width="min(calc(100vw - 48px), 560px)">
-        {image ? <ImagePreview image={image} name={t('{name}结算.png', { name: game.playName || t('说书人') })} title={t('结算图')} shareTitle={t('结算')} onClose={() => setImage(null)} /> : null}
-      </Sheet>
     </>
   )
 }

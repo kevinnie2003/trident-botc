@@ -209,7 +209,7 @@ export default {
   '结束后自动打开复盘页。“结算”显示本局时长与全场表现，可存图分享，并可为剧本打分；“时间线”显示完整记录。': 'The recap page opens when the game ends. "Summary" shows the length and highlights, can be shared as an image, and lets you rate the script; "Timeline" shows the full log.',
   '“AI 复盘”根据本局记录生成长图，联机时同步至玩家手机。': '"AI recap" turns the log into a long image and syncs it to players\' phones when a room is open.',
   '说书记录和离开': 'Past games and leaving',
-  '主要流程已完成，可继续了解计时器、传奇角色、旅行者、座位摆法、AI 说书等功能。': 'Main flow complete. Continue to explore the timer, Fabled, Travellers, seat layouts, AI Storyteller and more.',
+  '主要流程已完成，可继续了解计时器、传奇角色、旅行者、座位摆法、AI 助手等功能。': 'Main flow complete. Continue to explore the timer, Fabled, Travellers, seat layouts, AI Assistant and more.',
   '中途加入旅行者': 'Travellers joining mid-game',
   '有玩家中途加入时，在齿轮菜单点击 + 增加座位，新座位排在最后。': 'When someone joins mid-game, tap + in the gear menu to add a seat at the end.',
   '点击新座位的角色图标，在“旅行者”中选择角色，再选择阵营。': 'Tap the new seat\'s character icon, pick a Traveller, then choose their team.',

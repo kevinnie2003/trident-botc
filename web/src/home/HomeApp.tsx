@@ -33,6 +33,7 @@ const SearchPalette = lazy(() => import('./SearchPalette').then((m) => ({ defaul
 const LibraryContent = lazy(() => import('../screens/LibraryView').then((m) => ({ default: m.LibraryContent })))
 const MeTab = lazy(() => import('./MeTab').then((m) => ({ default: m.MeTab })))
 const RolesView = lazy(() => import('../roles/RolesView').then((m) => ({ default: m.RolesView })))
+const CreateAist = lazy(() => import('../aist/ui/Create').then((m) => ({ default: m.CreateAist })))
 const RulesPage = lazy(() => import('../learn/RulesPage').then((m) => ({ default: m.RulesPage })))
 
 export type { Tab } from './SiteTopBar'
@@ -57,6 +58,13 @@ const tabNow = (): Tab => TABS.find((x) => PATHS[x.id].replace(/\/$/, '') === lo
 
 startBackLayers()
 
+/** 从 AI 说书的房间过来换剧本：/library/?aist=房间号，读过就从网址里去掉 */
+function aistLink(): string {
+  const url = new URL(location.href), code = url.searchParams.get('aist') ?? ''
+  if (code) { url.searchParams.delete('aist'); history.replaceState(history.state, '', url.href) }
+  return code
+}
+
 export function HomeApp() {
   const narrow = useNarrow()
   const desktop = useDesktop()
@@ -68,7 +76,10 @@ export function HomeApp() {
   const [round, setRound] = useState(0)
   // 角色大全切走再回来停在原来的位置，再点一下“角色”才回到开头
   const [rolesRound, setRolesRound] = useState(0)
-  const [library, setLibrary] = useState(() => ({ openId: linkedScript(), picking: false, search: false, starting: false, query: '', key: 0 }))
+  // AI 说书：给哪个房间换剧本，新开的是空的；选好的剧本
+  const [aistRoom, setAistRoom] = useState(aistLink)
+  const [aistScript, setAistScript] = useState<Record<string, unknown>[] | null>(null)
+  const [library, setLibrary] = useState(() => ({ openId: linkedScript(), picking: false, search: false, starting: false, query: '', key: 0, ai: aistRoom !== '' }))
   const [image, setImage] = useState(false)
   // 从剧本工坊的导航点“说书记录”过来的带着 ?records
   const [records, setRecords] = useState(() => (new URLSearchParams(location.search).has('records') ? 1 : 0))
@@ -90,14 +101,15 @@ export function HomeApp() {
   const leaveRules = () => { rulesPushed.current = false; setRules(false) }
   const go = (next: Tab) => {
     if (rules) { history.pushState(null, '', PATHS[next]); leaveRules() }
-    else if (next === tab) { setRound((n) => n + 1); if (next === 'roles') setRolesRound((n) => n + 1); if (next === 'library') setLibrary((l) => ({ openId: '', picking: false, search: false, starting: false, query: '', key: l.key + 1 })); if (location.search) history.replaceState(history.state, '', PATHS[next]) }
+    else if (next === tab) { setRound((n) => n + 1); if (next === 'roles') setRolesRound((n) => n + 1); if (next === 'library') setLibrary((l) => ({ openId: '', picking: false, search: false, starting: false, query: '', key: l.key + 1, ai: false })); if (location.search) history.replaceState(history.state, '', PATHS[next]) }
     else history.pushState(null, '', PATHS[next])
     show(next)
     syncBackLayers()
   }
   /** 打开剧本库，直接看某一份、停在搜索框里，或者到“AI 选剧本” */
-  const openLibrary = (openId = '', search = false, picking = false, starting = false, query = '') => {
-    if (openId || search || picking || starting || query) setLibrary((l) => ({ openId, picking, search, starting, query, key: l.key + 1 }))
+  const openLibrary = (openId = '', search = false, picking = false, starting = false, query = '', ai = false) => {
+    if (openId || search || picking || starting || query || ai) setLibrary((l) => ({ openId, picking, search, starting, query, key: l.key + 1, ai }))
+    setAistRoom('')
     if (tab !== 'library' || rules) history.pushState(null, '', PATHS.library)
     if (rules) leaveRules()
     show('library')
@@ -164,13 +176,14 @@ export function HomeApp() {
       {desktop ? <SideNav current={rules ? 'rules' : tab} onGo={go} onRecords={openRecords} onRules={openRules} onSearch={() => setSearching(true)} />
         : narrow ? null : <SiteTopBar current={rules ? null : tab} onGo={go} right={login} />}
       <div className={desktop ? 'desk' : undefined} style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-      {page('home', <HomeTab key={tab === 'home' ? round : 'home'} narrow={narrow} right={login} onStart={() => openLibrary('', false, false, true)} onImage={() => setImage(true)} onRecords={openRecords} onLibrary={openLibrary} onMe={() => go('me')} />)}
+      {page('home', <HomeTab key={tab === 'home' ? round : 'home'} narrow={narrow} right={login} onStart={() => openLibrary('', false, false, true)} onAist={() => openLibrary('', false, false, true, '', true)} onImage={() => setImage(true)} onRecords={openRecords} onLibrary={openLibrary} onMe={() => go('me')} />)}
       {page('library', (
         <div style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: desktop ? undefined : 1256, margin: '0 auto', display: 'flex', flexDirection: 'column', position: 'relative' }}>
           <LibraryContent
             key={library.key} embedded openId={library.openId} startPicking={library.picking} startQuery={library.query} focusSearch={library.search}
-            title={library.starting ? t('选剧本开局') : undefined} head={<OwnScripts bar={desktop} onImage={() => setImage(true)} />}
-            onClose={() => go('home')} onUse={(items) => { void playInGrimoire(items) }} onLogin={() => go('me')}
+            ai={library.ai}
+            title={library.ai ? t('选剧本，AI 说书') : library.starting ? t('选剧本开局') : undefined} head={<OwnScripts bar={desktop} onImage={() => setImage(true)} onUse={library.ai ? setAistScript : undefined} />}
+            onClose={() => go('home')} onUse={library.ai ? setAistScript : (items) => { void playInGrimoire(items) }} onLogin={() => go('me')}
           />
         </div>
       ))}
@@ -192,6 +205,7 @@ export function HomeApp() {
           <SearchPalette onClose={() => setSearching(false)} onScript={(id) => openLibrary(id)} onRole={openRole} onAllScripts={(q) => openLibrary('', false, false, false, q)} />
         </Suspense>
       ) : null}
+      {aistScript ? <Suspense fallback={null}><CreateAist items={aistScript} room={aistRoom} onClose={() => setAistScript(null)} /></Suspense> : null}
       <ImageScript open={image} onOpen={() => setImage(true)} onClose={() => setImage(false)} onLogin={() => go('me')} />
       <InstallTip auto={tab === 'home'} />
       <TutorialPicker />

@@ -15,7 +15,7 @@ export interface AIJob<T = unknown> {
   busy: boolean
   startedAt: number
   progress: string
-  /** 流式输出到一半的文字（AI 说书用） */
+  /** 流式输出到一半的文字（AI 助手用） */
   streaming: string
   error: string
   result?: T

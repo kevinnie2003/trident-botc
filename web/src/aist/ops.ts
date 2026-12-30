@@ -1,0 +1,313 @@
+// AI 判定的结果：读成能用的动作、核对有没有问题、执行。不合规则的动作在这里拦下，不会进到局里
+import type { ChooseSettings } from '../net/choose'
+import { ANY_COUNT, CHOOSE_TEAMS } from '../net/choose'
+import { active, atheist, canAct, clock, deceived, impairs, isDemon, living, planOf, protects, roleOf, rowKey, showsFirst, standing, storytellerExecuted, teamOf, evilTeam } from './table'
+import { MARK_KINDS, TRIGGERS, type Ask, type Event, type Game, type MarkKind, type NightDo, type Op, type Reply, type RolePlan, type Script, type Side } from './types'
+
+/** 互认以后自动拉的群 */
+export const EVIL_GROUP = '邪恶阵营' // i18n-ignore 存在局里的名字，界面显示时再翻
+
+type Obj = Record<string, unknown>
+export const isObj = (v: unknown): v is Obj => v !== null && typeof v === 'object' && !Array.isArray(v)
+const str = (v: unknown, max: number) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, max) : '')
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
+/** AI 写的座位号（从 1 开始，可能带“号”），不对就是 -1 */
+export function seatNo(v: unknown, players: number): number {
+  const n = Number(String(v ?? '').replace(/[号#\s]/g, '')) // i18n-ignore 认 AI 写的座位号
+  return Number.isInteger(n) && n >= 1 && n <= players ? n - 1 : -1
+}
+const sideNo = (v: unknown): Side | undefined => (v === 'good' || v === 'evil' ? v : undefined)
+
+/** 要玩家回答的：选几个人、几个角色、写一段话、几个选项里挑一个。什么都不要的不算 */
+export function readAsk(v: unknown): Ask | null {
+  if (!isObj(v)) return null
+  const count = Math.max(0, Math.min(ANY_COUNT, Math.floor(Number(v.seats) || 0)))
+  const roles = Math.max(0, Math.min(10, Math.floor(Number(v.roles) || 0)))
+  const options = list(v.options).map((x) => str(x, 30)).filter(Boolean).slice(0, 8)
+  const withNote = v.text === true
+  if (!count && !roles && !withNote && options.length < 2) return null
+  const teams = list(v.teams).filter((x): x is string => (CHOOSE_TEAMS as readonly unknown[]).includes(x))
+  const ask: ChooseSettings & Ask = {
+    count, roles, roleTeams: roles && teams.length ? teams : undefined,
+    fewer: v.fewer === true, oneEach: false, notSelf: v.notSelf === true, aliveOnly: v.only === 'alive', deadOnly: v.only === 'dead',
+    notLast: v.notLast === true, notUsed: false, canSkip: v.may === true, withNote,
+  }
+  const line = str(v.line, 120)
+  if (line) ask.line = line
+  if (options.length > 1) ask.options = options
+  return ask
+}
+
+/** seen：要先看内容才能选的，到时候再问 */
+const nightDo = (v: unknown, seen: boolean): NightDo | undefined => (v === 'no' || v === 'judge' ? v : (readAsk(v) && seen ? 'judge' : readAsk(v)) ?? undefined)
+
+/** 开局前读剧本的结果。没写到的、读不出来的角色用 fallback */
+export function readPlans(reply: unknown, script: Script, fallback: RolePlan[]): RolePlan[] {
+  const got = isObj(reply) ? list(reply.roles).filter(isObj) : []
+  return fallback.map((base) => {
+    const x = got.find((r) => str(r.role, 40) === base.role)
+    if (!x) return base
+    const c = roleOf(script, base.role), seen = (first: boolean) => showsFirst(c?.ability ?? '', first)
+    // 顺序写着这一夜不行动的，AI 说要叫也可以（死眠少女这类没写顺序的），说不叫就不叫
+    return {
+      role: base.role,
+      first: nightDo(x.first, seen(true)) ?? base.first,
+      other: nightDo(x.other, seen(false)) ?? base.other,
+      dead: x.dead === 'no' || x.dead === 'tonight' || x.dead === 'only' || x.dead === 'always' ? x.dead : base.dead,
+      day: x.day === 'no' || x.day === 'public' || x.day === 'private' ? x.day : base.day,
+      ...dayAskOf(x, base),
+      on: Array.isArray(x.on) ? TRIGGERS.filter((t) => (x.on as unknown[]).includes(t)) : base.on,
+      note: str(x.note, 200) || c?.ability || '',
+      unclear: x.unclear === true,
+      // 能力文字里看得出来的，AI 漏了也算
+      cannot: x.cannot === true || base.cannot,
+    }
+  }).concat(isObj(reply) ? badRules(reply.rules_cannot, script) : [])
+}
+/** 白天发动时要填什么：写了 null 的是什么都不用填，没写的照猜的 */
+function dayAskOf(x: Obj, base: RolePlan): Pick<RolePlan, 'dayAsk'> {
+  const ask = 'dayAsk' in x ? readAsk(x.dayAsk) : base.dayAsk
+  // 不想发动就不来，用不着“可以不选”
+  return ask ? { dayAsk: { ...ask, canSkip: false } } : {}
+}
+/** 做不到的特殊规则也当成一条写着 cannot 的处理方式，开房时一起列出来 */
+const badRules = (v: unknown, script: Script): RolePlan[] => script.rules.filter((r) => list(v).includes(r.name))
+  .map((r) => ({ role: r.name, first: 'no', other: 'no', dead: 'no', day: 'no', on: [], note: '', unclear: false, cannot: true }))
+
+/** 一次判定读出来的：动作、理由，bad 是读不懂的地方（写给 AI 看，让它改） */
+export interface Read { ops: Op[]; why: string; bad: string[] }
+
+/** by 是这次判定里行动的人：放标记的人没写就是他 */
+export function readOps(reply: unknown, g: Game, by: number, role: string): Read {
+  if (!isObj(reply) || !Array.isArray(reply.ops)) return { ops: [], why: '', bad: ['没有 ops 数组'] }
+  const ops: Op[] = [], bad: string[] = []
+  const n = g.seats.length
+  reply.ops.slice(0, 40).forEach((x, i) => {
+    const say = (what: string) => { bad.push(`第 ${i + 1} 个动作：${what}`) }
+    if (!isObj(x)) return say('不是对象')
+    const seat = seatNo(x.seat, n)
+    const needSeat = !['say', 'votes', 'endNoms', 'noVote', 'win', 'group'].includes(String(x.do))
+    if (needSeat && seat < 0) return say(`座位号 ${str(x.seat, 10) || '没写'} 不对`)
+    const roleName = str(x.role, 40)
+    const known = () => !!roleOf(g.script, roleName) || (say(`剧本里没有角色“${roleName}”`), false)
+    switch (x.do) {
+      case 'die': case 'revive': ops.push({ do: x.do, seat }); break
+      case 'execute': ops.push({ do: 'execute', seat, dies: x.dies !== false }); break
+      case 'mark': {
+        const text = str(x.mark, 30), kind = (MARK_KINDS as readonly unknown[]).includes(x.kind) ? (x.kind as MarkKind) : 'note'
+        if (!text) return say('标记没有写字')
+        const from = x.by === 0 || x.by === '0' ? -1 : seatNo(x.by, n)
+        const owner = x.by === undefined ? by : from
+        const own = owner === by && role ? role : owner >= 0 ? g.seats[owner].role : ''
+        const until = x.until === 'dawn' || x.until === 'dusk' ? x.until : 'end'
+        const times = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 9 ? (v as number) : undefined)
+        const noms = kind === 'rights' ? times(x.noms) : undefined, votes = kind === 'rights' ? times(x.votes) : undefined
+        if (kind === 'rights' && noms === undefined && votes === undefined) return say('rights 标记要写 noms（每天能提名几次）或 votes（每次提名能投几票）')
+        ops.push({ do: 'mark', seat, mark: { text, kind, by: owner, role: own, until, keep: x.keep === true, ...(noms === undefined ? {} : { noms }), ...(votes === undefined ? {} : { votes }) } })
+        break
+      }
+      case 'unmark': { const text = str(x.mark, 30); if (!text) return say('没有写移除哪个标记'); ops.push({ do: 'unmark', seat, text }); break }
+      case 'role': if (teamOf(g.script, roleName) === 'traveler' || g.seats[seat].traveler) return say('旅行者不变成别的角色，别人也不变成旅行者'); if (known()) ops.push({ do: 'role', seat, role: roleName, side: sideNo(x.side), tell: x.tell !== false }); break
+      case 'gain': if (known()) ops.push({ do: 'gain', seat, role: roleName }); break
+      case 'side': { const side = sideNo(x.side); if (!side) return say('side 要写 good 或 evil'); ops.push({ do: 'side', seat, side, tell: x.tell !== false }); break }
+      case 'ability': { const text = str(x.text, 200); if (!text) return say('没有写新的能力文字'); ops.push({ do: 'ability', seat, text }); break }
+      case 'seem': ops.push({ do: 'seem', seat, alive: x.alive === true }); break
+      case 'tell': {
+        // 看魔典的：真的由程序写，免得抄错抄漏
+        if (x.grimoire === true && x.fake !== true) { ops.push({ do: 'tell', seat, text: grimoireText(g), info: true, fake: false, grimoire: true }); break }
+        const text = str(x.text, 900)
+        if (!text) return say('没有写告诉他什么')
+        ops.push({ do: 'tell', seat, text, info: x.info === true, fake: x.fake === true })
+        break
+      }
+      case 'ask': { const ask = readAsk(x.ask); if (!ask) return say('ask 没有写要他选什么'); ops.push({ do: 'ask', seat, ask, open: x.open === true }); break }
+      case 'say': { const text = str(x.text, 200); if (!text) return say('没有写宣布什么'); ops.push({ do: 'say', text }); break }
+      case 'votes': { const count = Number(x.count); if (!Number.isInteger(count)) return say('count 要写整数'); ops.push({ do: 'votes', count }); break }
+      case 'group': {
+        const seats = [...new Set(list(x.seats).map((s) => seatNo(s, n)).filter((s) => s >= 0))]
+        if (seats.length < 2) return say('群里至少要两个人')
+        ops.push({ do: 'group', seats, name: str(x.name, 20) || EVIL_GROUP })
+        break
+      }
+      case 'endNoms': case 'noVote': ops.push({ do: x.do }); break
+      case 'win': {
+        const side = sideNo(x.side)
+        if (!side) return say('side 要写 good 或 evil')
+        const seats = [...new Set(list(x.seats).map((s) => seatNo(s, n)).filter((s) => s >= 0))]
+        ops.push({ do: 'win', side, ...(seats.length ? { seats } : {}) })
+        break
+      }
+      default: say(`不认识的动作“${str(x.do, 20)}”`)
+    }
+  })
+  return { ops, why: str(reply.why, 300), bad }
+}
+
+const no = (seat: number) => `${seat + 1}号`
+
+/** 给能看魔典的人看的：每个座位的真实角色、死活、身上的标记 */
+export const grimoireText = (g: Game): string => [
+  ...g.seats.map((s, i) => `${no(i)} ${s.role}${deceived(s) ? `（以为自己是${s.card}）` : ''}${s.alive ? '' : '，死亡'}${s.marks.length ? `，${s.marks.map((m) => m.text).join('、')}` : ''}`),
+  ...(g.bluffs.length ? [`恶魔伪装：${g.bluffs.join('、')}`] : []),
+].join('\n')
+
+/**
+ * 照规则看有没有说不通的地方，问 AI 一次“确定吗”。只问，不改它的结果：剧本里总有例外（刺客无视保护、涡流让信息全错），
+ * 第二次还这么写就照办
+ */
+export function review(g: Game, event: Event, ops: Op[]): string[] {
+  const out: string[] = []
+  const dying = new Set<number>()
+  // 追问回来的那一次，行动的人还是原来那个
+  const act = event.k === 'answers' ? event.about : event
+  // 靠真实角色的能力行动的（疯子、解离患者），不算“没有这个能力”
+  const off = (seat: number) => impairs(g, seat).length > 0 || (deceived(g.seats[seat]) && !(act.k === 'wake' && act.seat === seat && act.role === g.seats[seat].role))
+  const why = (seat: number) => { const m = impairs(g, seat)[0]; return m ? `身上有“${m.text}”` : `其实是${g.seats[seat].role}，没有这个能力` }
+  if (act.k === 'wake' && act.seat >= 0 && off(act.seat) && ops.some((x) => ['die', 'role', 'gain', 'side', 'revive', 'win'].includes(x.do) || (x.do === 'mark' && x.mark.by === act.seat && x.mark.kind !== 'used' && x.mark.kind !== 'note'))) {
+    out.push(`${no(act.seat)}${why(act.seat)}，他的行动不应该有实际效果`)
+  }
+  for (const op of ops) {
+    if (op.do === 'die' || (op.do === 'execute' && op.dies)) {
+      if (!g.seats[op.seat].alive && op.do === 'die') out.push(`${no(op.seat)}已经死了，不能再死一次`)
+      const guard = protects(g, op.seat)
+      if (guard.length && !ops.some((x) => x.do === 'unmark' && x.seat === op.seat)) out.push(`${no(op.seat)}身上有“${guard[0].text}”，还是会死吗`)
+      dying.add(op.seat)
+    }
+    if (op.do === 'revive' && g.seats[op.seat].alive) out.push(`${no(op.seat)}还活着，不用复活`)
+    if (op.do === 'tell' && op.info) {
+      if (off(op.seat) && !op.fake) out.push(`${no(op.seat)}${why(op.seat)}，他得到的信息应该是假的`)
+      if (!off(op.seat) && op.fake && !atheist(g)) out.push(`${no(op.seat)}没有醉酒中毒，他得到的信息应该是真的，除非别的角色的能力写明会让他得到假信息`)
+    }
+    if (op.do === 'tell' && op.fake && /醉酒|中毒|假信息|错误信息/.test(op.text)) out.push(`告诉${no(op.seat)}的话里露出了他的信息是假的`)
+    if (op.do === 'say') {
+      // 当众宣布里带出了某个座位的真实角色
+      g.seats.forEach((s, i) => { if (!s.traveler && op.text.includes(no(i)) && op.text.includes(s.role) && !(event.k === 'act' && event.seat === i && event.role === s.role)) out.push(`当众宣布里说出了${no(i)}的真实角色`) })
+    }
+    if (op.do === 'win' && event.k === 'execute' && event.seat < 0) {
+      const side = storytellerExecuted(g)
+      if (side && side !== op.side) out.push(side === 'good' ? `${atheist(g)}在场，说书人被处决是善良获胜` : '场上没有角色让说书人被处决时善良获胜，应该是邪恶获胜')
+    } else if (op.do === 'win') {
+      const usual = standing(trial(g, ops.filter((x) => x.do !== 'win')))
+      if (usual !== op.side && event.k !== 'win') out.push(usual ? `按一般规则这时是${usual === 'good' ? '善良' : '邪恶'}获胜` : '按一般规则游戏还没有结束，是哪个角色的能力让游戏现在结束的')
+    }
+  }
+  // 夜里不叫死了的人，除非他的能力死后还有用
+  if (g.phase === 'night') for (const op of ops) if (op.do === 'ask' && !op.open && !g.seats[op.seat].alive && !canAct(g, op.seat)) out.push(`${no(op.seat)}已经死了，夜里不再叫他`)
+  if (g.day.executed !== null && g.phase === 'day' && ops.some((x) => x.do === 'execute')) out.push('今天已经处决过了，一天只处决一个人')
+  if (event.k === 'execute' && event.seat >= 0 && !ops.some((x) => x.do === 'execute' || x.do === 'win')) out.push(`没有写 execute。${no(event.seat)}被处决了但没有死的，也要写，加 "dies": false`)
+  if (event.k === 'execute' && event.seat < 0 && !ops.some((x) => x.do === 'win')) out.push('说书人被处决，游戏结束，要写 win')
+  if (ops.filter((x) => x.do === 'execute').length > 1) out.push('一次只能处决一个人')
+  // 首夜没有人死
+  if (g.phase === 'night' && g.n === 1 && dying.size) out.push('首夜一般不会有人死亡')
+  return [...new Set(out)]
+}
+
+/** 在一份抄下来的局上试着执行，看会变成什么样 */
+export const trial = (g: Game, ops: readonly Op[]): Game => apply({ ...g, seats: g.seats.map((s) => ({ ...s, marks: [...s.marks] })), diedToday: [...g.diedToday], diedTonight: [...g.diedTonight] }, ops)
+
+/** 换角色时阵营跟着角色走，除非另外写明 */
+const sideFor = (g: Game, role: string, now: Side): Side => { const team = teamOf(g.script, role); return !team ? now : evilTeam(team) ? 'evil' : 'good' }
+
+/**
+ * 执行。改的是传进来的 g，返回它。不成立的（死人再死、活人复活）直接跳过。
+ * say、tell、ask、votes、endNoms、noVote、win、group 不在这里管，见 engine.ts
+ */
+export function apply(g: Game, ops: readonly Op[]): Game {
+  for (const op of ops) {
+    if (!('seat' in op) || op.seat === undefined) continue
+    const s = g.seats[op.seat]
+    if (!s) continue
+    switch (op.do) {
+      case 'die': case 'execute':
+        if (!s.alive || (op.do === 'execute' && !op.dies)) break
+        s.alive = false
+        s.marks = s.marks.filter((m) => m.kind !== 'doomed')
+        ;(g.phase === 'night' ? g.diedTonight : g.diedToday).push(op.seat)
+        if (g.phase === 'day') s.seen = false
+        break
+      case 'revive':
+        if (s.alive) break
+        s.alive = true
+        s.ghost = true
+        g.diedTonight = g.diedTonight.filter((i) => i !== op.seat)
+        g.diedToday = g.diedToday.filter((i) => i !== op.seat)
+        if (g.phase === 'day') s.seen = true
+        break
+      case 'mark':
+        // 同一个人放的同一种标记只留一个：重放就是换新的
+        s.marks = [...s.marks.filter((m) => !(m.text === op.mark.text && m.by === op.mark.by)), op.mark]
+        break
+      case 'unmark': s.marks = s.marks.filter((m) => m.text !== op.text); break
+      case 'role':
+        s.role = op.role
+        s.side = op.side ?? sideFor(g, op.role, s.side)
+        if (op.tell) s.card = op.role
+        delete s.wake
+        delete s.ability
+        s.gains = []
+        s.marks = s.marks.filter((m) => m.kind !== 'used')
+        g.fresh = [...(g.fresh ?? []), rowKey(op.seat, op.role)]
+        break
+      case 'side': s.side = op.side; break
+      case 'gain':
+        if (!s.gains.includes(op.role) && s.role !== op.role) { s.gains = [...s.gains, op.role]; g.fresh = [...(g.fresh ?? []), rowKey(op.seat, op.role)] }
+        break
+      case 'ability': s.ability = op.text; break
+      case 'seem': s.seen = op.alive; break
+    }
+    // 召唤师把人变成了恶魔：从现在起照一般规则判胜负
+    if (g.odd && (op.do === 'role' || op.do === 'mark') && isDemon(g, op.seat)) g.odd = false
+  }
+  return g
+}
+
+/** 天亮、黄昏时到期的标记，和放的人已经失去能力的标记，都拿掉 */
+export function expire(g: Game, when: 'dawn' | 'dusk') {
+  g.seats.forEach((s) => { s.marks = s.marks.filter((m) => m.until !== when) })
+}
+
+/** AI 一直没给出能用的结果时怎么办：恶魔选了人就让他死，处决照常，别的当没有发生 */
+export function fallback(g: Game, event: Event): { ops: Op[]; failed: number } {
+  if (event.k === 'execute') return { ops: event.seat < 0 ? [{ do: 'win', side: storytellerExecuted(g) ?? 'good' }] : [{ do: 'execute', seat: event.seat, dies: true }], failed: -1 }
+  if (event.k === 'win') return { ops: [{ do: 'win', side: event.side }], failed: -1 }
+  if (event.k === 'info') return { ops: event.draft.map((d) => ({ do: 'tell', seat: d.seat, text: d.text, info: false, fake: false })), failed: -1 }
+  if (event.k === 'dawn') return { ops: living(g).filter((i) => g.seats[i].marks.some((m) => m.kind === 'doomed' && m.until === 'dawn' && active(g, m))).map((seat) => ({ do: 'die', seat })), failed: -1 }
+  if (event.k === 'wake' && event.reply && event.seat >= 0) {
+    const s = g.seats[event.seat]
+    const kills = !deceived(s) && isDemon(g, event.seat) && /死亡/.test(roleOf(g.script, event.role)?.ability ?? '') && !impairs(g, event.seat).length // i18n-ignore 匹配能力文字
+    const ops: Op[] = kills ? event.reply.seats.filter((i) => g.seats[i]?.alive && !protects(g, i).length).map((seat) => ({ do: 'die', seat })) : []
+    return { ops, failed: kills ? -1 : event.seat }
+  }
+  if (event.k === 'missed' && !g.seats[event.seat].alive && !canAct(g, event.seat)) return { ops: [{ do: 'tell', seat: event.seat, text: g.diedTonight.includes(event.seat) ? '你今晚已死亡' : '你已死亡，不再行动', info: false, fake: false }], failed: -1 } // i18n-ignore 和 AI 写的话一样存在局里
+  return { ops: [], failed: event.k === 'wake' || event.k === 'missed' || event.k === 'act' || event.k === 'consult' ? event.seat : -1 }
+}
+
+/** 玩家的回答合不合要求，不合就是原因 */
+export type ReplyFault = 'count' | 'side' | 'self' | 'alive' | 'dead' | 'same' | 'last' | 'role' | 'team' | 'option' | 'text' | 'skip'
+export function checkReply(g: Game, seat: number, ask: Ask, r: Reply, last: readonly number[] = []): ReplyFault | null {
+  if (r.skipped) return ask.canSkip ? null : 'skip'
+  const size = (have: number, want: number, fewer?: boolean) => (fewer || want >= ANY_COUNT ? have <= want && (want >= ANY_COUNT || have >= 1) : have === want)
+  if (!size(r.seats.length, ask.count ?? 0, ask.fewer) || !size(r.roles.length, ask.roles ?? 0, ask.fewer)) return 'count'
+  if (new Set(r.seats).size !== r.seats.length && !ask.fewer) return 'same'
+  if (r.seats.some((i) => !g.seats[i])) return 'count'
+  if (ask.notSelf && r.seats.includes(seat)) return 'self'
+  // 死活按大家看到的算：夜里刚死的人还没公布，照样能选
+  if (ask.aliveOnly && r.seats.some((i) => !g.seats[i].seen)) return 'alive'
+  if (ask.deadOnly && r.seats.some((i) => g.seats[i].seen)) return 'dead'
+  if (ask.notLast && r.seats.some((i) => last.includes(i))) return 'last'
+  if (r.roles.some((x) => !roleOf(g.script, x))) return 'role'
+  if (ask.roleTeams && r.roles.some((x) => !ask.roleTeams!.includes(teamOf(g.script, x)))) return 'team'
+  if (ask.options && !ask.options.includes(r.option)) return 'option'
+  if (ask.withNote && !r.text.trim()) return 'text'
+  return null
+}
+
+/** 这个角色现在的能力文字；特殊规则是规则原文 */
+export const abilityNow = (g: Game, seat: number, role: string) => (seat >= 0 && g.seats[seat].role === role && g.seats[seat].ability) || roleOf(g.script, role)?.ability || g.script.rules.find((r) => r.name === role)?.text || ''
+/** 他上一次夜里选了谁（“不能和上一晚一样”用） */
+export function lastPicks(g: Game, seat: number, role: string): number[] {
+  const now = clock(g)
+  const e = g.log.findLast((x) => x.k === 'reply' && x.seat === seat && x.role === role && x.at !== now)
+  return e?.k === 'reply' ? e.reply.seats : []
+}
+export const planNote = (g: Game, role: string) => planOf(g, role)?.note ?? ''

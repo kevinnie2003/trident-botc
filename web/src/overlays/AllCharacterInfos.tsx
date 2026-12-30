@@ -84,7 +84,7 @@ function nightOrders(playable: Character[], fabled: Character[], infoOrder = def
 }
 
 /** 一行：图标、名字、说明。有 onClick 的能点开看这个角色的资料 */
-function Entry({ icon, name, text, color, images, onClick }: { icon?: string; name: string; text: string; color?: string; images: Images; onClick?: () => void }) {
+function Entry({ icon, name, text, note, color, images, onClick }: { icon?: string; name: string; text: string; note?: string; color?: string; images: Images; onClick?: () => void }) {
   const Row = onClick ? 'button' : 'div'
   return (
     <Row onClick={onClick} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '8px 0', breakInside: 'avoid', textAlign: 'left', color: 'inherit' }}>
@@ -92,6 +92,7 @@ function Entry({ icon, name, text, color, images, onClick }: { icon?: string; na
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
         <div style={{ ...rounded(17, 800), color, lineHeight: 1.25 }}>{name}</div>
         <div style={{ ...rounded(15, 600), lineHeight: 1.45, wordBreak: 'break-word', whiteSpace: 'pre-line' }}>{text}</div>
+        {note ? <div style={{ ...rounded(13, 600), color: 'var(--muted)', lineHeight: 1.45 }}>{t('处理方式：{note}', { note })}</div> : null}
       </div>
     </Row>
   )
@@ -116,7 +117,7 @@ const asRole = (c: Character): CatalogRole => ({
 })
 
 /** 全部角色能力的内容，点一个角色看他的资料。columns：角色排几栏；images：存图时传先下载好的图标 */
-export function CharacterInfosBody({ data, columns = 1, images }: { data: LayoutData; columns?: number; images?: Images }) {
+export function CharacterInfosBody({ data, columns = 1, images, notes, plain }: { data: LayoutData; columns?: number; images?: Images; /** AI 说书怎么处理每个角色 */ notes?: Record<string, string>; plain?: boolean }) {
   const [open, setOpen] = useState<CatalogRole | null>(null)
   const { first, other } = nightOrders(data.playableCharacters, data.fabledInPlay, data.infoOrder)
   const orderRow = (label: string, orders: OrderInfo[]) => (
@@ -135,7 +136,7 @@ export function CharacterInfosBody({ data, columns = 1, images }: { data: Layout
       </div>
       {groupsOf(data).map((g) => (
         <Group key={g.title} title={g.title} color={g.color} columns={columns}>
-          {g.list.map((c, i) => <Entry key={`${c.id}-${i}`} icon={c.imageURL} name={c.name} text={c.ability} color={g.color} images={images} onClick={images ? undefined : () => setOpen(asRole(c))} />)}
+          {g.list.map((c, i) => <Entry key={`${c.id}-${i}`} icon={c.imageURL} name={c.name} text={c.ability} note={notes?.[c.name]} color={g.color} images={images} onClick={images || plain ? undefined : () => setOpen(asRole(c))} />)}
         </Group>
       ))}
       {ruleGroups(data.jinxes).map((g) => (
@@ -149,11 +150,14 @@ export function CharacterInfosBody({ data, columns = 1, images }: { data: Layout
 }
 
 /** 全部角色能力这一页：手机上一栏，iPad 上两栏。玩家页也用这一页（玩家看到的和说书人一样） */
-export function CharacterInfosPage({ data, name, author, onClose }: {
+export function CharacterInfosPage({ data, name, author, notes, plain, onClose }: {
   data: LayoutData
   /** 剧本名、作者：画剧本图用 */
   name: string
   author?: string
+  notes?: Record<string, string>
+  /** 不放剧本图、点角色不开资料（打包成单个网页的试玩局，下载不了东西） */
+  plain?: boolean
   onClose: () => void
 }) {
   const compact = useCompact()
@@ -166,10 +170,10 @@ export function CharacterInfosPage({ data, name, author, onClose }: {
         zIndex={115}
         width={900}
         onClose={onClose}
-        right={<HeaderButton icon="photo" label={t('剧本图')} onClick={() => setSheet(true)} />}
+        right={plain ? undefined : <HeaderButton icon="photo" label={t('剧本图')} onClick={() => setSheet(true)} />}
         bodyStyle={{ padding: compact ? '12px 12px calc(24px + env(safe-area-inset-bottom))' : '14px 20px 24px', gap: 14 }}
       >
-        <CharacterInfosBody data={data} columns={compact ? 1 : 2} />
+        <CharacterInfosBody data={data} columns={compact ? 1 : 2} notes={notes} plain={plain} />
       </Page>
       {sheet ? (
         <ScriptSheetPage zIndex={125} onClose={() => setSheet(false)}

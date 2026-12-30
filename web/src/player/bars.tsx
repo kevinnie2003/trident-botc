@@ -10,7 +10,8 @@ import { useAccount, accountAvailable } from '../net/account'
 import { AccountView } from './lazyParts'
 import { talkWhoAll } from '../game/talkWho'
 import { SeatPick } from './SeatPick'
-import { setTalkWith, startTalk, stopTalk, talkAllowed, useMyTalkCount, useTalk } from './talkRecorder'
+import { publicAllowed, publicRecorder, setTalkWith, startTalk, stopTalk, talkAllowed, useMyTalkCount, useTalk } from './talkRecorder'
+import { talkWho } from '../game/talkWho'
 import { talkPill, TalkHelp, TalkRunning, TalkStopped } from '../online/TalkStatus'
 import { showAlert } from '../ui/Alert'
 
@@ -134,21 +135,23 @@ export function PushSettings() {
 /** 说书人正在录音转文字：一直写着（加州录音要所有人知道，2026-12-20） */
 export function RecordingNotice() {
   const on = usePlayer((s) => !!s.room?.recording)
-  if (!on) return null
+  // AI 说书的房间由一名玩家录，他自己那台显示的是录音条
+  const who = usePlayer((s) => { const x = publicRecorder(s.room); return x === s.seat ? null : x })
+  if (!on && who === null) return null
   return (
     <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 12px', borderRadius: 12, background: 'color-mix(in srgb, #d23a3a 12%, var(--paper))', color: '#d23a3a', flexShrink: 0, ...rounded(14, 800) }}>
       <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#d23a3a', flexShrink: 0 }} />
-      {t('说书人正在录音并自动转写，对局结束后全员可见。')}
+      {who === null ? t('说书人正在录音并自动转写，对局结束后全员可见。') : t('{who} 正在录公聊并自动转写，对局结束后全员可见。', { who: talkWho(who) })}
     </div>
   )
 }
 /** 选和几号私聊：开始录之前、录着时点红条都能选。note 是录之前要看的说明 */
 function TalkWith({ note }: { note?: string }) {
-  const picked = useTalk((s) => s.with)
+  const picked = useTalk((s) => s.with), ai = usePlayer((s) => !!s.room?.aist)
   return (
     <>
       <div style={{ ...rounded(16, 700), marginTop: 2 }}>{note ? t('选择私聊对象（可多选，也可跳过）') : t('可多选，中途可随时更改')}</div>
-      <SeatPick picked={picked} onChange={setTalkWith} min={68} storyteller />
+      <SeatPick picked={picked} onChange={setTalkWith} min={68} storyteller={!ai} />
       {note ? <div style={{ ...rounded(14), lineHeight: 1.45, color: 'color-mix(in srgb, currentColor 70%, transparent)', whiteSpace: 'pre-wrap', marginTop: 4 }}>{note}</div> : null}
     </>
   )
@@ -158,24 +161,37 @@ function MyTalkHelp() {
   return <TalkHelp count={useMyTalkCount()} where={t('游戏结束后，在复盘的“录音”里看')} />
 }
 /** 录私聊：说书人开了“允许玩家录私聊”才有。没在录是一行灰的按钮，录着时是红条，只占一行，写录了多久、转了几段、和谁聊，右边停止；停了结果还留着 */
-export function TalkBar() {
+export function TalkBar({ quiet = false }: { /** 正在投票、回答时：只留录着的那一条 */ quiet?: boolean }) {
   const allowed = usePlayer((s) => talkAllowed(s.room) && s.seat >= 0)
   const seated = usePlayer((s) => s.seat >= 0)
-  const { on, closed, since, with: withSeats } = useTalk()
+  const { on, open, closed, since, with: withSeats } = useTalk()
+  const ai = usePlayer((s) => !!s.room?.aist)
+  const canOpen = usePlayer((s) => s.seat >= 0 && publicAllowed(s.room) && publicRecorder(s.room) === null)
   const count = useMyTalkCount()
   // 入夜、游戏里说书人关掉时自动停的：结果照样写着
   const stopped = !on && !closed && seated && count.total
     ? <TalkStopped count={count} help={<MyTalkHelp />} onClose={() => useTalk.setState({ closed: true })} />
     : null
-  if (!on && !allowed) return stopped
+  if (!on && quiet) return null
+  if (!on && !allowed && !canOpen) return stopped
   if (!on) {
     const ask = () => {
       setTalkWith([])
       showAlert({
         title: t('录私聊'),
-        content: <TalkWith note={t('转写文字对说书人及授权旁观者实时可见，对局结束后全员可见。录音前请告知对方，并保持屏幕常亮。')} />,
+        content: <TalkWith note={ai ? t('转写文字在对局结束后全员可见。录音前请告知对方，并保持屏幕常亮。') : t('转写文字对说书人及授权旁观者实时可见，对局结束后全员可见。录音前请告知对方，并保持屏幕常亮。')} />,
         buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('开始录音'), action: () => { void startTalk() } }],
       })
+    }
+    const askOpen = () => showAlert({
+      title: t('录公聊'), message: t('录音前请告知在场所有玩家，并保持屏幕常亮。'),
+      buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('开始录音'), action: () => { void startTalk(true) } }],
+    })
+    if (ai) {
+      const button = (label: string, act: () => void) => (
+        <button onClick={act} style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '8px 12px', borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)', ...rounded(14, 800) }}><SFIcon name="mic" size={15} />{label}</button>
+      )
+      return <>{stopped}<div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>{canOpen ? button(t('录公聊'), askOpen) : null}{allowed ? button(t('录私聊'), ask) : null}</div></>
     }
     return (
       <>
@@ -186,6 +202,7 @@ export function TalkBar() {
       </>
     )
   }
+  if (open) return <TalkRunning name={t('公聊')} since={since} count={count} help={<MyTalkHelp />} onStop={stopTalk} />
   return (
     <TalkRunning name={t('私聊')} since={since} count={count} help={<MyTalkHelp />} onStop={stopTalk}>
       <button onClick={() => showAlert({ title: t('和谁私聊'), content: <TalkWith /> })} style={{ ...talkPill, flex: '0 1 auto', minWidth: 0 }}>
@@ -198,10 +215,11 @@ export function TalkBar() {
 
 export function NextRoomBar() {
   const next = usePlayer((s) => s.room?.nextRoom)
+  const ai = usePlayer((s) => !!s.room?.aist)
   if (!next) return null
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 16, background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0 }}>
-      <span style={{ ...rounded(16, 800), flex: 1, minWidth: 0 }}>{t('说书人开了新房间 {code}', { code: next })}</span>
+      <span style={{ ...rounded(16, 800), flex: 1, minWidth: 0 }}>{ai ? t('下一局的房间 {code}', { code: next }) : t('说书人开了新房间 {code}', { code: next })}</span>
       <button onClick={() => moveToRoom(next)} style={{ ...rounded(15, 900), padding: '8px 16px', borderRadius: 999, background: 'var(--paper)', color: 'var(--ink)', flexShrink: 0 }}>{t('进入')}</button>
     </div>
   )
@@ -219,8 +237,8 @@ export function StatusDot() {
     </span>
   )
 }
-/** 账号那一行：登录了就说战绩记到哪，没登录就给个登录按钮；点开是账号页（战绩在里面） */
-export function AccountLine({ when }: { when: 'seat' | 'end' }) {
+/** 账号那一行：登录了就说战绩记到哪，没登录就给个登录按钮；点开是账号页（战绩在里面）。held：AI 说书的局，还没投出来计不计入战绩 */
+export function AccountLine({ when, held = false }: { when: 'seat' | 'end'; held?: boolean }) {
   const user = useAccount((s) => s.user)
   const linked = usePlayer((s) => s.accountName)
   const [open, setOpen] = useState(false)
@@ -242,7 +260,7 @@ export function AccountLine({ when }: { when: 'seat' | 'end' }) {
   }
   const text = !user
     ? t('登录即可记录每局角色与胜负')
-    : when === 'end' ? (linked ? t('这局已记进 {name} 的战绩', { name: linked }) : t('已登录 {name}', { name: user.username }))
+    : when === 'end' ? (linked && !held ? t('这局已记进 {name} 的战绩', { name: linked }) : t('已登录 {name}', { name: user.username }))
     : when === 'seat' ? t('已登录 {name}，入座后会记战绩', { name: user.username }) : t('已登录 {name}', { name: user.username })
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
@@ -290,8 +308,8 @@ export function BigCountdown({ left, total, running }: { left: number; total: nu
     </div>
   )
 }
-/** 说书人那边的计时：本局时长、白天/夜晚时长、计时器（正计时或倒计时），每秒自己走 */
-export function TimerBar() {
+/** 说书人那边的计时：本局时长、白天/夜晚时长、计时器（正计时或倒计时），每秒自己走。AI 说书没有人按计时器，传 plain 不显示 */
+export function TimerBar({ plain = false }: { plain?: boolean }) {
   const timer = usePlayer((s) => s.room?.timer)
   const offset = usePlayer((s) => s.clockOffset)
   const [now, setNow] = useState(() => Date.now())
@@ -318,7 +336,7 @@ export function TimerBar() {
     <div style={{ display: 'flex', gap: 4, padding: 3, borderRadius: 14, background: 'var(--panel2)', flexShrink: 0 }}>
       {cell(t('本局'), clockText((server - timer.gameStart) / 1000))}
       {cell(timer.night ? t('夜晚') : t('白天'), clockText((server - timer.phaseStart) / 1000))}
-      {cell(countdown ? t('倒计时') : t('计时器'), clockText(shown), timeUp && now % 2000 < 1000)}
+      {plain ? null : cell(countdown ? t('倒计时') : t('计时器'), clockText(shown), timeUp && now % 2000 < 1000)}
     </div>
   )
 }

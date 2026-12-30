@@ -1,5 +1,8 @@
 // 联机系统的消息格式：网页（说书人、玩家）和中转服务（relay/）共用这一份
 import type { TalkEdit } from '../game/transcript'
+import type { Input, Refused } from '../aist/engine'
+import type { RolePlan, Script } from '../aist/types'
+import type { View } from '../aist/view'
 
 /** 发给玩家的一条东西 */
 export type MessageKind =
@@ -194,10 +197,24 @@ export interface EndedInfo {
   rating?: { up: number; down: number }
   /** 说书人公布了赞踩：玩家不能再改，也看得到数量 */
   ratingClosed?: boolean
+  /** AI 说书的局：大家投票决定这局计不计入战绩（见 CountInfo）。别的局没有，一律计入 */
+  count?: CountInfo
   /** 结束那一刻每个座位的昵称（空着是 ''）：之后有人离座、换人，结算页和存档照样写这一局的人。2026-12-21 以前的中转没有 */
   names?: string[]
   /** AI 复盘是玩家代替说书人生成的（说书人没设 AI）：哪个座位、昵称。说书人那边看到就取来存进这一局 */
   recapBy?: RecapBy
+}
+
+/**
+ * AI 说书的局结束后，打了这局的人投票决定计不计入战绩（2026-12-29 用户要的，免得 AI 判得不好也弄脏战绩）。
+ * 得票多的算，平票、没人投都是计入。定下来以前不记，result 定了才有，那时才有两边的票数
+ */
+export interface CountInfo {
+  voted: number
+  total: number
+  yes?: number
+  no?: number
+  result?: boolean
 }
 
 /** 代替说书人生成 AI 复盘的玩家 */
@@ -1052,7 +1069,43 @@ export interface RoomInfo {
   talking?: number[]
   /** 说书人为下一局开的新房间（还停在这个房间的人点一下就过去） */
   nextRoom?: string
+  /** AI 说书的房间：没有说书人 */
+  aist?: AistInfo
 }
+
+// ——— AI 说书的房间（relay/src/aist.ts、aist/）———
+/**
+ * AI 停住了，要房主处理：key Key 无效，money 余额不足，bad 服务商不认这个请求（多半是模型名不对），lent 借用停了，
+ * limit 今天借用的次数用完了，many 这一局的请求次数到上限了，down 一直连不上
+ */
+export type AistStuck = 'key' | 'money' | 'bad' | 'lent' | 'limit' | 'many' | 'down'
+/** read 正在读剧本，lobby 可以开始了，deal 正在配板发牌 */
+export interface AistInfo {
+  stage: 'read' | 'lobby' | 'deal' | 'play' | 'over'
+  stuck?: AistStuck
+  /** 读剧本时发现做不到的角色、特殊规则：不能开始，要换剧本 */
+  cannot?: string[]
+  /** 开始以后还能不能加入（当旅行者） */
+  join?: true
+  /** 哪个座位的手机在录公聊（同时只有一台） */
+  recorder?: number
+}
+/** AI 说书用谁的 Key：自己的，或者站长借的 */
+export type AistKey = { style: AILendStyle; base: string; model: string; key: string; maxCompletion?: boolean } | { lent: true }
+/** 房主对房间做的事：POST /rooms/<房间号>/aist，带房主口令（开房间时给的 hostToken）。account 是登录口令，用借来的 Key 时要 */
+export type AistOrder =
+  /** 选好剧本（读剧本、在等人的时候能换）。plans 是同一个剧本以前读好的 */
+  | { op: 'open'; script: Script; plans?: RolePlan[]; ai: AistKey; account?: string; talk?: TalkSetup }
+  | { op: 'seats'; count: number }
+  | { op: 'kick'; seat: number }
+  | { op: 'start' }
+  /** 停住以后接着跑，可以换一个 Key */
+  | { op: 'retry'; ai?: AistKey; account?: string }
+  /** 不等了：没作答的当作不发动 */
+  | { op: 'skip' }
+  /** 提前结束，宣布哪方获胜 */
+  | { op: 'end'; side: 'good' | 'evil' }
+  | { op: 'close' }
 
 /** 剧本里的一个角色：能力加上夜晚顺序（0 是不在夜里行动） */
 export interface ScriptCharacter extends RoleInfo {
@@ -1128,6 +1181,8 @@ export interface TalkStat { got: number; done: number; empty: number; lost: numb
  * error 是给人看的字，随时会改文案，不要拿它判断
  */
 export type RoomErrorCode = 'forbidden' | 'not-seated' | 'has-recap' | 'too-fast' | 'queue-full' | 'quota'
+  /** AI 说书的房间里另一名玩家正在录公聊 */
+  | 'taken'
 export interface RoomError { error: string; code?: RoomErrorCode }
 /** 录音这一段没收下，但过一会儿再传就行（传得太快、还有很多没转完） */
 export const talkRetryLater = (code?: RoomErrorCode) => code === 'too-fast' || code === 'queue-full'
@@ -1172,6 +1227,8 @@ export type ClientMessage =
   /** 旁观（不入座，不能发言、投票）；说书人允许了才看得到魔典 */
   /** token 是这台设备旁观用的口令，一直不变：不旁观了、换房间再回来还是同一个人，聊天里以前说的话认得出是自己的。left 同上 */
   | { type: 'watch'; name: string; token?: string; left?: string }
+  /** AI 说书的局开始以后加入，当旅行者。中转加一个座位，回的和 claim 一样 */
+  | { type: 'join'; name: string; watchToken?: string }
   | { type: 'unwatch' }
   // 玩家
   | { type: 'ack'; id: string }
@@ -1193,6 +1250,8 @@ export type ClientMessage =
   | { type: 'achievements'; list: AchievementNote[] }
   /** 游戏结束后给说书人点赞（true）、点踩（false），null 是撤回。匿名，说书人只看到数量 */
   | { type: 'rateHost'; up: boolean | null }
+  /** AI 说书的局结束后：这局计不计入战绩。没定下来以前可以改 */
+  | { type: 'countVote'; yes: boolean }
   /** 在群里发言（成员和说书人） */
   | { type: 'groupSay'; group: string; id: string; text: string }
   /** 旁观聊天室发一句（说书人或旁观的人） */
@@ -1242,6 +1301,8 @@ export type ClientMessage =
   | { type: 'grimoireLive'; grimoire: GrimoireInfo | null; story?: LiveStory; logsFrom?: number; more?: true }
   | { type: 'unwatchKick'; id: string }
   | { type: 'close' }
+  /** AI 说书的房间里玩家的操作（座位按连接算）。id 对上回音 aistDone */
+  | { type: 'aist'; id: string; input: Input }
 
 // ——— 中转发给网页 ———
 /** GET /me/room：我这个账号正开着的房间（说书人），带的是哪个存档、有没有设备连着 */
@@ -1267,6 +1328,8 @@ export type ServerMessage =
   | { type: 'mvpPick'; seat: number | null; endSeat?: number }
   /** 我给说书人点的赞（true）、踩（false），没点是 null，重新连上时也发 */
   | { type: 'ratePick'; up: boolean | null }
+  /** 我投的计不计入战绩，没投是 null（AI 说书的房间才发） */
+  | { type: 'countPick'; yes: boolean | null }
   /** 我所在的群（说书人收到全部） */
   | { type: 'groups'; groups: GroupInfo[] }
   /** 拉群申请：说书人收到还没回的全部，玩家只收到自己的（包括没同意的） */
@@ -1281,6 +1344,13 @@ export type ServerMessage =
   | { type: 'talk'; lines: TalkLine[]; reset?: true }
   /** 我自己录的几段怎么样了（说书人、录私聊的玩家各收各的） */
   | { type: 'talkStat'; stat: TalkStat }
+  // AI 说书的房间
+  /** 我看到的这一局 */
+  | { type: 'view'; view: View }
+  /** 剧本和每个角色的处理方式 */
+  | { type: 'table'; script: Script; plans: RolePlan[] }
+  /** 操作收下了（no 是空的），或者为什么不行 */
+  | { type: 'aistDone'; id: string; no: Refused | null }
   // 给说书人
   | { type: 'host'; messages: RoomMessage[]; whispers?: Whisper[] }
   /** 玩家录的私聊还有几段等着说书人取走去转 */

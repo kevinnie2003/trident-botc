@@ -1,4 +1,4 @@
-// AI 说书的回答里哪几行是给玩家看的：npm test
+// AI 助手的回答里哪几行是给玩家看的：npm test
 import { describe, expect, it } from 'vitest'
 import { sayLine } from './advice'
 import { recentLines } from './logText'

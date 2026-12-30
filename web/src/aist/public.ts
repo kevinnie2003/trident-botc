@@ -1,0 +1,70 @@
+// AI 说书的一局写成联机房间里大家都看得到的样子。中转和网页都用，不引用界面
+import type { ClientMessage, RoomInfo, ScriptInfo } from '../net/protocol'
+import type { Input } from './engine'
+import { noReply, type Reply, type Script } from './types'
+import type { View } from './view'
+
+/** 联机的阶段名（game/phase.ts 的 phaseLabel），是数据，不翻译 */
+export const phaseOf = (at: string) => (at === 'N1' ? '第一夜' : `第${at.slice(1)}${at[0] === 'N' ? '夜' : '天'}`) // i18n-ignore 数据
+
+export type PublicState = Required<Pick<RoomInfo, 'phase' | 'night' | 'alive' | 'deadVote' | 'deaths' | 'timer'>>
+export function publicState(view: View): PublicState {
+  const at = view.log.findLast((e) => e.k === 'phase')?.at ?? 'N1'
+  const night = at[0] === 'N'
+  return {
+    phase: phaseOf(at), night,
+    alive: view.seats.map((s) => s.alive), deadVote: view.seats.map((s) => s.ghost), deaths: view.deaths,
+    timer: { gameStart: view.began, phaseStart: view.since, night, timerAt: 0, timerElapsed: 0, running: false, countdown: 0 },
+  }
+}
+
+export const scriptInfo = (s: Script): ScriptInfo => ({
+  name: s.name, infoOrder: s.infoOrder,
+  characters: s.characters.map((c) => ({ id: c.id, name: c.name, ability: c.ability, imageURL: c.imageURL, team: c.team, firstNightOrder: c.firstNightOrder, otherNightOrder: c.otherNightOrder })),
+  ...(s.travelers?.length ? { travelers: s.travelers.map((c) => ({ id: c.id, name: c.name, ability: c.ability, imageURL: c.imageURL, team: c.team, firstNightOrder: c.firstNightOrder, otherNightOrder: c.otherNightOrder })) } : {}),
+  jinxes: s.rules.map((r) => ({ name: r.name, description: r.text, type: 0, imageURL: '' })),
+})
+
+type Raw = Record<string, unknown>
+const isObj = (v: unknown): v is Raw => !!v && typeof v === 'object' && !Array.isArray(v)
+const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '')
+const seatNos = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is number => Number.isInteger(x) && x >= 0 && x < 30).slice(0, 30) : [])
+const replyOf = (v: unknown): Reply => (isObj(v) ? {
+  seats: seatNos(v.seats), roles: Array.isArray(v.roles) ? v.roles.map((x) => str(x, 40)).filter(Boolean).slice(0, 30) : [],
+  text: str(v.text, 600), option: str(v.option, 80), skipped: v.skipped === true,
+} : noReply)
+
+/** 玩家手机发来的操作：座位按这条连接坐的算，别的字段收拾干净。认不出、玩家不能做的是 null */
+export function inputFrom(raw: unknown, seat: number): Input | null {
+  if (!isObj(raw)) return null
+  const id = str(raw.id, 64) || undefined
+  switch (raw.t) {
+    case 'reply': return { t: 'reply', seat, reply: replyOf(raw.reply) }
+    case 'confirm': return { t: 'confirm', seat, ok: raw.ok === true }
+    case 'ready': return { t: 'ready', seat, on: raw.on === true }
+    case 'act': case 'consult': return { t: raw.t, seat, role: str(raw.role, 40), reply: replyOf(raw.reply) }
+    case 'nominate': return typeof raw.to === 'number' && Number.isInteger(raw.to) ? { t: 'nominate', from: seat, to: raw.to } : null
+    case 'spoken': return { t: 'spoken', seat }
+    case 'missed': return { t: 'missed', seat }
+    case 'fiddle': return { t: 'fiddle', seat }
+    case 'poll': return { t: 'poll', seat, ok: raw.ok === true }
+    case 'exile': return typeof raw.to === 'number' && Number.isInteger(raw.to) ? { t: 'exile', seat, to: raw.to } : null
+    case 'back': return typeof raw.to === 'number' && Number.isInteger(raw.to) ? { t: 'back', seat, to: raw.to } : null
+    case 'hand': return { t: 'hand', seat, up: raw.up === true, ...(typeof raw.votes === 'number' && raw.votes > 0 ? { votes: Math.floor(raw.votes) } : {}) }
+    case 'claim': return { t: 'claim', seat, role: str(raw.role, 40) }
+    case 'chat': return { t: 'chat', seat, group: str(raw.group, 64), text: str(raw.text, 500), id }
+    case 'group': return { t: 'group', seat, name: str(raw.name, 20), seats: seatNos(raw.seats) }
+    case 'dm': return { t: 'dm', seat, text: str(raw.text, 500), id }
+    default: return null
+  }
+}
+
+/** 联机玩家页发出来的消息换成这一局里的操作，用不上的是 null */
+export function inputOf(msg: ClientMessage, seat: number): Input | null {
+  switch (msg.type) {
+    case 'whisper': return { t: 'dm', seat, text: msg.text, id: msg.id }
+    case 'groupSay': return { t: 'chat', seat, group: msg.group, text: msg.text, id: msg.id }
+    case 'groupAsk': return msg.ask && { t: 'group', seat, name: msg.ask.name, seats: msg.ask.seats }
+    default: return null
+  }
+}

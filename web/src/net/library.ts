@@ -13,6 +13,8 @@ export const fetchLibraryScript = (id: string) => accountAPI<unknown[]>(`/librar
 export const fetchRoleCatalog = () => accountAPI<RoleCatalog>('/library/roles')
 /** 只有常见角色的总表（角色大全先取这一份，game/roleCatalog.ts 的 commonCatalog） */
 export const fetchCommonRoles = () => accountAPI<RoleCatalog>('/library/roles?common=1')
+/** AI 说书开不了的剧本的编号 */
+export const fetchUnable = () => accountAPI<{ ids: string[] }>('/library/unable')
 /** 角色总表里的图标：嵌在剧本里的（@剧本编号/第几项）换成中转的网址 */
 export function catalogImage(image: string | undefined): string {
   const m = /^@([^/]+)\/(\d+)$/.exec(image ?? '')

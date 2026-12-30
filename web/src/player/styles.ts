@@ -15,6 +15,8 @@ export const page: React.CSSProperties = {
   paddingTop: 'max(14px, env(safe-area-inset-top))', paddingBottom: 'max(14px, env(safe-area-inset-bottom))',
   paddingLeft: 16, paddingRight: 16,
 }
+/** 电脑、iPad 上不铺满，中间留一栏 */
+export const column: React.CSSProperties = { paddingLeft: 'max(16px, calc(50% - 320px))', paddingRight: 'max(16px, calc(50% - 320px))' }
 export const bigButton = (filled = true, disabled = false): React.CSSProperties => ({
   ...rounded(19, 900), width: '100%', padding: '15px 0', borderRadius: 16, textAlign: 'center',
   background: filled ? 'var(--ink)' : 'var(--panel2)', color: filled ? 'var(--paper)' : 'var(--ink)',

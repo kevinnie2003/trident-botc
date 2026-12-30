@@ -1,0 +1,474 @@
+// AI 说书的房间：没有说书人，整局在中转里跑。AI 是假的（vitest.config.ts 的 AI_FAKE，时间走快 100 倍），几个模拟玩家照自己手机上看到的操作
+import { env, exports } from 'cloudflare:workers'
+import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { anyReply, seeded } from '../../web/src/aist/simulate'
+import type { Script, Game } from '../../web/src/aist/types'
+import type { View } from '../../web/src/aist/view'
+import { makeCharacter } from '../../web/src/game/types'
+import type { AistOrder, AuthResult, ClientMessage, PlayRecord, RoomInfo, ServerMessage } from '../../web/src/net/protocol'
+import { buildRequest, failure, readAnswer } from '../src/aist'
+import { googleToken } from './googleTestKey'
+
+const BASE = 'https://relay.test'
+const c = (name: string, team: string, first: number, other: number, ability: string) => makeCharacter({ id: name, name, team, firstNightOrder: first, otherNightOrder: other, ability })
+const script: Script = {
+  name: '测试剧本', infoOrder: [5, 8], rules: [],
+  characters: [
+    c('厨师', 'townsfolk', 36, 0, '在你的首个夜晚，你会得知场上邻座的邪恶玩家有多少对。'),
+    c('占卜师', 'townsfolk', 38, 53, '每个夜晚，你要选择两名玩家：你会得知他们之中是否有恶魔。'),
+    c('共情者', 'townsfolk', 37, 52, '每个夜晚，你会得知与你邻近的两名存活玩家中邪恶玩家的数量。'),
+    c('僧侣', 'townsfolk', 0, 12, '每个夜晚*，你要选择除你以外的一名玩家：当晚恶魔的负面能力对他无效。'),
+    c('士兵', 'townsfolk', 0, 0, '恶魔的负面能力对你无效。'),
+    c('镇长', 'townsfolk', 0, 0, '如果只有三名玩家存活且白天没有人被处决，你的阵营获胜。'),
+    c('圣徒', 'outsider', 0, 0, '如果你死于处决，你的阵营落败。'),
+    c('管家', 'outsider', 39, 67, '每个夜晚，你要选择除你以外的一名玩家：明天白天，只有他投票时你才能投票。'),
+    c('投毒者', 'minion', 17, 7, '每个夜晚，你要选择一名玩家：他在当晚和明天白天中毒。'),
+    c('小恶魔', 'demon', 0, 24, '每个夜晚*，你要选择一名玩家：他死亡。'),
+  ],
+}
+const KEY = { style: 'anthropic', base: 'https://ai.test', model: 'claude', key: 'good' } as const
+
+class Phone {
+  log: ServerMessage[] = []
+  seat = -1
+  token = ''
+  private n = 0
+  constructor(public ws: WebSocket) {
+    ws.addEventListener('message', (e) => {
+      const m = JSON.parse(String(e.data)) as ServerMessage
+      this.log.push(m)
+      if (m.type === 'seated') { this.seat = m.seat; this.token = m.seatToken }
+    })
+  }
+  send(m: ClientMessage) { this.ws.send(JSON.stringify(m)) }
+  last<T extends ServerMessage['type']>(type: T) { return this.log.findLast((m) => m.type === type) as Extract<ServerMessage, { type: T }> | undefined }
+  get room(): RoomInfo { return this.last('room')!.room }
+  get view(): View | undefined { return this.last('view')?.view }
+  async until<T>(f: () => T | undefined | false | null, what = f.toString()): Promise<T> {
+    for (let i = 0; i < 500; i++) {
+      const got = f()
+      if (got) return got
+      await new Promise((r) => setTimeout(r, 10))
+    }
+    throw new Error(`等不到 ${what}：${JSON.stringify(this.last('room')?.room.aist)}`)
+  }
+  /** 做一个操作，等回音 */
+  async act(input: Extract<ClientMessage, { type: 'aist' }>['input']) {
+    const id = `${this.seat}-${++this.n}`
+    this.send({ type: 'aist', id, input })
+    return (await this.until(() => this.log.findLast((m) => m.type === 'aistDone' && m.id === id) as Extract<ServerMessage, { type: 'aistDone' }> | undefined, `回音 ${JSON.stringify(input)}`)).no
+  }
+}
+
+async function phone(code: string) {
+  const ws = (await exports.default.fetch(`${BASE}/rooms/${code}/ws`, { headers: { Upgrade: 'websocket' } })).webSocket
+  if (!ws) throw new Error('没连上 WebSocket')
+  ws.accept()
+  return new Phone(ws)
+}
+const order = async (code: string, token: string, body: AistOrder) => {
+  const res = await exports.default.fetch(`${BASE}/rooms/${code}/aist`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify(body) })
+  return { status: res.status, ...(await res.json() as { ok?: true; error?: string }) }
+}
+const opened: { code: string; hostToken: string }[] = []
+async function open(n: number, seated = n, ai: AistOrder & { op: 'open' } = { op: 'open', script, ai: KEY }) {
+  const { code, hostToken } = await (await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: n }) })).json() as { code: string; hostToken: string }
+  opened.push({ code, hostToken })
+  expect(await order(code, hostToken, ai)).toMatchObject({ ok: true })
+  const phones: Phone[] = []
+  for (let seat = 0; seat < seated; seat++) {
+    const p = await phone(code)
+    p.send({ type: 'hello' })
+    p.send({ type: 'claim', seat, name: `玩家${seat + 1}` })
+    await p.until(() => p.seat === seat, '入座')
+    phones.push(p)
+  }
+  return { code, hostToken, phones }
+}
+async function start(n: number) {
+  const g = await open(n)
+  await g.phones[0].until(() => g.phones[0].room.aist?.stage === 'lobby', '读完剧本')
+  expect(await order(g.code, g.hostToken, { op: 'start' })).toMatchObject({ ok: true })
+  await Promise.all(g.phones.map((p) => p.until(() => p.view, '发牌')))
+  return g
+}
+const stub = (code: string) => env.ROOM.get(env.ROOM.idFromName(code))
+/** 中转重启：内存里的一局没了，只剩存盘的，网页的连接还在 */
+const restart = (code: string) => evictDurableObject(stub(code))
+const gameOf = (code: string) => runInDurableObject(stub(code), async (_, ctx) => JSON.parse((await ctx.storage.get<string>('aistGame'))!) as Game)
+
+/** 照自己看到的操作一步，没事可做返回 false */
+async function move(p: Phone, r: () => number): Promise<boolean> {
+  const v = p.view!
+  if (v.ask) {
+    if (v.ask.understood) return (await p.act({ t: 'confirm', seat: 0, ok: true })) === null
+    const g = { seats: v.seats.map((s) => ({ seen: s.alive })), script } as unknown as Game
+    return (await p.act({ t: 'reply', seat: 0, reply: anyReply(g, p.seat, v.ask.ask, r) })) === null
+  }
+  if (v.stage === 'talk' && !v.talk!.ready.includes(p.seat)) return (await p.act({ t: 'ready', seat: 0, on: true })) === null
+  if (v.stage === 'noms' && v.seats[p.seat].alive && r() < 0.5) return (await p.act({ t: 'nominate', from: 0, to: Math.floor(r() * v.seats.length) })) === null
+  if (v.stage === 'speech' && [v.speech!.from, v.speech!.to].includes(p.seat) && !v.speech!.spoken.includes(p.seat)) return (await p.act({ t: 'spoken', seat: 0 })) === null
+  if (v.stage === 'vote' && !v.vote!.hands.includes(p.seat) && r() < 0.7) return (await p.act({ t: 'hand', seat: 0, up: true })) === null
+  return false
+}
+/** 大家一直玩到结束（或者 stop 说停） */
+async function playOn(phones: Phone[], r: () => number, stop: () => unknown = () => false) {
+  for (let i = 0; i < 3000 && !stop(); i++) {
+    if (phones[0].view?.over) return
+    let did = false
+    for (const p of phones) { if (stop()) return; did = await move(p, r) || did }
+    if (!did) await new Promise((x) => setTimeout(x, 10))
+  }
+  if (!stop() && !phones[0].view?.over) throw new Error(`没玩完：${phones[0].view?.stage} ${phones[0].view?.n}`)
+}
+
+afterEach(async () => { for (const g of opened.splice(0)) await order(g.code, g.hostToken, { op: 'close' }) })
+
+describe('AI 说书：开房和开始', () => {
+  it('剧本读完、坐满了才能开始；别人没有房主口令，什么也做不了', async () => {
+    const { code, hostToken, phones: [a] } = await open(5, 4)
+    expect((await order(code, 'x', { op: 'start' })).status).toBe(403)
+    await a.until(() => a.room.aist?.stage === 'lobby', '读完剧本')
+    expect(a.last('table')!.plans.map((p) => p.role)).toEqual(script.characters.map((x) => x.name))
+    expect(await order(code, hostToken, { op: 'start' })).toMatchObject({ error: '仍有座位空缺，请等待玩家入座或减少人数' })
+    expect(await order(code, hostToken, { op: 'seats', count: 4 })).toMatchObject({ error: 'AI 说书支持 5 至 15 人' })
+    expect(await order(code, hostToken, { op: 'seats', count: 6 })).toMatchObject({ ok: true })
+    await a.until(() => a.room.seats.length === 6)
+  })
+
+  it('角色缺了字段的剧本照样能读', async () => {
+    const bare = { ...script, characters: script.characters.map(({ name, team, ability, firstNightOrder, otherNightOrder }) => ({ name, team, ability, firstNightOrder, otherNightOrder })) } as unknown as Script
+    const { phones } = await open(5, 1, { op: 'open', script: bare, ai: KEY })
+    await phones[0].until(() => phones[0].room.aist?.stage === 'lobby', '读完剧本')
+  })
+
+  it('要听玩家说话的剧本不收', async () => {
+    const { code, hostToken } = await open(5, 0)
+    const mad = { ...script, characters: [...script.characters, c('洗脑师', 'minion', 18, 8, '每个夜晚，你要选择一名玩家和一个善良角色。他明天白天和夜晚需要“疯狂”地证明自己是这个角色，不然他可能被处决。')] }
+    expect(await order(code, hostToken, { op: 'open', script: mad, ai: KEY })).toMatchObject({ error: 'AI 说书暂不支持此剧本' })
+    expect(await order(code, hostToken, { op: 'open', script, ai: { ...KEY, base: 'http://ai.test' } })).toMatchObject({ error: 'AI 设置不正确，请检查接口地址、模型和 Key' })
+  })
+
+  it('房主口令不能用说书人的身份连上来，也看不到别人的身份', async () => {
+    const { code, hostToken, phones } = await start(5)
+    const spy = await phone(code)
+    spy.send({ type: 'hello', hostToken })
+    await spy.until(() => spy.last('error') ?? spy.last('kicked'), '拒绝')
+    expect(spy.log.some((m) => m.type === 'host' || m.type === 'view')).toBe(false)
+    const g = await gameOf(code)
+    for (const p of phones) {
+      const text = JSON.stringify(p.log.filter((m) => m.type !== 'table' && m.type !== 'script'))
+      expect(p.view!.card).toBe(g.seats[p.seat].card)
+      expect(text).not.toContain('"marks"')
+      expect(text).not.toContain('"rulings"')
+      expect(text).not.toContain('"bluffs"')
+    }
+    // Key 不发给任何人
+    expect(JSON.stringify(phones.map((p) => p.log))).not.toContain(KEY.key)
+  })
+
+  it('开始以后不能换座位，离开了能坐回来', async () => {
+    const { code, phones } = await start(5)
+    phones[1].send({ type: 'claim', seat: 3, name: '玩家2' })
+    await new Promise((r) => setTimeout(r, 60))
+    expect(phones[1].seat).toBe(1)
+    const again = await phone(code)
+    again.send({ type: 'hello', seatToken: phones[1].token })
+    await again.until(() => again.view, '接着看到自己的')
+    expect(again.view!.card).toBe(phones[1].view!.card)
+  })
+})
+
+describe('AI 说书：玩一局', () => {
+  it('从第一夜玩到结束，战绩和说书人的局一样结算', async () => {
+    const { phones } = await start(7)
+    await playOn(phones, seeded(120))
+    const p = phones[0], room = await p.until(() => (p.room.ended ? p.room : null), '结算')
+    expect(room.aist!.stage).toBe('over')
+    expect(await runInDurableObject(stub(opened[0].code), (_, ctx) => ctx.storage.get('aistKey'))).toBeUndefined()
+    expect(room.ended!.results).toHaveLength(7)
+    expect(p.view!.reveal!.seats).toHaveLength(7)
+    expect(room.seats.every((s) => s.taken)).toBe(true)
+    // 评 MVP 和正常的一样
+    p.send({ type: 'mvpVote', seat: 2 })
+    await p.until(() => p.last('mvpPick')?.seat === 2, 'MVP')
+    // 玩家用自己的 Key 生成复盘，大家都收得到
+    const sent = await exports.default.fetch(`${BASE}/rooms/${opened[0].code}/recap`, { method: 'POST', headers: { Authorization: `Bearer ${p.token}` }, body: JSON.stringify({ summary: '试' }) })
+    expect(sent.status).toBe(200)
+    await phones[1].until(() => phones[1].room.ended?.recapBy, '别人生成的复盘')
+  }, 60_000)
+
+  it('每走几步就重启一次，照样接着玩到结束', async () => {
+    const { code, phones } = await start(5), r = seeded(7)
+    for (let i = 0; i < 12 && !phones[0].view!.over; i++) {
+      let steps = 0
+      await playOn(phones, r, () => ++steps > 6)
+      await restart(code)
+      // 重启后没有人操作：闹钟叫醒，接着判没判完的、把到点的往下走
+      await runDurableObjectAlarm(stub(code))
+    }
+    await playOn(phones, r)
+    await phones[0].until(() => phones[0].room.ended, '结算')
+  }, 60_000)
+
+  it('房主提前结束：照宣布的一方结算', async () => {
+    const { code, hostToken, phones: [p] } = await start(5)
+    expect(await order(code, hostToken, { op: 'end', side: 'evil' })).toMatchObject({ ok: true })
+    await p.until(() => p.room.ended, '结算')
+    expect(p.room.ended!.winner).toBe('evil')
+    expect(p.room.ended!.results.filter(Boolean)).toHaveLength(2)
+    expect(await order(code, hostToken, { op: 'end', side: 'good' })).toMatchObject({ error: '对局未在进行' })
+  })
+})
+
+describe('AI 说书：等人和断线', () => {
+  it('房主可以不等没作答的人；别人不能，没在等谁时也不行', async () => {
+    const { code, hostToken, phones } = await start(7), p = phones[0]
+    await p.until(() => phones.some((x) => x.view!.ask), '夜里有人被叫')
+    expect(await order(code, 'x', { op: 'skip' })).toMatchObject({ error: '无权操作此房间' })
+    for (let i = 0; i < 40 && p.view!.phase === 'night'; i++) {
+      await p.until(() => phones.some((x) => x.view!.ask) || p.view!.phase !== 'night', '下一个')
+      if (p.view!.phase === 'night') await order(code, hostToken, { op: 'skip' })
+      await new Promise((r) => setTimeout(r, 20))
+    }
+    expect(p.view!.phase).toBe('day')
+    expect((await gameOf(code)).log.some((e) => e.k === 'reply' && !e.reply.skipped)).toBe(false)
+  }, 30_000)
+
+  it('断线重连后把没收到回音的再发一次：只做一次，照样回结果', async () => {
+    const { code, phones } = await start(5), r = seeded(9)
+    await playOn(phones, r, () => phones[0].view!.stage === 'talk')
+    const p = phones[0], id = 'same', input = { t: 'dm', seat: 0, text: '占卜师能选自己吗' } as const
+    p.send({ type: 'aist', id, input })
+    p.send({ type: 'aist', id, input })
+    await p.until(() => p.log.filter((m) => m.type === 'aistDone' && m.id === id).length === 2, '两次回音')
+    // 换一条连接再发也一样
+    const again = await phone(code)
+    again.send({ type: 'hello', seatToken: p.token })
+    await again.until(() => again.seat === 0, '坐回去')
+    again.send({ type: 'aist', id, input })
+    await again.until(() => again.log.some((m) => m.type === 'aistDone' && m.id === id && m.no === null), '新连接的回音')
+    await again.until(() => again.view!.mail.some((m) => m.from === 'st'), '说书人回复')
+    expect(again.view!.mail.filter((m) => m.from !== 'st')).toHaveLength(1)
+  }, 30_000)
+})
+
+describe('AI 说书：AI 出错', () => {
+  it('Key 无效就停下来，换一个接着跑，不丢进度', async () => {
+    const { code, hostToken, phones } = await start(5)
+    await runInDurableObject(stub(code), (_, ctx) => ctx.storage.put('aistKey', { ...KEY, key: 'bad' }))
+    const p = phones[0], n = p.view!.n
+    await playOn(phones, seeded(4), () => p.room.aist?.stuck)
+    expect(p.room.aist!.stuck).toBe('key')
+    // 停着的时候重启，也停着，不再发请求
+    await restart(code)
+    await runDurableObjectAlarm(stub(code))
+    await new Promise((r) => setTimeout(r, 60))
+    expect(p.room.aist!.stuck).toBe('key')
+    expect(await order(code, hostToken, { op: 'retry', ai: KEY })).toMatchObject({ ok: true })
+    await p.until(() => !p.room.aist!.stuck, '接着跑')
+    await playOn(phones, seeded(5), () => p.view!.n > n || p.view!.over)
+  }, 30_000)
+
+  it('读剧本时停住，能换剧本重来', async () => {
+    const { code, hostToken, phones: [p] } = await open(5, 1, { op: 'open', script, ai: { ...KEY, key: 'bad' } })
+    await p.until(() => p.room.aist?.stuck === 'key', '停住')
+    expect(await order(code, hostToken, { op: 'open', script: { ...script, name: '另一个' }, ai: KEY })).toMatchObject({ ok: true })
+    await p.until(() => p.room.aist?.stage === 'lobby' && !p.room.aist.stuck, '读完剧本')
+    expect(p.last('table')!.script.name).toBe('另一个')
+  })
+
+  it('服务商的错误分得清：Key、余额、模型名、暂时的', () => {
+    expect(failure(401, '')).toEqual({ why: 'key', now: true })
+    expect(failure(400, 'Your credit balance is too low')).toEqual({ why: 'money', now: true })
+    expect(failure(429, '{"error":{"code":"insufficient_quota"}}')).toEqual({ why: 'money', now: true })
+    expect(failure(404, 'model not found')).toEqual({ why: 'bad', now: true })
+    expect(failure(429, 'rate limited')).toEqual({ why: 'down', now: false })
+    expect(failure(529, 'overloaded')).toEqual({ why: 'down', now: false })
+  })
+
+  it('两种接口的请求和回复', () => {
+    const q = { kind: 'judge' as const, system: '规则', messages: [{ role: 'user' as const, text: '判一下' }] }
+    const a = buildRequest({ ...KEY, base: 'https://api.anthropic.com', model: 'claude-opus-5' }, q)
+    expect(a.url).toBe('https://api.anthropic.com/v1/messages')
+    expect(a.body).toMatchObject({ output_config: { effort: 'medium' }, messages: [{ role: 'user', content: '判一下' }] })
+    expect(buildRequest({ ...KEY, model: 'x' }, q).body).not.toHaveProperty('output_config')
+    const o = buildRequest({ style: 'openAI', base: 'https://api.deepseek.com', model: 'm', key: 'k' }, q)
+    expect(o.url).toBe('https://api.deepseek.com/chat/completions')
+    expect(o.body).toMatchObject({ max_tokens: 16_000, messages: [{ role: 'system', content: '规则' }, { role: 'user' }] })
+    expect(readAnswer('anthropic', { content: [{ type: 'thinking' }, { type: 'text', text: '好' }], usage: { input_tokens: 5, cache_read_input_tokens: 90, output_tokens: 2 } })).toEqual({ text: '好', in: 95, out: 2 })
+    expect(readAnswer('openAI', { choices: [{ message: { content: '好' } }], usage: { prompt_tokens: 9, completion_tokens: 1 } })).toEqual({ text: '好', in: 9, out: 1 })
+  })
+})
+
+describe('AI 说书：录公聊', () => {
+  const chunk = (code: string, token: string, body: object) => exports.default.fetch(`${BASE}/rooms/${code}/talk`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ audio: btoa('0120'.repeat(50)), type: 'audio/wav', seconds: 20, phase: '第1天', at: 1000, id: crypto.randomUUID(), ...body }),
+  })
+  it('白天同时只有一台能录公聊，入夜自动停；没在录的传不上来', async () => {
+    const { code, phones } = await start(5), [a, b] = phones
+    a.send({ type: 'recording', on: true })
+    await new Promise((r) => setTimeout(r, 40))
+    expect(a.room.aist!.recorder).toBeUndefined()
+    await playOn(phones.slice(0, 5), seeded(9), () => a.view!.stage === 'talk')
+    a.send({ type: 'recording', on: true })
+    await b.until(() => b.room.aist!.recorder === 0, '1 号在录')
+    b.send({ type: 'recording', on: true })
+    await new Promise((r) => setTimeout(r, 40))
+    expect(b.room.aist!.recorder).toBe(0)
+    expect((await chunk(code, a.token, { public: true })).status).toBe(200)
+    expect((await chunk(code, b.token, { public: true })).status).toBe(409)
+    // 私聊照旧，谁都能录
+    expect((await chunk(code, b.token, { with: [2] })).status).toBe(200)
+    await playOn(phones, seeded(9), () => a.view!.stage === 'night')
+    await b.until(() => b.room.aist!.recorder === undefined, '入夜停了')
+    const said = () => runInDurableObject(stub(code), async (_, ctx) => (await ctx.storage.get<{ private?: object }[]>('talkText')) ?? [])
+    await vi.waitFor(async () => expect((await said()).map((l) => !!l.private).sort()).toEqual([false, true]), 3000)
+  }, 30_000)
+})
+
+describe('AI 说书：中途加入', () => {
+  const guests = [c('官员', 'traveler', 1, 1, '每个夜晚，你要选择除你以外的一名玩家：明天白天，他的投票算作三票。'), c('枪手', 'traveler', 0, 0, '每个白天，当首次投票被统计后，你可以选择一名刚投过票的玩家：他死亡。')]
+  const party = { ...script, travelers: guests }
+
+  it('开始以后来的人多一个座位，拿到旅行者角色；大家都看得到角色，看不到阵营；结算把他算进去', async () => {
+    const { code, hostToken, phones } = await open(5, 5, { op: 'open', script: party, ai: KEY })
+    await phones[0].until(() => phones[0].room.aist?.stage === 'lobby', '读完剧本')
+    const guest = await phone(code)
+    guest.send({ type: 'hello' })
+    await guest.until(() => guest.last('room'), '房间')
+    // 还没开始，照平常的办法入座
+    guest.send({ type: 'join', name: '小明' })
+    await guest.until(() => guest.last('error'), '拒绝')
+    expect(guest.seat).toBe(-1)
+    await order(code, hostToken, { op: 'start' })
+    await Promise.all(phones.map((p) => p.until(() => p.view, '发牌')))
+    await guest.until(() => guest.room.aist?.join, '能加入')
+    guest.send({ type: 'join', name: '小明' })
+    await guest.until(() => guest.seat === 5, '入座')
+    expect(guest.room.seats).toHaveLength(6)
+    expect(guest.room.alive).toHaveLength(6)
+    const r = seeded(120)
+    await playOn(phones, r, () => guest.view?.card)
+    expect(guests.map((x) => x.name)).toContain(guest.view!.card)
+    expect(guest.view!.side).toBeTruthy()
+    const { view } = phones[0]
+    expect(view!.seats[5].traveler).toBe(guest.view!.card)
+    expect(view!.log.find((e) => e.k === 'join')).not.toHaveProperty('side')
+    await phones[0].until(() => phones[0].last('script')?.script?.travelerSeats === 1, '默认配置减掉旅行者')
+    expect(phones[0].last('table')!.plans.map((p) => p.role)).toContain(guest.view!.card)
+    // 中转重启以后还在
+    await restart(code)
+    expect(await order(code, hostToken, { op: 'end', side: 'good' })).toMatchObject({ ok: true })
+    const room = await guest.until(() => (guest.room.ended ? guest.room : null), '结算')
+    expect(room.ended!.results).toHaveLength(6)
+    expect(room.ended!.results[5]).toBe(guest.view!.side !== 'evil')
+    expect(room.aist!.join).toBeUndefined()
+  }, 30_000)
+
+  it('夜里来了又走：座位收回，不影响这一局', async () => {
+    const { code, hostToken, phones } = await open(5, 5, { op: 'open', script: party, ai: KEY })
+    await phones[0].until(() => phones[0].room.aist?.stage === 'lobby', '读完剧本')
+    await order(code, hostToken, { op: 'start' })
+    await Promise.all(phones.map((p) => p.until(() => p.view, '发牌')))
+    const guest = await phone(code)
+    guest.send({ type: 'hello' })
+    await guest.until(() => guest.last('room')?.room.aist?.join, '能加入')
+    if (phones[0].view!.phase !== 'night') return
+    guest.send({ type: 'join', name: '小明' })
+    await guest.until(() => guest.view?.joining, '等着')
+    guest.send({ type: 'leave' })
+    await phones[0].until(() => phones[0].room.seats.length === 5, '座位收回')
+    await playOn(phones, seeded(120), () => phones[0].view?.phase === 'day')
+    expect((await gameOf(code)).seats).toHaveLength(5)
+  }, 30_000)
+})
+
+describe('AI 说书：计不计入战绩', () => {
+  /** 五个人都登录了，房主提前结束 */
+  async function ended() {
+    const g = await open(5)
+    const tokens: string[] = []
+    for (const p of g.phones) {
+      const credential = await googleToken({ sub: `g-${crypto.randomUUID()}`, name: `玩家${p.seat + 1}` })
+      const { token } = await (await exports.default.fetch(`${BASE}/auth/google`, { method: 'POST', body: JSON.stringify({ credential }) })).json() as AuthResult
+      p.send({ type: 'account', token })
+      await p.until(() => p.last('account'), '登录')
+      tokens.push(token)
+    }
+    await g.phones[0].until(() => g.phones[0].room.aist?.stage === 'lobby', '读完剧本')
+    await order(g.code, g.hostToken, { op: 'start' })
+    await Promise.all(g.phones.map((p) => p.until(() => p.view, '发牌')))
+    await order(g.code, g.hostToken, { op: 'end', side: 'evil' })
+    await Promise.all(g.phones.map((p) => p.until(() => p.room.ended, '结算')))
+    const vote = async (seat: number, yes: boolean) => {
+      const p = g.phones[seat], from = p.log.length
+      p.send({ type: 'countVote', yes })
+      await p.until(() => p.log.slice(from).some((m) => m.type === 'countPick' && m.yes === yes), '投票的回音')
+    }
+    const plays = async (i: number) => (await exports.default.fetch(`${BASE}/me/plays`, { headers: { Authorization: `Bearer ${tokens[i]}` } })).json<PlayRecord[]>()
+    /** 每个人有几局战绩 */
+    const kept = async () => (await Promise.all(tokens.map((_, i) => plays(i)))).map((x) => x.length)
+    const count = () => g.phones[0].room.ended!.count!
+    return { ...g, vote, kept, plays, count }
+  }
+  const all = [1, 1, 1, 1, 1], none = [0, 0, 0, 0, 0]
+
+  it('没定以前不记，能改；过半投了计入就马上记下', async () => {
+    const g = await ended()
+    expect(g.count()).toEqual({ voted: 0, total: 5 })
+    await g.vote(0, false)
+    await g.vote(0, true)
+    await g.vote(1, true)
+    expect(g.count()).toEqual({ voted: 2, total: 5 })
+    expect(await g.kept()).toEqual(none)
+    await g.vote(2, true)
+    await g.phones[0].until(() => g.count().result, '定下来')
+    expect(g.count()).toEqual({ voted: 3, total: 5, yes: 3, no: 0, result: true })
+    await vi.waitFor(async () => expect(await g.kept()).toEqual(all))
+    expect((await g.plays(0))[0]).toMatchObject({ seat: 0, winner: 'evil', nickname: '玩家1' })
+  }, 30_000)
+
+  it('过半投了不计入：谁都不记，之后公布 MVP、生成复盘也不会补记', async () => {
+    const g = await ended()
+    for (const i of [0, 1, 2]) await g.vote(i, false)
+    await g.phones[0].until(() => g.count().result === false, '定下来')
+    // 定了就不能再改
+    g.phones[3].send({ type: 'countVote', yes: true })
+    for (const p of g.phones) p.send({ type: 'mvpVote', seat: 1 })
+    await g.phones[0].until(() => g.phones[0].room.ended!.mvp?.winners, '公布 MVP')
+    await exports.default.fetch(`${BASE}/rooms/${g.code}/recap`, { method: 'POST', headers: { Authorization: `Bearer ${g.phones[0].token}` }, body: JSON.stringify({ summary: '试' }) })
+    await g.phones[0].until(() => g.phones[0].room.ended!.recapBy, '复盘')
+    expect(g.count()).toEqual({ voted: 3, total: 5, yes: 0, no: 3, result: false })
+    expect(await g.kept()).toEqual(none)
+  }, 30_000)
+
+  it('平票算计入；没投就走了的人不算在总数里', async () => {
+    const g = await ended()
+    await g.vote(0, false)
+    await g.vote(1, false)
+    await g.vote(2, true)
+    g.phones[3].send({ type: 'leave' })
+    await g.phones[0].until(() => g.count().total === 4, '走了一个')
+    expect(g.count().result).toBeUndefined()
+    await g.vote(4, true)
+    await g.phones[0].until(() => g.count().result, '定下来')
+    expect(g.count()).toMatchObject({ yes: 2, no: 2, result: true })
+    // 走了的人打了这局，也记
+    await vi.waitFor(async () => expect(await g.kept()).toEqual(all))
+  }, 30_000)
+
+  it('没人投票：一小时后自动计入，关了房间也计入', async () => {
+    const g = await ended()
+    await runInDurableObject(stub(g.code), (o) => { (o as unknown as { data: { revealAt: number } }).data.revealAt = Date.now() - 1 })
+    await runDurableObjectAlarm(stub(g.code))
+    await g.phones[0].until(() => g.count().result, '自动定')
+    expect(g.count()).toEqual({ voted: 0, total: 5, yes: 0, no: 0, result: true })
+    await vi.waitFor(async () => expect(await g.kept()).toEqual(all))
+    const h = await ended()
+    await order(h.code, h.hostToken, { op: 'close' })
+    expect(await h.kept()).toEqual(all)
+  }, 30_000)
+})

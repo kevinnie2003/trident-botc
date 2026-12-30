@@ -2,7 +2,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { CODE_LENGTH, normalizeCode } from '../net/protocol'
 import { DEMO_PAGE, isPlayerDemo, PLAYER_DEMO_CODE, type DemoPage } from '../net/playerDemo'
-import { changeSeat, claimSeat, joinRoom, leaveRoom, moveToRoom, savedPlayerRoom, savedWatching, syncAccountPush, usePlayer, watchRoom, whenBack } from '../net/player'
+import { changeSeat, claimSeat, joinRoom, joinTable, leaveRoom, moveToRoom, savedPlayerRoom, savedWatching, syncAccountPush, usePlayer, watchRoom, whenBack } from '../net/player'
 import { useAccount } from '../net/account'
 import { YearReviewHost } from '../account/yearReviewOpen'
 import { preloadIcon } from '../ui/iconThumb'
@@ -19,10 +19,9 @@ import { PhaseBanner } from './PhaseBanner'
 import { isEnglish, t } from '../i18n'
 import { HOME } from '../site'
 import { bigButton, field, page, SETUP_PHASE, shownKind, tabButton } from './styles'
-import { AccountView, PlayerTour, prefetchEnd, RulesPage } from './lazyParts'
+import { AccountView, loadTable, OnlineTable, PlayerTour, prefetchEnd, RulesPage } from './lazyParts'
 import { CountDot, GroupButton, GroupPage } from './groups'
 import { WatchScreen } from './watch'
-import { ParkedBar } from './choose'
 import { PendingMessage, RoleHold } from './messages'
 import { FirstHint, IntroSheet, NotesPage, OPEN_PLAYER_RULES, PlayersPage, ScriptPage, WhisperPage } from './pages'
 import { AccountLine, BigCountdown, NextRoomBar, PushPrompt, RecordingNotice, StatusDot, TalkBar, TimerBar, useCountdown } from './bars'
@@ -80,6 +79,9 @@ export function PlayerApp() {
   const watching = usePlayer((s) => s.watching)
   const night = usePlayer((s) => !!s.room?.night && (s.seat >= 0 || s.watching))
   useNightTheme(night)
+  const ai = usePlayer((s) => !!s.room?.aist)
+  useEffect(() => { if (ai) void loadTable().catch(() => {}) }, [ai])
+  usePrefetchIcons()
   useWakeLock(seat >= 0 || watching)
   useEffect(() => { if (seat >= 0 || watching) prefetchEnd() }, [seat, watching])
 
@@ -120,8 +122,8 @@ export function PlayerApp() {
 
   return (
     <>
-      {!code ? <BackHome /> : seat >= 0 ? <SeatedScreen /> : watching ? <WatchScreen /> : <SeatScreen />}
-      {code && (seat >= 0 || watching) ? <PhaseBanner /> : null}
+      {!code ? <BackHome /> : seat >= 0 && ai ? <Suspense fallback={<div style={page} />}><OnlineTable /></Suspense> : seat >= 0 ? <SeatedScreen /> : watching ? <WatchScreen /> : <SeatScreen />}
+      {code && !ai && (seat >= 0 || watching) ? <PhaseBanner /> : null}
       {code === PLAYER_DEMO_CODE ? <Suspense fallback={null}><PlayerTour /></Suspense> : null}
       <YearReviewHost />
       <AlertHost />
@@ -180,7 +182,7 @@ function SeatScreen() {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={rounded(22, 900)}>{t('房间 {code}', { code })}</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {room?.host ? <span style={{ ...rounded(14, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('说书人 {name}', { name: room.host.name })}</span> : null}
+            {room?.aist ? <span style={{ ...rounded(14, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('AI 说书')}</span> : room?.host ? <span style={{ ...rounded(14, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('说书人 {name}', { name: room.host.name })}</span> : null}
             <StatusDot />
           </div>
         </div>
@@ -233,8 +235,15 @@ function SeatScreen() {
             </div>
           )}
           {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
-          {/* 不玩、只看：不占座位，不能发言、投票；说书人允许了能看魔典 */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+          {/* AI 说书的局开始以后来的人：多一个座位，当旅行者 */}
+          {room.aist?.join ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <button style={bigButton(true, !named)} disabled={!named} onClick={() => { remember(); joinTable(name.trim()) }}>{t('以旅行者身份加入')}</button>
+              <div style={{ ...rounded(13, 600), opacity: 0.6, textAlign: 'center' }}>{t('对局已开始，说书人会在白天给你旅行者角色和阵营。')}</div>
+            </div>
+          ) : null}
+          {/* 不玩、只看：不占座位，不能发言、投票；说书人允许了能看魔典。AI 说书的房间没有旁观 */}
+          {room.aist ? null : <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
             {/* 旁观能看到魔典，先让他确认自己不在这局里（2026-12-16 用户要的） */}
             <button style={bigButton(false)} onClick={() => showAlert({
               title: t('确认你不在这局游戏里？'),
@@ -248,7 +257,7 @@ function SeatScreen() {
               }],
             })}>{t('旁观')}</button>
             <div style={{ ...rounded(13, 600), opacity: 0.6, textAlign: 'center' }}>{t('不入座、不参与投票，可与说书人沟通；经允许后可查看魔典。')}</div>
-          </div>
+          </div>}
         </div>
       )}
     </div>
@@ -309,16 +318,14 @@ function SeatedScreen() {
   }, [code])
   useBackLayer(showAccount, () => setShowAccount(false))
   useBackLayer(showRules, () => setShowRules(false))
-  usePrefetchIcons()
   // 每局开始游戏时自动锁一次身份，清空上一局的笔记
   useEffect(() => { if (room) { autoLock(room, SETUP_PHASE); autoClearNotes(room, SETUP_PHASE) } }, [room])
   const notesEpoch = useNotesEpoch((s) => s.epoch)
 
-  // 还没回复的，最早的那条先处理；点了“退出”的先放一边（parked），顶上留一条能点回去
-  const [parked, setParked] = useState<string[]>([])
+  // 还没回复的，最早的那条先处理。选人、回答时没有“退出”（2026-12-29 去掉的）：要翻的都放在上面，盖在选人页上看，关掉接着选
   const waiting = useMemo(() => inbox.filter((m) => !m.readAt && !m.cancelled && shownKind(m)), [inbox])
-  const pending = waiting.find((m) => !parked.includes(m.id))
-  const parkedMessages = waiting.filter((m) => parked.includes(m.id))
+  const pending = waiting.at(0)
+  const asking = !ended && (pending?.kind === 'choose' || pending?.kind === 'ask')
   const role = useMemo(() => [...inbox].reverse().find((m) => m.kind === 'role' && !m.cancelled)?.role, [inbox])
   // 说书人发来新东西、游戏结束：关掉私信页、玩家列表这些，免得挡住
   // 结束时手上还有没点的信息，也按结束算：不然这些页面不会关，盖着结算
@@ -364,28 +371,35 @@ function SeatedScreen() {
         <button aria-label={t('全部角色')} onClick={() => setShowScript(true)} className="player-tab" style={tabButton}>
           <SFIcon name="doc.on.doc" size={18} /><span>{t('角色')}</span>
         </button>
-        {/* 正在选人、回答时底下没有“私信说书人”，放到这里：翻之前的信息不用先退出，盖在上面，关掉接着选 */}
-        {pending && !ended ? (
-          <button aria-label={t('私信说书人')} onClick={() => setShowWhisper(true)} className="player-tab" style={tabButton}>
-            <SFIcon name="bubble.left.and.bubble.right" size={18} /><span>{t('私信')}</span>
-          </button>
-        ) : null}
         {/* 账号：游戏中途也能登录，这局结束时就会记进战绩；换座位、离开座位也在这里 */}
         <button data-tour="account-tab" aria-label={accountName ? t('账号：{name}', { name: accountName }) : t('账号')} onClick={() => setShowAccount(true)} className="player-tab" style={tabButton}>
           <SFIcon name="person.crop.circle" size={18} /><span>{t('账号')}</span>
         </button>
       </div>
 
+      {/* 正在选人、看信息时底下没有这三个，放到这里。后面还排着别的信息时，私信上有个点，可以先去看 */}
+      {pending && !ended ? (
+        <div style={{ display: 'flex', gap: 6, flexShrink: 0, marginTop: -6 }}>
+          <button aria-label={waiting.length > 1 ? t('私信说书人，有新消息') : t('私信说书人')} onClick={() => setShowWhisper(true)} className="player-tab" style={{ ...tabButton, position: 'relative' }}>
+            <SFIcon name="bubble.left.and.bubble.right" size={18} /><span>{t('私信')}</span>
+            {waiting.length > 1 ? <span style={{ position: 'absolute', top: 8, right: 9, width: 7, height: 7, borderRadius: '50%', background: 'var(--ink)', opacity: 0.75 }} /> : null}
+          </button>
+          <GroupButton tab onClick={() => setShowGroup(true)} />
+          <button onClick={() => setShowNotes(true)} className="player-tab" style={tabButton}>
+            <SFIcon name="pencil" size={18} /><span>{t('笔记')}</span>
+          </button>
+        </div>
+      ) : null}
       {!ended ? <TimerBar /> : null}
-      {!pending && !ended ? parkedMessages.map((m) => <ParkedBar key={m.id} m={m} onOpen={() => setParked((v) => v.filter((x) => x !== m.id))} />) : null}
       {/* 演示房间里有教程的说明卡片，不再弹使用说明、开通知的提醒 */}
       {!pending && !ended && code !== PLAYER_DEMO_CODE ? <FirstHint /> : null}
       {!pending && !ended && code !== PLAYER_DEMO_CODE ? <PushPrompt /> : null}
       {!ended ? <RecordingNotice /> : null}
-      {!pending && !ended ? <TalkBar /> : null}
+      {(!pending || asking) && !ended ? <TalkBar /> : null}
+      {asking && role ? <RoleHold role={role} lockable={!!room?.phase && room.phase !== SETUP_PHASE} /> : null}
       {!pending || ended ? <NextRoomBar /> : null}
       <div data-tour="player-main" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-        {ended ? <EndView /> : pending ? <PendingMessage key={pending.id} message={pending} onLeave={() => setParked((v) => [...v, pending.id])} /> : <Waiting night={!!room?.night} setup={!room?.phase || room.phase === SETUP_PHASE} />}
+        {ended ? <EndView /> : pending ? <PendingMessage key={pending.id} message={pending} /> : <Waiting night={!!room?.night} setup={!room?.phase || room.phase === SETUP_PHASE} />}
       </div>
 
       {!pending && !ended && role ? <RoleHold role={role} lockable={!!room?.phase && room.phase !== SETUP_PHASE} /> : null}

@@ -21,7 +21,7 @@ export interface AIGameContext {
   setupNotes: string
   /** 结束游戏时说书人选的胜利方：good / evil，没结束是空 */
   winner?: string
-  /** 录音转出来的文字，复盘、AI 说书当参考 */
+  /** 录音转出来的文字，复盘、AI 助手当参考 */
   transcript?: TranscriptLine[]
   /** 群聊的文字：只有说书人的存档里有（玩家代替生成时没有），给 AI 看 */
   groupChats?: GroupInfo[]

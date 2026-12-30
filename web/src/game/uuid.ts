@@ -1,7 +1,8 @@
 // crypto.randomUUID 只在 https 或 localhost 下能用；iPad 用局域网地址（http）打开时会直接报错白屏。
 // 统一用这个：能用原生的就用，不能用就自己拼一个同样格式的
 export function uuid(): string {
-  const c = globalThis.crypto
+  // 中转也用这个文件，那边的类型里没有 globalThis.crypto
+  const c = (globalThis as { crypto?: { randomUUID?: () => string; getRandomValues?: (a: Uint8Array) => unknown } }).crypto
   if (c && typeof c.randomUUID === 'function') {
     try { return c.randomUUID() } catch { /* 不是安全环境 */ }
   }

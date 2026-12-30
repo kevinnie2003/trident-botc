@@ -25,7 +25,7 @@ import { useDraft } from './drafts'
 
 export const whisperLabel = { ability: t('申请发动能力'), talk: t('申请私聊'), text: '' }
 /** 私信说书人：和说书人的全部往来（以前单独的“记录”页也并进来了），下面写 */
-export function WhisperPage({ onClose }: { onClose: () => void }) {
+export function WhisperPage({ onClose, top }: { onClose: () => void; /** 放在往来上面的（AI 说书的局） */ top?: React.ReactNode }) {
   useBackLayer(true, onClose)
   const sent = usePlayer((s) => s.sent)
   const sending = usePlayer((s) => s.sending)
@@ -95,6 +95,7 @@ export function WhisperPage({ onClose }: { onClose: () => void }) {
         <CloseButton onClick={onClose} />
       </div>
       <OffTableNote />
+      {top}
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
         {count === 0 ? <div style={{ ...rounded(15, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('还没有往来')}</div> : null}
         {lines.map((w, i) => {
@@ -208,7 +209,7 @@ export function PlayersList() {
   )
 }
 /** 这一局剧本的全部角色能力和夜晚顺序：和说书人手机上的“全部角色能力”是同一页 */
-export function ScriptPage({ onClose }: { onClose: () => void }) {
+export function ScriptPage({ onClose, notes }: { onClose: () => void; notes?: Record<string, string> }) {
   useBackLayer(true, onClose)
   const script = usePlayer((s) => s.script)
   const data = useMemo<LayoutData>(() => {
@@ -218,7 +219,7 @@ export function ScriptPage({ onClose }: { onClose: () => void }) {
     }))
     return { playableCharacters: toChars(script?.characters), travelersInPlay: toChars(script?.travelers), fabledInPlay: toChars(script?.fabled), jinxes: script?.jinxes ?? [], infoOrder: script?.infoOrder }
   }, [script])
-  return <Suspense fallback={null}><CharacterInfosPage data={data} name={script?.name ?? ''} onClose={onClose} /></Suspense>
+  return <Suspense fallback={null}><CharacterInfosPage data={data} name={script?.name ?? ''} notes={notes} onClose={onClose} /></Suspense>
 }
 /** 第一次入座弹出的使用说明（看过存在 RoomIntroSeen，以前的 RoomFirstHint 是一行小字版）；账号页“使用说明”能再打开 */
 export const INTRO_KEY = 'RoomIntroSeen'

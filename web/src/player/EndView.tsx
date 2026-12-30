@@ -1,17 +1,18 @@
 // 游戏结束：胜负、玩家评选 MVP、给说书人打分、我的表现和复盘、退出房间（2026-12-21 从 PlayerApp.tsx 拆出来）
-import { useState, Suspense } from 'react'
+import { useEffect, useState, Suspense } from 'react'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import { ConfirmButton } from '../online/MvpCard'
 import { inkOf } from '../game/teams'
 import { t } from '../i18n'
-import { usePlayer, voteMvp, sendAchievements, leaveRoom, rateHost } from '../net/player'
+import { usePlayer, voteMvp, sendAchievements, leaveRoom, rateHost, voteCount } from '../net/player'
 import { PLAYER_DEMO_CODE } from '../net/playerDemo'
+import type { CountInfo } from '../net/protocol'
 import { MvpCard } from '../online/MvpCard'
 import { showAlert } from '../ui/Alert'
 import { Confetti } from '../ui/Confetti'
 import { rounded } from '../ui/kit'
 import { AccountLine } from './bars'
-import { PerfFromFinal, PerfCard, RateScript, EndAchievements, FinalReview, PlayerRecapMaker } from './lazyParts'
+import { PerfFromFinal, PerfCard, RateScript, EndAchievements, FinalReview, PlayerRecapMaker, ShareEnd } from './lazyParts'
 
 /** 断网时点了没发出去：说一声。选的还留着，连上后再点一次。发出去了返回 true，按钮上写“发送中…” */
 const sent = (ok: boolean) => {
@@ -19,8 +20,10 @@ const sent = (ok: boolean) => {
   return ok
 }
 const winnerText = (w: string) => (w === 'evil' ? t('邪恶阵营胜利') : t('善良阵营胜利'))
+/** AI 说书的结算和联机一样，再多几样：判定的分页、存图分享（没有说书人替大家存）。试玩局不记战绩，自己生成复盘 */
+export interface AIEnd { rulings: { label: string; view: React.ReactNode }; maker?: React.ReactNode; foot?: React.ReactNode; trial?: boolean }
 /** 游戏结束：赢了放礼炮、显示胜利，输了显示失败；下面是复盘（时间线和 AI 复盘） */
-export function EndView() {
+export function EndView({ ai }: { ai?: AIEnd } = {}) {
   const ended = usePlayer((s) => s.room?.ended)
   // 按结束时坐的算：结束后换了座位的还是原来那个，结束后才坐下的没打这局，只看结果，不投票、不写输赢
   const seat = usePlayer((s) => (s.seat < 0 ? -1 : s.endSeat ?? s.seat))
@@ -32,7 +35,8 @@ export function EndView() {
   // 录音转的文字：结束后中转发过来（公聊和玩家录的私聊）
   const talk = usePlayer((s) => s.talk)
   const [replay, setReplay] = useState(0)
-  const characters = (final?.game as { playableCharacters?: unknown[] } | null | undefined)?.playableCharacters
+  const game = final?.game as { playName?: string; playableCharacters?: unknown[]; startedAt?: number; endedAt?: number } | null | undefined
+  const characters = game?.playableCharacters
 
   if (!ended) return null
   // 和中转记战绩用的编号一样（relay 的 recordPlays）
@@ -45,6 +49,8 @@ export function EndView() {
   const frozen = ended.names ?? (fresh ? final?.names : undefined)
   const names = (seats ?? []).map((s, i) => frozen?.[i] || s.name)
   const won = seat >= 0 && seat < ended.results.length ? ended.results[seat] : null
+  // AI 说书的局：投票定了计入才有战绩和成就
+  const held = !!ended.count && ended.count.result !== true
   const color = ended.winner === 'evil' ? 'var(--demon)' : 'var(--townsfolk)'
 
   return (
@@ -63,6 +69,11 @@ export function EndView() {
         <span style={rounded(won === null ? 30 : 44, 900)}>{won === null ? winnerText(ended.winner) : won ? <HangingMark text={t('胜利！')} /> : t('失败')}</span>
         <span style={{ ...rounded(16, 800), color: 'color-mix(in srgb, currentColor 85%, transparent)' }}>{won === null ? t('游戏结束') : winnerText(ended.winner)}</span>
       </button>
+      {ai && final && game ? <Suspense fallback={null}><ShareEnd
+        playName={game.playName ?? ''} winner={ended.winner} final={final} names={names} startedAt={game.startedAt ?? 0} endedAt={game.endedAt ?? 0}
+        mvp={ended.mvp?.winners ? ended.mvp : undefined} rating={ended.ratingClosed ? ended.rating : undefined}
+      /></Suspense> : null}
+      {ended.count ? <CountVote count={ended.count} canVote={seat >= 0} /> : null}
       {/* 玩家评选 MVP：入座的人投票，公布后显示结果；和给说书人打分一起放在最上面，结束后第一眼就看到 */}
       {ended.mvp && (ended.mvp.total > 0 || ended.mvp.winners) ? (<div data-tour="mvp">
         <MvpCard
@@ -76,16 +87,49 @@ export function EndView() {
       {/* 给说书人点赞、点踩（匿名）：入座的人才有 */}
       {seat >= 0 ? <RateHost /> : null}
       {/* 给剧本打星：登录了、剧本库里有这份才显示 */}
-      {seat >= 0 && fresh && characters && code !== PLAYER_DEMO_CODE ? <Suspense fallback={null}><RateScript characters={characters} /></Suspense> : null}
-      {seat >= 0 ? <AccountLine when="end" /> : null}
+      {seat >= 0 && fresh && characters && code !== PLAYER_DEMO_CODE && !ai?.trial ? <Suspense fallback={null}><RateScript characters={characters} /></Suspense> : null}
+      {seat >= 0 && !ai?.trial && ended.count?.result !== false ? <AccountLine when="end" held={held} /> : null}
       {/* 我的表现 / 全场表现：提名、投票、怎么死的（从复盘里算，和记战绩的算法一样）；旁观的人只有全场 */}
       {seat >= 0 && final?.game ? <Suspense fallback={null}><PerfFromFinal final={final} seat={seat} names={names} /></Suspense> : null}
       {seat < 0 && final?.game ? <Suspense fallback={null}><PerfCard final={final} seat={-1} names={names} /></Suspense> : null}
       {/* 这局达成的成就：游戏结束了、这个座位登录了账号、复盘到了才算；MVP 公布了再算一遍。算好了告诉说书人（他那边做成就统计） */}
-      {seat >= 0 && linked && final?.game && fresh ? <Suspense fallback={null}><EndAchievements gameId={gameId} version={ended.version * 2 + (ended.mvp?.winners ? 1 : 0)} onList={sendAchievements} /></Suspense> : null}
+      {seat >= 0 && linked && final?.game && fresh && !held ? <Suspense fallback={null}><EndAchievements gameId={gameId} version={ended.version * 2 + (ended.mvp?.winners ? 1 : 0)} onList={sendAchievements} /></Suspense> : null}
       {!final?.game ? (code === PLAYER_DEMO_CODE ? null :
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在读取复盘…')}</div>
-      ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在读取复盘…')}</div>}><FinalReview final={final} talk={talk} maker={seat >= 0 ? <Suspense fallback={null}><PlayerRecapMaker final={final} /></Suspense> : undefined} /></Suspense>}
+      ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在读取复盘…')}</div>}><FinalReview final={final} talk={talk} noRecap={ai?.maker ? '' : ai ? t('该局暂无 AI 复盘') : undefined} extra={ai?.rulings} maker={ai?.maker ?? (seat >= 0 ? <Suspense fallback={null}><PlayerRecapMaker final={final} ai={!!ai} /></Suspense> : undefined)} /></Suspense>}
+      {ai?.foot}
+    </div>
+  )
+}
+/**
+ * AI 说书的局结束后：这局计不计入战绩，打了这局的人投票（规则见 net/protocol.ts 的 CountInfo）。
+ * 点一下就投出去，定下来以前可以改；定了只写结果
+ */
+function CountVote({ count, canVote }: { count: CountInfo; canVote: boolean }) {
+  const pick = usePlayer((s) => s.countPick)
+  // 点了、中转还没回的先显示选中；6 秒没回变回来，可以再点
+  const [tap, setTap] = useState<boolean | null>(null)
+  useEffect(() => {
+    if (tap === null) return
+    if (tap === pick) { setTap(null); return }
+    const timer = window.setTimeout(() => setTap(null), 6000)
+    return () => window.clearTimeout(timer)
+  }, [tap, pick])
+  const { result, yes = 0, no = 0 } = count, now = tap ?? pick
+  const small: React.CSSProperties = { ...rounded(14, 700), color: 'color-mix(in srgb, currentColor 65%, transparent)', lineHeight: 1.4 }
+  const button = (v: boolean) => (
+    <button aria-pressed={now === v} onClick={() => { if (now !== v && sent(voteCount(v))) setTap(v) }} style={{
+      flex: 1, height: 48, borderRadius: 14, background: now === v ? 'var(--ink)' : 'var(--panel2)', color: now === v ? 'var(--paper)' : 'var(--ink)', ...rounded(16, 800),
+    }}>{v ? t('计入') : t('不计入')}</button>
+  )
+  return (
+    <div data-tour="count" style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: 14, borderRadius: 18, border: '1px solid var(--line)', background: 'var(--paper)', flexShrink: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ ...rounded(18, 900), flex: 1, minWidth: 0 }}>{result === undefined ? t('本局是否计入战绩？') : result ? t('本局已计入战绩') : t('本局不计入战绩')}</div>
+        {result === undefined ? <div style={{ ...rounded(14, 800), color: small.color, flexShrink: 0 }}>{t('已投 {voted}/{total}', { voted: count.voted, total: count.total })}</div> : null}
+      </div>
+      <div style={{ ...small, marginTop: -4 }}>{result === undefined ? t('不计入则不记录胜负与成就，平票按计入处理。') : yes + no ? t('计入 {yes} 票，不计入 {no} 票', { yes, no }) : t('没有人投票，默认计入')}</div>
+      {result === undefined && canVote ? <div style={{ display: 'flex', gap: 10 }}>{button(true)}{button(false)}</div> : null}
     </div>
   )
 }
