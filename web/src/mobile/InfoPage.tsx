@@ -10,6 +10,7 @@ import { TableInfo } from '../town/TableInfo'
 import { UndoToast } from '../town/UndoToast'
 import { ExtraCareView } from '../panels/ExtraCareView'
 import { MobilePage } from './MobilePage'
+import { useCover } from '../ui/cover'
 import { t } from '../i18n'
 
 const box: React.CSSProperties = { background: 'var(--paper)', borderRadius: 16, overflow: 'hidden' }
@@ -80,26 +81,32 @@ export function Fabled({ size = 56, plain = false }: { size?: number; plain?: bo
 }
 
 export function InfoPage({ onClose }: { onClose: () => void }) {
+  // 遮挡魔典时伪装和按角色列的提示不显示，和大屏的右栏一样
+  const covered = useCover((s) => s.on)
   return (
     <MobilePage title={t('信息')} onClose={onClose} zIndex={60} bodyStyle={{ padding: '14px 12px calc(20px + env(safe-area-inset-bottom))', gap: 18 }}>
       <div data-tour="info" style={{ ...box, display: 'flex', flexDirection: 'column', gap: 4, padding: '12px 14px' }}>
         <TableInfo alive />
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={heading}>{t('恶魔伪装')}</div>
-        <Bluffs />
-      </div>
+      {covered ? null : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={heading}>{t('恶魔伪装')}</div>
+          <Bluffs />
+        </div>
+      )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={heading}>{t('传奇角色')}</div>
         <Fabled />
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={heading}>{t('相克和提示')}</div>
-        <ExtraCareView />
-      </div>
+      {covered ? null : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={heading}>{t('相克和提示')}</div>
+          <ExtraCareView />
+        </div>
+      )}
 
       <button
         data-tour="menu.infos"

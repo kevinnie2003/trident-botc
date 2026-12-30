@@ -35,3 +35,13 @@ html[lang='en'] .player-tab svg { width: 14px; height: 14px; }
 /* 角色图标还没下载完时垫的圆底（ui/CachedImage.tsx）：过一小会儿才淡淡出来，存过的图标不会闪 */
 @keyframes icon-wait { to { background-color: color-mix(in srgb, var(--ink) 10%, transparent) } }
 .icon-wait { border-radius: 50%; animation: icon-wait .3s ease-out .25s forwards }
+
+/* 官方魔典样式的圆桌（town/RingTokens.tsx）：活着的人头上的黑布平时看不见，鼠标停在 token 上半截时淡淡地显示 */
+.shroud-tap .shroud { opacity: 0; transition: opacity .12s; }
+.shroud-tap:focus-visible .shroud { opacity: .45; }
+.ring-plus { opacity: .6; transition: opacity .12s; }
+@media (hover: hover) and (pointer: fine) {
+  .shroud-tap:hover .shroud { opacity: .45; }
+  .ring-plus:hover { opacity: 1; }
+}
+.ring-hint { animation: st-fade .15s ease-out .3s backwards; }

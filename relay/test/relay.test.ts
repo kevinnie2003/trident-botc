@@ -340,6 +340,26 @@ describe('MVP 评选', () => {
     expect(now.log.some((m) => m.type === 'error')).toBe(false)
   })
 
+  it('说书人把场上情况发给所有人：玩家和旁观的人都收到，换阶段就没了，夜里、玩家发的不算', async () => {
+    const { code, host, players } = await openRoom(3)
+    const watcher = await connect(code)
+    watcher.send({ type: 'hello' })
+    watcher.send({ type: 'watch', name: '旁观' })
+    host.send({ type: 'phase', phase: '2', night: false })
+    players[0].send({ type: 'notice', id: 'fake', alive: 1, need: 1 })
+    host.send({ type: 'notice', id: 'n1', alive: 7, need: 5, tie: 4, block: [2] })
+    const got = await players[1].waitFor('room', (m) => !!m.room.notice)
+    expect(got.room.notice).toMatchObject({ id: 'n1', alive: 7, need: 5, tie: 4, block: [2] })
+    expect((await watcher.waitFor('room', (m) => !!m.room.notice)).room.notice?.id).toBe('n1')
+    expect((await host.waitFor('room', (m) => !!m.room.notice)).room.notice?.id).toBe('n1')
+    host.send({ type: 'phase', phase: '3', night: true })
+    await host.settle()
+    expect(host.room()?.notice).toBeUndefined()
+    host.send({ type: 'notice', id: 'n2', alive: 6, need: 3 })
+    await host.settle()
+    expect(host.room()?.notice).toBeUndefined()
+  })
+
   it('沿用房间开新的一局：上一局的说书人页面连不上来，不会把上一局的死活发回来', async () => {
     const { code, hostToken, host, players } = await openRoom(3)
     host.send({ type: 'hello', hostToken, gameId: 'game-1' })

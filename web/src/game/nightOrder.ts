@@ -74,6 +74,16 @@ export function nightOrder(seats: Character[], playable: Character[], firstNight
   }
 }
 
+/** 每个座位在首夜、其他夜晚是第几个唤醒的（只在场上的角色里排），不唤醒的是 0。官方魔典样式写在 token 两边 */
+export function nightRanks(seats: Character[]): { first: number[]; other: number[] } {
+  const rank = (firstNight: boolean) => {
+    const at = seats.map(() => 0)
+    nightOrder(seats, [], firstNight).night.filter((r) => r.playerID >= 0).forEach((r, i) => { at[r.playerID] = i + 1 })
+    return at
+  }
+  return { first: rank(true), other: rank(false) }
+}
+
 /** 夜晚顺序里的一行是谁：同一个座位换了角色算另一行 */
 export const nightRowKey = (r: { playerID: number; characterName: string }) => `${r.playerID}|${r.characterName}`
 

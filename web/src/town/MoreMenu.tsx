@@ -1,5 +1,5 @@
 // 顶栏“更多”弹下来的菜单：玩家人数，配板时的开始游戏（开始后换成结束游戏、结束后是看复盘），
-// 隐藏阵营颜色、联机房间、说书记录、设置。手机和大屏一样
+// 夜晚顺序表、隐藏阵营颜色、联机房间、说书记录、设置。手机和大屏一样
 import { setGame, useGame } from '../game/store'
 import { settings, useSettings } from '../settings/store'
 import { SFIcon } from '../ui/SFIcon'
@@ -10,6 +10,7 @@ import { beginGame } from './beginGame'
 import { PlayerCount } from './PlayerCount'
 import { confirmEndGame } from '../online/endGame'
 import { openShortcuts } from './shortcuts'
+import { useNightSheet } from './NightSheet'
 import { t } from '../i18n'
 
 type Tone = 'plain' | 'primary' | 'danger'
@@ -91,6 +92,7 @@ export function MoreMenu() {
           <Item icon="flag.fill" label={t('结束游戏')} tone="danger" tour="gear.end" onClick={confirmEndGame} />
         )}
         {line}
+        <Item icon="moon" label={t('夜晚顺序')} tour="gear.night" onClick={() => { close(); useNightSheet.setState({ open: true }) }} />
         <Item
           icon={hideColors ? 'eye' : 'eye.slash'}
           label={hideColors ? t('显示阵营颜色') : t('隐藏阵营颜色')}

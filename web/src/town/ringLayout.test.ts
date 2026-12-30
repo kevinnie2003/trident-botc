@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { badgeSize, BADGE_OUT, placeReminders, ringSeats, ringShape, TOKEN_BOX, wideRingHeight } from './ringLayout'
+import { fitToken, nightDot, nightDotAt, placePlus, placeReminders, ringSeats, ringShape, TOKEN_BOX, tokensOverlap, wideRingHeight } from './ringLayout'
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y)
 
@@ -66,12 +66,12 @@ describe('placeReminders（圈里的标记放哪）', () => {
       const { seats, tags } = place(count, size, 1)
       tags.forEach((t, i) => {
         expect(t).toHaveLength(1)
-        expect(dist(t[0], seats[i])).toBeLessThan(size / 2 + 19 + 26)
+        expect(dist(t[0], seats[i])).toBeLessThan(size / 2 + 19 + 33)
       })
     }
   })
 
-  it('标记之间不叠，也不压着别的座位和号码', () => {
+  it('标记之间不叠，也不压着别的座位和夜晚顺序号', () => {
     for (const [count, size] of [[8, 78], [12, 62]] as const) {
       const { seats, tags } = place(count, size, 2)
       const all = tags.flatMap((t, i) => t.map((p) => ({ p, i })))
@@ -79,8 +79,7 @@ describe('placeReminders（圈里的标记放哪）', () => {
         all.slice(k + 1).forEach((b) => expect(dist(a.p, b.p)).toBeGreaterThan(36))
         seats.forEach((q, i) => {
           if (i !== a.i) expect(dist(a.p, q)).toBeGreaterThan(size / 2 + 18)
-          const b = badgeSize(size) / 2
-          expect(dist(a.p, { x: q.x - size / 2 - BADGE_OUT + b, y: q.y - size / 2 - BADGE_OUT + b })).toBeGreaterThan(19 + b - 2)
+          for (const side of [-1, 1]) expect(dist(a.p, { x: q.x + side * nightDotAt(size), y: q.y })).toBeGreaterThan(19 + nightDot(size) / 2 - 2)
         })
       })
     }
@@ -90,5 +89,37 @@ describe('placeReminders（圈里的标记放哪）', () => {
     const { cx, cy, seats } = ringShape(8, 355, 568, 78, TOKEN_BOX)
     const tags = placeReminders(seats, [0, 5, 0, 0, 0, 0, 0, 0], { x: cx, y: cy }, 78, 48)
     expect(tags.map((t) => t.length)).toEqual([0, 3, 0, 0, 0, 0, 0, 0])
+  })
+
+  it('加标记的 ⊕ 接在标记后面，不压着座位、标记和别的 ⊕', () => {
+    const { cx, cy, seats } = ringShape(8, 900, 700, 116, TOKEN_BOX), center = { x: cx, y: cy }
+    const tags = placeReminders(seats, [2, 0, 1, 0, 0, 3, 0, 1], center, 116, 63)
+    const plus = placePlus(seats, tags, center, 116, 63, 33)
+    plus.forEach((p, i) => {
+      expect(p).not.toBeNull()
+      seats.forEach((q) => expect(dist(p!, q)).toBeGreaterThan(58 + 15))
+      tags.flat().forEach((q) => expect(dist(p!, q)).toBeGreaterThan(31.5 + 15))
+      plus.slice(i + 1).forEach((q) => expect(dist(p!, q!)).toBeGreaterThan(33))
+    })
+  })
+})
+
+describe('fitToken（官方魔典样式在大屏上多大）', () => {
+  it('人少的大，人多的小，座位和名牌不叠', () => {
+    for (const [w, room] of [[960, 740], [820, 640], [700, 560]] as const) {
+      let last = 999
+      for (const n of [5, 8, 12, 15, 20]) {
+        const size = fitToken(n, w, room, 48)
+        expect(size).toBeLessThanOrEqual(last)
+        last = size
+        if (size === 48) continue
+        expect(tokensOverlap(ringShape(n, w, room, size, TOKEN_BOX).seats, size)).toBe(false)
+      }
+    }
+    expect(fitToken(8, 960, 740, 48)).toBeGreaterThanOrEqual(100)
+    expect(fitToken(15, 820, 640, 59)).toBeGreaterThanOrEqual(76)
+    // 上下、斜着挨着的：名牌压到下面的 token 也算叠
+    expect(tokensOverlap([{ x: 0, y: 0 }, { x: 0, y: 125 }], 100)).toBe(true)
+    expect(tokensOverlap([{ x: 0, y: 0 }, { x: 0, y: 140 }], 100)).toBe(false)
   })
 })

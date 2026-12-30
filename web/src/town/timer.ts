@@ -116,6 +116,30 @@ export function resetTimer(run = false, at = Date.now()) {
   bumpTimer()
 }
 
+/** 倒计时最长多久 */
+export const MAX_COUNTDOWN = 99 * 60
+
+/**
+ * 倒计时加减几秒（计时器面板、“+”“−”键）：只改这一次还剩多久，选好的总时长不变，归零、换白天黑夜后照旧。
+ * 正计时、已经到点时按加：从这几秒重新倒数。返回以后用的倒计时总秒数
+ */
+export function nudgeCountdown(by: number, countdown: number, at = Date.now()): number {
+  if (timerState.endedAt) return countdown
+  const left = countdown > 0 ? Math.max(0, countdown - timerElapsedNow(at)) : 0
+  if (left > 0) {
+    // 走过的时间可以是负的：还剩的比总时长长
+    timerState.previousTimerElapsed += left - Math.max(0, Math.min(MAX_COUNTDOWN, left + by))
+    bumpTimer()
+    return countdown
+  }
+  if (by <= 0) return countdown
+  resetTimer(true, at)
+  if (countdown <= 0) return by
+  timerState.previousTimerElapsed = countdown - by
+  bumpTimer()
+  return countdown
+}
+
 /** 入夜、天亮：这个阶段的时长从现在算，计时器停下归零。刷新后读档时阶段没变就什么都不做，返回 false */
 export function phaseChanged(gameState: number, at = Date.now()): boolean {
   if (timerState.phaseState === gameState) return false

@@ -48,6 +48,16 @@ export interface DayState {
   executed: number
 }
 
+/** 发给所有人的场上情况：活着几个、几票上处决台。台上有人（平票的有好几个）时 block 是他们，tie 是几票和他们平票 */
+export interface TableCount { alive: number; need: number; tie?: number; block?: number[] }
+
+/** 现在要几票上处决台：没人够票时是活人的一半，有人在台上要比他多一票 */
+export function tableCount(d: DayState, alive: number): TableCount {
+  if (!d.top) return { alive, need: Math.ceil(alive / 2) }
+  const on = d.block >= 0 ? [d.block] : d.tied
+  return { alive, need: d.top + 1, tie: d.top, block: [...new Set(on.map((i) => d.votes[i].to))] }
+}
+
 const index = (n: number) => (n === STORYTELLER_SEAT ? STORYTELLER_SEAT : n - 1)
 
 /** 最后一个白天里到现在为止的提名，和处决台上是谁。aliveNow 是现在活着几个，playerCount 是全部玩家 */

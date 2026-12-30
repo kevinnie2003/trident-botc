@@ -12,6 +12,7 @@ import { usePress } from '../ui/gestures'
 import { askGoDay } from '../town/phaseSwitch'
 import { SetSegments } from '../settings/SettingsKit'
 import { useCompact } from '../ui/compact'
+import { showAlert } from '../ui/Alert'
 import { OrderActions } from '../online/OrderActions'
 import { NightAIBar } from '../online/NightAI'
 import { t } from '../i18n'
@@ -38,8 +39,10 @@ function RowTags({ tags }: { tags: Reminder[] }) {
   )
 }
 
-function NightRow({ info, isAlive, dying = false, awake, done, quiet, tags = [] }: {
+function NightRow({ info, ability, isAlive, dying = false, awake, done, quiet, tags = [] }: {
   info: OrderInfo
+  /** 角色能力：点图标看。“所有爪牙”“恶魔”那两行没有 */
+  ability?: string
   isAlive: boolean
   /** 今晚刚死的、挂着“死亡”标签等天亮再死的 */
   dying?: boolean
@@ -64,7 +67,15 @@ function NightRow({ info, isAlive, dying = false, awake, done, quiet, tags = [] 
         boxShadow: awake ? 'inset 4px 0 0 var(--accent)' : undefined,
       }}
     >
-      <span style={{ display: 'flex', flexShrink: 0, opacity: faded ? 0.4 : 1 }}><CachedImage url={info.imageURL} size={compact ? 36 : 40} disc /></span>
+      {ability ? (
+        <button
+          aria-label={t('{name} 能力', { name: info.characterName })}
+          // 不算点这一行，免得成了唤醒
+          onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}
+          onClick={(e) => { e.stopPropagation(); showAlert({ title: rowTitle(info), message: ability, buttons: [{ label: t('知道了'), role: 'cancel' }] }) }}
+          style={{ display: 'flex', flexShrink: 0, borderRadius: '50%', opacity: faded ? 0.4 : 1 }}
+        ><CachedImage url={info.imageURL} size={compact ? 36 : 40} disc /></button>
+      ) : <span style={{ display: 'flex', flexShrink: 0, opacity: faded ? 0.4 : 1 }}><CachedImage url={info.imageURL} size={compact ? 36 : 40} disc /></span>}
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', color: faded ? soft : 'var(--ink)' }}>
         <div style={{ ...rounded(compact ? 18 : 19, 800), whiteSpace: 'pre-wrap' }}>
           {rowTitle(info)}{isAlive && !dying ? null : <span style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>{`  ${dying ? t('今晚死亡') : t('已死亡')}`}</span>}
@@ -128,6 +139,8 @@ export function OrderView() {
   const idlePresent = idle.filter((r) => !absent(r))
   const idleRows = idlePresent.filter((r) => showIdle || isAwake(r))
   const idleAbsent = showAbsent ? idle.filter(absent) : []
+  // 在场的看座位上的牌，不在场的、传奇角色按名字找
+  const abilityOf = (r: OrderInfo) => (seats[r.playerID] ?? [...playable, ...fabled].find((c) => c.name === r.characterName))?.ability
   const aliveOf = (id: number) => (id >= 0 ? !!alive[id] : true)
   const table: NightTable = { seats, states, alive, died, today }
   // 今晚刚死的、挂上“死亡”标签等天亮再死的：那一行写“今晚死亡”
@@ -160,7 +173,7 @@ export function OrderView() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '6px 4px 14px' }}>
           {rows.map((info) => (
             <NightRow
-              key={nightRowKey(info)} info={info} isAlive={aliveOf(info.playerID)} dying={dying(info.playerID)} quiet={absent(info)} tags={info.playerID >= 0 ? states[info.playerID] : undefined}
+              key={nightRowKey(info)} info={info} ability={abilityOf(info)} isAlive={aliveOf(info.playerID)} dying={dying(info.playerID)} quiet={absent(info)} tags={info.playerID >= 0 ? states[info.playerID] : undefined}
               awake={isAwake(info)} done={isTonight && woken.has(nightRowKey(info))}
             />
           ))}
@@ -171,7 +184,7 @@ export function OrderView() {
           ) : null}
           {idleRows.map((info) => (
             <NightRow
-              key={nightRowKey(info)} info={info} isAlive={aliveOf(info.playerID)} dying={dying(info.playerID)} quiet
+              key={nightRowKey(info)} info={info} ability={abilityOf(info)} isAlive={aliveOf(info.playerID)} dying={dying(info.playerID)} quiet
               awake={isAwake(info)} done={isTonight && woken.has(nightRowKey(info))}
             />
           ))}
@@ -182,7 +195,7 @@ export function OrderView() {
           ) : null}
           {idleAbsent.map((info) => (
             <NightRow
-              key={nightRowKey(info)} info={info} isAlive={aliveOf(info.playerID)} dying={dying(info.playerID)} quiet
+              key={nightRowKey(info)} info={info} ability={abilityOf(info)} isAlive={aliveOf(info.playerID)} dying={dying(info.playerID)} quiet
               awake={isAwake(info)} done={isTonight && woken.has(nightRowKey(info))}
             />
           ))}

@@ -1,5 +1,6 @@
 // 联机系统的消息格式：网页（说书人、玩家）和中转服务（relay/）共用这一份
 import type { TalkEdit } from '../game/transcript'
+import type { TableCount } from '../game/voting'
 import type { Input, Refused } from '../aist/engine'
 import type { RolePlan, Script } from '../aist/types'
 import type { View } from '../aist/view'
@@ -1054,6 +1055,9 @@ export interface PublicDeath {
 }
 
 /** 房间的公开信息：没加入的人也能看到哪些座位空着 */
+/** 说书人点“发给所有人”那一刻的场上情况：活着几个、几票上处决台（game/voting.ts 的 tableCount）。at 是中转收到的时刻 */
+export interface TableNotice extends TableCount { id: string; at: number }
+
 export interface RoomInfo {
   code: string
   seats: SeatInfo[]
@@ -1090,6 +1094,8 @@ export interface RoomInfo {
   talkWav?: boolean
   /** 正在录私聊的座位（从 0 开始，只发给说书人） */
   talking?: number[]
+  /** 说书人发给所有人的场上情况，换阶段后没有了 */
+  notice?: TableNotice
   /** 说书人为下一局开的新房间（还停在这个房间的人点一下就过去） */
   nextRoom?: string
   /** AI 说书的房间：没有说书人 */
@@ -1302,6 +1308,8 @@ export type ClientMessage =
   | { type: 'cancel'; ids: string[] }
   | { type: 'script'; script: ScriptInfo }
   | { type: 'timer'; timer: TimerReport | null }
+  /** 把场上情况弹到每个人手机上（白天） */
+  | ({ type: 'notice'; id: string } & TableCount)
   /** 下一局继续用这个房间：清掉上一局的信息和结果，大家重新选座位（reseat 是旧版发的，以前可以选 false 沿用座位，现在不看，一律重新选） */
   | { type: 'reset'; reseat?: boolean }
   | { type: 'whisperRead'; ids: string[] }

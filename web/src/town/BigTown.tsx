@@ -20,6 +20,8 @@ import { ExtraSetup } from '../panels/ExtraSetup'
 import { townPhase } from '../game/phase'
 import { grimoireAsks, openWhisperList, useHost } from '../net/host'
 import { OfflineBar } from '../online/OfflineBar'
+import { toggleCover, useCover } from '../ui/cover'
+import { GrimoireCover, PanelCover, useCoverSeats } from './GrimoireCover'
 import { t } from '../i18n'
 
 const card: React.CSSProperties = { background: 'var(--paper)', borderRadius: 18 }
@@ -55,6 +57,7 @@ function TopBar({ onExit }: { onExit: () => void }) {
   const aliveCount = useGame((s) => s.aliveCount)
   const playerCount = useGame((s) => s.playerCount)
   const showMenu = useGame((s) => s.showMenu)
+  const covered = useCover((s) => s.on)
   const phase = useGame(townPhase)
   const night = gameState === 1 || gameState === 3
   // 开着联机房间时“记事本”换成“私信”（带未读数）
@@ -84,6 +87,7 @@ function TopBar({ onExit }: { onExit: () => void }) {
       <div data-tour="timer" style={{ flex: '0 1 330px', minWidth: 'clamp(196px, 24vw, 230px)', display: 'flex' }}><TimerView /></div>
       <div style={{ flex: 1 }} />
       <div style={{ display: 'flex', gap: 2, flexShrink: 0 }}>
+        <BarButton hotkey="H" icon={covered ? 'eye' : 'eye.slash'} label={covered ? t('显示##魔典') : t('遮挡')} tour="menu.cover" active={covered} onClick={toggleCover} />
         <BarButton hotkey="1" icon="sparkles" label="AI" tour="menu.ai" onClick={() => setGame({ showAIAdvisor: true })} />
         <BarButton hotkey="2" icon="person.2.crop.square.stack" label={t('角色能力##顶栏')} tour="menu.infos" onClick={() => setGame({ showAllCharacterInfos: true })} />
         <BarButton hotkey="3" icon="list.bullet.clipboard" label={t('记录')} tour="menu.log" onClick={() => setGame({ showConversation: true })} />
@@ -100,6 +104,8 @@ function TopBar({ onExit }: { onExit: () => void }) {
 function SideColumn() {
   const gameState = useGame((s) => s.gameState)
   const panelKind = gameState === 0 ? 'setup' : gameState === 1 || gameState === 3 ? 'order' : gameState === 2 ? 'voting' : 'none'
+  // 遮挡魔典：这一栏只留人数、传奇角色和提名投票，看得出谁是什么角色的都收起
+  const covered = useCover((s) => s.on)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: 360, flexShrink: 0, height: '100%', minHeight: 0 }}>
       {/* 局势、恶魔伪装、传奇角色收在一张卡片里，尽量矮 */}
@@ -108,22 +114,27 @@ function SideColumn() {
           <TableInfo />
         </div>
         <div style={{ display: 'flex', borderTop: '1px solid var(--line)' }}>
-          <div style={{ flex: '1.5 1 0', minWidth: 0, padding: '5px 4px 2px' }}>
-            <div style={{ ...small, fontSize: 11, padding: '0 8px' }}>{t('恶魔伪装')}</div>
-            <Bluffs size={30} plain />
-          </div>
-          <div style={{ width: 1, background: 'var(--line)' }} />
+          {covered ? null : (
+            <>
+              <div style={{ flex: '1.5 1 0', minWidth: 0, padding: '5px 4px 2px' }}>
+                <div style={{ ...small, fontSize: 11, padding: '0 8px' }}>{t('恶魔伪装')}</div>
+                <Bluffs size={30} plain />
+              </div>
+              <div style={{ width: 1, background: 'var(--line)' }} />
+            </>
+          )}
           <div style={{ flex: '1 1 0', minWidth: 0, padding: '5px 4px 2px' }}>
             <div style={{ ...small, fontSize: 11, padding: '0 8px' }}>{t('传奇角色')}</div>
             <Fabled size={30} plain />
           </div>
         </div>
       </div>
-      <ExtraCareView />
+      {covered ? null : <ExtraCareView />}
       {/* 夜晚顺序、投票最常看，剩下的高度都给它 */}
       <div data-tour="rightPanel" style={{ ...card, flex: '1 1 0', minHeight: 360, overflow: 'hidden', padding: '4px 6px 0' }}>
         <div key={panelKind} style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', animation: 'st-fade .3s ease-in-out' }}>
-          {panelKind === 'setup' ? <ExtraSetup /> : panelKind === 'order' ? <OrderView /> : panelKind === 'voting' ? <VotingView /> : null}
+          {covered && panelKind !== 'voting' ? <PanelCover text={panelKind === 'order' ? t('夜晚顺序已遮挡') : t('设置调整已遮挡')} />
+            : panelKind === 'setup' ? <ExtraSetup /> : panelKind === 'order' ? <OrderView /> : panelKind === 'voting' ? <VotingView /> : null}
         </div>
       </div>
     </div>
@@ -136,17 +147,22 @@ export function BigTown({ onExit, safeTop, safeBottom }: { onExit: () => void; s
   const demo = useNav((s) => s.demo)
   const seats = useRef<HTMLDivElement>(null)
   useFollowAwake(seats, demo)
+  const covered = useCoverSeats(demo), hidden = useCover((s) => s.on)
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, height: '100%', padding: `${safeTop}px 12px ${safeBottom}px` }}>
       <TopBar onExit={onExit} />
       <OfflineBar />
       <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', gap: 12 }}>
-        <div ref={seats} className="scroll-hidden" style={{ flex: '1 1 0', minWidth: 0, overflowY: 'auto', overflowX: 'hidden', paddingBottom: 12 }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {/* 新手教程的演示小镇固定用每行 3 张的卡片，方便圈出卡片 */}
-            <PlayersView numCols={demo ? 3 : cardsPerRow} forceGrid={demo} />
-            {gameState === 0 ? <SetupButtons wide /> : null}
+        <div style={{ position: 'relative', flex: '1 1 0', minWidth: 0, display: 'flex' }}>
+          {/* 遮挡时座位还挂着，只是看不见、点不到：滑到哪、圆桌点开了谁都不丢 */}
+          <div ref={seats} className="scroll-hidden" style={{ flex: '1 1 0', minWidth: 0, overflowY: 'auto', overflowX: 'hidden', paddingBottom: 12, visibility: covered ? 'hidden' : undefined }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {/* 新手教程的演示小镇固定用每行 3 张的卡片，方便圈出卡片 */}
+              <PlayersView numCols={demo ? 3 : cardsPerRow} forceGrid={demo} />
+              {gameState === 0 ? <div style={{ visibility: hidden ? 'hidden' : undefined }}><SetupButtons wide /></div> : null}
+            </div>
           </div>
+          {covered ? <GrimoireCover /> : null}
         </div>
         <SideColumn />
       </div>

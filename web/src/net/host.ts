@@ -17,6 +17,7 @@ import { team2Int } from '../game/loadScript'
 import { withoutGroups } from '../game/groupChat'
 import type { Character, EndSummary, GameLogEntry, OrderInfo, SentKind } from '../game/types'
 import type { TranscriptLine } from '../game/transcript'
+import type { TableCount } from '../game/voting'
 import { uuid } from '../game/uuid'
 import { embeddedIcons, iconsKey, type IconMap } from './icons'
 import { announceNextRoom, createRoom, encodeForRelay, fitsRelay, relayURL, RoomSocket, type SocketStatus } from './relay'
@@ -75,6 +76,8 @@ interface HostState {
   talkErrors: number
   /** 发给座位的文字里还没等到中转回音的（私信里显示“发送中”） */
   sending: { id: string; seat: number; text: string }[]
+  /** 刚发给所有人的场上情况的编号（“发送中”“已发送”用），几秒后清空 */
+  noticeId: string
   /** 在群里（group 是群的编号）、旁观聊天室（group 是空的）发的，还没等到回音 */
   saying: { id: string; group: string; text: string }[]
 }
@@ -83,7 +86,7 @@ const SAVE_KEY = 'RoomHost'
 const DEALT_KEY = 'RoomHostDealt'
 
 export const useHost = create<HostState>(() => ({
-  code: '', status: 'off', room: null, messages: [], whispers: [], error: '', dealt: {}, showPanel: false, chatSeat: -1, chatInPanel: false, chatList: false, groups: [], openGroup: '', groupAsks: [], watchChat: [], openWatch: false, talkQueue: 0, talkStat: null, talkInbox: [], talkError: '', talkErrors: 0, sending: [], saying: [],
+  code: '', status: 'off', room: null, messages: [], whispers: [], error: '', dealt: {}, showPanel: false, chatSeat: -1, chatInPanel: false, chatList: false, groups: [], openGroup: '', groupAsks: [], watchChat: [], openWatch: false, talkQueue: 0, talkStat: null, talkInbox: [], talkError: '', talkErrors: 0, sending: [], saying: [], noticeId: '',
 }))
 
 function readDealt(code: string): Record<number, string> {
@@ -574,13 +577,16 @@ function timerReport(): TimerReport | null {
   const night = isNight(s.gameState)
   // 游戏结束后停在结束那一刻
   const now = timerClock()
+  // 加过时间的倒计时，还剩的可能比总时长长：玩家那边从总时长往下数，把总时长写长一点
+  const { countdownSeconds } = settings()
+  const elapsed = timerElapsedNow(now), over = countdownSeconds > 0 ? Math.max(0, -elapsed) : 0
   return {
     gameElapsed: now - timerState.gameStartTime,
     phaseElapsed: now - (night ? timerState.nightTimeStart : timerState.dayTimeStart),
     night,
-    timerElapsed: timerElapsedNow(now),
+    timerElapsed: elapsed + over,
     running: !timerState.timerStopped,
-    countdown: settings().countdownSeconds,
+    countdown: countdownSeconds + over,
   }
 }
 const sendTimer = () => { socket?.send({ type: 'timer', timer: timerReport() }) }
@@ -994,14 +1000,33 @@ function userSend(msg: ClientMessage): boolean {
     showToast({ id: `send-too-big-${Date.now()}`, title: t('内容过长，无法发送'), message: t('请拆分后重试。') })
     return false
   }
-  showToast({
-    id: `send-failed-${Date.now()}`,
-    group: 'send-failed',
-    title: t('网络连接失败，消息未送达'),
-    titleFor: (n) => t('网络连接失败，{n} 条消息未送达', { n }),
-    message: t('正在重连，恢复后请重试。'),
-  })
+  sendFailed()
   return false
+}
+
+const sendFailed = () => showToast({
+  id: `send-failed-${Date.now()}`,
+  group: 'send-failed',
+  title: t('网络连接失败，消息未送达'),
+  titleFor: (n) => t('网络连接失败，{n} 条消息未送达', { n }),
+  message: t('正在重连，恢复后请重试。'),
+})
+
+/**
+ * 把场上情况（活着几个、几票上处决台）弹到每个人手机上。中转写进房间信息发回来才算送到，6 秒没回来就提示；
+ * 不自动补发，过一会儿票数可能变了
+ */
+export function sendTableNotice(count: TableCount) {
+  const id = uuid()
+  if (!userSend({ type: 'notice', id, ...count })) return
+  useHost.setState({ noticeId: id })
+  window.setTimeout(() => {
+    const { noticeId, code, room } = useHost.getState()
+    if (noticeId !== id) return
+    useHost.setState({ noticeId: '' })
+    // 已经入夜、关了房间的不提示
+    if (code && !isNight(game().gameState) && room?.notice?.id !== id) sendFailed()
+  }, 6000)
 }
 
 /** none：这一局没开房间；refused：中转不收（房间没了、口令换了），再发也没用；failed：没送到，可以重试 */
@@ -1036,6 +1061,9 @@ export const hostOnline = () => useHost.getState().status === 'online'
 /** 某个座位玩家的昵称：开着联机房间、这个座位有人才有，否则是空字符串。断线重连的时候照样显示 */
 export const useSeatNickname = (seat: number) =>
   useHost((s) => (s.status !== 'off' && s.room?.seats[seat]?.taken ? s.room.seats[seat].name : ''))
+
+/** 开着房间，这个座位有人坐：能给他发私信 */
+export const seatTaken = (seat: number) => { const s = useHost.getState(); return !!s.code && !!s.room?.seats[seat]?.taken }
 
 /** 房间开着、但现在断线了，正在重连（刚打开页面、第一次连的时候不算） */
 export const useHostOffline = () => useHost((s) => !!s.room && (s.status === 'offline' || s.status === 'connecting'))

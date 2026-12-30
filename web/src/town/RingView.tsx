@@ -1,5 +1,5 @@
 // 手机上的圆桌摆法（2026-12-19 加的）：座位围成一圈，像实体魔典。标签从座位往圈里长（最多两个，多的写“+n”），
-// 点角色名在中间看这个座位的全部标签、能力，在那里加标签。大屏也用它。设置里选了“官方魔典”样式的，座位和标签由 RingTokens.tsx 画
+// 点角色名在中间看这个座位的全部标签、能力，在那里加标签。大屏也用它。摆法选了“官方魔典”的，座位和标签由 RingTokens.tsx 画
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useGame } from '../game/store'
 import { useSettings } from '../settings/store'
@@ -8,9 +8,11 @@ import { getImageURL, openCharacterSelection, openTagPicker, toggleAlive } from 
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
-import { useSeatNickname } from '../net/host'
+import { openWhisper, useHost, useSeatNickname } from '../net/host'
 import { useChipPress } from './chipMenu'
-import { ringShape, SEAT_BOX, TOKEN_BOX, wideRingHeight } from './ringLayout'
+import { fitToken, ringShape, SEAT_BOX, TOKEN_BOX, tokenRingHeight, wideRingHeight } from './ringLayout'
+import { useCover } from '../ui/cover'
+import { canNominate, nominateFrom } from '../game/nominate'
 import { RingTokens, tokenSize } from './RingTokens'
 import { PlusButton, ReminderChip, showSeat } from './PlayerCard'
 import type { Reminder } from '../game/types'
@@ -137,14 +139,16 @@ function SeatTags({ index, width, align, onMore }: { index: number; width: numbe
 }
 
 /** 点了角色名，圈中间写这个座位的标签、能力和“死亡 / 复活”。没点时中间空着：第几天、几人存活顶栏里有，写在这里会被标签盖住（2026-12-25 用户定的） */
-function SeatPanel({ seat, width, onClose }: { seat: number; width: number; onClose: () => void }) {
+function SeatPanel({ seat, width, nominate, onClose }: { seat: number; width: number; /** 官方魔典样式、大屏：白天能从这里发起提名，右栏的提名面板跟着走 */ nominate: boolean; onClose: () => void }) {
   const character = useGame((s) => s.playersAssignedCharacters[seat])
   const reminders = useGame((s) => s.playersStates[seat]) ?? []
   // 配板时没有死活可改
   const alive = useGame((s) => (s.gameState === 0 ? undefined : s.playersIsAlive[seat]))
   const nickname = useSeatNickname(seat)
+  const taken = useHost((s) => !!s.code && !!s.room?.seats[seat]?.taken)
   const fontScale = useSettings((s) => s.cardFontScale)
   const hide = useSettings((s) => s.hideTeamColors)
+  const canNow = useGame((s) => canNominate(s)) && nominate
   if (!character) return null
   const ink = hide && isPlayerTeam(character.team) ? 'var(--muted)' : teamInk(character.team)
   return (
@@ -170,10 +174,16 @@ function SeatPanel({ seat, width, onClose }: { seat: number; width: number; onCl
         <div className="scroll-hidden" style={{ ...rounded(12, 600), color: 'var(--muted)', lineHeight: 1.4, maxHeight: 70, overflowY: 'auto', flexShrink: 0 }}>{character.ability}</div>
       ) : null}
       {/* 和点号码弹的窗口里那个一样（2026-12-23 用户要的：圆桌点角色名以前只看得到能力） */}
-      {alive === undefined ? null : (
-        <button onClick={() => toggleAlive(seat)} style={{ ...rounded(15, 800), minHeight: 40, flexShrink: 0, borderRadius: 12, background: 'var(--panel2)', color: 'var(--warningRed)' }}>
-          {alive ? t('{n}号死亡', { n: seat + 1 }) : t('{n}号复活', { n: seat + 1 })}
-        </button>
+      {alive === undefined && !taken ? null : (
+        <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+          {taken ? <button onClick={() => openWhisper(seat)} style={{ ...rounded(15, 800), whiteSpace: 'nowrap', flex: '1 1 auto', padding: '0 8px', minHeight: 40, borderRadius: 12, background: 'var(--accent)', color: 'var(--accentInk)' }}>{t('私信')}</button> : null}
+          {canNow ? <button onClick={() => { nominateFrom(seat); onClose() }} style={{ ...rounded(15, 800), whiteSpace: 'nowrap', flex: '1 1 auto', padding: '0 8px', minHeight: 40, borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)' }}>{t('提名')}</button> : null}
+          {alive === undefined ? null : (
+            <button onClick={() => toggleAlive(seat)} style={{ ...rounded(15, 800), whiteSpace: 'nowrap', flex: '1 1 auto', padding: '0 8px', minHeight: 40, borderRadius: 12, background: 'var(--panel2)', color: 'var(--warningRed)' }}>
+              {alive ? t('{n}号死亡', { n: seat + 1 }) : t('{n}号复活', { n: seat + 1 })}
+            </button>
+          )}
+        </div>
       )}
     </div>
   )
@@ -207,6 +217,7 @@ function tagPlace(p: { x: number; y: number }, cx: number, cy: number, size: num
 export function RingView() {
   const count = useGame((s) => Math.min(s.playersAssignedCharacters.length, s.playersStates.length, s.playersIsAlive.length))
   const [selected, setSelected] = useState<number | null>(null)
+  const covered = useCover((s) => s.on)
   const token = useSettings((s) => s.ringToken), box = token ? TOKEN_BOX : SEAT_BOX
   // 哪些座位身上有标签（拼成字符串，选择器不返回新数组）
   const tagged = useGame((s) => s.playersStates.map((x) => (x.length ? 1 : 0)).join('')).split('').map((x) => x === '1')
@@ -241,15 +252,16 @@ export function RingView() {
     return () => ro.disconnect()
   }, [compact])
   // 大屏座位大一点
-  const size = Math.round(token ? tokenSize(count) * (compact ? 1 : 1.35) : seatSize(count) * (compact ? 1 : 1.2))
+  const least = Math.round(tokenSize(count) * 1.1), tall = tokenRingHeight(w, room)
+  const size = Math.round(token ? (compact ? tokenSize(count) : fitToken(count, w, tall, least)) : seatSize(count) * (compact ? 1 : 1.2))
   const seatW = size + box.side
   // 手机屏幕是竖的，用竖着的长椭圆，圈里多留地方挂标签；大屏是横的，扁一点
-  const h = Math.round(compact ? Math.max(w * 1.6, 520) : wideRingHeight(count, w, room, size, box))
+  const h = Math.round(compact ? Math.max(w * 1.6, 520) : token && size > least ? tall : wideRingHeight(count, w, room, size, box))
   // 座位图标的圆心在椭圆上：上面留号码，下面留名字和昵称
   const { cx, cy, rx, ry, seats: positions } = ringShape(count, w, h, size, box)
   // 标签最宽多少：横着往里的不过圈中线，竖着的不比两个座位的间距宽
   const gap = positions.length > 1 ? Math.hypot(positions[1].x - positions[0].x, positions[1].y - positions[0].y) : w
-  const inner = Math.min(2 * rx - seatW - 30, 240)
+  const inner = Math.max(token ? 230 : 0, Math.min(2 * rx - seatW - 30, token && !compact ? 290 : 240))
   return (
     <div ref={ref} data-tour="ring" style={{ position: 'relative', width: '100%', height: h }}>
       {w > 0 ? (
@@ -279,9 +291,9 @@ export function RingView() {
             </div>
           ))}
           </>}
-          {selected !== null && selected < count ? (
+          {selected !== null && selected < count && !(token && covered) ? (
             <div style={{ position: 'absolute', left: cx, top: cy, transform: 'translate(-50%, -50%)', zIndex: 4, maxHeight: 2 * ry - size - 60, display: 'flex' }}>
-              <SeatPanel seat={selected} width={inner} onClose={() => setSelected(null)} />
+              <SeatPanel seat={selected} width={inner} nominate={token && !compact} onClose={() => setSelected(null)} />
             </div>
           ) : null}
         </>

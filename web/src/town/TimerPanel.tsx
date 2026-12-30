@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom'
 import { alertInputValue, showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
 import { mono, rounded } from '../ui/kit'
+import { MAX_COUNTDOWN } from './timer'
+import { NUDGE, nudgeTimer } from './nudgeTimer'
 import { t } from '../i18n'
 
 const button = (main = false): React.CSSProperties => ({
@@ -38,7 +40,7 @@ export function TimerPanel({ value, running, started, countdown, onRun, onClear,
         label: t('开始'),
         action: () => {
           const seconds = Math.round((Number(alertInputValue().replace(/[，。]/g, '.')) || 0) * 60)
-          if (seconds > 0) onCountdown(Math.min(seconds, 99 * 60))
+          if (seconds > 0) onCountdown(Math.min(seconds, MAX_COUNTDOWN))
         },
       },
     ],
@@ -73,6 +75,13 @@ export function TimerPanel({ value, running, started, countdown, onRun, onClear,
           <button style={button(true)} onClick={then(onRun)}>{running ? t('暂停') : started ? t('继续') : t('开始')}</button>
           <button style={button()} onClick={then(onClear)}>{t('归零')}</button>
         </div>
+        {/* 加减时间：点了不关，能连着点 */}
+        {countdown > 0 ? (
+          <div style={row}>
+            <button style={button()} onClick={() => nudgeTimer(-NUDGE)}>{t('−{n} 秒', { n: NUDGE })}</button>
+            <button style={button()} onClick={() => nudgeTimer(NUDGE)}>{t('+{n} 秒', { n: NUDGE })}</button>
+          </div>
+        ) : null}
         <div style={{ ...rounded(15, 800), paddingTop: 4 }}>{t('倒计时（分钟）')}</div>
         <div style={row}>
           {[1, 2, 3, 5, 10].map((n) => <button key={n} style={button(countdown === n * 60)} onClick={then(() => onCountdown(n * 60))}>{n}</button>)}

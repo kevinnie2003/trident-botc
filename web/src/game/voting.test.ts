@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { makeLog } from './log'
-import { dayState, draftCount } from './voting'
+import { dayState, draftCount, tableCount } from './voting'
 
 const day = () => makeLog({ message: '白天', messager: 0, type: 10 })
 /** 座位都从 1 开始写 */
@@ -33,6 +33,16 @@ describe('今天的提名和处决台', () => {
     const b = nominate(2, 3, [1, 2, 3, 5], { alive: 8 })
     expect(state([day(), ...a, ...b])).toMatchObject({ block: -1, top: 4, tied: [0, 1] })
     expect(state([day(), ...a, ...b, ...nominate(3, 4, [1, 2, 3, 4, 5], { alive: 8 })])).toMatchObject({ block: 2, tied: [] })
+  })
+  it('发给所有人的场上情况：几票平票、几票上处决台', () => {
+    const a = nominate(1, 2, [1, 2, 3, 4], { alive: 8 })
+    const b = nominate(2, 3, [1, 2, 3, 5], { alive: 8 })
+    // 没人上台：活人的一半，7 个人也是 4 票
+    expect(tableCount(state([day()]), 8)).toEqual({ alive: 8, need: 4 })
+    expect(tableCount(state([day()], 7), 7)).toEqual({ alive: 7, need: 4 })
+    // 台上有人：和他一样多是平票，多一票才上
+    expect(tableCount(state([day(), ...a]), 8)).toEqual({ alive: 8, need: 5, tie: 4, block: [1] })
+    expect(tableCount(state([day(), ...a, ...b]), 8)).toEqual({ alive: 8, need: 5, tie: 4, block: [1, 2] })
   })
   it('处决以后重新算（屠夫可以再提名），点错了点活就不算处决', () => {
     const a = nominate(1, 2, [1, 2, 3, 4], { alive: 8 })

@@ -1,7 +1,7 @@
 // 新手教程用的演示房间：不连中转，房间、座位、消息都在本机模拟，几个演示玩家按脚本自动入座、已读、选人、回复。
 // 和 RoomSocket 一样有 send / stop，说书人那边（host.ts）的代码照常用，界面和真开房间时一样。
 // 规则照着中转（relay/src/index.ts）来：新的一晚收回上一晚没回的、魔典每个座位只留最新一份
-import type { ClientMessage, PublicDeath, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, Whisper, WhisperKind } from './protocol'
+import type { ClientMessage, PublicDeath, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, TableNotice, Whisper, WhisperKind } from './protocol'
 import type { SocketStatus } from './relay'
 import { isEnglish, t } from '../i18n'
 import { putReaction } from '../game/emoji'
@@ -25,6 +25,7 @@ export class DemoSocket {
   private alive?: boolean[]
   private deadVote?: boolean[]
   private deaths?: PublicDeath[]
+  private notice?: TableNotice
   private script?: ScriptInfo
   private timers: number[] = []
   private stopped = false
@@ -58,7 +59,7 @@ export class DemoSocket {
   private room(): RoomInfo {
     return {
       code: DEMO_CODE, seats: this.seats.map((s) => ({ ...s, online: s.taken })), phase: this.phase, night: this.night,
-      hostOnline: true, alive: this.alive, deadVote: this.deadVote, deaths: this.deaths, serverTime: Date.now(),
+      hostOnline: true, notice: this.notice, alive: this.alive, deadVote: this.deadVote, deaths: this.deaths, serverTime: Date.now(),
     }
   }
   private pushRoom() { this.onMessage({ type: 'room', room: this.room() }) }
@@ -156,6 +157,10 @@ export class DemoSocket {
         this.alive = msg.alive
         this.deadVote = msg.deadVote
         this.deaths = msg.deaths
+        this.pushRoom()
+        break
+      case 'notice':
+        this.notice = { id: msg.id, at: Date.now(), alive: msg.alive, need: msg.need, tie: msg.tie, block: msg.block }
         this.pushRoom()
         break
       case 'kick':

@@ -1,4 +1,4 @@
-// 魔典的座位和全局标签（座位有卡片、圆桌、名册三种摆法，设置里选）
+// 魔典的座位和全局标签（座位有卡片、圆桌、名册、官方魔典四种摆法，设置里选）
 import { useGame } from '../game/store'
 import { useSettings } from '../settings/store'
 import type { Reminder } from '../game/types'
@@ -11,6 +11,7 @@ import { PlayerCard } from './PlayerCard'
 import { ReminderChipView } from './SeatCardView'
 import { RingView } from './RingView'
 import { LedgerView } from './LedgerView'
+import { useCover } from '../ui/cover'
 import { useCompact } from '../ui/compact'
 import { t } from '../i18n'
 
@@ -68,13 +69,15 @@ function GlobalTags() {
   )
 }
 
-/** 魔典的座位：全局标签，下面按设置里选的摆法排座位（卡片、圆桌、名册）。
+/** 魔典的座位：全局标签，下面按设置里选的摆法排座位（卡片、圆桌、名册、官方魔典）。
  *  卡片排成格子：手机两列，大屏 columns 列（同一行的卡片一样高） */
 export function PlayersView({ numCols: columns, forceGrid = false }: { numCols: number; forceGrid?: boolean }) {
   const count = useGame((s) => Math.min(s.playersAssignedCharacters.length, s.playersStates.length, s.playersIsAlive.length))
   const chosen = useSettings((s) => s.seatLayout)
   const compact = useCompact()
   const hasGlobal = useGame((s) => s.globalStates.length > 0)
+  // 官方魔典样式遮挡时座位翻到背面留在原处，全局标记藏起来（别的摆法整块盖住，town/GrimoireCover.tsx）
+  const covered = useCover((s) => s.on)
   // 新手教程的演示小镇一律用卡片（教程圈的是卡片上的地方）
   const layout = forceGrid ? 'cards' : chosen
   const seats = layout === 'ring' ? <RingView /> : layout === 'ledger' ? <LedgerView wide={!compact} /> : (
@@ -85,12 +88,13 @@ export function PlayersView({ numCols: columns, forceGrid = false }: { numCols: 
       {Array.from({ length: count }, (_, i) => <div key={i} data-seat={i} style={{ display: 'flex', minWidth: 0 }}><PlayerCard index={i} /></div>)}
     </div>
   )
+  const tags = <div style={{ display: 'flex', flexDirection: 'column', flexShrink: 0, visibility: covered ? 'hidden' : undefined }}><GlobalTags /></div>
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 8 : 10, width: '100%' }}>
       {/* 放了全局标签才在最上面一栏，没放时只在下面有一个小按钮 */}
-      {hasGlobal ? <GlobalTags /> : null}
+      {hasGlobal ? tags : null}
       {seats}
-      {hasGlobal ? null : <GlobalTags />}
+      {hasGlobal ? null : tags}
     </div>
   )
 }

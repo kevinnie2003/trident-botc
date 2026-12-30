@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { awakeSeat, isAbsentRow, isAwakeRow, nextToWake, nightOrder, nightRowKey, notWoken, restsWhenDead, setInfoOrder, skipsTonight, tonight, wakesWhenDying } from './nightOrder'
+import { awakeSeat, isAbsentRow, isAwakeRow, nextToWake, nightOrder, nightRanks, nightRowKey, notWoken, restsWhenDead, setInfoOrder, skipsTonight, tonight, wakesWhenDying } from './nightOrder'
 import { defaultCharacter, type Character, type GameLogEntry, type OrderInfo, type Reminder } from './types'
 
 const row = (playerID: number, characterName: string): OrderInfo => ({ order: 1, reminder: '', playerID, imageURL: '', characterName, team: 'townsfolk' })
@@ -200,4 +200,9 @@ describe('传奇、奇遇角色排进夜晚顺序', () => {
     const woken = new Set([nightRowKey(a), nightRowKey(b)])
     expect(night.filter((r) => isAwakeRow(r, b.playerID, woken)).map((r) => r.characterName)).toEqual(['公爵夫人'])
   })
+})
+
+it('nightRanks：场上的角色各自第几个唤醒，不唤醒的是 0', () => {
+  const c = (name: string, firstNightOrder: number, otherNightOrder: number): Character => ({ ...defaultCharacter, name, team: 'townsfolk', firstNightOrder, otherNightOrder })
+  expect(nightRanks([c('占卜师', 40, 60), c('士兵', 0, 0), c('投毒者', 10, 5), c('僧侣', 0, 8)])).toEqual({ first: [2, 0, 1, 0], other: [3, 0, 1, 2] })
 })

@@ -52,7 +52,7 @@ export interface Settings {
   undoEnabled: boolean
   /** 座位怎么排：卡片、圆桌、名册（2026-12-19 加的；以前只有网格、圆桌两种，存在 settings.circleLayout，没选过的照它） */
   seatLayout: SeatLayout
-  /** 圆桌用官方魔典的样式：角色和标记都是圆 token */
+  /** 圆桌画成官方魔典的样子。界面上是第四种摆法，用 seatMode、setSeatMode 读写 */
   ringToken: boolean
   defaultPlayerCount: number
   notepadTags: string[]
@@ -117,6 +117,15 @@ export const useSettings = create<Settings>((set) => ({
 }))
 
 export const settings = () => useSettings.getState()
+
+/** 设置里选的摆法：前三种存在 seatLayout，官方魔典存成圆桌加 ringToken（2026-12-30 前是圆桌的一个选项，这样以前选过的照样认） */
+export type SeatMode = SeatLayout | 'token'
+export const seatMode = (s: Pick<Settings, 'seatLayout' | 'ringToken'>): SeatMode => (s.seatLayout === 'ring' && s.ringToken ? 'token' : s.seatLayout)
+export function setSeatMode(mode: SeatMode) {
+  const { set } = settings()
+  if (mode === 'ring' || mode === 'token') set('ringToken', mode === 'token')
+  set('seatLayout', mode === 'token' ? 'ring' : mode)
+}
 
 /** 现在该用深色吗 */
 export function isDarkNow(s: Pick<Settings, 'appearance' | 'gameIsNight'>): boolean {

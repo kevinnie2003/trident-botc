@@ -56,8 +56,16 @@ export function PhaseBanner() {
 
   // 换到下一个阶段、游戏结束了就收起
   const open = !!shown && shown === phase && !ended
+  useAutoClose(open ? shown : '', setShown)
+
+  if (!open) return null
+  return <Banner phase={shown} onClose={() => setShown('')} />
+}
+
+/** 卡片开着、手机亮着满 10 秒就关掉；换成另一张（shown 变了）重新算 */
+export function useAutoClose(shown: string, setShown: (v: string) => void) {
   useEffect(() => {
-    if (!open) return
+    if (!shown) return
     let timer = 0
     const start = () => {
       if (document.visibilityState !== 'visible' || timer) return
@@ -66,10 +74,7 @@ export function PhaseBanner() {
     start()
     document.addEventListener('visibilitychange', start)
     return () => { document.removeEventListener('visibilitychange', start); window.clearTimeout(timer) }
-  }, [open])
-
-  if (!open) return null
-  return <Banner phase={shown} onClose={() => setShown('')} />
+  }, [shown, setShown])
 }
 
 function Banner({ phase, onClose }: { phase: string; onClose: () => void }) {

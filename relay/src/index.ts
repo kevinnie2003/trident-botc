@@ -4,7 +4,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import {
   CODE_CHARS, CODE_LENGTH, normalizeCode,
-  type AchievementNote, type ClientMessage, type CountInfo, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type RecapBy, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type WatchMessage, type Whisper,
+  type AchievementNote, type ClientMessage, type TableNotice, type CountInfo, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type RecapBy, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type WatchMessage, type Whisper,
   HostRoom, TakenRoom, type TalkLine, type TalkChunk, type TalkDone, type TalkSetup, type TalkStat, type TalkErrorCode, type RoomError, type RoomErrorCode
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
@@ -430,6 +430,8 @@ interface RoomData {
   revealAt?: number
   /** 说书人为下一局开的新房间：还停在这个房间的人点一下就过去 */
   nextRoom?: string
+  /** 说书人发给所有人的场上情况：换了阶段、结束了就删 */
+  notice?: TableNotice
   /** 每个存档（gameID）第一次结束时的 endId：同一个存档又结束一次、endId 不一样，就是接着玩的另一局，战绩另起编号 */
   endIds?: Record<string, string>
   /**
@@ -1096,6 +1098,7 @@ export class Room extends DurableObject<Env> {
       ...(data.privateTalk ? { privateTalk: true } : {}),
       ...(data.talkKey ? {} : { talkWav: true }),
       ...(data.talking?.length ? { talking: data.talking } : {}),
+      ...(data.notice && !data.ended ? { notice: data.notice } : {}),
       ...(data.nextRoom ? { nextRoom: data.nextRoom } : {}),
       ...(data.aist ? { aist: { stage: data.aist.stage, ...(data.aist.read ? { read: data.aist.read } : {}), ...(data.aist.stuck ? { stuck: data.aist.stuck } : {}), ...(data.aist.cannot ? { cannot: data.aist.cannot } : {}), ...(data.aist.join ? { join: true as const } : {}), ...(data.aist.recap ? { recap: data.aist.recap } : {}), ...(data.aist.recorder === undefined ? {} : { recorder: data.aist.recorder }) } } : {}),
     }
@@ -2161,6 +2164,7 @@ export class Room extends DurableObject<Env> {
     delete data.count
     delete data.revealAt
     delete data.nextRoom
+    delete data.notice
     data.groups = []
     data.groupAsks = []
     for (const s of data.spectators ?? []) delete s.ask
@@ -2975,6 +2979,7 @@ export class Room extends DurableObject<Env> {
         const changed = data.phase !== String(msg.phase).slice(0, 20)
         data.phase = String(msg.phase).slice(0, 20)
         data.night = !!msg.night
+        if (changed) delete data.notice
         // 回到配板：是新的一局了，上一局退出的人不算
         if (data.phase === SETUP_PHASE) delete data.leavers
         // 入夜：私聊录音玩家手机自己停，这里也不再写谁在录
@@ -3100,6 +3105,17 @@ export class Room extends DurableObject<Env> {
           gameStart: now - num(t.gameElapsed), phaseStart: now - num(t.phaseElapsed), night: !!t.night,
           timerAt: now, timerElapsed: num(t.timerElapsed), running: !!t.running, countdown: num(t.countdown),
         } : null
+        await this.save(false)
+        this.broadcastRoom(data)
+        return
+      }
+
+      // 场上情况弹到每个人手机上：都是公开的（死活已经同步，票数按提名记录算）。只在白天，夜里的死亡还没公布
+      case 'notice': {
+        if (who.role !== 'host' || data.night || data.ended || typeof msg.id !== 'string') return
+        const n = (v: unknown, max = 99) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0))
+        const block = Array.isArray(msg.block) ? msg.block.slice(0, 25).map((x) => n(x, 21)) : []
+        data.notice = { id: msg.id.slice(0, 40), at: Date.now(), alive: n(msg.alive), need: n(msg.need), ...(block.length ? { tie: n(msg.tie), block } : {}) }
         await this.save(false)
         this.broadcastRoom(data)
         return

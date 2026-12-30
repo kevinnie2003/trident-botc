@@ -5,6 +5,7 @@ import { useEffect } from 'react'
 import { create } from 'zustand'
 import { createPortal } from 'react-dom'
 import { rounded } from './kit'
+import { useCover } from './cover'
 import { t } from '../i18n'
 
 export interface Toast {
@@ -79,6 +80,8 @@ export function clearToasts() {
 
 export function ToastHost() {
   const list = useToasts((s) => s.list)
+  // 遮挡魔典时不写内容（私信里常常有角色名），也不算看过
+  const covered = useCover((s) => s.on)
   if (!list.length) return null
   const shown = list.slice(0, MAX_SHOWN)
   const hidden = list.length - shown.length
@@ -93,12 +96,12 @@ export function ToastHost() {
           padding: '8px 10px 8px 14px', borderRadius: 16, background: 'var(--paper)', color: 'var(--ink)',
           border: '1px solid var(--line)', boxShadow: '0 6px 18px rgba(0,0,0,0.22)', animation: 'st-fade .15s ease-out',
         }}>
-          {item.onSeen ? <SeenTimer key={item.id} onSeen={item.onSeen} /> : null}
+          {item.onSeen && !covered ? <SeenTimer key={item.id} onSeen={item.onSeen} /> : null}
           <div style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
             <div style={{ ...rounded(15, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {item.count > 1 && item.titleFor ? item.titleFor(item.count) : item.title}
             </div>
-            {item.message ? (
+            {item.message && !covered ? (
               <div style={{
                 ...rounded(14, 600), opacity: 0.8, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
                 wordBreak: 'break-word',

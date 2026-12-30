@@ -8,7 +8,7 @@ import { useChipPress } from './chipMenu'
 import { CompactSeatCard, PlusMark, ReminderChipView } from './SeatCardView'
 import { showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
-import { useSeatNickname } from '../net/host'
+import { openWhisper, seatTaken, useSeatNickname } from '../net/host'
 import { t } from '../i18n'
 
 /** 卡片下方的一个标签：点一下出菜单（移除、倒置） */
@@ -59,6 +59,7 @@ export function showSeat(index: number, nickname: string) {
     title: `${t('{n}号', { n: index + 1 })}${nickname ? ` ${nickname}` : ''} ${character.name || t('未分配')}`,
     message: character.name ? character.ability || t('这个角色没有能力描述') : undefined,
     buttons: [
+      ...(seatTaken(index) ? [{ label: t('私信'), action: () => openWhisper(index) }] : []),
       ...(life ? [{ label: alive ? t('{n}号死亡', { n: index + 1 }) : t('{n}号复活', { n: index + 1 }), role: 'destructive' as const, action: () => toggleAlive(index) }] : []),
       { label: t('知道了'), role: 'cancel' },
     ],

@@ -20,6 +20,8 @@ import { setMobileUI, useMobileUI } from './uiStore'
 import { townPhase } from '../game/phase'
 import { awakeSeat, tonight } from '../game/nightOrder'
 import { grimoireAsks, openWhisperList, useHost } from '../net/host'
+import { toggleCover, useCover } from '../ui/cover'
+import { GrimoireCover, PanelCover, useCoverSeats } from '../town/GrimoireCover'
 import { t } from '../i18n'
 
 function IconButton({ icon, onClick, label, tour }: {
@@ -60,8 +62,9 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
   const title = kind === 'setup' ? t('设置调整') : kind === 'order' ? t('夜晚顺序') : t('提名投票')
   // 收起来也看得到现在处决台上是谁
   const block = useBlockText()
+  const covered = useCover((s) => s.on)
   const hint = kind === 'order'
-    ? (awake >= 0 && awakeName ? t('当前：{n}号 {name}', { n: awake + 1, name: awakeName }) : '')
+    ? (awake >= 0 && awakeName && !covered ? t('当前：{n}号 {name}', { n: awake + 1, name: awakeName }) : '')
     : kind === 'voting' ? block : t('会改配板的角色')
   // 按住标题栏拖到多高就停在多高，记在本机（2026-12-19 用户要的：只能弹回固定高度的拖动没有用），
   // 下次展开还是这么高；拖到很矮就收起。点一下照旧是展开、收起
@@ -134,7 +137,7 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
       {/* 内容一直挂着，收起来也不丢投票进度 */}
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '0 6px' }}>
         <div key={kind} style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', animation: 'st-fade .3s ease-in-out' }}>
-          {kind === 'setup' ? <ExtraSetup /> : kind === 'order' ? <OrderView /> : <VotingView />}
+          {covered && kind !== 'voting' ? <PanelCover text={kind === 'order' ? t('夜晚顺序已遮挡') : t('设置调整已遮挡')} /> : kind === 'setup' ? <ExtraSetup /> : kind === 'order' ? <OrderView /> : <VotingView />}
         </div>
       </div>
     </div>
@@ -193,6 +196,8 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
   const setExpanded = (v: boolean) => setMobileUI({ sheetExpanded: v })
   const setInfo = (v: boolean) => setMobileUI({ info: v })
   const seats = useRef<HTMLDivElement>(null)
+  const covered = useCover((s) => s.on)
+  const coverSeats = useCoverSeats(demo)
   useFollowAwake(seats, demo)
   // 进小镇时：开局后流程面板拉起来，信息页关着
   useEffect(() => { setMobileUI({ sheetExpanded: useGame.getState().gameState !== 0, info: false }) }, [])
@@ -208,11 +213,13 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
     <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', width: '100%', height: '100%', paddingTop: 'env(safe-area-inset-top)' }}>
       {/* 顶栏：退出、剧本名和第几天、齿轮 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '6px 6px 4px', flexShrink: 0, background: 'var(--mainbg)' }}>
-        <IconButton icon="chevron.left" label={t('离开小镇')} onClick={onExit} tour="menu.exit" />
+        {/* 右边两个按钮，左边也占两格，剧本名才在正中 */}
+        <div style={{ width: 84, flexShrink: 0 }}><IconButton icon="chevron.left" label={t('离开小镇')} onClick={onExit} tour="menu.exit" /></div>
         <div style={{ flex: 1, minWidth: 0, textAlign: 'center', lineHeight: 1.2 }}>
           <div style={{ ...rounded(17, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{playName || t('说书人')}</div>
           <div style={{ ...rounded(13, 700), opacity: 0.6 }}>{phase}</div>
         </div>
+        <IconButton icon={covered ? 'eye' : 'eye.slash'} label={covered ? t('显示魔典') : t('遮挡魔典')} onClick={toggleCover} tour="menu.cover" />
         <IconButton icon="gearshape" label={t('更多')} onClick={() => setGame((s) => ({ showMenu: !s.showMenu }))} tour="menu.gear" />
       </div>
 
@@ -241,15 +248,18 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
       <OfflineBar style={{ margin: '0 12px 8px' }} />
 
       {/* 卡片 */}
-      <div
-        ref={seats}
-        className="scroll-hidden"
-        style={{ flex: '1 1 0', minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '4px 10px 16px' }}
-      >
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <PlayersView numCols={2} forceGrid={demo} />
-          {gameState === 0 ? <SetupButtons /> : null}
+      <div style={{ position: 'relative', flex: '1 1 0', minHeight: 0, display: 'flex' }}>
+        <div
+          ref={seats}
+          className="scroll-hidden"
+          style={{ flex: '1 1 0', minWidth: 0, overflowY: 'auto', overflowX: 'hidden', padding: '4px 10px 16px', visibility: coverSeats ? 'hidden' : undefined }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <PlayersView numCols={2} forceGrid={demo} />
+            {gameState === 0 ? <div style={{ visibility: covered ? 'hidden' : undefined }}><SetupButtons /></div> : null}
+          </div>
         </div>
+        {coverSeats ? <GrimoireCover /> : null}
       </div>
 
       <div style={{ position: 'relative', flexShrink: 0, height: 0, zIndex: overMenu ? 11 : 9 /* 齿轮面板是 10：在面板里加减人后盖在它上面，能直接点撤销；别的撤销条不挡面板 */ }}>

@@ -10,7 +10,7 @@ import { rounded, STPageHeader } from '../ui/kit'
 import { SetButton, SetGroup, SetRow, SetSegments, SetStepper, SetSwitch } from './SettingsKit'
 import { AISettingsView } from '../ai/AISettingsView'
 import { useAISettings } from '../ai/providers'
-import { cardFontRange, defaultNotepadTags, useSettings, type SeatLayout } from './store'
+import { cardFontRange, defaultNotepadTags, seatMode, setSeatMode, useSettings, type SeatMode } from './store'
 import { aiSettingsHint } from './aiHint'
 import { clearIconCache, iconCacheUsage } from '../pwa'
 import { useAccount } from '../net/account'
@@ -149,14 +149,9 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
           </>}
 
           <SetGroup title={t('魔典座位')}>
-            <SetRow title={t('摆法')} hint={t('卡片按列排开，圆桌按座位围成一圈，名册一人一行')}>
-              <SetSegments<SeatLayout> full options={[['cards', t('卡片')], ['ring', t('圆桌')], ['ledger', t('名册')]]} value={s.seatLayout} onChange={(v) => set('seatLayout', v)} />
+            <SetRow title={t('摆法')} hint={t('卡片按列排开，圆桌按座位围成一圈，名册一人一行，官方魔典用圆形角色标记围成一圈')}>
+              <SetSegments<SeatMode> full options={[['cards', t('卡片')], ['ring', t('圆桌')], ['ledger', t('名册')], ['token', t('官方魔典')]]} value={seatMode(s)} onChange={setSeatMode} />
             </SetRow>
-            {s.seatLayout === 'ring' ? (
-              <SetRow title={t('圆桌样式')} hint={t('官方魔典样式中，角色与标记均为圆形')}>
-                <SetSegments<'plain' | 'token'> full options={[['plain', t('标准')], ['token', t('官方魔典')]]} value={s.ringToken ? 'token' : 'plain'} onChange={(v) => set('ringToken', v === 'token')} />
-              </SetRow>
-            ) : null}
             {/* 手机上卡片固定两列，不显示这一项 */}
             {s.seatLayout === 'cards' && !compact ? (
               <SetRow title={t('每行数量')}>

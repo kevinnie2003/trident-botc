@@ -8,6 +8,7 @@ import { DemoTour } from '../tutorial/DemoTour'
 import { MoreMenu } from '../town/MoreMenu'
 import { UndoToast } from '../town/UndoToast'
 import { TownShortcuts } from '../town/shortcuts'
+import { NightSheet } from '../town/NightSheet'
 import { CharacterSelection } from '../overlays/CharacterSelection'
 import { BluffPage } from '../overlays/BluffPage'
 import { TagPicker } from '../overlays/TagPicker'
@@ -72,6 +73,7 @@ export function TownScreen() {
       <Notepad />
       <Conversation />
       <AllCharacterInfos />
+      <NightSheet />
       <FabledSelection />
       <SetupView />
       {showMenu ? <div style={{ position: 'absolute', inset: 0, zIndex: 10 }}><MoreMenu /></div> : null}

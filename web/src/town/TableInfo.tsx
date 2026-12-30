@@ -3,6 +3,7 @@
 import { useGame } from '../game/store'
 import { teamCounts } from '../game/builtins'
 import { rounded } from '../ui/kit'
+import { useCover } from '../ui/cover'
 import { teamInk, teamShortName } from '../game/teams'
 import { t } from '../i18n'
 
@@ -33,6 +34,8 @@ export function TableInfo({ alive = false }: { /** 多一行几名玩家、几�
   const aliveCount = useGame((s) => s.aliveCount)
   const seats = useGame((s) => s.playersAssignedCharacters)
   const enough = playerCount >= 5
+  // 遮挡魔典时不写实有几个：比应有的多了外来者，就知道有男爵
+  const covered = useCover((s) => s.on)
   return (
     <>
       <div style={{ ...rounded(18, 800), lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', width: '100%' }}>
@@ -41,7 +44,7 @@ export function TableInfo({ alive = false }: { /** 多一行几名玩家、几�
       </div>
       {!enough ? <div style={muted}>{t('至少需要 5 名玩家，当前 {n} 名', { n: playerCount })}</div> : null}
       {enough && playerCount <= 20 ? <CountLine label={t('应有')} counts={teamCounts[playerCount] ?? []} /> : null}
-      {seats.length >= 5 ? <CountLine label={t('实有')} counts={TEAMS.map((team) => seats.filter((c) => c.team === team).length)} /> : null}
+      {seats.length >= 5 && !covered ? <CountLine label={t('实有')} counts={TEAMS.map((team) => seats.filter((c) => c.team === team).length)} /> : null}
       {alive && enough ? (
         <div style={{ ...muted, display: 'flex', justifyContent: 'space-between' }}>
           <span>{t('玩家：{n}', { n: playerCount })}</span>

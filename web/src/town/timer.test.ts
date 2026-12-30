@@ -1,6 +1,6 @@
 // 游戏结束后计时停下（online/endGame.ts 调 stopTimersAtEnd）
 import { beforeEach, describe, expect, it } from 'vitest'
-import { adoptGame, phaseChanged, resetTimer, restoreTimer, stopTimersAtEnd, timerClock, timerElapsedNow, timerState, timesFromSave, toggleTimer } from './timer'
+import { adoptGame, MAX_COUNTDOWN, nudgeCountdown, phaseChanged, resetTimer, restoreTimer, stopTimersAtEnd, timerClock, timerElapsedNow, timerState, timesFromSave, toggleTimer } from './timer'
 
 const saved = (gameID: string) => ({ gameID, gameState: 0, startedAt: 0, endedAt: 0, gameWinner: '', allLogs: [] as { type: number; timestamp: number }[] })
 
@@ -88,6 +88,49 @@ describe('计时器的操作', () => {
     expect(timerElapsedNow(9_000)).toBe(0)
     resetTimer(true, 1_000)
     expect(timerElapsedNow(4_000)).toBe(3)
+  })
+
+  it('倒计时加减：只改还剩多久，走着的接着走、停着的还停着，选好的总时长不变', () => {
+    toggleTimer(0)
+    // 120 秒倒计时，走了 20 秒，还剩 100
+    expect(nudgeCountdown(30, 120, 20_000)).toBe(120)
+    expect(120 - timerElapsedNow(20_000)).toBe(130)
+    expect(timerState.timerStopped).toBe(false)
+    expect(nudgeCountdown(-30, 120, 20_000)).toBe(120)
+    expect(120 - timerElapsedNow(20_000)).toBe(100)
+    toggleTimer(20_000)
+    nudgeCountdown(-30, 120, 50_000)
+    expect(120 - timerElapsedNow(90_000)).toBe(70)
+    expect(timerState.timerStopped).toBe(true)
+    // 归零以后还是 120
+    resetTimer(true, 90_000)
+    expect(120 - timerElapsedNow(90_000)).toBe(120)
+  })
+
+  it('倒计时加减：减到 0 为止，加到 99 分钟为止', () => {
+    toggleTimer(0)
+    nudgeCountdown(-30, 20, 0)
+    expect(20 - timerElapsedNow(0)).toBe(0)
+    resetTimer(true, 0)
+    nudgeCountdown(30, MAX_COUNTDOWN, 0)
+    expect(MAX_COUNTDOWN - timerElapsedNow(0)).toBe(MAX_COUNTDOWN)
+  })
+
+  it('到点了按加：从加的几秒重新倒数；没在倒计时按加：开始一个倒计时；按减都不动', () => {
+    toggleTimer(0)
+    expect(nudgeCountdown(-30, 60, 70_000)).toBe(60)
+    expect(timerElapsedNow(70_000)).toBe(70)
+    expect(nudgeCountdown(30, 60, 70_000)).toBe(60)
+    expect(60 - timerElapsedNow(70_000)).toBe(30)
+    expect(nudgeCountdown(-30, 0, 70_000)).toBe(0)
+    expect(nudgeCountdown(30, 0, 70_000)).toBe(30)
+    expect(timerElapsedNow(75_000)).toBe(5)
+  })
+
+  it('游戏结束后加减不动', () => {
+    timerState.endedAt = 10_000
+    expect(nudgeCountdown(30, 60, 20_000)).toBe(60)
+    expect(timerState.previousTimerElapsed).toBe(0)
   })
 
   it('换白天黑夜：阶段从现在算，计时器归零；阶段没变（刷新后读档）不动', () => {

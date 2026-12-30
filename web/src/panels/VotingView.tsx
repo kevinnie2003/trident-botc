@@ -1,10 +1,11 @@
 // 白天的提名、投票、处决记录
 // 一步一步来：点提名者、点被提名者（点了就到下一步）、点投票的人，底下一个大按钮记下来。
 // 正在进行的那次在 store 的 voteDraft 里（存进存档），记下了的从整局记录里算（game/voting.ts），刷新、换设备都不丢
+import { nominateFrom, nominateTo } from '../game/nominate'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { isTravelerSeat } from '../game/traveler'
 import { recordVote } from '../game/voteRecord'
-import { dayState, draftCount, draftExtra, noDraft, type DayState, type DayVote } from '../game/voting'
+import { dayState, draftCount, draftExtra, noDraft, tableCount, type DayState, type DayVote } from '../game/voting'
 import { useGame } from '../game/store'
 import { isPlayerTeam, teamInk } from '../game/teams'
 import { useSettings } from '../settings/store'
@@ -20,6 +21,9 @@ import { showAlert } from '../ui/Alert'
 import { SFIcon } from '../ui/SFIcon'
 import { RecordButton, RecordingBar } from '../online/RecordButton'
 import { setMobileUI } from '../mobile/uiStore'
+import { useCover } from '../ui/cover'
+import { sendTableNotice, useHost } from '../net/host'
+import { countLine } from '../net/noticeText'
 
 /** 说书人在提名里用 21，特殊票：21 说书人，22–24 正票，25–27 负票 */
 const STORYTELLER = 21
@@ -206,6 +210,24 @@ function Footer({ status, children }: { status?: React.ReactNode; children: Reac
   )
 }
 
+/** 存活几人、几票上处决台；开着房间时能一键弹到所有人手机上 */
+function CountRow({ day }: { day: DayState }) {
+  const alive = useGame((s) => s.aliveCount)
+  const online = useHost((s) => !!s.code)
+  const sent = useHost((s) => (!s.noticeId ? '' : s.room?.notice?.id === s.noticeId ? 'done' : 'busy'))
+  const count = tableCount(day, alive)
+  return (
+    <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, padding: '0 8px 6px' }}>
+      <span style={{ ...rounded(13.5, 700), color: 'color-mix(in srgb, var(--ink) 65%, transparent)', minWidth: 0 }}>{countLine(count)}</span>
+      {online ? (
+        <button data-tour="vote.notice" disabled={!!sent} onClick={() => sendTableNotice(count)} style={{ ...rounded(13.5, 800), flexShrink: 0, padding: '6px 12px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', opacity: sent ? 0.6 : 1 }}>
+          {sent === 'done' ? t('已发送') : sent ? t('发送中') : t('发给所有人')}
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 export function VotingView() {
   const playersAssignedCharacters = useGame((s) => s.playersAssignedCharacters)
   const playerCount = useGame((s) => s.playerCount)
@@ -216,7 +238,9 @@ export function VotingView() {
   const votingPhase = useGame((s) => (s.gameWinner ? 2 : s.votingPhase))
   const draft = useGame((s) => s.voteDraft)
   const set = useGame((s) => s.set)
-  const hideTeamColors = useSettings((s) => s.hideTeamColors)
+  // 遮挡魔典时：座位号不带阵营色，能力和提名有关的也不提醒
+  const covered = useCover((s) => s.on)
+  const hideTeamColors = useSettings((s) => s.hideTeamColors) || covered
   const day = useDayState()
   const ended = useGame((s) => !!s.gameWinner)
   // 加减票平时收着，大多数局用不到；这次投票已经加减过就展开
@@ -228,10 +252,8 @@ export function VotingView() {
   const teamOf = (i: number) => playersAssignedCharacters[i]?.team ?? ''
   const seats = Array.from({ length: playerCount }, (_, i) => i)
 
-  // 换到哪一步。votingPhase、nominationPhase 照旧跟着变：旁边“相克和提示”的页签、教程看它们
   const pickNominator = () => set({ voteDraft: noDraft, nominationPhase: 0, votingPhase: 0 })
-  const pickNominee = (from: number) => set({ voteDraft: { from, to: -1, votes: [] }, nominationPhase: 1, votingPhase: 0 })
-  const startVote = (to: number) => { setExtraOpen(false); set({ voteDraft: { from: draft.from, to, votes: [], at: Date.now() }, nominationPhase: 0, votingPhase: 1 }) }
+  const startVote = (to: number) => { setExtraOpen(false); nominateTo(to) }
   const toggleVote = (v: number) => set((s) => ({
     voteDraft: { ...s.voteDraft, votes: s.voteDraft.votes.includes(v) ? s.voteDraft.votes.filter((x) => x !== v) : [...s.voteDraft.votes, v] },
   }))
@@ -247,12 +269,12 @@ export function VotingView() {
   const nominationGrid = (indices: number[], name?: string) => (
     <SeatGroup name={name} count={indices.length}>
       {indices.map((index) => {
-        const tap = () => (second ? startVote(index) : pickNominee(index))
+        const tap = () => (second ? startVote(index) : nominateFrom(index))
         if (index === STORYTELLER) return <SeatDot key={index} label={t('说')} onTap={tap} />
         const character = playersAssignedCharacters[index]
         const team = character?.team ?? ''
         const ink = inkColor(team, hideTeamColors)
-        const care = character && (second ? needsCareForBeingNominated(character) : needsCareForNomination(character))
+        const care = !covered && character && (second ? needsCareForBeingNominated(character) : needsCareForNomination(character))
         return (
           <SeatDot key={index} label={`${index + 1}`} ink={ink} opacity={playersIsAlive[index] ? 1 : 0.5} pulse={!!care} onTap={tap} />
         )
@@ -409,7 +431,7 @@ export function VotingView() {
           )}
         </Scroll>
         <Footer status={verdict(count, need, exile, day)}>
-          <button style={{ ...barButton(), flex: '0 0 84px' }} onClick={() => pickNominee(draft.from)}>{t('返回')}</button>
+          <button style={{ ...barButton(), flex: '0 0 84px' }} onClick={() => nominateFrom(draft.from)}>{t('返回')}</button>
           <button style={barButton(true)} onClick={submitVote}>{t('记下 {n} 票', { n: count })}</button>
         </Footer>
       </>
@@ -447,6 +469,8 @@ export function VotingView() {
         </div>
       </div>}
       <RecordingBar />
+      {/* 正在数票时底下写着还差几票，这一行让给座位号 */}
+      {ended || (votingPhase !== 2 && second && draft.to >= 0) ? null : <CountRow day={day} />}
       {body}
     </div>
   )

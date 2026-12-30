@@ -16,6 +16,7 @@ import { UpdateBanner } from '../ui/UpdateBanner'
 import { useBackLayer } from '../ui/backLayer'
 import { phaseText } from '../game/phase'
 import { PhaseBanner } from './PhaseBanner'
+import { NoticeBanner } from './NoticeBanner'
 import { isEnglish, t } from '../i18n'
 import { HOME } from '../site'
 import { bigButton, field, page, SETUP_PHASE, shownKind, tabButton } from './styles'
@@ -123,7 +124,7 @@ export function PlayerApp() {
   return (
     <>
       {!code ? <BackHome /> : seat >= 0 && ai ? <Suspense fallback={<div style={page} />}><OnlineTable /></Suspense> : seat >= 0 ? <SeatedScreen /> : watching ? <WatchScreen /> : <SeatScreen />}
-      {code && (watching || (!ai && seat >= 0)) ? <PhaseBanner /> : null}
+      {code && (watching || (!ai && seat >= 0)) ? <><PhaseBanner /><NoticeBanner /></> : null}
       {code === PLAYER_DEMO_CODE ? <Suspense fallback={null}><PlayerTour /></Suspense> : null}
       <YearReviewHost />
       <AlertHost />

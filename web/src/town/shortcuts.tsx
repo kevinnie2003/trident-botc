@@ -4,12 +4,15 @@ import { useEffect } from 'react'
 import { create } from 'zustand'
 import { game, setGame } from '../game/store'
 import { closeWhisperList, openWhisperList, useHost } from '../net/host'
-import { settings } from '../settings/store'
+import { seatMode, settings, useSettings } from '../settings/store'
 import { Page } from '../ui/Page'
 import { mono, rounded } from '../ui/kit'
 import { t } from '../i18n'
 import { askGoDay, askGoNight } from './phaseSwitch'
 import { resetTimer, timerElapsedNow, toggleTimer } from './timer'
+import { NUDGE, nudgeTimer } from './nudgeTimer'
+import { toggleCover } from '../ui/cover'
+import { closeNightSheet, useNightSheet } from './NightSheet'
 
 const useSheet = create(() => ({ open: false }))
 export const openShortcuts = () => useSheet.setState({ open: true })
@@ -66,18 +69,31 @@ export function pressKey(key: string): boolean {
   if (screen) {
     if (picking()) return false
     const on = screen.on()
-    closeSheet()
+    closeSheet(); closeNightSheet()
     for (const s of Object.values(SCREENS)) if (s.on()) s.close()
     if (!on) screen.open()
     return true
   }
   const s = game()
-  if (picking() || s.gameState === 0 || s.gameWinner) return false
+  if (picking()) return false
+  if (key === 'h') { toggleCover(); return true }
+  // 和官方魔典一样的几个键：R 角色能力表、Q 昼夜都能用；N 在官方魔典样式里是夜晚顺序，别的摆法照旧是入夜、天亮
+  if (key === 'r') return pressKey('2')
+  if (key === 'n' && seatMode(settings()) === 'token') {
+    const open = !useNightSheet.getState().open
+    closeSheet()
+    for (const x of Object.values(SCREENS)) if (x.on()) x.close()
+    useNightSheet.setState({ open })
+    return true
+  }
+  if (s.gameState === 0 || s.gameWinner) return false
   if (key === ' ') {
     // 倒计时到点了和点计时器一样，归零
     const { countdownSeconds } = settings()
     if (countdownSeconds > 0 && timerElapsedNow() >= countdownSeconds) resetTimer(); else toggleTimer()
-  } else if (key === 'n') { if (s.gameState === 2) askGoNight(); else askGoDay() } else return false
+  } else if (key === '+' || key === '=') nudgeTimer(NUDGE)
+  else if (key === '-' || key === '_') nudgeTimer(-NUDGE)
+  else if (key === 'n' || key === 'q') { if (s.gameState === 2) askGoNight(); else askGoDay() } else return false
   return true
 }
 
@@ -98,9 +114,10 @@ export function TownShortcuts() {
 
 function ShortcutSheet() {
   const room = useHost((s) => !!s.code)
+  const token = useSettings(seatMode) === 'token'
   const groups: [string, string][][] = [
-    [['1', t('AI 助手')], ['2', t('角色能力')], ['3', t('记录')], ['4', room ? t('私信') : t('记事本')], ['5', t('更多')], ['6', t('联机房间')], ['7', t('设置')]],
-    [[t('空格'), t('计时器开始、暂停')], ['N', t('入夜、天亮')], ['Esc', t('关闭当前页面')], ['?', t('快捷键')]],
+    [['1', t('AI 助手')], ['2 R', t('角色能力')], ['3', t('记录')], ['4', room ? t('私信') : t('记事本')], ['5', t('更多')], ['6', t('联机房间')], ['7', t('设置')]],
+    [[t('空格'), t('计时器开始、暂停')], ['+ −', t('倒计时加减 {n} 秒', { n: NUDGE })], ...(token ? [['Q', t('入夜、天亮')], ['N', t('夜晚顺序')]] as [string, string][] : [['N Q', t('入夜、天亮')] as [string, string]]), ['H', t('遮挡、显示魔典')], ['Esc', t('关闭当前页面')], ['?', t('快捷键')]],
   ]
   return (
     <Page title={t('快捷键')} zIndex={1100} width={620} height="auto" onClose={closeSheet} bodyStyle={{ padding: '8px 20px 12px' }}>
