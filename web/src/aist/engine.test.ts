@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { ACTS_A_DAY, GROUPS_EACH, LAST_GAP, MAIL_A_PHASE, NOMS_GAP, STORYTELLER, Table, tickAt, VOTE_LEAD, VOTE_STEP, withTalk, type AI } from './engine'
+import { ACTS_A_DAY, GROUPS_EACH, LAST_GAP, MAIL_A_PHASE, NIGHT_LEAD, NIGHT_TAIL, NOMS_GAP, STORYTELLER, TALK_GAP, TALK_MORE, Table, nightLeast, tickAt, VOTE_LEAD, VOTE_STEP, withTalk, type AI } from './engine'
 import { readOps } from './ops'
 import { blankGame, dealGame, makePlans, starters } from './setup'
 import { fakeAI, play, seeded, usualWakes } from './simulate'
@@ -10,6 +10,8 @@ import { inboxOf, inputOf, roomInfo } from './ui/room'
 import { openLog, viewOf } from './view'
 
 /** 恶魔选谁谁死，其他什么也不做 */
+/** 互认照草稿发 */
+const meets = (e: Event) => (e.k === 'info' ? e.draft.map((x) => ({ do: 'tell', seat: x.seat + 1, text: x.text })) : kills(e))
 const kills = (e: Event) => (e.k === 'wake' && e.role === '小恶魔' ? e.reply!.seats.map((s) => ({ do: 'die', seat: s + 1 })) : e.k === 'execute' ? [{ do: 'execute', seat: e.seat + 1 }] : [])
 
 test('夜里按顺序一个个叫，前一个答完才问下一个', async () => {
@@ -79,7 +81,7 @@ test('玩家看到的东西里没有别人的角色、标记和判定理由', as
   }
 })
 
-test('全体玩家过半同意才开始提名，十秒没有人提名就入夜', async () => {
+test('全体玩家过半同意才开始提名，二十秒没有人提名就入夜', async () => {
   const d = desk(table8)
   await d.t.start(); await d.toDay()
   expect(readyNeed(d.g)).toBe(5)
@@ -279,6 +281,7 @@ test('AI 没有回应：恶魔照样杀人，别的能力当没有发生，局�
   await t.start()
   await t.input({ t: 'reply', seat: 1, reply: { ...noReply, seats: [0] } })
   await t.input({ t: 'reply', seat: 0, reply: { ...noReply, seats: [1, 2] } })
+  now = tickAt(g)!; await t.input({ t: 'tick' })
   now += LAST_GAP; await t.input({ t: 'tick' })
   expect(g.phase).toBe('day')
   expect(viewOf(g, 0).mine.at(-1)).toMatchObject({ k: 'failed' })
@@ -286,6 +289,7 @@ test('AI 没有回应：恶魔照样杀人，别的能力当没有发生，局�
   expect(viewOf(g, 1).mine[0]).toMatchObject({ k: 'told', text: '恶魔是 5号' })
   for (let i = 0; i < 5; i++) await t.input({ t: 'ready', seat: i, on: true })
   now += NOMS_GAP; await t.input({ t: 'tick' })
+  now += NIGHT_LEAD; await t.input({ t: 'tick' })
   await t.input({ t: 'reply', seat: 1, reply: { ...noReply, seats: [0] } })
   await t.input({ t: 'reply', seat: 3, reply: { ...noReply, seats: [0] } })
   await t.input({ t: 'reply', seat: 4, reply: { ...noReply, seats: [0] } })
@@ -354,14 +358,16 @@ test('互认以后邪恶方有群聊，别人看不到', async () => {
   expect(d.g.groups).toMatchObject([{ seats: [1, 4] }])
   expect(await d.go({ t: 'chat', seat: 4, group: '1', text: '我跳猎手' })).toBeNull()
   expect(await d.go({ t: 'chat', seat: 0, group: '1', text: '让我看看' })).toBe('who')
-  const said = d.t.game.groups.find((x) => x.id === '1')!.messages[0]
+  const said = d.t.game.groups.find((x) => x.id === '1')!.messages[1]
   expect(await d.go({ t: 'react', seat: 0, group: '1', to: said.id, emoji: '👀' })).toBe('who')
   expect(await d.go({ t: 'react', seat: 4, group: '1', to: said.id, emoji: '👍' })).toBeNull()
   expect(said.reacts).toEqual([{ by: '4', emoji: '👍' }])
-  expect(viewOf(d.g, 1).groups[0].messages).toMatchObject([{ from: 4, text: '我跳猎手' }])
+  expect(viewOf(d.g, 1).groups[0].messages).toMatchObject([{ from: -1 }, { from: 4, text: '我跳猎手' }])
   expect(viewOf(d.g, 0).groups).toEqual([])
   await d.reply(1, { seats: [0] })
   expect(d.sent.at(-1)![0]).toContain('5号：我跳猎手')
+  // 说书人自己说的那句不用给 AI 看
+  expect(d.sent.at(-1)![0]).not.toContain('可在此商量')
 })
 
 test('随时能私信说书人：夜里等别人选时也能回，只有自己看得到', async () => {
@@ -726,7 +732,12 @@ test('房主跳过等待：没作答的当作不发动，讨论、发言直接�
   const d = desk(table8)
   await d.t.start()
   let skips = 0
-  for (; d.g.wait && d.g.wait.t !== 'noms' && skips < 30; skips++) expect(await d.t.input({ t: 'skip' })).toBeNull()
+  for (; d.g.wait && d.g.wait.t !== 'noms' && skips < 30; skips++) {
+    // 夜里在等时间，没有在等谁，跳不过去
+    const resting = d.g.wait.t === 'rest'
+    expect(await d.t.input({ t: 'skip' })).toBe(resting ? 'late' : null)
+    if (resting) await d.wait(0)
+  }
   expect(d.g.wait?.t).toBe('noms')
   expect(d.g.log.filter((e) => e.k === 'reply').every((e) => e.k === 'reply' && e.reply.skipped)).toBe(true)
   expect(await d.t.input({ t: 'skip' })).toBe('late')
@@ -866,4 +877,73 @@ test('天亮前几个人一起问：说书人正在核对时照样收下，重�
   heard.length = 0
   await again.start(); await again.input({ t: 'tick' })
   expect(again.game.phase).toBe('day')
+})
+
+// MARK: 夜晚的时长
+
+test('首夜从互认起至少留三分钟；最后一个人行动完再等一会儿才天亮，别人看不出来', async () => {
+  const d = desk(table8, meets, undefined, undefined, { last: true, quiet: true })
+  await d.t.start()
+  // 互认完就拉了群，说书人先说一句，群聊按钮上才有未读
+  const evil = d.g.groups[0]
+  expect(evil).toMatchObject({ seats: [1, 4], since: 1000, messages: [{ from: -1, text: expect.stringContaining('商量') }] })
+  const asking = viewOf(d.g, 5)
+  await d.reply(1, { seats: [6] }); await d.reply(0, { seats: [1, 2] })
+  expect(d.g.wait).toMatchObject({ t: 'rest', until: 1000 + nightLeast(8, 1) })
+  // 没轮到的人，看到的和还在叫人的时候一样
+  expect({ ...viewOf(d.g, 5), mine: [], log: [] }).toEqual({ ...asking, mine: [], log: [] })
+  expect(viewOf(d.g, 5).last).toBeUndefined()
+  // 房主也跳不过去
+  expect(await d.go({ t: 'skip' })).toBe('late')
+  expect(await d.go({ t: 'missed', seat: 0 })).toBe('late')
+  await d.wait(nightLeast(8, 1) - 1)
+  expect(d.g.wait?.t).toBe('rest')
+  await d.wait(1)
+  expect(d.g.wait?.t).toBe('last')
+  await d.wait(LAST_GAP)
+  expect(d.g).toMatchObject({ phase: 'day', n: 1 })
+})
+
+test('以后的夜晚先留时间给邪恶方商量，再叫第一个人；叫得久了，最后也要再等半分钟', async () => {
+  const e = desk(table8, kills, undefined, undefined, { quiet: true, last: true })
+  await e.t.start(); await e.reply(1, { seats: [6] }); await e.reply(0, { seats: [1, 2] })
+  await e.wait(nightLeast(8, 1)); await e.wait(LAST_GAP); await e.open(); await e.wait(NOMS_GAP)
+  expect(e.g).toMatchObject({ phase: 'night', n: 2, wait: { t: 'rest', lead: true }, woken: [] })
+  expect(e.nights).toHaveLength(2)
+  await e.wait(NIGHT_LEAD - 1)
+  expect(e.g.wait?.t).toBe('rest')
+  await e.wait(1)
+  expect(e.g.wait).toMatchObject({ t: 'answer', asks: [{ seat: 1 }] })
+  await e.wait(300_000)
+  await e.reply(1, { seats: [6] }); await e.reply(3, { seats: [6] }); await e.reply(4, { seats: [2] }); await e.reply(0, { seats: [1, 2] })
+  expect(e.g.wait?.t).toBe('rest')
+  await e.wait(NIGHT_TAIL - 1)
+  expect(e.g.wait?.t).toBe('rest')
+  await e.wait(NIGHT_TAIL)
+  expect(e.g.wait?.t).toBe('last')
+})
+
+test('群里还在说话就多等一会儿，有上限；玩家自己拉的群不算', async () => {
+  const d = desk(table8, meets, undefined, undefined, { last: true, quiet: true })
+  await d.t.start(); await d.reply(1, { seats: [6] }); await d.reply(0, { seats: [1, 2] })
+  const { id } = d.g.groups[0], least = nightLeast(8, 1)
+  await d.wait(least - 5000)
+  await d.go({ t: 'chat', seat: 4, group: id, text: '我说自己是厨师' })
+  expect(tickAt(d.g)).toBe(1000 + least - 5000 + TALK_GAP)
+  await d.wait(5000)
+  expect(d.g.wait?.t).toBe('rest')
+  // 一直说下去也只多等这么久
+  for (let i = 0; i < 6; i++) { await d.go({ t: 'chat', seat: 1, group: id, text: `好 ${i}` }); await d.wait(10_000) }
+  expect(d.g.wait?.t).toBe('last')
+  expect(TALK_MORE).toBe(60_000)
+})
+
+test('5、6 人的局不互认，夜晚短一些，入夜就叫人', async () => {
+  expect([nightLeast(6, 1), nightLeast(6, 2), nightLeast(7, 1), nightLeast(12, 3)]).toEqual([120_000, 60_000, 180_000, 120_000])
+  const d = desk(table8.slice(0, 6), kills, undefined, undefined, { last: true, quiet: true })
+  await d.t.start(); await d.reply(1, { seats: [5] }); await d.reply(0, { seats: [1, 2] })
+  expect(d.g.groups).toEqual([])
+  expect(d.g.wait).toMatchObject({ t: 'rest', until: 1000 + nightLeast(6, 1) })
+  await d.wait(nightLeast(6, 1)); await d.wait(LAST_GAP); await d.open(); await d.wait(NOMS_GAP)
+  expect(d.g).toMatchObject({ phase: 'night', n: 2, wait: { t: 'answer' } })
 })

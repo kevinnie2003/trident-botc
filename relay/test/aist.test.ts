@@ -138,6 +138,21 @@ async function playOn(phones: Phone[], r: () => number, stop: () => unknown = ()
 afterEach(async () => { for (const g of opened.splice(0)) await order(g.code, g.hostToken, { op: 'close' }) })
 
 describe('AI 说书：开房和开始', () => {
+  it('入夜、天亮、开始提名：每个阶段给每个座位提醒一次', async () => {
+    const { code, phones } = await start(5)
+    const calls: string[] = []
+    await runInDurableObject(stub(code), (room) => {
+      const host = room as unknown as { notify(data: unknown, seat: number, kind?: string): void }, old = host.notify.bind(host)
+      host.notify = (data, seat, kind) => { if (kind) calls.push(`${kind}${seat}`); old(data, seat, kind) }
+    })
+    await playOn(phones, seeded(120), () => calls.filter((x) => x.startsWith('noms')).length)
+    expect(calls).toEqual([...phones.map((_, i) => `day${i}`), ...phones.map((_, i) => `noms${i}`)])
+    // 有人提名、投完票再回到提名，不再提醒
+    expect(await phones[0].act({ t: 'nominate', from: 0, to: 1 })).toBeNull()
+    await playOn(phones, () => 0.99, () => calls.length > 10)
+    expect(calls.slice(10)).toEqual(phones.map((_, i) => `night${i}`))
+  })
+
   it('剧本读完、坐满了才能开始；别人没有房主口令，什么也做不了', async () => {
     const { code, hostToken, phones: [a] } = await open(5, 4)
     expect((await order(code, 'x', { op: 'start' })).status).toBe(403)

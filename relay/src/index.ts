@@ -501,6 +501,9 @@ const PUSH_TEXT = {
   call: { zh: '有玩家在找你', en: 'A player is looking for you' },
   group: { zh: '群里有新消息', en: 'New group message' },
   ended: { zh: '对局已结束，前往评选本局 MVP', en: 'Game over. Vote for the MVP.' },
+  night: { zh: '入夜了', en: 'Night falls' },
+  day: { zh: '天亮了', en: 'Dawn breaks' },
+  noms: { zh: '开始提名', en: 'Nominations are open' },
 } as const
 const pushText = (key: keyof typeof PUSH_TEXT, sub: PushSub) => PUSH_TEXT[key][sub.lang === 'en' ? 'en' : 'zh']
 /** 存订阅时只留需要的字段 */
@@ -1416,6 +1419,8 @@ export class Room extends DurableObject<Env> {
 
   /** 每个座位上一次提醒到哪了：又问了他、又告诉了他什么，才再提醒 */
   private nudged = new Map<number, string>()
+  /** 上一次看到的是哪个白天（夜晚）、哪天开始过提名 */
+  private staged: { at: string; noms: string } | undefined
   private async pushTable(g: Game) {
     const data = await this.load()
     if (!data?.aist) return
@@ -1451,6 +1456,11 @@ export class Room extends DurableObject<Env> {
       if (data.seats.length > g.seats.length) await this.setSeats(data, g.seats.length)
       await this.settleTable(data, data.aist, g)
     }
+    // 入夜、天亮、开始提名（一天一次）：没在看页面的推送提醒。中转刚重启时不知道提醒过没有，先不提醒
+    const at = `${g.phase}${g.n}`, was = this.staged, noms = g.wait?.t === 'noms' ? at : was?.noms ?? ''
+    this.staged = { at, noms }
+    const turn = !was || g.phase === 'over' ? null : was.at !== at ? g.phase : was.noms !== noms ? 'noms' : null
+    if (turn) data.seats.forEach((_, seat) => this.notify(data, seat, turn))
     data.seats.forEach((_, seat) => {
       const view = viewOf(g, seat), text = JSON.stringify({ type: 'view', view } satisfies ServerMessage)
       for (const ws of this.sockets()) {
@@ -2028,7 +2038,7 @@ export class Room extends DurableObject<Env> {
   }
 
   /** 给这个座位上不在看页面的人推送一条提醒（两个人坐一起就各推各的）；订阅失效了就删掉 */
-  private notify(data: RoomData, seat: number, kind: 'nudge' | 'group' | 'ended' = 'nudge') {
+  private notify(data: RoomData, seat: number, kind: 'nudge' | 'group' | 'ended' | 'night' | 'day' | 'noms' = 'nudge') {
     if (!this.env.VAPID_PUBLIC || !this.env.VAPID_PRIVATE_JWK) return
     for (const p of peopleOf(data.seats[seat])) {
       const sub = p.push

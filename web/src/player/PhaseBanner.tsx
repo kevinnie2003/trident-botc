@@ -2,8 +2,9 @@
 // 入夜写今天谁被处决（流放）、谁死了；天亮写昨晚谁死了，没人死是平安夜，第一个白天先写“说书人吊死在钟楼上”。
 // 死亡跟着死活一起只在白天同步（夜里死的人天亮才知道），内容按房间里现在的死亡算，卡片开着时说书人再点死人也会跟着变。
 // 点“知道了”或者看到 10 秒后关掉；点卡片外面不关（容易误触，没看清就没了）。看过哪个阶段存在 localStorage 的 RoomPhaseSeen，刷新页面不会再弹；进了别的房间不弹
-import { useEffect, useState } from 'react'
-import { Moon, Sunrise } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { Moon, Sunrise, type LucideIcon } from 'lucide-react'
 import { usePlayer } from '../net/player'
 import type { PublicDeath, RoomInfo } from '../net/protocol'
 import { phaseOrder, phaseText } from '../game/phase'
@@ -83,17 +84,48 @@ function Banner({ phase, onClose }: { phase: string; onClose: () => void }) {
   if (!night && at.n === 1) lines.push(t('说书人吊死在钟楼上'))
   if (night && at.n > 1 && !list.some((d) => d.cause !== 'died')) lines.push(t('今天没有人被处决'))
   if (!night && at.n > 1 && !list.length) lines.push(t('昨晚是平安夜'))
-  const Icon = night ? Moon : Sunrise
-
   return (
+    <PopCard icon={night ? Moon : Sunrise} title={night ? t('入夜了') : t('天亮了')} at={phaseText(phase)} onClose={onClose}>
+      {lines.map((l) => (
+        <div key={l} style={{ ...rounded(18, 800), textAlign: 'center', lineHeight: 1.35 }}>{l}</div>
+      ))}
+      {list.length ? (
+        <div style={{ alignSelf: 'stretch', display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ ...rounded(13, 800), opacity: 0.6 }}>{night ? t('今天') : t('昨晚')}</div>
+          {list.map((d) => (
+            <div key={d.seat} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 14, border: '1px solid var(--line)' }}>
+              <span style={{
+                width: 34, height: 34, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                background: 'var(--ink)', color: 'var(--paper)', ...rounded(17, 900),
+              }}>{d.seat + 1}</span>
+              <span style={{ ...rounded(17, 800), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {/* 座位号在左边圆圈里，这里只写昵称 */}
+                {seats[d.seat]?.name ?? ''}
+              </span>
+              <span style={{
+                ...rounded(14, 900), flexShrink: 0, padding: '3px 10px', borderRadius: 999,
+                background: d.cause === 'died' ? 'transparent' : 'var(--ink)', color: d.cause === 'died' ? 'var(--ink)' : 'var(--paper)',
+                border: '1px solid var(--line)',
+              }}>{deathCauseText(d)}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </PopCard>
+  )
+}
+
+/** 换阶段时弹在中间的卡片。直接挂在 body 上，盖过角色详情、账号这些页面（1000），看着别的页面也注意得到；弹框（3000）还在它上面 */
+export function PopCard({ icon: Icon, title, at, children, onClose }: { icon: LucideIcon; title: string; at: string; children: ReactNode; onClose: () => void }) {
+  return createPortal(
     <div
       data-tour="phase-banner"
       style={{
-        position: 'fixed', inset: 0, zIndex: 60, background: 'var(--sheetdim)', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        position: 'fixed', inset: 0, zIndex: 2950, background: 'var(--sheetdim)', display: 'flex', alignItems: 'center', justifyContent: 'center',
         padding: 20, animation: 'st-fade .2s ease-out',
       }}
     >
-      <div role="dialog" aria-label={night ? t('入夜了') : t('天亮了')} style={{
+      <div role="dialog" aria-label={title} style={{
         width: 330, maxWidth: '100%', maxHeight: '100%', overflowY: 'auto', background: 'var(--paper)', color: 'var(--ink)', borderRadius: 24,
         border: '1px solid var(--line)', boxShadow: '0 12px 36px rgba(0,0,0,0.28)', animation: 'st-pop .25s ease-out',
         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, padding: '22px 18px 18px',
@@ -103,38 +135,15 @@ function Banner({ phase, onClose }: { phase: string; onClose: () => void }) {
           background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0,
         }}><Icon size={38} strokeWidth={2.2} /></span>
         <div style={{ textAlign: 'center', lineHeight: 1.2 }}>
-          <div style={rounded(30, 900)}>{night ? t('入夜了') : t('天亮了')}</div>
-          <div style={{ ...rounded(14, 800), opacity: 0.6, marginTop: 2 }}>{phaseText(phase)}</div>
+          <div style={rounded(30, 900)}>{title}</div>
+          <div style={{ ...rounded(14, 800), opacity: 0.6, marginTop: 2 }}>{at}</div>
         </div>
-        {lines.map((l) => (
-          <div key={l} style={{ ...rounded(18, 800), textAlign: 'center', lineHeight: 1.35 }}>{l}</div>
-        ))}
-        {list.length ? (
-          <div style={{ alignSelf: 'stretch', display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <div style={{ ...rounded(13, 800), opacity: 0.6 }}>{night ? t('今天') : t('昨晚')}</div>
-            {list.map((d) => (
-              <div key={d.seat} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 14, border: '1px solid var(--line)' }}>
-                <span style={{
-                  width: 34, height: 34, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  background: 'var(--ink)', color: 'var(--paper)', ...rounded(17, 900),
-                }}>{d.seat + 1}</span>
-                <span style={{ ...rounded(17, 800), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {/* 座位号在左边圆圈里，这里只写昵称 */}
-                  {seats[d.seat]?.name ?? ''}
-                </span>
-                <span style={{
-                  ...rounded(14, 900), flexShrink: 0, padding: '3px 10px', borderRadius: 999,
-                  background: d.cause === 'died' ? 'transparent' : 'var(--ink)', color: d.cause === 'died' ? 'var(--ink)' : 'var(--paper)',
-                  border: '1px solid var(--line)',
-                }}>{deathCauseText(d)}</span>
-              </div>
-            ))}
-          </div>
-        ) : null}
+        {children}
         <button onClick={onClose} style={{
           ...rounded(17, 800), alignSelf: 'stretch', padding: '11px 0', borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)', marginTop: 2,
         }}>{t('知道了')}</button>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

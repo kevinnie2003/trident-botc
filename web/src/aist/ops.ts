@@ -6,6 +6,8 @@ import { MARK_KINDS, TRIGGERS, type Ask, type Event, type Game, type MarkKind, t
 
 /** 互认以后自动拉的群 */
 export const EVIL_GROUP = '邪恶阵营' // i18n-ignore 存在局里的名字，界面显示时再翻
+/** 群里说书人先说的一句，群聊按钮上才有未读 */
+export const EVIL_HELLO = '邪恶阵营可在此商量伪装和战术。' // i18n-ignore 同上
 
 type Obj = Record<string, unknown>
 export const isObj = (v: unknown): v is Obj => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -238,6 +240,10 @@ export function review(g: Game, event: Event, ops: Op[]): string[] {
 
 /** 现在醉酒中毒的人和标记 */
 export const illNow = (g: Game): { seat: number; mark: string }[] => g.seats.flatMap((_, seat) => { const m = impairs(g, seat)[0]; return m ? [{ seat, mark: m.text }] : [] })
+
+/** 能力原文写了次数的（每个白天、每局限一次）一天只能用一次；没写次数的（堂吉诃德问风车）能一直来问，写了两三次的由 AI 数 */
+const ONCE_A_DAY = /每个?(?:白天|早晨|上午|下午)|每[天日]|首个?白天|第[^，。：]{1,3}个?白天|首次|(?<![上下每])一次|\b(?:each|every|per|1st|first) (?:day|game)\b|\bonce\b/i
+export const onceADay = (script: Script, role: string): boolean => ONCE_A_DAY.test(roleOf(script, role)?.ability ?? script.rules.find((r) => r.name === role)?.text ?? '')
 
 /** 白天私下来问的给不给内容（2026-12-30 用户定的）：有这个能力的、以为自己有的给；邪恶玩家在用恶魔伪装的给，不说对不对；别人不给 */
 export function consults(g: Game, seat: number, role: string): 'own' | 'bluff' | 'no' {

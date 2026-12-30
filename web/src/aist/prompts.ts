@@ -2,7 +2,7 @@
 import type { Character } from '../game/types'
 import { postDrawCraft, setupRules, storytellerCraft } from '../ai/craft'
 import { tipsText } from '../ai/knowledge'
-import { abilityNow, consults, planNote } from './ops'
+import { abilityNow, consults, onceADay, planNote } from './ops'
 import { lifeText, slots } from './night'
 import { active, atheist, canAct, clock, counts, deceived, doingAt, doomed, impairs, isDemon, isInfoRow, lateFirst, living, noEvil, offstage, planOf, swapsRoles, rightsOf, roleOf, rowKey, secretVote, storytellerExecuted, teamOf, watching } from './table'
 import type { Ask, Entry, Event, Game, NightDo, Op, Reply, RolePlan, Script, Wake } from './types'
@@ -326,6 +326,12 @@ export function entryText(e: Entry): string {
   }
 }
 
+/** 能力没写次数的，同一天再来 */
+function againText(g: Game, seat: number, role: string): string {
+  const times = g.day.used.filter((x) => x === `${seat}|${role}`).length
+  return times > 1 && !onceADay(g.script, role) ? `这是他今天第 ${times} 次来用。能力原文没有写一天只能用一次，照样结算；写了总次数的，对着记录数一数。上一次放下的标记该换人、该拿掉的，这次一起改。\n` : ''
+}
+
 /** 白天私下来问的给不给内容，见 ops.ts 的 consults */
 function asksText(g: Game, seat: number, role: string): string {
   const how = consults(g, seat, role)
@@ -474,11 +480,11 @@ ${e.items.map((x) => `${no(x.seat)}（${x.line}）：${replyText(x.reply)}`).joi
     case 'act': return `白天（${g.day.noms.length || g.paused?.t === 'noms' ? '提名阶段' : '还没有开始提名'}），${no(e.seat)} 公开发动 ${e.role}：${replyText(e.reply)}
 ${about(e.role, e.seat)}
 ${standText(g, e.seat, e.role)}
-先当众宣布他做了什么。要到晚上才有结果的（造谣者），用标记记下来。每局限一次的给他放 "used" 标记，假装的也放；记录里他已经用过的，宣布他已经用过，没有事情发生。`
+${againText(g, e.seat, e.role)}先当众宣布他做了什么。要到晚上才有结果的（造谣者），用标记记下来。每局限一次的给他放 "used" 标记，假装的也放；记录里他已经用过的，宣布他已经用过，没有事情发生。`
     case 'consult': return `白天，${no(e.seat)} 以 ${e.role} 的身份私下来找你：${replyText(e.reply)}
 ${about(e.role, e.seat)}
 ${standText(g, e.seat, e.role)}
-${consults(g, e.seat, e.role) !== 'no' && swapsRoles(abilityNow(g, e.seat, e.role)) ? swapText(e.seat, e.reply.seats[0] ?? -1) : ''}${asksText(g, e.seat, e.role)}用 tell 回答他，不要当众宣布。`
+${againText(g, e.seat, e.role)}${consults(g, e.seat, e.role) !== 'no' && swapsRoles(abilityNow(g, e.seat, e.role)) ? swapText(e.seat, e.reply.seats[0] ?? -1) : ''}${asksText(g, e.seat, e.role)}用 tell 回答他，不要当众宣布。`
     case 'nominate': return `${no(e.from)} 刚刚提名了 ${no(e.to)}，还没有投票。看有没有能力在这时候触发，没有就 ops 写空数组。${inPlay('nominate')}`
     case 'vote': return `${no(e.from)} 提名 ${no(e.to)}，投票结束，举手的是 ${nos(e.voters)}，共 ${e.count} 票${e.count > e.voters.length ? '（一次能投几票的已经算进去了）' : ''}，要 ${e.need} 票。有能力改变票数的，用 votes 写最后算几票；没有就 ops 写空数组。${secretVote(g) ? '这次是闭眼投票，票数保密，不要宣布票数和谁投了票。' : ''}${inPlay('vote')}`
     case 'execute': if (e.seat < 0) { const side = storytellerExecuted(g); return `说书人票数最高（${no(e.by)} 提名的），被处决，游戏结束。${side === 'good' ? `${atheist(g)}在场，善良获胜。` : side ? '场上没有角色能让善良因此获胜，邪恶获胜。' : '看场上写着“说书人被处决”的那个能力，由它决定谁获胜。'}写一个 win。${inPlay('execute')}` }
@@ -505,7 +511,7 @@ ${consults(g, e.seat, e.role) !== 'no' && swapsRoles(abilityNow(g, e.seat, e.rol
 
 /** 群里最近说的话：邪恶方在装什么，写假信息时要对得上 */
 function groupText(g: Game): string {
-  const lines = g.groups.filter((x) => x.by === undefined).flatMap((x) => x.messages.map((m) => ({ at: m.at, text: `${no(m.from)}：${m.text}` }))).sort((a, b) => a.at - b.at).slice(-40)
+  const lines = g.groups.filter((x) => x.by === undefined).flatMap((x) => x.messages.flatMap((m) => (m.from >= 0 ? [{ at: m.at, text: `${no(m.from)}：${m.text}` }] : []))).sort((a, b) => a.at - b.at).slice(-40)
   return lines.length ? `\n\n【邪恶方的群聊】最近说的\n${lines.map((l) => l.text).join('\n')}` : ''
 }
 
@@ -561,7 +567,7 @@ export const dmSystem = (g: Game, seat: number): string => `你是血染钟楼�
 
 【不处理的】
 - 已经提交的选择、投票、提名不能更改。
-- 要在白天发动能力、按能力来问问题的，请他点“发动能力”，不要在私信里替他结算。
+- 要在白天发动能力、按能力来问问题的，请他点“发动能力”，不要在私信里替他结算。原文写了“每个白天”“每局限一次”的，那个按钮一天只能用一次；没写次数的不限。
 - 不帮他分析谁是恶魔。${g.phase === 'night' && !g.lastCall?.asked.some((x) => x.seat === seat) ? `\n- 他说今晚应该叫醒他却没有叫的，先不核对，${g.wait?.t === 'last' ? '请他点“询问说书人”' : '回他天亮前会统一询问'}。` : ''}
 
 【想用小提琴手】小提琴手：全体玩家表决，过半同意就启用；恶魔秘密选择一名对立阵营的玩家，大家再选这两人谁获胜，他的阵营赢得游戏，平票邪恶获胜。都不限时。
@@ -574,7 +580,7 @@ export const dmSystem = (g: Game, seat: number): string => `你是血染钟楼�
 - 没有错：回“核对过了，判定没有错误”，需要的话加一句规则原文。他的信息是假的时，回答要和信息是真的时一模一样。你说的规则始终要是真的，不要为了圆假信息说错规则。
 - 确实错了：mistake 写清楚哪一次、错在哪、正确的应该是什么（只给你自己看，之后你会当众更正并弥补）。reply 写“核对后确实有误，我会当众更正”，不要提前说出不能说的内容。认错会让他猜到一些事，这是允许的。
 
-【通用规则】7 人以上的局，首夜爪牙和恶魔互相认识，恶魔得到三个不在场的角色；5、6 人的局不互认，也没有这三个角色。活着的玩家每天能提名一次，每人每天被提名一次；死亡玩家不能提名，能说话，整局还能投一次票。票数至少要有存活人数的一半，而且比处决台上的多才换人，一样多就都不处决。恶魔死亡善良获胜，只剩两名玩家存活邪恶获胜。${g.script.travelers?.length ? '开局以后加入的人是旅行者，角色公开、阵营不公开，不算进“只剩两名玩家”；不能被处决，只能流放：讨论或提名时任何人都能发起，每名旅行者每天一次，全体玩家（包括死亡的）一半同意就死亡，不用死人票。' : ''}全体玩家过半同意才开始提名，10 秒没有人提名就结束。
+【通用规则】7 人以上的局，首夜爪牙和恶魔互相认识，恶魔得到三个不在场的角色；5、6 人的局不互认，也没有这三个角色。活着的玩家每天能提名一次，每人每天被提名一次；死亡玩家不能提名，能说话，整局还能投一次票。票数至少要有存活人数的一半，而且比处决台上的多才换人，一样多就都不处决。恶魔死亡善良获胜，只剩两名玩家存活邪恶获胜。${g.script.travelers?.length ? '开局以后加入的人是旅行者，角色公开、阵营不公开，不算进“只剩两名玩家”；不能被处决，只能流放：讨论或提名时任何人都能发起，每名旅行者每天一次，全体玩家（包括死亡的）一半同意就死亡，不用死人票。' : ''}全体玩家过半同意才开始提名，20 秒没有人提名就结束。
 
 reply 用平常说话的中文，一两句话说完，不客套，不分点。
 ${JSON_ONLY}

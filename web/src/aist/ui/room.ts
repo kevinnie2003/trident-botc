@@ -1,11 +1,12 @@
 // 把 AI 说书的一局写成联机房间的样子：玩家列表、笔记、私信、群聊、角色能力、入夜天亮的提示都直接用联机玩家页的（player/）
 import { t } from '../../i18n'
-import type { EndedInfo, RoomInfo, RoomMessage, Whisper } from '../../net/protocol'
+import type { EndedInfo, GroupInfo, RoomInfo, RoomMessage, Whisper } from '../../net/protocol'
 import { phaseOf, publicState } from '../public'
 import { roleOf } from '../table'
 import type { Script } from '../types'
 import type { View } from '../view'
-import { privateText, replyText, type Names } from './words'
+import { EVIL_HELLO } from '../ops'
+import { groupName, picksText, privateText, replyText, type Names } from './words'
 export { inputOf, phaseOf, scriptInfo } from '../public'
 
 /** end：结束后评的 MVP、赞踩 */
@@ -16,6 +17,11 @@ export function roomInfo(view: View, code: string, names: Names, end: Pick<Ended
     ...(view.over ? { ended: { winner: view.over.side, results: view.seats.map((_, i) => view.over!.seats.includes(i)), version: 1, gameId: code, names: [...names], ...end } } : {}),
   }
 }
+
+/** 群聊。说书人拉的群，名字和开头那句存在局里是中文，显示时再翻 */
+export const groupsOf = (view: View): GroupInfo[] => view.groups.map((x) => ({
+  ...x, name: groupName(x.name), messages: x.messages.map((m) => (m.from < 0 && m.text === EVIL_HELLO ? { ...m, text: t('邪恶阵营可在此商量伪装和战术。') } : m)),
+}))
 
 /** 和说书人的全部往来：发来的角色和信息、问过的和我的回答、私信 */
 export function inboxOf(view: View, script: Script, seat: number): { messages: RoomMessage[]; sent: Whisper[] } {
@@ -29,7 +35,7 @@ export function inboxOf(view: View, script: Script, seat: number): { messages: R
     if (e.k !== 'mine') got(id, e.at, time, { kind: 'text', text: e.k === 'told' ? e.text : `${privateText(e).title}${t('：')}${privateText(e).text}` })
     // 说书人问的和我的回答；没有问句的是我自己去问说书人的
     else if (e.line) got(id, e.at, time, { kind: 'ask', text: e.line === e.role ? e.role : `${e.role}${t('：')}${e.line}`, reply: replyText(e.reply) })
-    else sent.push({ id, seat, kind: 'ability', text: `${e.role}${t('，')}${replyText(e.reply)}`, phase: phaseOf(e.at), sentAt: time, readAt: time })
+    else sent.push({ id, seat, kind: 'ability', text: [e.role, picksText(e.reply)].filter(Boolean).join(t('，')), phase: phaseOf(e.at), sentAt: time, readAt: time })
   })
   view.mail.forEach((m, i) => {
     const id = m.id ?? `m${i}`, time = m.time ?? view.began

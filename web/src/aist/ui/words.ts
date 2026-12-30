@@ -15,9 +15,12 @@ export const atText = (at: string) => (at === 'end' ? t('结束') : at[0] === 'N
 export const groupName = (name: string) => (name === '邪恶阵营' ? t('邪恶阵营') : name) // i18n-ignore 左边比较的是数据
 
 export function replyText(r: Reply): string {
-  if (r.skipped) return t('不发动')
-  return [nos(r.seats), r.roles.join(t('、')), r.option, r.text].filter(Boolean).join(t('，')) || t('没有选择')
+  return r.skipped ? t('不发动') : picksText(r) || t('没有选择')
 }
+/** 选的、写的内容，什么都不用填的（博学者、堂吉诃德）是空的 */
+export const picksText = (r: Reply) => [nos(r.seats), r.roles.join(t('、')), r.option, r.text].filter(Boolean).join(t('，'))
+/** 他白天公开发动了什么 */
+const actText = (who: string, role: string, r: Reply) => (picksText(r) ? t('{who} 公开发动 {role}：{what}', { who, role, what: picksText(r) }) : t('{who} 公开发动 {role}', { who, role }))
 
 /** 公开的事写成一行，strong 是要突出的（死亡、处决、上处决台） */
 export function publicText(e: PublicEntry, names: Names): { text: string; strong?: boolean } | null {
@@ -25,7 +28,7 @@ export function publicText(e: PublicEntry, names: Names): { text: string; strong
   switch (e.k) {
     case 'phase': return null
     case 'say': return { text: e.text }
-    case 'act': return { text: t('{who} 公开发动 {role}：{what}', { who: who(e.seat), role: e.role, what: replyText(e.reply) }) }
+    case 'act': return { text: actText(who(e.seat), e.role, e.reply) }
     case 'reply': return { text: t('{who} 选择了 {what}', { who: who(e.seat), what: replyText(e.reply) }) }
     case 'nominate': return { text: t('{a} 提名 {b}', { a: who(e.from), b: who(e.to) }), strong: true }
     case 'vote': return { text: e.secret ? t('{who} 的投票结束，票数保密', { who: who(e.to) }) : e.voters.length ? t('{who} 得 {n} 票：{voters}', { who: who(e.to), n: e.count, voters: nos(e.voters) }) : t('{who} 得 0 票', { who: who(e.to) }) }
@@ -71,7 +74,7 @@ export function rulingTitle(r: Ruling): string {
     case 'wake': return `${e.seat < 0 ? '' : `${no(e.seat)} `}${e.role}${e.reply ? t('：{what}', { what: replyText(e.reply) }) : ''}`
     case 'night': return t('安排今晚的行动')
     case 'info': return t('爪牙和恶魔互认')
-    case 'act': return t('{who} 公开发动 {role}：{what}', { who: no(e.seat), role: e.role, what: replyText(e.reply) })
+    case 'act': return actText(no(e.seat), e.role, e.reply)
     case 'consult': return t('{who} 以 {role} 的身份询问说书人：{what}', { who: no(e.seat), role: e.role, what: replyText(e.reply) })
     case 'nominate': return t('{a} 提名 {b}', { a: no(e.from), b: no(e.to) })
     case 'vote': return t('{who} 得 {n} 票', { who: no(e.to), n: e.count })
@@ -125,7 +128,7 @@ export function refusedText(r: Refused): string {
     case 'who': return t('当前无法进行此操作')
     case 'used': return t('今天已使用过')
     case 'dead': return t('死亡玩家无法进行此操作')
-    case 'many': return t('私信次数已达上限，请稍后再发')
+    case 'many': return t('次数已达上限，请稍后再试')
     case 'again': return t('每名玩家每天只能提名一次、被提名一次')
     case 'self': return t('不能选择自己')
     case 'alive': return t('只能选择存活玩家')

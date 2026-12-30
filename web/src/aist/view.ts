@@ -141,7 +141,7 @@ export function viewOf(g: Game, seat: number): View {
     ...(told && 'side' in told && told.side && (me?.traveler || told.side !== (['minion', 'demon'].includes(teamOf(g.script, me.card)) ? 'evil' : 'good')) ? { side: told.side } : {}),
     log: g.over ? log.map((e) => (e.k === 'vote' ? { ...e, secret: undefined } : e)) : log.filter((e) => e.at === now || ((KEPT as readonly string[]).includes(e.k) && (e.k !== 'exiled' || e.ok))).map((e) => (e.k === 'vote' && e.secret ? { ...e, voters: [], ghosts: [], count: 0 } : e)), mine,
     ...(ask ? { ask: { role: ask.role, ask: ask.ask, ...(ask.open ? { open: true } : {}) } } : w?.t === 'confirm' && w.seat === seat ? { ask: { role: w.role, ask: w.ask, understood: w.understood } } : {}),
-    stage: g.phase === 'over' ? 'over' : night || w?.t === 'last' ? 'night' : !w || w.t === 'answer' || w.t === 'confirm' ? 'busy' : w.t,
+    stage: g.phase === 'over' ? 'over' : night || w?.t === 'last' || w?.t === 'rest' ? 'night' : !w || w.t === 'answer' || w.t === 'confirm' ? 'busy' : w.t,
     ...(night ? (w?.t === 'last' ? { last: { since: w.since, asked: !!g.lastCall?.asked.some((x) => x.seat === seat) } } : {}) : {
       ...(w?.t === 'talk' ? { talk: { ready: w.ready, need: readyNeed(g) } } : {}),
       ...(w?.t === 'poll' ? { poll: { yes: polls.filter(Boolean).length, no: polls.filter((x) => !x).length, need: readyNeed(g), mine: w.votes[seat] } } : {}),

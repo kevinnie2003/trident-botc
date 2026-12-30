@@ -2,20 +2,21 @@
 // 玩家、角色、私信、群聊、笔记就是联机玩家页的那几页，读 usePlayer 里的房间数据（room.ts 从 view 换过去）。
 // 要他回答的、发给他的信息先占满中间；没有的时候按阶段显示讨论、提名、投票
 import { useEffect, useState } from 'react'
+import { Hand } from 'lucide-react'
 import { t } from '../../i18n'
 import { TimerBar } from '../../player/bars'
 import { ChoosePanel } from '../../player/choose'
 import { GroupButton, GroupPage } from '../../player/groups'
 import { OffTableNote, RoleCard, RoleHold } from '../../player/messages'
 import { NotesPage, PlayersPage, ScriptPage, WhisperPage } from '../../player/pages'
-import { PhaseBanner } from '../../player/PhaseBanner'
+import { PhaseBanner, PopCard } from '../../player/PhaseBanner'
 import { autoClearNotes, autoLock, useNotesEpoch } from '../../player/roleLock'
 import { SETUP_PHASE, bigButton, column, page, tabButton } from '../../player/styles'
 import { usePlayer } from '../../net/player'
 import { showAlert } from '../../ui/Alert'
 import { rounded } from '../../ui/kit'
 import { SFIcon } from '../../ui/SFIcon'
-import { LAST_GAP, NOMS_GAP, VOTE_LEAD, VOTE_STEP, type Input, type Refused } from '../engine'
+import { LAST_GAP, NOMS_GAP, VOTE_LEAD, VOTE_STEP, nightLeast, type Input, type Refused } from '../engine'
 import { canNominateStoryteller, roleOf } from '../table'
 import { noReply, type RolePlan, type Script } from '../types'
 import type { View } from '../view'
@@ -43,6 +44,8 @@ export interface TableProps {
   line?: React.ReactNode
   /** 联机时有账号页 */
   onAccount?: () => void
+  /** 有要他马上看的，外面盖着的页面（账号、规则）也收起来 */
+  onMust?: () => void
   /** 计时下面的提示和录音条。calm 是没有事要做（夜里等着、白天讨论），其余时候只留要紧的 */
   notice?: (calm: boolean) => React.ReactNode
   /** 结算页另外要放的：自己的复盘按钮、最下面的按钮、是不是试玩 */
@@ -86,9 +89,10 @@ export function PlayTable(p: TableProps) {
   const see = () => setSeen(seen + 1)
   useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(''), 2600); return () => window.clearTimeout(timer) }, [toast])
   const send = (i: Input) => { void p.send(i).then((r) => { if (r) setToast(refusedText(r)) }) }
-  // 轮到自己了、来了信息、要全体投票或表决：把打开的页面关掉，写到一半的都存着
-  const must = view.phase === 'over' ? 'over' : card ? `card${seen}` : view.ask ? (view.ask.understood ? 'check' : 'ask') : view.last && !view.last.asked ? 'last' : view.vote ? 'vote' : view.poll ? 'poll' : view.exile ? 'exile' : view.duel ? 'duel' : ''
-  useEffect(() => { if (must) setOpen('') }, [must])
+  // 轮到自己了、来了信息、开始提名、有人被提名、要全体投票或表决：把打开的页面关掉，写到一半的都存着
+  const must = view.phase === 'over' ? 'over' : card ? `card${seen}` : view.ask ? (view.ask.understood ? 'check' : 'ask') : view.last && !view.last.asked ? 'last' : view.noms && !view.noms.done.length ? 'noms' : view.speech ? `speech${view.speech.to}` : view.vote ? 'vote' : view.poll ? 'poll' : view.exile ? 'exile' : view.duel ? 'duel' : ''
+  const { onMust } = p
+  useEffect(() => { if (must) { setOpen(''); onMust?.() } }, [must]) // eslint-disable-line react-hooks/exhaustive-deps
   const replies = view.mail.filter((m) => m.from === 'st').length
   // 说书人回私信时没开着私信页：弹一下，按钮上留一个点
   const [told, setTold] = useState(replies)
@@ -166,6 +170,7 @@ export function PlayTable(p: TableProps) {
             <SFIcon name="moon" size={56} />
             <div style={rounded(26, 900)}>{t('夜晚')}</div>
             <div style={faint}>{t('请等待，轮到你时会在此显示。')}</div>
+            <div style={faint}>{t('今晚至少持续 {n} 分钟。', { n: nightLeast(view.seats.filter((s) => !s.traveler).length, view.n) / 60_000 })}</div>
           </div>
         ) : <Daytime {...p} send={send} text={text} setText={setText} onAct={() => setOpen('act')} />}
       {calm && role ? <RoleHold role={role} lockable /> : null}
@@ -187,10 +192,24 @@ export function PlayTable(p: TableProps) {
       {open === 'notes' ? <NotesPage key={notesEpoch} onClose={close} /> : null}
       {open === 'act' ? <ActPage view={view} script={script} names={names} me={me} onClose={close} plans={plans} send={send} /> : null}
       {/* 还没看自己的角色时不盖上来 */}
-      {over || seen === 0 ? null : <PhaseBanner />}
+      {over || seen === 0 ? null : <><PhaseBanner /><NomsBanner view={view} /></>}
       {toast ? <div style={{ position: 'fixed', left: 20, right: 20, bottom: 'max(90px, calc(env(safe-area-inset-bottom) + 80px))', zIndex: 60, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}><span style={{ ...rounded(15, 800), padding: '10px 16px', borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)', textAlign: 'center' }}>{toast}</span></div> : null}
     </div>
   )
+}
+
+/** 每天开始提名时弹一次，看几秒自己收起。刷新页面时已经在提名的不弹 */
+function NomsBanner({ view }: Pick<TableProps, 'view'>) {
+  const [day, setDay] = useState(view.noms ? view.n : 0)
+  const [open, setOpen] = useState(false)
+  if (view.noms && day !== view.n) { setDay(view.n); setOpen(true) }
+  const on = open && !!view.noms
+  useEffect(() => { if (!on) return; const timer = window.setTimeout(() => setOpen(false), 5000); return () => window.clearTimeout(timer) }, [on])
+  return on ? (
+    <PopCard icon={Hand} title={t('开始提名##阶段')} at={atText(`D${view.n}`)} onClose={() => setOpen(false)}>
+      <div style={{ ...rounded(18, 800), textAlign: 'center', lineHeight: 1.35 }}>{t('{n} 秒内无人提名则结束', { n: NOMS_GAP / 1000 })}</div>
+    </PopCard>
+  ) : null
 }
 
 /** 说书人给的一条信息，占满中间 */

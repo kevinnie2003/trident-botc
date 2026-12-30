@@ -36,7 +36,7 @@ export const mark = (p: Partial<Mark>): Mark => ({ text: '中毒', kind: 'impair
 
 /** 每种事按 plan 里写的答，没写的什么也不做；记下问过什么 */
 export function desk(cards: string[], answer: (e: Event, g: Game, turn: number) => unknown = () => [], edit: (g: Game) => void = () => {}, dm: (g: Game) => string = () => '',
-  { night, rest, last, on = script }: { /** 天亮前的十秒停下来，不写就直接过 */ last?: boolean; night?: (g: Game, turn: number) => unknown[] | undefined; rest?: (e: Event, g: Game, turn: number) => unknown[] | undefined; /** 换一个剧本 */ on?: Script } = {}) {
+  { night, rest, last, quiet, on = script }: { /** 天亮前的十秒停下来，不写就直接过 */ last?: boolean; /** 夜里安静等着的时候也停下来 */ quiet?: boolean; night?: (g: Game, turn: number) => unknown[] | undefined; rest?: (e: Event, g: Game, turn: number) => unknown[] | undefined; /** 换一个剧本 */ on?: Script } = {}) {
   const dms: string[] = []
   const g = blankGame(on, on === script ? plans : on.characters.map(guessPlan), cards)
   g.bluffs = ['猎手', '贞洁者', '博学者']
@@ -59,7 +59,13 @@ export function desk(cards: string[], answer: (e: Event, g: Game, turn: number) 
     return JSON.stringify({ why: 'x', ops, wakes: rest?.(e, q.game!, turn) ?? changedWakes(q.game!, ops) })
   }
   const t = new Table(g, ai, { time: () => now })
-  const pass = async () => { while (!last && t.game.wait?.t === 'last') { t.game.wait.since = -1e9; await t.input({ t: 'tick' }) } }
+  const pass = async () => {
+    for (let w = t.game.wait; (w?.t === 'rest' && !quiet) || (w?.t === 'last' && !last); w = t.game.wait) {
+      if (w.t === 'rest') w.until = -1e9
+      else w.since = -1e9
+      await t.input({ t: 'tick' })
+    }
+  }
   const go = async (i: Input) => { const no = await t.input(i); await pass(); return no }
   const start = t.start.bind(t)
   t.start = async () => { await start(); await pass() }

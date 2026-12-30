@@ -1,12 +1,13 @@
 // 特殊的角色：没有恶魔的局、看魔典、中途换来的能力、不在场也有用的、暴乱、闭眼投票。能力文字照真实剧本写
 import { expect, test } from 'vitest'
-import { NOMS_GAP, VOTE_LEAD, VOTE_STEP, type AI } from './engine'
+import { MAIL_A_PHASE, NOMS_GAP, VOTE_LEAD, VOTE_STEP, type AI } from './engine'
 import { readWakes } from './night'
-import { apply, consults, plainList, readOps, readPlans, review, trial } from './ops'
+import { apply, consults, onceADay, plainList, readOps, readPlans, review, trial } from './ops'
 import { dealGame, reviewBag } from './setup'
 import { seeded } from './simulate'
 import { cannotRoles, guessPlan, offstage, rowsLeft, showsFirst, standing } from './table'
 import { c, desk, mark, plans, script, table8 } from './desk.test-helper'
+import { publicText } from './ui/words'
 import { isUnable } from './unable'
 import { viewOf } from './view'
 import { noReply, type Event, type Script } from './types'
@@ -412,4 +413,32 @@ test('传奇角色开局当众公布；要玩家自己来用的特殊规则能�
   await d.toDay()
   expect(await d.go({ t: 'consult', seat: 0, role: '公爵夫人', reply: { ...noReply, seats: [1, 2] } })).toBeNull()
   expect(d.asked.at(-1)).toMatchObject({ k: 'consult', role: '公爵夫人' })
+})
+
+test('能力没写次数的，同一天能一直来问；写了每个白天、每局一次的只能一次', async () => {
+  const QUIXOTE = '一名玩家会被镇民玩家的能力当做恶魔角色（风车），即使你已死亡。你可以从说书人处得知风车是谁，然后风车会改为另一名玩家。'
+  const on = more(c('堂吉诃德', 'outsider', 0, 0, QUIXOTE))
+  expect(['堂吉诃德', '猎手', '博学者'].map((x) => onceADay(on, x))).toEqual([false, true, true])
+  let at = 5
+  const d = desk(['占卜师', '投毒者', '堂吉诃德', '僧侣', '小恶魔', '守鸦人', '士兵', '共情者'], (e) => (e.k === 'consult' && e.role === '堂吉诃德' ? [{ do: 'tell', seat: 3, text: `${at++}号` }] : []), (g) => {
+    g.plans = [...g.plans.filter((p) => p.role !== '堂吉诃德'), { role: '堂吉诃德', first: 'no', other: 'no', dead: 'always', day: 'private', on: [], note: '', unclear: false, cannot: false }]
+  }, undefined, { on })
+  await d.t.start(); await d.toDay()
+  const ask = (seat = 2, role = '堂吉诃德') => d.go({ t: 'consult', seat, role, reply: noReply })
+  expect(await ask()).toBeNull()
+  expect(d.sent.at(-1)![0]).not.toContain('次来用')
+  expect(await ask()).toBeNull()
+  expect(d.sent.at(-1)![0]).toContain('这是他今天第 2 次来用')
+  expect(viewOf(d.g, 2).mine.filter((e) => e.k === 'told').map((e) => e.k === 'told' && e.text)).toEqual(['5号', '6号'])
+  // 同一个人还能再装别的角色，写了每个白天的照样一次
+  expect(await ask(2, '博学者')).toBeNull()
+  expect(await ask(2, '博学者')).toBe('used')
+  // 一天最多十次，免得一直花房主的额度
+  for (let i = d.g.day.used.length; i < MAIL_A_PHASE; i++) expect(await ask()).toBeNull()
+  expect(await ask()).toBe('many')
+})
+
+test('没填内容的能力只写角色名', () => {
+  expect(publicText({ i: 0, k: 'act', at: 'D1', seat: 0, role: '堂吉诃德', reply: noReply }, [])?.text).toBe('1号 公开发动 堂吉诃德')
+  expect(publicText({ i: 0, k: 'act', at: 'D1', seat: 0, role: '猎手', reply: { ...noReply, seats: [4] } }, [])?.text).toBe('1号 公开发动 猎手：5号')
 })

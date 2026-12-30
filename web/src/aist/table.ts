@@ -128,6 +128,8 @@ export const secretVote = (g: Game) => g.seats.some((s, i) => {
 
 export interface Row { seat: number; role: string; order: number; do: NightDo }
 const INFO = '爪牙和恶魔互认' // i18n-ignore 只在记录和提示词里
+/** 几个人起首夜互认 */
+export const INFO_FROM = 7
 export const isInfoRow = (r: { role: string }) => r.role === INFO
 export const rowKey = (seat: number, role: string) => `${seat}|${role}`
 
@@ -176,7 +178,7 @@ export function rows(g: Game): Row[] {
   for (const role of offstage(g)) out.push({ seat: -1, role, order: LAST + 1, do: 'judge' })
   for (const r of g.script.rules) { const order = r.night?.[first ? 0 : 1]; if (order) out.push({ seat: -1, role: r.name, order, do: 'judge' }) }
   // 七个人以上才有互认。没有恶魔的局，几个爪牙还是要互相认识
-  if (first && g.seats.length >= 7 && (!g.odd || g.seats.filter((s) => s.side === 'evil').length > 1)) out.push({ seat: -1, role: INFO, order: g.script.infoOrder[0], do: 'judge' })
+  if (first && g.seats.length >= INFO_FROM && (!g.odd || g.seats.filter((s) => s.side === 'evil').length > 1)) out.push({ seat: -1, role: INFO, order: g.script.infoOrder[0], do: 'judge' })
   return out.sort((a, b) => a.order - b.order || a.seat - b.seat)
 }
 

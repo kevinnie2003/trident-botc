@@ -63,7 +63,7 @@ function knows(g: Game, seat: number): string {
   const card = roleOf(g.script, v.card ?? '')
   const evil = v.side ? v.side === 'evil' : ['minion', 'demon'].includes(card?.team ?? '')
   const got = v.mine.filter((e) => e.k !== 'sorry').map((e) => (e.k === 'mine' ? `${atText(e.at)}选了 ${e.reply.seats.map(no).join('、') || e.reply.roles.join('、')}` : `${atText(e.at)}得知：${privateText(e).text.replace(/\n/g, '；')}`))
-  const chat = v.groups.flatMap((x) => x.messages.map((m) => `${no(m.from)}：${m.text}`)).slice(-12)
+  const chat = v.groups.flatMap((x) => x.messages.filter((m) => m.from >= 0).map((m) => `${no(m.from)}：${m.text}`)).slice(-12)
   return `${no(seat)} ${NAMES[seat]}（${STYLE[seat]}）${v.seats[seat].alive ? '' : v.seats[seat].ghost ? '【已死亡，还有一张死人票】' : '【已死亡，死人票用掉了】'}
 角色：${v.card}，${evil ? '邪恶阵营' : '善良阵营'}。能力：${card?.ability ?? ''}${v.claim ? `\n对外自称：${v.claim}` : ''}
 ${got.length ? got.join('\n') : '没有得到过信息'}${chat.length ? `\n群聊里说过的（别的群的人不知道）：\n${chat.join('\n')}` : ''}`
@@ -114,7 +114,7 @@ votes 是会举手的人（不写 1号）。每个人按自己的判断投，听
 export const groupPrompt = (g: Game, lines: readonly Line[], group: string): Turn[] => {
   const x = g.groups.find((q) => q.id === group)
   const others = (x?.seats ?? []).filter((i) => i !== ME)
-  const chat = x?.messages.slice(-10).map((m) => `${no(m.from)}：${m.text}`).join('\n')
+  const chat = x?.messages.filter((m) => m.from >= 0).slice(-10).map((m) => `${no(m.from)}：${m.text}`).join('\n')
   const last = `只写一个 JSON：{"seat":${(others[0] ?? 1) + 1},"say":"…"}`
   return prompt(g, lines, x?.by === undefined
     ? `1号 是邪恶方，刚在邪恶方的群聊里说了话（只有 ${x?.seats.map(no).join('、')} 看得到）：

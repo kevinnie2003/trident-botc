@@ -23,7 +23,7 @@ import { showToast } from '../../ui/Toasts'
 import { roleOf } from '../table'
 import { MAX_PLAYERS, MIN_PLAYERS } from './limits'
 import { PlayTable } from './PlayTable'
-import { inboxOf } from './room'
+import { groupsOf, inboxOf } from './room'
 import { stuckText } from './stuck'
 import { refusedText } from './words'
 
@@ -80,7 +80,7 @@ export function OnlineTable() {
   useLayoutEffect(() => {
     if (!view || !table) return
     const { messages, sent } = inboxOf(view, table.script, seat)
-    putTalk(messages, sent, view.groups)
+    putTalk(messages, sent, groupsOf(view))
   }, [view, table, seat])
   useEffect(() => { whenRefused((no) => showToast({ id: 'aist', group: 'aist', title: refusedText(no) })); return () => whenRefused(() => {}) }, [])
   useEffect(() => { if (owner && table) keepPlans(table.script, table.plans) }, [owner, table])
@@ -127,7 +127,7 @@ export function OnlineTable() {
     <>
       <PlayTable
         key={code} id={code} view={view} script={table.script} plans={table.plans} names={names} me={seat} send={sendAist}
-        line={<RoomLine code={code} />} onAccount={() => setAccount(true)} corner={stage === 'over' ? <ExitRoomButton /> : undefined}
+        line={<RoomLine code={code} />} onAccount={() => setAccount(true)} onMust={() => { setAccount(false); setRules(false) }} corner={stage === 'over' ? <ExitRoomButton /> : undefined}
         notice={(calm) => <>
           <Stuck code={code} owner={owner} />
           {stage === 'over' ? null : <RecordingNotice />}

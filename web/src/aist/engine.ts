@@ -1,7 +1,7 @@
 // AI 说书的流程：什么时候叫谁、问什么、什么时候交给 AI 判定、提名投票怎么走。
 // 整局的状态是 game（能存成 JSON），服务器重启后接着跑。玩家的操作一个个排队处理，AI 判定时进来的操作等它判完
-import { atheist, canJoin, canNominateStoryteller, clock, deceived, doomed, exileNeed, guessPlan, isDemon, isInfoRow, justLearns, living, need, planOf, protects, readyNeed, rightsOf, roleOf, rowKey, secretVote, standing, teamOf, voteOrder, watching } from './table'
-import { EVIL_GROUP, abilityNow, apply, checkReply, expire, fallback, isObj, lastPicks, readOps, readPlans, review, type Read, type ReplyFault, illNow } from './ops'
+import { INFO_FROM, atheist, canJoin, canNominateStoryteller, clock, deceived, doomed, exileNeed, guessPlan, isDemon, isInfoRow, justLearns, living, need, planOf, protects, readyNeed, rightsOf, roleOf, rowKey, secretVote, standing, teamOf, voteOrder, watching } from './table'
+import { EVIL_GROUP, EVIL_HELLO, abilityNow, apply, checkReply, expire, fallback, isObj, lastPicks, readOps, readPlans, review, type Read, type ReplyFault, illNow, onceADay } from './ops'
 import { arrange, readWakes, reviewMissed, reviewNight, reviewRest, slots, usualNight } from './night'
 import { dmPrompt, dmSystem, eventPrompt, fixPrompt, judgeSystem, understandPrompt, understandSystem } from './prompts'
 import { aiExtractJSON } from '../ai/json'
@@ -9,7 +9,21 @@ import { isEmoji, putReaction } from '../game/emoji'
 import { noReply, type Entry, type Event, type Game, type Op, type Planned, type Reply, type RolePlan, type Side, type Wait, type Wake } from './types'
 
 /** 没有人提名，过多久结束今天的提名 */
-export const NOMS_GAP = 10_000
+export const NOMS_GAP = 20_000
+/**
+ * 夜里的时间。AI 判得快，不留时间的话首夜半分钟就结束，大家猜得出少了哪些角色，邪恶方也来不及商量。
+ * 每晚至少多久：首夜、其他夜晚。5、6 人的局不互认、没有邪恶群聊，短一些（人数大家都知道，看不出什么）
+ */
+export const NIGHT_LEAST = { full: [180_000, 120_000], small: [120_000, 60_000] } as const
+export const nightLeast = (players: number, n: number) => NIGHT_LEAST[players >= INFO_FROM ? 'full' : 'small'][n === 1 ? 0 : 1]
+/** 首夜以外，入夜后先留多久再叫人：恶魔选人之前，邪恶方要能先商量 */
+export const NIGHT_LEAD = 40_000
+/** 最后一个人行动完，至少再过多久，加上随机的一段：看不出最后一个行动的是谁 */
+export const NIGHT_TAIL = 30_000
+const TAIL_MORE = 15_000
+/** 说书人拉的群里还在说话就再等：最后一句过去多久才算说完，最多多等多久 */
+export const TALK_GAP = 20_000
+export const TALK_MORE = 60_000
 /** 天亮前留多久，让没被叫醒的人问 */
 export const LAST_GAP = 10_000
 /** 投票：开始前留几秒，之后每个座位过多久 */
@@ -82,7 +96,15 @@ export function tickAt(g: Game): number | null {
   const w = g.wait
   if (w?.t === 'noms') return w.since + NOMS_GAP
   if (w?.t === 'last') return w.since + LAST_GAP
+  if (w?.t === 'rest') return restEnds(g, w)
   return w?.t === 'vote' ? w.start + VOTE_STEP * Math.max(0, w.locked) : null
+}
+
+/** 夜里安静等着的到什么时候 */
+function restEnds(g: Game, w: Extract<Wait, { t: 'rest' }>): number {
+  if (w.lead) return w.until
+  const said = g.groups.flatMap((x) => (x.by === undefined ? x.messages.flatMap((m) => (m.from >= 0 ? [m.at] : [])) : []))
+  return Math.max(w.until, Math.min(Math.max(0, ...said) + TALK_GAP, w.until + TALK_MORE))
 }
 
 export const blankDay = (): Game['day'] => ({ noms: [], block: null, top: 0, executed: null, ended: false, used: [] })
@@ -288,7 +310,9 @@ export class Table {
         // 旅行者的角色是公开的，别人装不了
         if (teamOf(g.script, i.role) === 'traveler' && g.seats[i.seat]?.role !== i.role) return 'who'
         const key = `${i.seat}|${i.role}`
-        if (g.day.used.includes(key) || g.day.used.filter((x) => x.startsWith(`${i.seat}|`)).length >= ACTS_A_DAY) return 'used'
+        const mine = g.day.used.filter((x) => x.startsWith(`${i.seat}|`))
+        if (mine.includes(key) ? onceADay(g.script, i.role) : new Set(mine).size >= ACTS_A_DAY) return 'used'
+        if (mine.length >= MAIL_A_PHASE) return 'many'
         const fault = plan.dayAsk ? checkReply(g, i.seat, plan.dayAsk, i.reply) : null
         if (fault) return fault
         g.day.used.push(key)
@@ -408,6 +432,7 @@ export class Table {
       if (next) { await this.judge(next); if (g.wait?.t === 'noms') g.wait.since = this.time(); continue }
       if (g.phase === 'night') {
         if (!g.tonight) await this.planNight()
+        else if (this.leading()) return
         else if (!this.nextAtNight()) { if (!(await this.lastStep())) return }
         continue
       }
@@ -576,11 +601,31 @@ export class Table {
     g.rulings.push({ at: clock(g), event, why: '', ops: [], asked: got?.asked ?? [], ...(got ? { wakes: got.value } : { failed: true }) })
   }
 
+  /** 今晚是几点开始的 */
+  private nightStart() { return this.game.log.findLast((e) => e.k === 'phase')?.time ?? 0 }
+  private players() { return this.game.seats.filter((s) => !s.traveler).length }
+
+  /** 入夜先留一会儿再叫第一个人。首夜不用，第一件事就是互认 */
+  private leading(): boolean {
+    const g = this.game, w = g.wait, until = this.nightStart() + NIGHT_LEAD
+    if (w?.t === 'rest') return !!w.lead && this.time() < w.until
+    if (g.n === 1 || g.woken.length || g.lastCall || this.players() < INFO_FROM || this.time() >= until) return false
+    g.wait = { t: 'rest', until, lead: true }
+    return true
+  }
+  /** 今晚最早什么时候能天亮：每晚至少多久、最后一个人行动完再留一会儿、刚拉的群有时间说话 */
+  private restUntil(): number {
+    const g = this.game, start = this.nightStart(), least = nightLeast(this.players(), g.n)
+    const met = g.groups.flatMap((x) => (x.by === undefined && x.since !== undefined && x.since >= start ? [x.since + least] : []))
+    return Math.max(this.time() + NIGHT_TAIL + Math.floor(Math.random() * TAIL_MORE), start + least, ...met)
+  }
+
   /** 叫今晚的下一个，没有了返回 false */
   private nextAtNight(): boolean {
     const g = this.game, left = g.tonight ?? []
     const row = left.shift()
     if (!row) return false
+    if (g.wait?.t === 'rest') g.wait = null
     const called = (r: Planned) => {
       g.woken.push(rowKey(r.seat, r.role))
       // 说书人可以不照顺序叫，指针只往后走
@@ -599,9 +644,13 @@ export class Table {
     return true
   }
 
-  /** 没有要叫的了：先问大家有没有漏叫的，一个个核对，时间到了再天亮。还在等的返回 false */
+  /** 没有要叫的了：先等到今晚的时间够了，再问大家有没有漏叫的，一个个核对，时间到了再天亮。还在等的返回 false */
   private async lastStep(): Promise<boolean> {
     const g = this.game, w = g.wait
+    if (!g.lastCall) {
+      if (w?.t !== 'rest' || w.lead) { g.wait = { t: 'rest', until: this.restUntil() }; return false }
+      if (this.time() < restEnds(g, w)) return false
+    }
     const call = (g.lastCall ??= { asked: [] })
     const one = call.asked.find((x) => !x.done)
     if (one) { one.done = true; await this.judge({ k: 'missed', seat: one.seat }); return true }
@@ -807,7 +856,10 @@ export class Table {
     if (!best && plan.failed >= 0) {
       this.note({ k: 'failed', seat: plan.failed })
       // 没判成的不算用过，可以再来一次
-      if (event.k === 'act' || event.k === 'consult') g.day.used = g.day.used.filter((x) => x !== `${event.seat}|${event.role}`)
+      if (event.k === 'act' || event.k === 'consult') {
+        const last = g.day.used.lastIndexOf(`${event.seat}|${event.role}`)
+        g.day.used = g.day.used.filter((_, i) => i !== last)
+      }
     }
     const depth = (e: Event): number => (e.k === 'answers' ? 1 + depth(e.about) : 0)
     await this.perform(depth(event) >= MAX_FOLLOW ? plan.ops.filter((x) => x.do !== 'ask') : plan.ops, event)
@@ -876,7 +928,11 @@ export class Table {
     const all = [...new Set([...(had?.seats ?? []), ...seats])].sort((a, b) => a - b)
     if (all.length < 2) return
     if (had) had.seats = all
-    else g.groups.push({ id: groupId(g), name, seats: all, messages: [] })
+    else {
+      const id = groupId(g), at = this.time()
+      // 说书人先说一句：群聊按钮上有未读，才知道自己进了群
+      g.groups.push({ id, name, seats: all, since: at, messages: name === EVIL_GROUP ? [{ id: `st${id}`, at, from: -1, text: EVIL_HELLO }] : [] }) // 和说书人别的话一样存在局里
+    }
   }
 
   /** 每次有变化后看是不是分出胜负了。真的要结束时让 AI 再想一遍，免得漏了猩红女郎这类 */

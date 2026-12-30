@@ -208,11 +208,13 @@ export type Wait =
   | { t: 'answer'; asks: { seat: number; role: string; ask: Ask; open?: boolean }[]; answers: Record<number, Reply>; then: Event }
   /** 他写了一段话，AI 说说自己的理解，等他点对或者重写 */
   | { t: 'confirm'; seat: number; role: string; ask: Ask; reply: Reply; understood: string; then: Event }
+  /** 夜里没有在叫谁，安静等着：lead 是入夜后还没开始叫人，别的是都行动完了、今晚的时间还没够。玩家看不出来 */
+  | { t: 'rest'; until: number; lead?: true }
   /** 今晚都行动完了，天亮前留十秒：觉得自己该被叫醒却没有的可以问 */
   | { t: 'last'; since: number }
   /** 自由讨论，ready 是同意开始提名的人 */
   | { t: 'talk'; ready: number[] }
-  /** 等人提名，since 起十秒没有人提名就结束 */
+  /** 等人提名，since 起二十秒没有人提名就结束 */
   | { t: 'noms'; since: number }
   /** 提名的人、被提名的人先后发言，spoken 是说完了的 */
   | { t: 'speech'; from: number; to: number; spoken: number[] }
@@ -225,8 +227,8 @@ export type Wait =
   /** 从 start 起按座位一个个过，指到时举着手才算票，过了就锁定。一次能投两票的人在 hands 里出现两次 */
   | { t: 'vote'; from: number; to: number; start: number; hands: number[]; locked: number }
 
-/** by：玩家自己拉的群是谁拉的；说书人拉的没有 */
-export type Group = GroupInfo & { by?: number }
+/** by：玩家自己拉的群是谁拉的；说书人拉的没有，记着是几点拉的 */
+export type Group = GroupInfo & { by?: number; since?: number }
 export interface Mail { id?: string; seat: number; from: 'me' | 'st'; text: string; at: string; time?: number; failed?: true }
 
 export interface Day {
