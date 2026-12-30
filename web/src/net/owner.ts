@@ -18,13 +18,18 @@ export interface OwnerPlay { gameId: string; playName: string; endedAt: number; 
 export interface OwnerRoom { code: string; gameId: string; online: boolean; uid: string; host: string; phase: string; updatedAt: number; ended: { winner: Winner; recapBy?: unknown } | null; /** AI 说书的房间才有 */ aist?: Pick<NonNullable<RoomInfo['aist']>, 'stage' | 'stuck'>; playName?: string; seats: { name: string }[][]; leavers: { seat: number; name: string }[] }
 export interface Feedback { n: number; id: string; name: string; author: string; kind: string; text: string; contact: string; at: number }
 
-/** 是不是站长：同一个账号只问一次 */
+/** 是不是站长：同一个账号只问一次。不是的在这个标签页里也记着，换一页不再问 */
 const known = new Map<string, boolean>()
+const NOT_OWNER = 'NotOwner'
 export async function isOwner(userId: string): Promise<boolean> {
   if (known.has(userId)) return known.get(userId)!
+  try { if (sessionStorage.getItem(NOT_OWNER) === userId) return false } catch { /* 读不了就问 */ }
   try { await accountAPI<OwnerStats>('/me/owner') } catch (e) {
     // 断网这类不记，下次再问
-    if ((e as { status?: number }).status === 403) known.set(userId, false)
+    if ((e as { status?: number }).status === 403) {
+      known.set(userId, false)
+      try { sessionStorage.setItem(NOT_OWNER, userId) } catch { /* 存不了就下次再问 */ }
+    }
     return false
   }
   known.set(userId, true)

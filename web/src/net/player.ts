@@ -226,7 +226,7 @@ function onMessage(msg: ServerMessage) {
       writeSaved({ code: usePlayer.getState().code, seatToken })
       writeLastSeat('', -1)
       set({ seat: msg.seat, name: msg.name, error: '', accountName: null, mvpPick: null, endSeat: null, ratePick: null, countPick: null, lastSeat: -1, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [] })
-      sendVisible()
+      sendVisible(true)
       void syncPush()
       sendAccount()
       // 断线前没确认送到的再发一次
@@ -235,6 +235,7 @@ function onMessage(msg: ServerMessage) {
       return
     case 'account':
       set({ accountName: msg.username })
+      known = { key: msg.username ? asked : '', name: msg.username ?? '', at: Date.now() }
       return
     case 'mvpPick':
       set({ mvpPick: msg.seat, endSeat: msg.endSeat ?? null })
@@ -488,8 +489,12 @@ export function ackMessage(id: string) {
  * 玩家在看这个页面就不用推送；切到别的 app 时告诉中转。
  * 电脑上切到别的程序时标签页还算“显示着”，所以还要看窗口有没有焦点
  */
-function sendVisible() {
-  socket?.send({ type: 'visible', visible: document.visibilityState === 'visible' && document.hasFocus() })
+let sentVisible: boolean | null = null
+function sendVisible(fresh = false) {
+  const visible = document.visibilityState === 'visible' && document.hasFocus()
+  // 切走时失去焦点、隐藏各来一次，没变的不重复发；刚连上的一定要发
+  if (!fresh && visible === sentVisible) return
+  sentVisible = socket?.send({ type: 'visible', visible }) ? visible : null
 }
 const onVisibility = () => { if (usePlayer.getState().seat >= 0) sendVisible() }
 document.addEventListener('visibilitychange', onVisibility)
@@ -523,8 +528,15 @@ function sendAccount() {
   if (usePlayer.getState().seat < 0) return
   const token = accountToken()
   if (!token && usePlayer.getState().accountName === null) return
+  // 锁屏、换网络后重新连上：这个座位刚认过这个账号，不用再查一次
+  const u = useAccount.getState().user
+  const key = [usePlayer.getState().code, seatToken, token, u?.username, u?.avatar].join(' ')
+  if (token && key === known.key && Date.now() - known.at < 10 * 60_000) { usePlayer.setState({ accountName: known.name }); return }
+  asked = key
   socket?.send({ type: 'account', token: token || null })
 }
+let asked = ''
+let known = { key: '', name: '', at: 0 }
 let lastToken = accountToken()
 let lastName = useAccount.getState().user?.username ?? ''
 let lastAvatar = useAccount.getState().user?.avatar ?? ''

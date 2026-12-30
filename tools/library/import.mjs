@@ -10,6 +10,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { cleanScript, MAX_SCRIPT, scriptKey } from '../../web/src/game/scriptLibrary.ts'
 import { logoFile, logoOf } from './logos.mjs'
+import { fetchScripts } from './scripts.mjs'
 import { closePage, webPage } from './page.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -176,16 +177,14 @@ async function stale() {
   const { list } = await (await fetch(`${api}/library`)).json()
   const out = [], changed = [], lost = [], kept = new Set()
   const mine = list.filter((e) => !e.uploaded)
-  for (let i = 0; i < mine.length; i += 10) {
-    await Promise.all(mine.slice(i, i + 10).map(async (e) => {
-      const res = await fetch(`${api}/library/${e.id}`)
-      if (!res.ok) throw new Error(`读不了 ${e.name}：${res.status}`)
-      const items = await res.json()
-      const now = seen.get(scriptKey(items))
-      if (!now) { lost.push(e); return }
-      kept.add(now)
-      if (extras(now.items) !== extras(items) || !same([e.name, e.author ?? ''], [now.name, now.author]) || (now.logo && !e.logo)) { now.id = e.id; changed.push([e, now]) }
-    }))
+  const inside = await fetchScripts(api, mine.map((e) => e.id))
+  for (const e of mine) {
+    const items = inside.get(e.id)
+    if (!items) throw new Error(`读不了 ${e.name}`)
+    const now = seen.get(scriptKey(items))
+    if (!now) { lost.push(e); continue }
+    kept.add(now)
+    if (extras(now.items) !== extras(items) || !same([e.name, e.author ?? ''], [now.name, now.author]) || (now.logo && !e.logo)) { now.id = e.id; changed.push([e, now]) }
   }
   // 角色、能力变了的：名字和作者一样、现在库里还没有的那一份；作者写法变了的认名字，换了版本号的认去掉版本号的名字，都只有一份时才算
   const free = scripts.filter((s) => !kept.has(s))

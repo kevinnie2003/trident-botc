@@ -1,9 +1,9 @@
-// 每个成就有多少玩家达成了（GET /me/achievement-rates）：把所有有战绩的账号按现在的规则算一遍，只存合计，一小时算一次。
+// 每个成就有多少玩家达成了（GET /me/achievement-rates）：把所有有战绩的账号按现在的规则算一遍，只存合计，六小时算一次（每次要问遍所有账号）。
 // 只有人数，不说是谁；隐藏了战绩的人也算在里面
 import type { AchievementRates } from '../../web/src/net/protocol'
 import type { Env } from './index'
 
-const KEEP_MS = 60 * 60 * 1000
+const KEEP_MS = 6 * 60 * 60 * 1000
 /** 最多算多少个账号：一次调用能叫的 Durable Object 有上限，人再多取这些已经够准 */
 const MAX_USERS = 500
 const META = 'achievementRates'

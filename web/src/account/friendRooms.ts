@@ -13,12 +13,13 @@ export function useFriendRooms(): FriendRoom[] {
   useEffect(() => {
     if (!token) { setList([]); return }
     let alive = true
-    const load = () => { fetchFriends().then((l) => { if (alive) setList(l) }).catch(() => {}) }
+    let at = 0
+    const load = () => { at = Date.now(); fetchFriends().then((l) => { if (alive) setList(l) }).catch(() => {}) }
     load()
-    const onVisible = () => { if (document.visibilityState === 'visible') load() }
+    const onVisible = () => { if (document.visibilityState === 'visible' && Date.now() - at > 30_000) load() }
     document.addEventListener('visibilitychange', onVisible)
-    // 停在这页等朋友开房间：前台时每分钟再看一次（中转每天的请求数有限）
-    const timer = setInterval(() => { if (document.visibilityState === 'visible') load() }, 60_000)
+    // 停在这页等朋友开房间：正在看这页时每两分钟再看一次（中转每天的请求数有限，电脑上开着不看的不问）
+    const timer = setInterval(() => { if (document.visibilityState === 'visible' && document.hasFocus()) load() }, 120_000)
     return () => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', onVisible) }
   }, [token])
   const rooms = new Map<string, { host: FriendInfo[]; players: FriendInfo[]; at: number }>()

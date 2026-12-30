@@ -140,9 +140,15 @@ let socket: Pick<RoomSocket, 'send' | 'stop'> & { expectReply?: RoomSocket['expe
 let sentHostToken = ''
 let sentHostLook = ''
 const hostLook = () => { const u = useAccount.getState().user; return `${u?.username ?? ''} ${u?.avatar ?? ''}` }
-function sendHostAccount() {
+let hostAsked = ''
+let hostKnown = { key: '', at: 0 }
+function sendHostAccount(again = false) {
   const token = accountToken()
   if (!token && !sentHostToken) return
+  // 锁屏、换网络后重新连上：这个房间、这一局刚认过这个账号，不用再查一次
+  const key = [useHost.getState().code, game().gameID, token, hostLook()].join(' ')
+  if (again && token && key === hostKnown.key && Date.now() - hostKnown.at < 10 * 60_000) return
+  hostAsked = key
   if (socket?.send({ type: 'account', token: token || null, gameId: game().gameID })) { sentHostToken = token; sentHostLook = hostLook() }
 }
 // 改了用户名、换了头像也再发一次，中转按账号取
@@ -527,8 +533,11 @@ function onMessage(msg: ServerMessage) {
       set({ watchChat: msg.messages })
       settleSaid('watchSay', (m) => msg.messages.some((x) => x.id === m.id))
       return
+    case 'account':
+      hostKnown = { key: msg.username ? hostAsked : '', at: Date.now() }
+      return
     case 'host': {
-      sendHostAccount()
+      sendHostAccount(true)
       const whispers = msg.whispers ?? []
       settlePending(msg.messages)
       // 刚打开页面：说书人不在的时候玩家选了人、回了话，补记进记录（记过的不重复记，2026-12-21）
@@ -725,7 +734,7 @@ function connect(code: string, hostToken: string, demo = false) {
       window.setTimeout(push, 50)
       lastLive = ''
       scheduleLive(true)
-      sendVisible()
+      sendVisible(true)
       if (!demo) void syncHostPush()
     }
   }
@@ -744,8 +753,11 @@ function connect(code: string, hostToken: string, demo = false) {
 }
 
 /** 说书人在不在看魔典：不在看时玩家私信、回复才推送。电脑上切到别的程序也算不在看 */
-function sendVisible() {
-  socket?.send({ type: 'visible', visible: document.visibilityState === 'visible' && document.hasFocus() })
+let sentVisible: boolean | null = null
+function sendVisible(fresh = false) {
+  const visible = document.visibilityState === 'visible' && document.hasFocus()
+  if (!fresh && visible === sentVisible) return
+  sentVisible = socket?.send({ type: 'visible', visible }) ? visible : null
 }
 const onVisibility = () => { if (useHost.getState().status === 'online') sendVisible() }
 document.addEventListener('visibilitychange', onVisibility)

@@ -1351,8 +1351,11 @@ describe('好友', () => {
     p.send({ type: 'account', token: player.token })
     type Info = { code: string; gameId: string; ended: unknown; seats: { name: string; userId?: string }[][] } | null
     const info = async () => (await call<Info>(`/admin/hosting?uid=${host.user.id}`, { token: 'test-admin' })).body
+    const all = async () => (await call<{ uid: string; gameId: string }[]>('/admin/hosting', { token: 'test-admin' })).body
     await until(async () => (await info())?.seats[1][0]?.userId === player.user.id)
     expect(await info()).toMatchObject({ code, gameId: 'late-1', ended: null, seats: [[], [{ name: '小红' }]] })
+    // 不写 uid：所有开着的房间一次列出
+    expect((await all()).find((r) => r.uid === host.user.id)).toMatchObject({ code, gameId: 'late-1' })
     const endedAt = Date.now() - 5 * 60 * 60 * 1000
     const final = (gameID: string) => ({ winner: 'evil', results: [true, false], recap: null, endId: 'e1', roles: [{ name: '小恶魔', evil: true }, { name: '洗衣妇', evil: false }], game: { gameID, playName: '晚到的局', endedAt } })
     const send = async (id: string, gameID = id, token = 'test-admin') => (await call(`/admin/hosting/${id}/final?uid=${host.user.id}`, { token, body: final(gameID) })).status

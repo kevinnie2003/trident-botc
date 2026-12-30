@@ -178,7 +178,10 @@ const PET: LookItem[] = [
   it('blossom', () => t('小花朵'), draw(1, 'pet.blossom')), it('scholarbin', () => t('学术垃圾桶'), draw(1, 'pet.scholarbin')), it('pony', () => t('小骏马'), draw(1, 'pet.pony')), it('sheep', () => t('小绵羊'), draw(1, 'pet.sheep')),
   it('lemonade', () => t('柠檬汽水'), draw(1, 'pet.lemonade')), it('hedgehog', () => t('秋叶刺猬'), draw(1, 'pet.hedgehog')), it('pearl', () => t('珍珠贝'), draw(1, 'pet.pearl')), it('snail', () => t('旅行蜗牛'), draw(1, 'pet.snail')),
   it('gostones', () => t('围棋子'), draw(1, 'pet.gostones')), it('bao', () => t('小笼包'), draw(1, 'pet.bao')), it('swissroll', () => t('瑞士卷'), draw(1, 'pet.swissroll')), it('toycar', () => t('玩具车'), draw(1, 'pet.toycar')),
-  it('peach', () => t('水蜜桃'), draw(1, 'pet.peach')),
+  it('peach', () => t('水蜜桃'), draw(1, 'pet.peach')), it('trex', () => t('霸王龙')),
+  // 《果宝特攻》六位主角，和霸王龙一样是免费的（用户 2026-12-30 定的）
+  it('chengliuxiang', () => t('橙留香')), it('boluochuixue', () => t('菠萝吹雪')), it('luxiaoguo', () => t('陆小果')),
+  it('shangguanziyi', () => t('上官子怡')), it('lihuashi', () => t('梨花诗')), it('huaruyi', () => t('花如意')),
 ]
 const BG: LookItem[] = [
   it('night', () => t('夜空')), it('dusk', () => t('黄昏')), it('fog', () => t('晨雾')), it('violet', () => t('紫夜')), it('snow', () => t('雪夜')), it('plain', () => t('素色')),

@@ -212,11 +212,21 @@ export const fetchEndNotes = (gameId: string) => accountAPI<{ seats: Record<stri
 /** 每个成就有多少玩家达成了 */
 export const fetchAchievementRates = () => accountAPI<AchievementRates>(`/me/achievement-rates?tz=${new Date().getTimezoneOffset()}`)
 
-/** 打开页面时确认一下登录还有效（换了用户名之类的也跟着更新） */
+const CHECKED = 'AccountChecked'
+/** 每打开一页都确认一次太费请求：同一个标签页十分钟内确认过的不再问 */
+export function checkAccount(): void {
+  let last: { token?: string; at?: number } = {}
+  try { last = JSON.parse(sessionStorage.getItem(CHECKED) ?? '{}') as typeof last } catch { /* 读不了就再问一次 */ }
+  if (last.token === accountToken() && Date.now() - (last.at ?? 0) < 10 * 60_000) return
+  void refreshAccount()
+}
+
+/** 确认一下登录还有效（换了用户名之类的也跟着更新） */
 export async function refreshAccount() {
   if (!accountToken()) return
   try {
     const user = await accountAPI<AccountUser>('/me')
     saveSession(accountToken(), user)
+    try { sessionStorage.setItem(CHECKED, JSON.stringify({ token: accountToken(), at: Date.now() })) } catch { /* 存不了就下次再问 */ }
   } catch { /* 没网就先用本机记着的 */ }
 }

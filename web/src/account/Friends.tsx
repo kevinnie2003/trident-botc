@@ -101,7 +101,7 @@ export function InviteFriends({ code }: { code: string }) {
     // 后来再取失败了就留着上次的列表，不换成错误
     const load = () => fetchFriends().then((l) => { if (alive) { loaded = true; setList(l); setError('') } }).catch((e: Error) => { if (alive && !loaded) setError(e.message) })
     void load()
-    // 邀请的好友进来了要变成“已经在这个房间里”：前台时每 20 秒再看一次，切回来也看一次
+    // 邀请的好友进来了要变成“已经在这个房间里”：前台时每分钟再看一次，切回来也看一次
     const timer = window.setInterval(() => { if (document.visibilityState === 'visible') void load() }, 60_000)
     const onVisible = () => { if (document.visibilityState === 'visible') void load() }
     document.addEventListener('visibilitychange', onVisible)

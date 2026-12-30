@@ -30,6 +30,28 @@ const uniq = () => `库${n++}`
 const list = async () => (await call<{ list: LibraryEntry[] }>('/library')).body.list
 
 describe('剧本库', () => {
+  it('一次取好几份，没有的是 null', async () => {
+    const me = await login(), marks = [uniq(), uniq()], ids: string[] = []
+    for (const m of marks) ids.push((await call<{ id: string }>('/me/library', { token: me.token, body: { name: m, items: roles(m) } })).body.id)
+    const { body } = await call<Record<string, { name?: string }[] | null>>(`/library/bulk?ids=${ids.join(',')},nope`)
+    expect(Object.keys(body)).toEqual([...ids, 'nope'])
+    expect(ids.map((id) => body[id]?.[0].name)).toEqual(marks)
+    expect(body.nope).toBeNull()
+    expect((await call('/library/bulk')).body).toEqual({})
+  })
+  it('目录五分钟内不再问 LIBRARY；上传了马上看得到新的', async () => {
+    const me = await login(), a = uniq(), b = uniq(), lib = env.LIBRARY.get(env.LIBRARY.idFromName('global'))
+    const add = async (mark: string) => (await call<{ id: string }>('/me/library', { token: me.token, body: { name: mark, items: roles(mark) } })).body.id
+    const id = await add(a)
+    const { etag } = await call('/library')
+    // 绕过接口直接删：目录还是刚才那份，也照样回 304
+    await lib.remove(id)
+    expect((await list()).some((e) => e.id === id)).toBe(true)
+    expect((await exports.default.fetch(`${BASE}/library`, { headers: { 'If-None-Match': etag } })).status).toBe(304)
+    const next = await add(b), now = await list()
+    expect(now.some((e) => e.id === id)).toBe(false)
+    expect(now.some((e) => e.id === next)).toBe(true)
+  })
   it('登录了才能上传；传上去大家都看得到、取得到', async () => {
     const mark = uniq(), me = await login()
     const body = { name: `${mark}剧本`, author: '某作者', items: [{ id: '_meta', name: '旧名字', logo: 'x', state: [{ stateName: '负伤', stateDescription: '受伤了' }] }, ...roles(mark)] }

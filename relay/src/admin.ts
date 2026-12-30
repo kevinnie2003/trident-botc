@@ -36,7 +36,7 @@
 //   POST   /admin/users/<账号编号>/gift {prize}      送这个账号一份抽卡装扮（drawPool.ts 的编号，如 pet.cabbage），已经有了就不动
 //   DELETE /admin/users/<账号编号>                    删掉一个没人用的账号和它的存档（重复注册、登录不了的旧账号）；
 //                                                    站长、记了战绩的不删。改不回来，先问用户
-//   GET    /admin/hosting?uid=<账号编号>              这个账号正在说书的房间：是哪一局、结束了没有、谁坐哪、谁中途离开了
+//   GET    /admin/hosting?uid=<账号编号>              这个账号正在说书的房间：是哪一局、结束了没有、谁坐哪、谁中途离开了。不写 uid 是所有开着的房间
 //   POST   /admin/hosting/<gameId>/final?uid=<账号编号> {FinalInfo}  替说书人补上结束（结束的结果没送到中转时），和说书人点结束一样；已经结束了的不收
 // 重算时角色、输赢、死活、个人表现、AI 复盘的 MVP、同桌按实际座位重新算；昵称、玩家评选 MVP 跟着人走不变；
 // 复盘里的座位昵称、评选票数也换到实际座位上（map 里没写的座位清空）；“看过魔典”按座位发的，对不上就去掉
@@ -46,7 +46,8 @@ import type { Env } from './index'
 import { removeAccount } from './accountRoutes'
 import { backupDays, runDaily } from './daily'
 import { communityOf } from './community'
-import { libraryOf } from './library'
+import { forgetListings, libraryOf } from './library'
+import { openRooms } from './owner'
 import type { FinalInfo, PlayRecord } from '../../web/src/net/protocol'
 import { playIcon, slimFinal, withWinner } from '../../web/src/net/playDetail'
 import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
@@ -151,11 +152,14 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
     const plays = (await env.USERDATA.get(env.USERDATA.idFromName(id)).rawPlays()).length
     if (plays) return json({ error: `这个账号记了 ${plays} 局战绩，不能删` }, 400)
     await removeAccount(env, id)
+    await forgetListings(request.url)
     return json({ removed: id, name })
   }
   if (parts[1] === 'daily' && method === 'POST') return json(await runDaily(env))
   if (parts[1] === 'hosting') {
     const uid = url.searchParams.get('uid') ?? ''
+    // 不写 uid：所有开着的房间，一次问完（逐个账号问一遍要用掉一百多次请求）
+    if (!uid && parts.length === 2 && method === 'GET') return json(await openRooms(env))
     const code = uid ? await accounts.hostRoom(uid) : null
     const room = code ? env.ROOM.get(env.ROOM.idFromName(code)) : null
     if (parts.length === 2 && method === 'GET') return json(room ? await room.hostingInfo(uid) : null)
@@ -189,8 +193,16 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
   }
   if (parts[1] === 'library') {
     const lib = libraryOf(env)
-    if (parts.length === 3 && method === 'DELETE') return json({ removed: await lib.remove(parts[2]) })
-    if (parts.length === 3 && method === 'PATCH') return json(await lib.edit(parts[2], (await request.json().catch(() => ({}))) as Record<string, unknown>))
+    if (parts.length === 3 && method === 'DELETE') {
+      const removed = await lib.remove(parts[2])
+      await forgetListings(request.url)
+      return json({ removed })
+    }
+    if (parts.length === 3 && method === 'PATCH') {
+      const r = await lib.edit(parts[2], (await request.json().catch(() => ({}))) as Record<string, unknown>)
+      await forgetListings(request.url)
+      return json(r)
+    }
     if (parts.length === 4 && parts[3] === 'played' && method === 'POST') {
       const users = ((await request.json().catch(() => null)) as { users?: unknown } | null)?.users
       const there = await accounts.existing(Array.isArray(users) ? users.filter((u): u is string => typeof u === 'string').slice(0, 200) : [])
@@ -200,6 +212,7 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
       const b = (await request.json().catch(() => null)) as { scripts?: { name?: unknown; author?: unknown; tags?: unknown; items?: unknown; logo?: unknown; id?: unknown }[] } | null
       const out = []
       for (const s of (b?.scripts ?? []).slice(0, 50)) out.push(await lib.add(s, null))
+      await forgetListings(request.url)
       return json(out)
     }
     return json({ error: 'not found' }, 404)
@@ -259,18 +272,19 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
   if (parts.length === 2 && method === 'GET') {
     const name = url.searchParams.get('name') ?? ''
     const id = url.searchParams.get('id') ?? ''
-    // ?all=1：所有账号记过的局，一局一行，新的在前（找要查的局用）
+    // ?all=1：所有账号记过的局，一局一行，新的在前，带上谁坐哪、什么角色（找要查的局用。要看很多局时用这个，不要一局一局查）
     if (url.searchParams.get('all') === '1') {
-      const games = new Map<string, { gameId: string; playName: string; roomCode: string; endedAt: number; playerCount: number; users: string[] }>()
-      for (const { username, play: p } of await findPlays(env, () => true)) {
-        const g = games.get(p.gameId) ?? { gameId: p.gameId, playName: p.playName, roomCode: p.roomCode, endedAt: p.endedAt, playerCount: p.playerCount, users: [] }
+      const games = new Map<string, { gameId: string; playName: string; roomCode: string; endedAt: number; playerCount: number; users: string[]; people: { userId: string; username: string; seat: number; nickname: string; role: string; evil: boolean; win: boolean; mvp?: boolean }[] }>()
+      for (const { userId, username, play: p } of await findPlays(env, () => true)) {
+        const g = games.get(p.gameId) ?? { gameId: p.gameId, playName: p.playName, roomCode: p.roomCode, endedAt: p.endedAt, playerCount: p.playerCount, users: [], people: [] }
         g.users.push(username)
+        g.people.push({ userId, username, seat: p.seat, nickname: p.nickname, role: p.role, evil: p.evil, win: p.win, ...(p.mvp ? { mvp: true } : {}) })
         games.set(p.gameId, g)
       }
       return json([...games.values()].sort((a, b) => b.endedAt - a.endedAt))
     }
     if (!name && !id) return json({ error: '要 name、id 或 all=1' }, 400)
-    const found = await findPlays(env, (p) => (id ? p.gameId === id : p.playName === name))
+    const found = id ? await findPlaysOf(env, id) : await findPlays(env, (p) => p.playName === name)
     return json(found.map(({ userId, username, play: p }) => ({
       userId, username, gameId: p.gameId, roomCode: p.roomCode, endedAt: p.endedAt, playerCount: p.playerCount,
       seat: p.seat, nickname: p.nickname, role: p.role, evil: p.evil, win: p.win,

@@ -31,6 +31,23 @@ const LIST = 400
 export interface OwnerHosted extends HostedGame { uid: string; host: string }
 export interface OwnerPlay { gameId: string; playName: string; endedAt: number; winner: Winner; players: number; aist?: boolean; people: { uid: string; name: string; seat: number }[] }
 
+/** 现在开着的房间：登录了的说书人开的，和没登录开的（uid 是空的） */
+export async function openRooms(env: Env) {
+  const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')) as DurableObjectStub<Accounts>
+  const rows = await accounts.hostingNow()
+  const names = await accounts.usernames(rows.map((r) => r.userId))
+  const out = []
+  for (const r of rows) {
+    const info = await env.ROOM.get(env.ROOM.idFromName(r.room)).hostingInfo(r.userId)
+    if (info) out.push({ ...info, uid: r.userId, host: names[r.userId] ?? '' })
+  }
+  for (const r of await accounts.looseRooms()) {
+    const info = await env.ROOM.get(env.ROOM.idFromName(r.room)).looseInfo()
+    if (info) out.push({ ...info, uid: '', host: '' })
+  }
+  return out
+}
+
 export async function handleOwner(request: Request, env: Env, parts: string[], user: AccountUser): Promise<Response> {
   if (!(await communityOf(env).isOwner(user.id))) return json({ error: '仅限管理员使用' }, 403)
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global')) as DurableObjectStub<Accounts>
@@ -98,18 +115,7 @@ export async function handleOwner(request: Request, env: Env, parts: string[], u
   }
 
   if (what === 'rooms' && !a && method === 'GET') {
-    const rows = await accounts.hostingNow()
-    const names = await accounts.usernames(rows.map((r) => r.userId))
-    const out = []
-    for (const r of rows) {
-      const info = await env.ROOM.get(env.ROOM.idFromName(r.room)).hostingInfo(r.userId)
-      if (info) out.push({ ...info, uid: r.userId, host: names[r.userId] ?? '' })
-    }
-    for (const r of await accounts.looseRooms()) {
-      const info = await env.ROOM.get(env.ROOM.idFromName(r.room)).looseInfo()
-      if (info) out.push({ ...info, uid: '', host: '' })
-    }
-    return json(out)
+    return json(await openRooms(env))
   }
   if (what === 'rooms' && a && b === 'game' && !c && method === 'GET') {
     const raw = await env.ROOM.get(env.ROOM.idFromName(a)).looseGame(url.searchParams.get('live') === '1')

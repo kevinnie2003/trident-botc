@@ -61,7 +61,7 @@
 /* 抽卡页（DrawPage.tsx）：手机上整屏的画，下面一截压暗放按钮 */
 .dp { --foot: 292px; position: fixed; inset: 0; z-index: 1000; overflow: hidden; background: #0b0a10; color: #fff; animation: dw-in .25s both; user-select: none; -webkit-user-select: none; }
 .dp-ambient { display: none; }
-.dp-slides { position: absolute; inset: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; }
+.dp-slides { position: absolute; inset: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; touch-action: pan-x; }
 .dp-slide { position: relative; flex: 0 0 100%; height: 100%; overflow: hidden; scroll-snap-align: center; scroll-snap-stop: always; }
 .dp-bg { position: absolute; inset: 0 0 calc(var(--foot) - 62px); -webkit-mask: linear-gradient(#000 72%, transparent); mask: linear-gradient(#000 72%, transparent); }
 .dp-man { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 62px); bottom: calc(var(--foot) - 14px + env(safe-area-inset-bottom)); }
@@ -75,7 +75,7 @@
 .dp-head button { pointer-events: auto; }
 .dp-title { font: 900 29px/1.15 ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; letter-spacing: .03em; text-shadow: 0 2px 12px rgba(0, 0, 0, .6); }
 .dp-small { height: 30px; padding: 0 14px; border-radius: 999px; background: #fff; color: #111; }
-.dp-strip { position: relative; display: flex; gap: 20px; margin: 6px -16px 0; padding: 12px 20px; overflow-x: auto; }
+.dp-strip { position: relative; display: flex; gap: 20px; margin: 6px -16px 0; padding: 12px 20px; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; touch-action: pan-x; }
 .dp-strip button { position: relative; flex-shrink: 0; padding: 0; filter: brightness(.55); transition: transform .2s, filter .2s; }
 .dp-strip button[aria-pressed='true'] { filter: none; transform: scale(1.16); }
 .dp-has { position: absolute; right: -3px; bottom: -3px; width: 19px; height: 19px; border-radius: 50%; background: #fff; color: #111; display: flex; align-items: center; justify-content: center; }

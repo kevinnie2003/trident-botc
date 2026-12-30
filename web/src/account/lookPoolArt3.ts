@@ -1,5 +1,6 @@
 // 抽卡装扮：按大家的昵称做的宠物，和“夏日泳装”传说套装、头像框（用户 2026-12-30 要的）。写法和工具同 lookFxArt.ts
 // 宠物的眼睛放在像素格子的正中间（x 是 5 的倍数加 2.5，y 是 5 的倍数加 1.5），缩成像素版才看得见
+import { GUOBAO } from './lookPoolArt4'
 import { at, band, blink, butterfly, c, e, flower, fx, type FxArt, g, glint, GRIP, lg, m, p, petal, pxBlink, pxRise, r, rg, ring, s, seeds, star, twinkles } from './lookFxArt'
 
 const GOLD = '#f0c558', PALE = '#ffe9a8', INK = '#1f1a24', LEAF = '#5fa04a'
@@ -28,7 +29,20 @@ const worm = s('#e8f08a', 7, 'M40 182q4-10 9-3t9-4') + c('#e8f08a', 60, 172, 5.5
 const cory = (tail: number) => p('#c9a268', `M14 150L${-6 + tail} 132Q${2 + tail} 150 ${-6 + tail} 168Z`) + p('#e0c088', 'M30 136L36 112Q50 118 52 134Z') + p('#b98f54', 'M8 150C14 130 38 124 58 132 72 138 78 150 78 156 74 166 40 172 20 162Z') + p('#f2e2bc', 'M22 162C40 170 70 168 78 156 60 160 36 158 14 154Z')
   + ([[24, 146, 3], [36, 140, 3.4], [34, 152, 2.6], [48, 146, 3.2], [20, 154, 2]] as const).map(([x, y, q]) => c('#6a4a2a', x, y, q)).join('') + p('#e0c088', 'M42 158Q34 174 26 174 30 164 34 156Z') + c('#fff', 62.5, 146.5, 5) + c(INK, 63.5, 146.5, 3.2) + c('#fff', 62.5, 145, 1.1) + s('#6a4a2a', 1.8, 'M76 158q7 2 8 8M73 161q3 4 2 9') + s('#6a4a2a', 2, 'M68 158q4 2 7-1')
 
+// ——— 霸王龙：大脑袋、小短手，张嘴吼 ———
+const RX = '#e0703a', RXD = '#a8421f'
+const rexBody = p(RX, 'M30 238C12 240 0 226 3 204 8 214 14 214 20 204Z') + p(RXD, 'M20 192l-11-3 8-7-9-7 12-1-4-11 12 6Z') + p(RX, 'M18 236C10 214 16 186 34 178H60C68 196 70 220 62 236Z') + p('#ffe6b8', 'M38 238C32 216 36 198 50 194 62 202 64 222 58 238Z') + s('#e8c088', 1.8, 'M39 208q11 4 22 0M37 219q12 4 25 0M38 229q11 4 22 0')
+  + e(RX, 24, 226, 14, 15) + e(RX, 58, 230, 10, 12) + p(RXD, 'M10 243q0-9 11-9h13q4 0 4 9Z') + p(RXD, 'M48 243q0-9 9-9h11q4 0 4 9Z') + s('#fff6e0', 2.4, 'M29 241h.1M35 241h.1M63 241h.1M69 241h.1') + s(RX, 5, 'M62 204l10 3 1 5') + s(RX, 5, 'M50 206l9 5v5')
+const rexTeeth = (y: number, d: number) => ([56, 64, 72, 80] as const).map((x) => p('#ffffff', `M${x} ${y}h7l-3.500 ${d}Z`)).join('')
+const rexHead = (roar: boolean) => (roar ? p('#8e1f2a', 'M46 170H84L78 192H46Z') + e('#ff7a86', 64, 190, 13, 5) + p(RX, 'M24 168L48 170 52 188 80 192Q86 202 74 204H44Q26 202 24 182Z') : p(RX, 'M24 168L50 174 86 176Q88 186 76 188H42Q26 188 24 178Z'))
+  + p(RXD, 'M24 150l4-12 8 8ZM36 143l6-11 7 10ZM19 164l-3-13 11 5Z') + p(RX, 'M20 176Q14 146 40 140 58 136 66 148L82 152Q94 156 93 168 92 176 84 176H46Z') + rexTeeth(175, roar ? 8 : 5) + s(RXD, 3.2, 'M46 148L61 153') + c('#fff', 52.5, 159, 6.6) + c(INK, 54.5, 159.5, 4) + c('#fff', 53, 157.5, 1.4) + c(RXD, 86, 160, 1.8) + e('#ff9a6a', 40, 172, 4.6, 2.8)
+
 const EPIC3: Record<string, FxArt> = {
+  'pet.trex': {
+    art: rexBody + fx('a', rexHead(false), 2.4) + fx('b', rexHead(true), 2.4), pxArt: rexBody + rexHead(false), art2: rexBody + rexHead(true),
+    behind: glow('rex', '#ff8a4a', 48, 186, 62, 1.2, 0.4),
+    front: fx('b', ([0, 0.4, 0.8] as const).map((t) => at(96, 184, fx('wave', '<circle r="7" fill="none" stroke="#ffe08a" stroke-width="2.4"/>', 1.2, t))).join(''), 2.4), pxFront: blink('#ffe08a', [21, 38], [23, 41], [21, 43]),
+  },
   'pet.cabbage': {
     art: cabbage + worm,
     front: at(20, 170, fx('bob', fx('wing', butterfly('#ffffff', '#ffe08a'), 0.5), 2)) + at(82, 184, fx('bob', fx('wing', butterfly('#ffd86a', '#fff6cf'), 0.45), 2.6, 1)) + twinkles('#f2ffd0', [28, 200, 8], [70, 226, 8]), pxFront: blink('#fff6cf', [4, 38], [16, 41], [9, 36]),
@@ -154,5 +168,5 @@ const SUMMER: Record<string, FxArt> = {
   },
 }
 
-export const POOL3: Record<string, FxArt> = { ...EPIC3, ...RARE3, ...SUMMER }
+export const POOL3: Record<string, FxArt> = { ...EPIC3, ...RARE3, ...SUMMER, ...GUOBAO }
 export const SUMMER_FRAME = rg('rsm', [[0.7, AQUA, 0], [0.8, AQUA, 0.75], [1, AQUA, 0]]) + fx('glow', '<circle r="60" fill="url(#$rsm)"/>', 2.4) + band('#1573a8', 9) + band(AQUA, 3.4) + ring(8, (i, d) => at(0, 0, at(0, -47, i % 2 ? star('#ff8a5a', 0, 0, 7) : i === 0 ? hibiscus('#ff5a80', '#ffc4d4', 0.62) : at(0, 0, shell(i % 4 ? '#ffb4c8' : PALE, '#e07a98'), 0, 0.66)), d))

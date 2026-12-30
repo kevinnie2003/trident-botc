@@ -2678,6 +2678,7 @@ export class Room extends DurableObject<Env> {
           if (shown !== JSON.stringify(data.host)) this.broadcastRoom(data)
           if (prev && prev !== user?.id) await this.presence(prev, data.code, 'noHost')
           await this.presence(user?.id, data.code, 'host')
+          this.send(ws, { type: 'account', username: user?.username ?? null })
           return
         }
         if (who.role !== 'player') return

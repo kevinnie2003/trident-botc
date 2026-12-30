@@ -4,6 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { fetchScripts } from './scripts.mjs'
 
 const api = process.argv[2] ?? 'https://api.tridentbotc.com'
 const out = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../relay/src/deadIcons.json')
@@ -31,10 +32,9 @@ async function once(url) {
 
 const { list } = await (await fetch(`${api}/library`)).json()
 const urls = new Set()
-await pool(list.map((x) => x.id), 8, async (id) => {
-  const got = await (await fetch(`${api}/library/${id}`)).json()
+for (const got of (await fetchScripts(api, list.map((x) => x.id))).values()) {
   for (const x of got.items ?? got) for (const u of [x?.image].flat()) if (typeof u === 'string' && /^https?:\/\//i.test(u)) urls.add(u)
-})
+}
 const byHost = new Map()
 for (const u of urls) { let h = ''; try { h = new URL(u).host } catch { /* 网址写坏了 */ } byHost.set(h, [...(byHost.get(h) ?? []), u]) }
 console.log(`${list.length} 份剧本，${urls.size} 个网址，${byHost.size} 个图床`)

@@ -3,7 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { CrashScreen } from './ui/CrashScreen'
 import App from './App'
-import { refreshAccount } from './net/account'
+import { checkAccount } from './net/account'
 import { startCloudSync } from './game/cloudSync'
 import { setupPWA } from './pwa'
 import { t } from './i18n'
@@ -15,7 +15,7 @@ import './online/groupKeep'
 document.title = t('三叉戟魔典·血染钟楼')
 
 // 登录了账号的话：确认登录还有效，存档开始和云端同步
-void refreshAccount()
+void checkAccount()
 startCloudSync()
 // 站长借给我的 AI（自己没填 Key 时用）
 void import('./ai/lent').then((m) => m.watchLent(), () => {})

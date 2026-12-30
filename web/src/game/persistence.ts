@@ -15,7 +15,7 @@ export const archiveDB = createStore('storytellerplus', 'archive')
 export const recapDB = createStore('storytellerplus-recap', 'recap')
 
 /** 存档有变化（存了一局、删了一局、存了复盘）：登录了账号的话，云端同步要跟着动（见 cloudSync.ts） */
-export type ArchiveEvent = { kind: 'saved' | 'deleted' | 'recap'; id: string }
+export type ArchiveEvent = { kind: 'saved' | 'deleted' | 'recap'; id: string; /** 存的这一局分出胜负了 */ ended?: boolean }
 const archiveListeners = new Set<(e: ArchiveEvent) => void>()
 export function onArchiveEvent(fn: (e: ArchiveEvent) => void): () => void {
   archiveListeners.add(fn)
@@ -192,7 +192,7 @@ export async function archiveSave(d: GameSaveData, unchanged = false) {
   await set(d.gameID, { data: d, savedAt: Date.now() } satisfies ArchiveRecord, archiveDB)
   forgetDeleted(d.gameID)
   noteSaved(d.gameID)
-  emit({ kind: 'saved', id: d.gameID })
+  emit({ kind: 'saved', id: d.gameID, ended: !!d.winner })
 }
 
 // 认出旧页面（见 savedBy.ts）：每个页面一个编号，记着自己最后一次载入、存这一局的时刻

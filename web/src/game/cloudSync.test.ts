@@ -24,7 +24,7 @@ vi.mock('../net/account', () => ({
     return {}
   },
 }))
-const { syncNow, uploadOthers, useSync } = await import('./cloudSync')
+const { syncNow, syncWait, SYNC_GAP, uploadOthers, useSync } = await import('./cloudSync')
 
 const plan = (p: Partial<SyncPlan>): SyncPlan => ({ push: [], pull: [], remove: [], recapPush: [], recapPull: [], ...p })
 const wait = () => new Promise((r) => { setTimeout(r, 20) })
@@ -75,5 +75,18 @@ describe('换账号登录', () => {
     await syncNow()
     expect(h.calls.filter((c) => c.startsWith('乙'))).toEqual([])
     expect(h.calls).toHaveLength(1)
+  })
+})
+
+describe('带着局时多久传一次云端', () => {
+  const now = 10 * SYNC_GAP
+  it('刚传过就等满五分钟，很久没传过的几秒后传', () => {
+    expect(syncWait(false, false, now - 60_000, now)).toBe(SYNC_GAP - 60_000)
+    expect(syncWait(false, false, now - 2 * SYNC_GAP, now)).toBe(8000)
+    expect(syncWait(false, false, 0, now)).toBe(8000)
+  })
+  it('结束了几秒后传，切到后台马上传', () => {
+    expect(syncWait(true, false, now, now)).toBe(8000)
+    expect(syncWait(false, true, now, now)).toBe(0)
   })
 })

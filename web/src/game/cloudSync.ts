@@ -210,11 +210,21 @@ async function run() {
 }
 
 let timer = 0
+let due = 0
 /** 过一会儿再同步（存档存得很勤，合并成一次） */
 export function scheduleSync(ms = 8000) {
   if (!accountToken()) return
   window.clearTimeout(timer)
-  timer = window.setTimeout(() => { void syncNow() }, ms)
+  due = Date.now() + ms
+  timer = window.setTimeout(() => { due = 0; void syncNow() }, ms)
+}
+
+/** 带着局的时候每分钟、每次投票都存，云端最多五分钟传一次（中转每天的请求数有限） */
+export const SYNC_GAP = 5 * 60_000
+/** 存了一局以后等多久同步：结束了的、切到后台时马上传，换一台设备接着带要用 */
+export function syncWait(ended: boolean, hidden: boolean, lastSync: number, now = Date.now()): number {
+  if (hidden) return 0
+  return ended ? 8000 : Math.max(8000, lastSync + SYNC_GAP - now)
 }
 
 /** 开始同步：页面打开时调一次 */
@@ -237,7 +247,9 @@ export function startCloudSync() {
     } else {
       // 登录着带的局是这个账号的（还没同步就退出了也认得）
       noteOwner(userID(), [e.id], true)
-      scheduleSync()
+      const wait = syncWait(!!e.ended, document.visibilityState === 'hidden', useSync.getState().lastSync)
+      // 已经排了更早的一次就等那次，不往后推
+      if (!due || Date.now() + wait < due) scheduleSync(wait)
     }
   })
   // 登录、换账号：马上同步；退出登录：清掉同步状态（本机的存档留着）
@@ -249,7 +261,7 @@ export function startCloudSync() {
     else { refused.clear(); asking = ''; useSync.setState({ lastSync: 0, error: '', skipped: '', held: 0 }) }
   })
   window.addEventListener('online', () => scheduleSync(1000))
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleSync(2000) })
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - useSync.getState().lastSync > 2 * 60_000) scheduleSync(2000) })
   void syncNow()
 }
 

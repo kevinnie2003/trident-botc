@@ -47,7 +47,7 @@ import { pushAllowed, sendPush } from './push'
 import { addPlayRecap, spreadOwnRecap } from './recapSpread'
 import { findPlaysOf } from './admin'
 import { savedWinner, type Accounts } from './accounts'
-import { libraryOf, noteScriptPlayed } from './library'
+import { libraryOf, noteScriptPlayed, forgetListings } from './library'
 import { communityOf, handleMyCommunity } from './community'
 import { handleOwner } from './owner'
 import { handleLentAI } from './lend'
@@ -105,11 +105,11 @@ export async function handleEndNotes(env: Env, gameId: string, tzParam?: string 
 }
 
 /**
- * 读数据的请求（GET）验证过的口令记 30 秒，不用每次都问全站唯一的 Accounts（人多了它会排队）。
+ * 读数据的请求（GET）验证过的口令记 5 分钟，不用每次都问全站唯一的 Accounts（人多了它会排队，每天的请求数也有限）。
  * 改东西的请求照样每次问；退出、退出所有设备、删账号时清掉
  */
 const verified = new Map<string, { user: AccountUser; until: number }>()
-const VERIFY_CACHE_MS = 30_000
+const VERIFY_CACHE_MS = 5 * 60_000
 async function verifyFor(accounts: DurableObjectStub<Accounts>, token: string, cacheable: boolean): Promise<AccountUser | null> {
   const now = Date.now()
   const hit = verified.get(token)
@@ -206,10 +206,12 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
 
   if (parts[0] !== 'me') return json({ error: 'not found' }, 404)
   const token = bearer(request)
-  const user = await verifyFor(accounts, token, method === 'GET')
+  // 读自己的账号（GET /me）每次都问，名字、头像才是新的；同步对账单只是读，当 GET 算
+  const syncing = parts[1] === 'sync' || parts[1] === 'games' || parts[1] === 'recaps'
+  const user = await verifyFor(accounts, token, (method === 'GET' && parts.length > 1) || (parts[1] === 'sync' && method === 'POST'))
   if (!user) return json({ error: '请重新登录' }, 401)
   // 改东西（改名、隐藏战绩等）后，记着的用户信息作废
-  if (method !== 'GET' && parts[1] !== 'community') forgetUser(user.id)
+  if (method !== 'GET' && parts[1] !== 'community' && !syncing) forgetUser(user.id)
   const data = env.USERDATA.get(env.USERDATA.idFromName(user.id))
 
   if (parts.length === 1 && method === 'GET') return json(user)
@@ -315,6 +317,7 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
   }
   if (parts[1] === 'delete' && method === 'POST') {
     await removeAccount(env, user.id)
+    await forgetListings(request.url)
     return json({ ok: true })
   }
   if (parts[1] === 'favorites' && parts.length === 2) {
@@ -326,13 +329,21 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     if (parts.length === 2 && method === 'GET') return json(await lib.mine(user.id))
     if (parts.length === 2 && method === 'POST') {
       const b = await body<{ name?: unknown; author?: unknown; items?: unknown; tag?: unknown; logo?: unknown }>(request)
-      return b ? reply(await lib.add(b, user.id)) : json({ error: '格式不正确' }, 400)
+      if (!b) return json({ error: '格式不正确' }, 400)
+      const r = await lib.add(b, user.id)
+      await forgetListings(request.url)
+      return reply(r)
     }
     if (parts.length === 4 && parts[3] === 'rating' && method === 'POST') {
       const r = await lib.rate(parts[2].slice(0, 40), user.id, (await body<{ stars?: unknown }>(request))?.stars)
+      await forgetListings(request.url)
       return json(r, 'error' in r ? (r.code ? 403 : 400) : 200)
     }
-    if (parts.length === 3 && method === 'DELETE') return (await lib.remove(parts[2].slice(0, 40), user.id)) ? json({ ok: true }) : json({ error: '剧本库中已无此剧本' }, 404)
+    if (parts.length === 3 && method === 'DELETE') {
+      const gone = await lib.remove(parts[2].slice(0, 40), user.id)
+      await forgetListings(request.url)
+      return gone ? json({ ok: true }) : json({ error: '剧本库中已无此剧本' }, 404)
+    }
     return json({ error: 'not found' }, 404)
   }
   if (parts[1] === 'community') return handleMyCommunity(request, env, parts, user)

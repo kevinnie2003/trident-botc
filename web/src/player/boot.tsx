@@ -3,12 +3,12 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { CrashScreen } from '../ui/CrashScreen'
 import { PlayerApp } from './PlayerApp'
-import { refreshAccount } from '../net/account'
+import { checkAccount } from '../net/account'
 import { cachePage } from '../offline'
 import { startBackLayers } from '../ui/backLayer'
 import { ONLINE } from '../site'
 
-void refreshAccount()
+void checkAccount()
 cachePage(ONLINE)
 startBackLayers()
 

@@ -119,6 +119,19 @@ export class Library extends DurableObject<object> {
     return this.indexCache
   }
 
+  /** 一次取好几份（tools/library 的脚本用，一份一份取要用掉一千多次请求）：{ 编号: 内容 }，太大就只给前面几份，剩下的再要一次 */
+  async scripts(ids: string[]): Promise<string> {
+    const out: string[] = []
+    let size = 0
+    for (const id of ids) {
+      const text = await this.script(id) ?? 'null'
+      if (out.length && size + text.length > BULK_CHARS) break
+      out.push(`${JSON.stringify(id)}:${text}`)
+      size += text.length
+    }
+    return `{${out.join(',')}}`
+  }
+
   async script(id: string): Promise<string | null> {
     const row = this.sql.exec<{ data: ArrayBuffer }>('SELECT data FROM scripts WHERE id = ?', id).toArray()[0]
     return row ? gunzip(row.data) : null
@@ -271,6 +284,10 @@ export class Library extends DurableObject<object> {
   }
 }
 
+/** 一次最多取几份、多少字 */
+const BULK_IDS = 50
+const BULK_CHARS = 4_000_000
+
 export const libraryOf = (env: { LIBRARY: DurableObjectNamespace<Library> }) => env.LIBRARY.get(env.LIBRARY.idFromName('global'))
 
 /** 存着的图（data: 网址）当图片发出去。网址里带着上传时间，改版了网址就变，可以一直存着 */
@@ -286,6 +303,20 @@ function picture(data: string | null | undefined): Response | null {
 const headers = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
 
 /** 不用登录的：目录、一份剧本、反馈、记玩完了几局 */
+type Listing = 'index' | 'all' | 'common' | 'unable'
+const LISTINGS: Listing[] = ['index', 'all', 'common', 'unable']
+const listingKey = (url: string, what: Listing) => new Request(`${new URL(url).origin}/library?listing=${what}`)
+/** 目录、角色表：每个打开剧本库的人都要，Cloudflare 的缓存里放五分钟，不用每次都问 LIBRARY */
+async function listing(url: string, what: Listing, read: () => Promise<{ text: string; tag: string }>): Promise<{ text: string; tag: string }> {
+  const key = listingKey(url, what), hit = await caches.default.match(key)
+  if (hit) return { text: await hit.text(), tag: hit.headers.get('X-Tag') ?? '' }
+  const r = await read()
+  await caches.default.put(key, new Response(r.text, { headers: { 'Content-Type': 'application/json', 'X-Tag': r.tag, 'Cache-Control': 's-maxage=300' } }))
+  return r
+}
+/** 上传、删除、打分以后：这一处的缓存马上作废，别处最多晚五分钟 */
+export const forgetListings = (url: string) => Promise.all(LISTINGS.map((what) => caches.default.delete(listingKey(url, what))))
+
 export async function handleLibrary(request: Request, env: { LIBRARY: DurableObjectNamespace<Library>; ROOM_LIMIT?: RateLimit }, parts: string[]): Promise<Response> {
   const notFound = new Response(JSON.stringify({ error: '剧本库中已无此剧本' }), { status: 404, headers })
   const lib = libraryOf(env)
@@ -306,7 +337,7 @@ export async function handleLibrary(request: Request, env: { LIBRARY: DurableObj
     if (env.ROOM_LIMIT && ip && !(await env.ROOM_LIMIT.limit({ key: `played:${ip}` })).success) return ok
     const text = (await request.text()).slice(0, 200)
     const key = /"key"\s*:\s*"([0-9a-f]{64})"/.exec(text)?.[1]
-    if (key && /"ended"\s*:\s*true/.test(text)) await lib.played(key)
+    if (key && /"ended"\s*:\s*true/.test(text)) { await lib.played(key); await forgetListings(request.url) }
     return ok
   }
   if (request.method !== 'GET' || parts.length > 4) return notFound
@@ -317,15 +348,13 @@ export async function handleLibrary(request: Request, env: { LIBRARY: DurableObj
     return asked === tag ? new Response(null, { status: 304, headers: h }) : new Response(text, { headers: h })
   }
   if (parts.length === 3 && parts[1] === 'find') return new Response(JSON.stringify({ id: /^[0-9a-f]{64}$/.test(parts[2]) ? await lib.find(parts[2]) : '' }), { headers })
-  if (parts.length === 2 && parts[1] === 'roles') return cached(await lib.roles(new URL(request.url).searchParams.has('common') ? 'common' : 'all'))
-  if (parts.length === 2 && parts[1] === 'unable') return cached(await lib.roles('unable'))
-  if (parts.length === 1) {
-    // 目录有几百 KB（传输时压缩到几十 KB）：没变过就回 304，浏览器用存着的
-    const { text, tag } = await lib.index()
-    const h = { ...headers, ETag: tag, 'Cache-Control': 'no-cache' }
-    const asked = (request.headers.get('If-None-Match') ?? '').replace(/^W\//, '')
-    return asked === tag ? new Response(null, { status: 304, headers: h }) : new Response(text, { headers: h })
+  if (parts.length === 2 && parts[1] === 'roles') { const which = new URL(request.url).searchParams.has('common') ? 'common' : 'all'; return cached(await listing(request.url, which, () => lib.roles(which))) }
+  if (parts.length === 2 && parts[1] === 'bulk') {
+    const ids = (new URL(request.url).searchParams.get('ids') ?? '').split(',').filter(Boolean).slice(0, BULK_IDS).map((id) => id.slice(0, 40))
+    return new Response(await lib.scripts(ids), { headers })
   }
+  if (parts.length === 2 && parts[1] === 'unable') return cached(await listing(request.url, 'unable', () => lib.roles('unable')))
+  if (parts.length === 1) return cached(await listing(request.url, 'index', () => lib.index()))
   const id = parts[1].slice(0, 40)
   // 图片：目录里一千多份剧本的 logo 都在这里，每张都去问 LIBRARY 会用掉很多每天的请求数。网址带版本号（?v=）的存在 Cloudflare 的缓存里，一天后重新取（picture 的 s-maxage），所以剧本删掉后图最多还留一天
   const image = async (read: () => Promise<Response | null>) => {
