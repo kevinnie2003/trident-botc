@@ -2,9 +2,9 @@
 // 官方的旅行者、传奇角色剧本里常常不写，用魔典自带的那一份补上；英文界面最前面是英文官方角色
 import { create } from 'zustand'
 import { fabledCharactersGlobal, fabledRemindersGlobal, travelerCharactersGlobal } from '../game/builtins'
-import type { CatalogRole, RoleCatalog } from '../game/roleCatalog'
+import { jinxMeans, type CatalogRole, type RoleCatalog } from '../game/roleCatalog'
 import { roleSet } from '../game/librarySets'
-import { dashed, type LibraryEntry } from '../game/scriptLibrary'
+import { dashed, sameName, type LibraryEntry } from '../game/scriptLibrary'
 import { fetchCommonRoles, fetchLibrary, fetchRoleCatalog } from '../net/library'
 import { isEnglish } from '../i18n'
 
@@ -77,12 +77,21 @@ export function searchRoles(roles: CatalogRole[], query: string, team: string, s
   return list.map((r) => [r, rank(r)] as const).filter(([, n]) => n < 9).sort((a, b) => a[1] - b[1]).map(([r]) => r)
 }
 
-/** 圆点、短横线写得不一样的也算同一个 */
-export const sameName = (a: string, b: string) => a === b || dashed(a) === dashed(b)
 /** 按名字找，同名的取用得最多的那个（总表已经按用得多少排好） */
 export const findRole = (roles: CatalogRole[], name: string, team?: string) =>
   roles.find((r) => sameName(r.name, name) && r.team === team) ?? roles.find((r) => sameName(r.name, name))
 
-/** 和这个角色有关的相克：另一个角色的名字、规则、几份剧本写过，写得多的在前 */
-export const jinxesOf = (jinxes: RoleCatalog['jinxes'], name: string) =>
-  jinxes.flatMap((j) => (sameName(j.a, name) ? [{ name: j.b, text: j.text, uses: j.uses }] : sameName(j.b, name) ? [{ name: j.a, text: j.text, uses: j.uses }] : [])).sort((a, b) => b.uses - a.uses)
+/** 就要这一个：写明了类型的，手上没有就是没有，不拿同名的顶替 */
+export const exactRole = (roles: CatalogRole[], name: string, team?: string) =>
+  (team ? roles.find((r) => r.team === team && sameName(r.name, name)) : findRole(roles, name))
+
+/** 角色大全的网址里写哪个角色（?role=）。同名的有几个、不是用得最多的那个时带上类型 */
+export const roleQuery = (roles: CatalogRole[], { name, team }: Pick<CatalogRole, 'name' | 'team'>) =>
+  `?role=${encodeURIComponent(name)}${(findRole(roles, name)?.team ?? team) === team ? '' : `&team=${team}`}`
+
+/** 和这个角色有关的相克：另一个角色的名字（同名有几个时带类型）、规则、几份剧本写过，写得多的在前 */
+export const jinxesOf = (roles: CatalogRole[], jinxes: RoleCatalog['jinxes'], role: Pick<CatalogRole, 'name' | 'team' | 'ability'>) =>
+  jinxes.flatMap(({ a, b, aTeam, bTeam, text, uses }) => (
+    sameName(a, role.name) && jinxMeans(roles, role, aTeam) ? [{ name: b, team: bTeam, text, uses }]
+      : sameName(b, role.name) && jinxMeans(roles, role, bTeam) ? [{ name: a, team: aTeam, text, uses }] : []
+  )).sort((x, y) => y.uses - x.uses)

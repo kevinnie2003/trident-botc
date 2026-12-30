@@ -6,6 +6,7 @@ import { Page } from '../ui/Page'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { showAlert } from '../ui/Alert'
+import { jinxMeans } from '../game/roleCatalog'
 import { teamInk } from '../game/teams'
 import { SetGroup, SetRow, SetSegments } from '../settings/SettingsKit'
 import { updateDraft, useCatalog, loadCatalog } from './store'
@@ -313,7 +314,8 @@ function RulesTab({ draft, set }: { draft: Draft; set: (f: Partial<Draft>) => vo
   useEffect(() => { void loadCatalog() }, [])
   const names = draft.roles.map((r) => r.name.trim()).filter(Boolean)
   const same = (a: string, b: string, j: { a: string; b: string }) => (j.a === a && j.b === b) || (j.a === b && j.b === a)
-  const suggested = (catalog?.jinxes ?? []).filter((j) => names.includes(j.a) && names.includes(j.b) && !draft.jinxes.some((x) => same(j.a, j.b, x)))
+  const has = (name: string, team?: string) => draft.roles.some((r) => r.name.trim() === name && jinxMeans(catalog?.roles ?? [], r, team))
+  const suggested = (catalog?.jinxes ?? []).filter((j) => has(j.a, j.aTeam) && has(j.b, j.bTeam) && !draft.jinxes.some((x) => same(j.a, j.b, x)))
   const [a, setA] = useState('')
   const [b, setB] = useState('')
   const editRule = (i: number, fields: Partial<Draft['rules'][number]>) => set({ rules: draft.rules.map((r, k) => (k === i ? { ...r, ...fields } : r)) })

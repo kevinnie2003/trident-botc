@@ -68,6 +68,12 @@ describe('角色总表', () => {
     expect(jinxes).toEqual([{ a: '甲', b: '乙', text: '规则一', uses: 2 }, { a: '丙', b: '丁', text: '规则二', uses: 1 }])
   })
 
+  it('同名、能力也不同的是两个角色，相克分开算；类型写得不同、能力一样的还是同一个', () => {
+    const script = (id: string, team: string, ability: string, jinx: string) => ({ id, items: [role('双生花', team, ability), role('戏子', 'townsfolk', '能力'), { id: 'j', name: '双生花 & 戏子', team: 'a jinxed', ability: jinx }] })
+    const { jinxes } = buildRoleCatalog([script('a', 'minion', '甲', '规则一'), script('b', 'minion', '甲', '规则一'), script('c', 'outsider', '甲', '规则一'), script('d', 'townsfolk', '乙', '规则二')])
+    expect(jinxes).toEqual([{ a: '双生花', b: '戏子', text: '规则一', uses: 3 }, { a: '双生花', b: '戏子', text: '规则二', uses: 1, aTeam: 'townsfolk' }])
+  })
+
   it('常见的一份：官方这几套的和好几份剧本用过的留下，只出现过一两次的原创不要', () => {
     const { roles, jinxes } = commonCatalog({
       roles: [{ name: '洗衣妇', team: 'townsfolk', ability: 'a', uses: 1 }, { name: '自创甲', team: 'demon', ability: 'b', uses: 3 }, { name: '自创乙', team: 'demon', ability: 'c', uses: 2 }],

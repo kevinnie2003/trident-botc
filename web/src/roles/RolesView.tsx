@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CatalogRole } from '../game/roleCatalog'
 import { sortLibrary } from '../game/librarySets'
+import { usesRole } from '../game/scriptLibrary'
 import { teamInk } from '../game/teams'
 import { RoleIcon } from '../maker/parts'
 import { ROLE_SETS, setTitle, teamTitle } from '../maker/roleNames'
@@ -19,7 +20,7 @@ import { PlainTextArea } from '../ui/PlainTextArea'
 import { SFIcon } from '../ui/SFIcon'
 import { t } from '../i18n'
 import { RoleBody, RoleSection } from './RoleBody'
-import { findRole, jinxesOf, listed, loadRoles, loadScripts, roleKey, sameName, searchRoles, useRoles } from './roleData'
+import { exactRole, findRole, jinxesOf, listed, loadRoles, loadScripts, roleKey, roleQuery, searchRoles, useRoles } from './roleData'
 
 /** 电脑大屏上右边那一栏多宽 */
 const ASIDE = 'clamp(400px, 31vw, 540px)'
@@ -28,25 +29,26 @@ const PAGE = 60
 const TEAMS = ['townsfolk', 'outsider', 'minion', 'demon', 'traveler', 'fabled'] as const
 const ROLES_PATH = new URL(`${HOME}roles/`, location.href).pathname
 
-const roleLink = (name: string) => new URL(`${HOME}roles/?role=${encodeURIComponent(name)}`, location.href).href
-const linkedRole = () => new URLSearchParams(location.search).get('role') ?? ''
+const roleLink = (role: CatalogRole) => new URL(`${HOME}roles/${roleQuery(useRoles.getState().roles, role)}`, location.href).href
+const linkedRole = () => { const q = new URLSearchParams(location.search); return { name: q.get('role') ?? '', team: q.get('team') ?? '' } }
 function clearLinkedRole() {
   const url = new URL(location.href)
   if (!url.searchParams.has('role')) return
   url.searchParams.delete('role')
+  url.searchParams.delete('team')
   history.replaceState(history.state, '', url.href)
 }
 
 function shareRole(role: CatalogRole) {
-  const url = roleLink(role.name)
+  const url = roleLink(role)
   if (navigator.share) { void navigator.share({ url }).catch(() => { /* 取消了 */ }); return }
   void navigator.clipboard?.writeText(url)
     .then(() => showAlert({ title: t('角色链接已复制'), message: t('分享后无需登录即可查看该角色。'), buttons: [{ label: t('好') }] }))
     .catch(() => showAlert({ title: t('角色链接'), message: url, buttons: [{ label: t('好') }] }))
 }
 
-/** onScript：打开一份剧本；onScripts：去剧本库搜这个角色 */
-export function RolesView({ onScript, onScripts }: { onScript: (id: string) => void; onScripts: (role: string) => void }) {
+/** onScript：打开一份剧本；onScripts：去剧本库看用到这个角色的全部剧本 */
+export function RolesView({ onScript, onScripts }: { onScript: (id: string) => void; onScripts: (role: CatalogRole) => void }) {
   const compact = useCompact()
   // 电脑大屏：列表一直在左边，点开的角色在右边
   const desktop = useDesktop()
@@ -63,16 +65,16 @@ export function RolesView({ onScript, onScripts }: { onScript: (id: string) => v
   const scroller = useRef<HTMLDivElement>(null)
   const asked = query.trim() !== ''
   // 原创角色多半只出现过一次，搜的时候、选了“原创”才下载全部的
-  const everything = asked || set === 'custom' || linked !== ''
+  const everything = asked || set === 'custom' || linked.name !== ''
   useEffect(() => { void loadRoles(everything) }, [everything])
   // 别人发来的链接：角色取回来了就打开
   useEffect(() => {
-    if (!linked || !have) return
-    const role = findRole(roles, linked)
+    if (!linked.name || !have) return
+    const role = exactRole(roles, linked.name, linked.team) ?? (have === 'all' ? findRole(roles, linked.name) : undefined)
     if (!role && have !== 'all') return
-    setLinked('')
+    setLinked({ name: '', team: '' })
     if (role) setPath([role])
-    else { clearLinkedRole(); showAlert({ title: t('没有找到角色“{name}”', { name: linked }), buttons: [{ label: t('好') }] }) }
+    else { clearLinkedRole(); showAlert({ title: t('没有找到角色“{name}”', { name: linked.name }), buttons: [{ label: t('好') }] }) }
   }, [linked, have, roles])
 
   const close = () => { clearLinkedRole(); setPath((list) => list.slice(0, -1)) }
@@ -160,14 +162,14 @@ function RoleRow({ role, on, onClick }: { role: CatalogRole; on?: boolean; onCli
 }
 
 /** aside：电脑大屏，放在列表右边，右上角关掉；从相克里点过来的才有返回 */
-function RolePage({ aside = false, role, onBack, onClose, onRole, onScript, onScripts }: { aside?: boolean; role: CatalogRole; onBack?: () => void; onClose: () => void; onRole: (r: CatalogRole) => void; onScript: (id: string) => void; onScripts: (role: string) => void }) {
+function RolePage({ aside = false, role, onBack, onClose, onRole, onScript, onScripts }: { aside?: boolean; role: CatalogRole; onBack?: () => void; onClose: () => void; onRole: (r: CatalogRole) => void; onScript: (id: string) => void; onScripts: (role: CatalogRole) => void }) {
   const compact = useCompact()
   const { roles, jinxes, have, scripts, scriptsError } = useRoles()
   useEffect(() => { void loadScripts() }, [])
   // 相克里有生僻的角色：常见的那份里没有他的图标，取全部的
-  const rare = have === 'common' && jinxesOf(jinxes, role.name).some((j) => !findRole(roles, j.name))
+  const rare = have === 'common' && jinxesOf(roles, jinxes, role).some((j) => !exactRole(roles, j.name, j.team))
   useEffect(() => { if (rare) void loadRoles(true) }, [rare])
-  const using = useMemo(() => sortLibrary((scripts ?? []).filter((e) => e.roles.some((x) => sameName(x, role.name))), 'default'), [scripts, role.name])
+  const using = useMemo(() => sortLibrary((scripts ?? []).filter((e) => usesRole(e, role.name, role.team)), 'default'), [scripts, role.name, role.team])
   const round: React.CSSProperties = { width: 40, height: 40, borderRadius: '50%', background: 'var(--panel2)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
@@ -183,7 +185,7 @@ function RolePage({ aside = false, role, onBack, onClose, onRole, onScript, onSc
           {/* 传奇角色、旅行者不写在剧本的角色名单里 */}
           {!scripts ? <LoadState compact={!!scriptsError} error={scriptsError} onRetry={() => { void loadScripts() }} /> : using.length ? (
             <RoleSection title={t('用到它的剧本')} right={(
-              <button onClick={() => onScripts(role.name)} style={{ ...rounded(14, 700), color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 3 }}>
+              <button onClick={() => onScripts(role)} style={{ ...rounded(14, 700), color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 3 }}>
                 {t('全部 {n} 份', { n: using.length })}<SFIcon name="chevron.right" size={12} weight="bold" />
               </button>
             )}>
