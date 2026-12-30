@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanScript, cleanTags, hasTag, matchedRoles, scriptKey, scriptSummary, searchLibrary, UPLOAD_TAGS, type LibraryEntry } from './scriptLibrary'
+import { cleanScript, cleanTags, hasTag, matchedRoles, scriptKey, scriptSummary, searchLibrary, UPLOAD_TAGS, usesRole, type LibraryEntry } from './scriptLibrary'
 
 const entry = (name: string, author: string, roles: string[], more: Partial<LibraryEntry> = {}): LibraryEntry => ({ id: name, name, author, roles, counts: [0, 0, 0, 0], demonIcons: [], tags: [], at: 0, ...more })
 
@@ -52,6 +52,15 @@ describe('剧本库', () => {
     expect(searchLibrary(list, '  ')).toBe(list)
     expect(matchedRoles(list[0], '萨满 海底')).toEqual(['萨满'])
     expect(matchedRoles(list[1], '萨满')).toEqual([])
+  })
+
+  it('找用到一个角色的剧本：同名不同类型的不算，圆点、短横线不分', () => {
+    const e = entry('甲', '', ['双生花', '戏子', '诺·达鲺'], { counts: [1, 1, 0, 1] })
+    expect(usesRole(e, '双生花', 'townsfolk')).toBe(true)
+    expect(usesRole(e, '双生花', 'minion')).toBe(false)
+    expect(usesRole(e, '戏子', 'outsider')).toBe(true)
+    expect(usesRole(e, '诺-达鲺', 'demon')).toBe(true)
+    expect(usesRole(e, '双生花', 'traveler')).toBe(false)
   })
 
   it('特点：几个都留，不认得的去掉；角色少的自动算小型局；大家上传看是不是上传的', () => {

@@ -8,7 +8,7 @@ import { setTitle, teamTitle } from '../maker/roleNames'
 import { catalogImage } from '../net/library'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
-import { findRole, jinxesOf, loadRoles, useRoles } from './roleData'
+import { exactRole, findRole, jinxesOf, loadRoles, useRoles } from './roleData'
 
 export function RoleSection({ title, right, children }: { title: string; right?: React.ReactNode; children: React.ReactNode }) {
   return (
@@ -37,10 +37,10 @@ export function RoleBody({ role, onRole }: { role: CatalogRole; onRole?: (r: Cat
   // 从剧本里点开的没带标记，不是原创的用总表里的
   const known = role.reminders || role.remindersGlobal || set === 'custom' ? role : findRole(roles, role.name, role.team) ?? role
   const marks = [...new Set([...(known.reminders ?? []), ...(known.remindersGlobal ?? [])])]
-  const jinx = jinxesOf(jinxes, role.name)
+  const jinx = jinxesOf(roles, jinxes, role)
   const few = jinx.filter((j) => j.uses < FEW)
   const row = (j: (typeof jinx)[number]) => {
-    const other = findRole(roles, j.name)
+    const other = exactRole(roles, j.name, j.team)
     const body = <>
       <RoleIcon image={catalogImage(other?.image)} name={j.name} team={other?.team ?? ''} size={36} />
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
@@ -52,7 +52,8 @@ export function RoleBody({ role, onRole }: { role: CatalogRole; onRole?: (r: Cat
       </span>
     </>
     const style: React.CSSProperties = { display: 'flex', alignItems: 'flex-start', gap: 11, padding: '3px 0', textAlign: 'left', color: 'var(--ink)' }
-    return other && onRole ? <button key={j.name} onClick={() => onRole(other)} style={style}>{body}</button> : <div key={j.name} style={style}>{body}</div>
+    const key = `${j.name}${j.team ?? ''}`
+    return other && onRole ? <button key={key} onClick={() => onRole(other)} style={style}>{body}</button> : <div key={key} style={style}>{body}</div>
   }
   return (
     <>

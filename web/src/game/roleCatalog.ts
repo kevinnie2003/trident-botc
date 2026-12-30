@@ -2,7 +2,7 @@
 // 中转（relay/src/library.ts 的 /library/roles）算好存着，剧本库变了再重算。测试在 roleCatalog.test.ts
 // 网页和中转共用，只能引用不碰界面的文件
 import { roleSet } from './librarySets'
-import { dashed } from './scriptLibrary'
+import { dashed, sameName } from './scriptLibrary'
 
 /** 总表里的一个角色 */
 export interface CatalogRole {
@@ -26,8 +26,8 @@ export interface CatalogRole {
   uses: number
 }
 
-/** 总表里的相克：两个角色名、规则 */
-export interface CatalogJinx { a: string; b: string; text: string; uses: number }
+/** 总表里的相克：两个角色名、规则。aTeam、bTeam：同名的有几个角色，说的不是用得最多的那个时写明类型 */
+export interface CatalogJinx { a: string; b: string; text: string; uses: number; aTeam?: string; bTeam?: string }
 
 export interface RoleCatalog { roles: CatalogRole[]; jinxes: CatalogJinx[] }
 
@@ -42,6 +42,16 @@ export function commonCatalog({ roles, jinxes }: RoleCatalog): RoleCatalog {
   const common = roles.filter((r) => r.uses >= COMMON_USES || roleSet(r.name) !== 'custom')
   const names = new Set(common.map((r) => r.name))
   return { roles: common, jinxes: jinxes.filter((j) => names.has(j.a) || names.has(j.b)) }
+}
+
+const bare = (s: string) => s.replace(/\s/g, '')
+/** 名字一样的两个是不是同一个角色：能力一样、只是有的剧本类型写得不同的也算 */
+const sameRole = (a: Pick<CatalogRole, 'team' | 'ability'>, b: Pick<CatalogRole, 'team' | 'ability'>) => a.team === b.team || bare(a.ability) === bare(b.ability)
+/** 相克里写的是不是这个角色。team 是相克里写明的类型；没写的是同名里用得最多的那个（roles 按用得多少排好） */
+export function jinxMeans(roles: CatalogRole[], role: Pick<CatalogRole, 'name' | 'team' | 'ability'>, team?: string): boolean {
+  if (team) return role.team === team
+  const main = roles.find((r) => sameName(r.name, role.name))
+  return !main || sameRole(main, role)
 }
 
 type Item = Record<string, unknown>
@@ -104,16 +114,15 @@ function jinxOf(x: Item): [string, string, string] | null {
 export function buildRoleCatalog(scripts: { id: string; items: unknown[] }[], dead: ReadonlySet<string> = new Set()): RoleCatalog {
   type Seen = { item: Item; image: string; first?: number; other?: number }
   const byRole = new Map<string, Seen[]>()
-  const jinx = new Map<string, { a: string; b: string; texts: string[] }>()
+  type Wrote = { a: string; b: string; aTeam?: string; bTeam?: string; text: string }
+  const wrotes: Wrote[] = []
   // 一份剧本里同一条相克常写两遍（两种写法都写、两个角色各写一次），只算一份
   let wrote = new Set<string>()
-  const addJinx = (a: string, b: string, text: string) => {
+  const addJinx = (a: string, b: string, text: string, teams: Map<string, string>) => {
     const k = [dashed(a), dashed(b)].sort().join('\n')
     if (wrote.has(k)) return
     wrote.add(k)
-    const j = jinx.get(k) ?? { a, b, texts: [] }
-    j.texts.push(text)
-    jinx.set(k, j)
+    wrotes.push({ a, b, aTeam: teams.get(dashed(a)), bTeam: teams.get(dashed(b)), text })
   }
   for (const { id, items } of scripts) {
     wrote = new Set()
@@ -123,6 +132,7 @@ export function buildRoleCatalog(scripts: { id: string; items: unknown[] }[], de
     const fz = firstNightZones(firsts.map(([x]) => num(x.firstNight)), info)
     const others = roles.filter(([x]) => num(x.otherNight) > 0)
     const oz = otherNightSpots(others.map(([x]) => num(x.otherNight)))
+    const teams = new Map(roles.map(([x]) => [dashed(str(x.name)), str(x.team)]).reverse() as [string, string][])
     const names = new Set<string>()
     for (const [x, i] of roles) {
       const name = str(x.name), team = str(x.team)
@@ -138,22 +148,22 @@ export function buildRoleCatalog(scripts: { id: string; items: unknown[] }[], de
       for (const j of Array.isArray(x.jinxes) ? x.jinxes : []) {
         if (!isObj(j)) continue
         const other = roles.find(([y]) => str(y.id) === str(j.id))?.[0]
-        if (other && str(j.reason)) addJinx(name, str(other.name), str(j.reason))
+        if (other && str(j.reason)) addJinx(name, str(other.name), str(j.reason), teams)
       }
     }
     for (const x of items) {
       if (!isObj(x) || !str(x.team).includes('jinx')) continue
       const j = jinxOf(x)
-      if (j && !ascii(j[0])) addJinx(...j)
+      if (j && !ascii(j[0])) addJinx(...j, teams)
     }
   }
   const roles: CatalogRole[] = []
   // 名字只差圆点、短横线的合成一个，用写得最多的那种；相克里的名字跟着换
-  const spelled = new Map<string, string>()
+  const mains = new Map<string, CatalogRole>()
   for (const seen of byRole.values()) {
-    const pick = most(seen, (s) => str(s.item.ability).replace(/\s/g, ''))!
+    const pick = most(seen, (s) => bare(str(s.item.ability)))!
     const x = pick.item
-    const same = seen.filter((s) => str(s.item.ability).replace(/\s/g, '') === str(x.ability).replace(/\s/g, ''))
+    const same = seen.filter((s) => bare(str(s.item.ability)) === bare(str(x.ability)))
     // 首夜唤不唤醒、排在哪，按用这个写法的剧本里多数的来
     const firstAt = same.flatMap((s) => (s.first === undefined ? [] : [s.first]))
     const otherAt = same.flatMap((s) => (s.other === undefined ? [] : [s.other]))
@@ -174,16 +184,28 @@ export function buildRoleCatalog(scripts: { id: string; items: unknown[] }[], de
     roles.push(r)
   }
   roles.sort((a, b) => b.uses - a.uses || a.name.localeCompare(b.name, 'zh'))
-  for (const r of roles) if (!spelled.has(dashed(r.name))) spelled.set(dashed(r.name), r.name)
-  const nameOf = (name: string) => spelled.get(dashed(name)) ?? name
+  for (const r of roles) if (!mains.has(dashed(r.name))) mains.set(dashed(r.name), r)
+  const nameOf = (name: string) => mains.get(dashed(name))?.name ?? name
   // 一张打得开的图标都没有：别的类型里有同名的角色就用他的
   const opens = (r: CatalogRole) => !!r.image && !dead.has(r.image)
   const byName = new Map<string, string>()
   for (const r of roles) if (opens(r) && !byName.has(r.name)) byName.set(r.name, r.image!)
   for (const r of roles) if (!opens(r)) { const same = byName.get(r.name); if (same) r.image = same }
-  const jinxes = [...jinx.values()].map((j) => {
-    const text = most(j.texts, (s) => s.replace(/\s/g, ''))!
-    return { a: nameOf(j.a), b: nameOf(j.b), text, uses: j.texts.length }
+  // 同名的角色分开算：说的是用得最多的那个就不写类型
+  const byKey = new Map(roles.map((r) => [`${r.team}\n${dashed(r.name)}`, r]))
+  const variant = (name: string, team?: string) => {
+    const r = team && byKey.get(`${team}\n${dashed(name)}`)
+    return r && !sameRole(mains.get(dashed(name))!, r) ? r.team : ''
+  }
+  const pairs = new Map<string, Wrote[]>()
+  for (const w of wrotes) {
+    const one = { ...w, aTeam: variant(w.a, w.aTeam), bTeam: variant(w.b, w.bTeam) }
+    const k = [`${dashed(w.a)}\n${one.aTeam}`, `${dashed(w.b)}\n${one.bTeam}`].sort().join('\n')
+    pairs.set(k, [...(pairs.get(k) ?? []), one])
+  }
+  const jinxes = [...pairs.values()].map((list): CatalogJinx => {
+    const { a, b, aTeam, bTeam } = list[0]
+    return { a: nameOf(a), b: nameOf(b), text: most(list, (w) => bare(w.text))!.text, uses: list.length, ...(aTeam ? { aTeam } : {}), ...(bTeam ? { bTeam } : {}) }
   }).sort((a, b) => b.uses - a.uses)
   return { roles, jinxes }
 }

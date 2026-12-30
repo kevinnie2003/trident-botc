@@ -68,7 +68,7 @@ export function HomeApp() {
   const [round, setRound] = useState(0)
   // 角色大全切走再回来停在原来的位置，再点一下“角色”才回到开头
   const [rolesRound, setRolesRound] = useState(0)
-  const [library, setLibrary] = useState(() => ({ openId: linkedScript(), picking: false, search: false, starting: false, query: '', key: 0 }))
+  const [library, setLibrary] = useState(() => ({ openId: linkedScript(), picking: false, search: false, starting: false, query: '', team: '', key: 0 }))
   const [image, setImage] = useState(false)
   // 从剧本工坊的导航点“说书记录”过来的带着 ?records
   const [records, setRecords] = useState(() => (new URLSearchParams(location.search).has('records') ? 1 : 0))
@@ -90,14 +90,14 @@ export function HomeApp() {
   const leaveRules = () => { rulesPushed.current = false; setRules(false) }
   const go = (next: Tab) => {
     if (rules) { history.pushState(null, '', PATHS[next]); leaveRules() }
-    else if (next === tab) { setRound((n) => n + 1); if (next === 'roles') setRolesRound((n) => n + 1); if (next === 'library') setLibrary((l) => ({ openId: '', picking: false, search: false, starting: false, query: '', key: l.key + 1 })); if (location.search) history.replaceState(history.state, '', PATHS[next]) }
+    else if (next === tab) { setRound((n) => n + 1); if (next === 'roles') setRolesRound((n) => n + 1); if (next === 'library') setLibrary((l) => ({ openId: '', picking: false, search: false, starting: false, query: '', team: '', key: l.key + 1 })); if (location.search) history.replaceState(history.state, '', PATHS[next]) }
     else history.pushState(null, '', PATHS[next])
     show(next)
     syncBackLayers()
   }
-  /** 打开剧本库，直接看某一份、停在搜索框里，或者到“AI 选剧本” */
-  const openLibrary = (openId = '', search = false, picking = false, starting = false, query = '') => {
-    if (openId || search || picking || starting || query) setLibrary((l) => ({ openId, picking, search, starting, query, key: l.key + 1 }))
+  /** 打开剧本库，直接看某一份、停在搜索框里，或者到“AI 选剧本”。team：query 是角色名，只要用到这个类型的他的 */
+  const openLibrary = (openId = '', search = false, picking = false, starting = false, query = '', team = '') => {
+    if (openId || search || picking || starting || query) setLibrary((l) => ({ openId, picking, search, starting, query, team, key: l.key + 1 }))
     if (tab !== 'library' || rules) history.pushState(null, '', PATHS.library)
     if (rules) leaveRules()
     show('library')
@@ -108,9 +108,9 @@ export function HomeApp() {
     window.addEventListener('popstate', back)
     return () => window.removeEventListener('popstate', back)
   }, [])
-  /** 角色大全，直接看这一个 */
-  const openRole = (name: string) => {
-    history.pushState(null, '', `${PATHS.roles}?role=${encodeURIComponent(name)}`)
+  /** 角色大全，直接看这一个。query 是 ?role=… */
+  const openRole = (query: string) => {
+    history.pushState(null, '', `${PATHS.roles}${query}`)
     if (rules) leaveRules()
     setRolesRound((n) => n + 1)
     show('roles')
@@ -168,7 +168,7 @@ export function HomeApp() {
       {page('library', (
         <div style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: desktop ? undefined : 1256, margin: '0 auto', display: 'flex', flexDirection: 'column', position: 'relative' }}>
           <LibraryContent
-            key={library.key} embedded openId={library.openId} startPicking={library.picking} startQuery={library.query} focusSearch={library.search}
+            key={library.key} embedded openId={library.openId} startPicking={library.picking} startQuery={library.query} startTeam={library.team} focusSearch={library.search}
             title={library.starting ? t('选剧本开局') : undefined} head={<OwnScripts bar={desktop} onImage={() => setImage(true)} />}
             onClose={() => go('home')} onUse={(items) => { void playInGrimoire(items) }} onLogin={() => go('me')}
           />
@@ -176,7 +176,7 @@ export function HomeApp() {
       ))}
       {page('roles', (
         <div style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: desktop ? undefined : 1256, margin: '0 auto', display: 'flex', flexDirection: 'column', position: 'relative' }}>
-          <RolesView key={rolesRound} onScript={(id) => openLibrary(id)} onScripts={(role) => openLibrary('', false, false, false, role)} />
+          <RolesView key={rolesRound} onScript={(id) => openLibrary(id)} onScripts={(r) => openLibrary('', false, false, false, r.name, r.team)} />
         </div>
       ))}
       {page('me', <MeTab key={tab === 'me' ? `${round}-${records}` : 'me'} records={records > 0} onRecords={() => setRecords(0)} />)}

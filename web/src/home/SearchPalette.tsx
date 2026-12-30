@@ -8,7 +8,7 @@ import { teamInk } from '../game/teams'
 import { RoleIcon } from '../maker/parts'
 import { teamTitle } from '../maker/roleNames'
 import { catalogImage } from '../net/library'
-import { listed, loadRoles, loadScripts, roleKey, searchRoles, useRoles } from '../roles/roleData'
+import { listed, loadRoles, loadScripts, roleKey, roleQuery, searchRoles, useRoles } from '../roles/roleData'
 import { LibraryCover } from '../screens/LibraryCover'
 import { useBackLayer } from '../ui/backLayer'
 import { rounded } from '../ui/kit'
@@ -23,7 +23,8 @@ interface Hit { key: string; go: () => void; body: React.ReactNode }
 export function SearchPalette({ onClose, onScript, onRole, onAllScripts }: {
   onClose: () => void
   onScript: (id: string) => void
-  onRole: (name: string) => void
+  /** query：角色大全网址里的 ?role=… */
+  onRole: (query: string) => void
   /** 去剧本库看全部搜到的 */
   onAllScripts?: (query: string) => void
 }) {
@@ -54,7 +55,7 @@ export function SearchPalette({ onClose, onScript, onRole, onAllScripts }: {
     </>,
   })
   const person = (r: CatalogRole): Hit => ({
-    key: `r${roleKey(r)}`, go: open(() => onRole(r.name)), body: <>
+    key: `r${roleKey(r)}`, go: open(() => onRole(roleQuery(roles, r))), body: <>
       <span style={{ width: 48, display: 'flex', justifyContent: 'center', flexShrink: 0 }}><RoleIcon image={catalogImage(r.image)} name={r.name} team={r.team} size={36} /></span>
       <Line title={r.name} color={teamInk(r.team === 'loric' ? 'fabled' : r.team)} tag={teamTitle(r.team)} sub={r.ability} />
     </>,

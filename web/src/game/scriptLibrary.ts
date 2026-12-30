@@ -141,6 +141,16 @@ export function scriptKey(items: unknown[]): string {
 
 /** 名字中间的圆点、短横线各写各的（“诺·达鲺”“诺-达鲺”），比较名字前换成一样的 */
 export const dashed = (name: string): string => name.replace(/[·•・‧‐–—－]/g, '-')
+/** 圆点、短横线写得不一样的也算同一个 */
+export const sameName = (a: string, b: string): boolean => a === b || dashed(a) === dashed(b)
+
+/** 这份剧本里有没有这个角色。同名的可能是两个角色（爪牙、镇民各有一个“双生花”），类型也要对上。旅行者、传奇角色不在目录里 */
+export function usesRole(e: Pick<LibraryEntry, 'roles' | 'counts'>, name: string, team: string): boolean {
+  const i = PLAYER_TEAMS.indexOf(team)
+  if (i < 0) return false
+  const from = e.counts.slice(0, i).reduce((a, b) => a + b, 0)
+  return e.roles.slice(from, from + e.counts[i]).some((x) => sameName(x, name))
+}
 const norm = (s: string) => dashed(s.normalize('NFKC').toLowerCase())
 
 /** 搜剧本名、作者、角色名，空格隔开的几个词要都有。剧本名对上的排前面，其次作者，再是角色 */

@@ -134,7 +134,7 @@ export function MakerView() {
       {upload ? <Suspense fallback={null}><LibraryView open upload={upload} onClose={() => setUpload(null)} onUse={play} onLogin={() => setShowAccount(true)} /></Suspense> : null}
       {searching ? (
         <Suspense fallback={null}>
-          <SearchPalette onClose={() => setSearching(false)} onScript={(id) => { location.href = `${PATHS.library}?script=${encodeURIComponent(id)}` }} onRole={(name) => { location.href = `${PATHS.roles}?role=${encodeURIComponent(name)}` }} />
+          <SearchPalette onClose={() => setSearching(false)} onScript={(id) => { location.href = `${PATHS.library}?script=${encodeURIComponent(id)}` }} onRole={(query) => { location.href = `${PATHS.roles}${query}` }} />
         </Suspense>
       ) : null}
       {showAccount ? <Suspense fallback={null}><AccountView open onClose={() => { waiting.current = null; setShowAccount(false) }} storyteller /></Suspense> : null}

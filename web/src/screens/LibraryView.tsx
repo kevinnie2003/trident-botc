@@ -6,7 +6,7 @@ import { parseScriptJSON } from '../game/parseScript'
 import { expandOfficialRoles } from '../game/officialRoles'
 import { favorites, recentScripts, toggleFavorite, usedScript } from '../game/libraryShelf'
 import { SCRIPT_SETS, scriptSet, setOf, sortLibrary, type LibrarySort, type ScriptSet } from '../game/librarySets'
-import { FEEDBACK_KINDS, hasTag, matchedRoles, MAX_AUTHOR, MAX_FEEDBACK_CONTACT, MAX_FEEDBACK_TEXT, MAX_NAME, scriptSummary, searchLibrary, UPLOAD_TAGS, type LibraryEntry, type MyLibrary, type ScriptRating } from '../game/scriptLibrary'
+import { FEEDBACK_KINDS, hasTag, matchedRoles, MAX_AUTHOR, MAX_FEEDBACK_CONTACT, MAX_FEEDBACK_TEXT, MAX_NAME, scriptSummary, searchLibrary, UPLOAD_TAGS, usesRole, type LibraryEntry, type MyLibrary, type ScriptRating } from '../game/scriptLibrary'
 import { shrinkIcons } from '../game/shrinkIcons'
 import { shrinkLogo } from '../game/shrinkLogo'
 import { LibraryPick } from '../ai/LibraryPick'
@@ -113,7 +113,7 @@ function shareScript(entry: LibraryEntry) {
 const SORTS: [LibrarySort, string][] = [['default', t('默认')], ['new', t('最新')], ['hot', t('最热')], ['rating', t('评分')]]
 
 /** embedded：放在主网站的“剧本”一栏里，一直在，没有“关闭”；focusSearch：打开就停在搜索框里（点首页的搜索框过来的）；title：换掉“剧本库”这几个字；head：没搜、没选时放在列表最上面 */
-export function LibraryContent({ openId, startPicking, startQuery = '', upload, embedded = false, focusSearch = false, title, head, onClose, onUse, onLogin }: { openId: string; startPicking: boolean; /** 一打开就搜这个（从角色大全过来的） */ startQuery?: string; upload?: Item[]; embedded?: boolean; focusSearch?: boolean; title?: string; head?: React.ReactNode; onClose: () => void; onUse: (items: Item[]) => void; onLogin: () => void }) {
+export function LibraryContent({ openId, startPicking, startQuery = '', startTeam = '', upload, embedded = false, focusSearch = false, title, head, onClose, onUse, onLogin }: { openId: string; startPicking: boolean; /** 一打开就搜这个（从角色大全过来的） */ startQuery?: string; /** startQuery 是哪个类型的角色：只列用到他的，改了搜的字才照常搜 */ startTeam?: string; upload?: Item[]; embedded?: boolean; focusSearch?: boolean; title?: string; head?: React.ReactNode; onClose: () => void; onUse: (items: Item[]) => void; onLogin: () => void }) {
   const compact = useCompact()
   // 主网站的电脑大屏：列表一直在左边，点开的剧本在右边
   const desktop = useDesktop() && embedded
@@ -123,7 +123,9 @@ export function LibraryContent({ openId, startPicking, startQuery = '', upload, 
   const [mine, setMine] = useState<Set<string>>(new Set())
   // 我打过的分、玩过能打分的；没登录、还没取到是 null
   const [rated, setRated] = useState<Omit<MyLibrary, 'ids'> | null>(null)
-  const [query, setQuery] = useState(startQuery)
+  const [query, setText] = useState(startQuery)
+  const [roleTeam, setRoleTeam] = useState(startTeam)
+  const setQuery = (v: string) => { setText(v); setRoleTeam('') }
   const [tag, setTag] = useState('')
   const [set, setSet] = useState<ScriptSet | ''>('')
   const [sort, setSort] = useState<LibrarySort>('default')
@@ -192,7 +194,10 @@ export function LibraryContent({ openId, startPicking, startQuery = '', upload, 
   const sets = useMemo(() => { const has = new Set(picked.map(setOf)); return SCRIPT_SETS.filter((s) => has.has(s)) }, [picked])
   // 换了上面那排以后没有这套角色的剧本了，就当没选
   const only = set && sets.includes(set) ? set : ''
-  const found = useMemo(() => searchLibrary(only ? picked.filter((e) => setOf(e) === only) : picked, query), [picked, only, query])
+  const found = useMemo(() => {
+    const all = only ? picked.filter((e) => setOf(e) === only) : picked
+    return roleTeam ? all.filter((e) => usesRole(e, query, roleTeam)) : searchLibrary(all, query)
+  }, [picked, only, query, roleTeam])
   const change = (fn: () => void) => { fn(); setShown(PAGE); if (scroller.current) scroller.current.scrollTop = 0 }
 
   // 右边打开一份以后左边变窄、重新排过，把点的那张滚回看得见的地方

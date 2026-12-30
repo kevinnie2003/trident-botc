@@ -1,7 +1,7 @@
 // 角色大全：搜索的顺序、按类型和哪一套筛、补上官方的传奇角色、相克两边都找得到
 import { describe, expect, it } from 'vitest'
 import type { CatalogRole } from '../game/roleCatalog'
-import { findRole, jinxesOf, listed, searchRoles, withBuiltins } from './roleData'
+import { exactRole, findRole, jinxesOf, listed, roleQuery, searchRoles, withBuiltins } from './roleData'
 
 const role = (name: string, team: string, ability = '', uses = 5): CatalogRole => ({ name, team, ability, image: '', uses })
 const roles = [role('占卜师', 'townsfolk', '得知是否有恶魔'), role('小恶魔', 'demon', '每个夜晚选择一名玩家'), role('恶魔猎人', 'townsfolk'), role('恶魔', 'demon'), role('可选规则', 'fabled'), role('自创奇遇', 'loric')]
@@ -26,8 +26,23 @@ describe('角色大全', () => {
     expect(findRole(two, '杂技演员', 'outsider')?.team).toBe('outsider')
     expect(findRole(two, '杂技演员')?.team).toBe('townsfolk')
     const j = [{ a: '甲', b: '乙', text: 'x', uses: 1 }, { a: '丙', b: '甲', text: 'y', uses: 12 }]
-    expect(jinxesOf(j, '乙')).toEqual([{ name: '甲', text: 'x', uses: 1 }])
+    expect(jinxesOf([], j, role('乙', 'demon'))).toEqual([{ name: '甲', text: 'x', uses: 1 }])
     // 写过的剧本多的在前
-    expect(jinxesOf(j, '甲').map((x) => x.name)).toEqual(['丙', '乙'])
+    expect(jinxesOf([], j, role('甲', 'demon')).map((x) => x.name)).toEqual(['丙', '乙'])
+  })
+  it('同名的两个角色：相克各是各的，网址里分得开', () => {
+    const minion = role('双生花', 'minion', '你以为你是镇民', 14), townsfolk = role('双生花', 'townsfolk', '得知四个角色', 1), typo = role('双生花', 'outsider', '你以为你是 镇民', 1)
+    const all = [minion, townsfolk, typo]
+    const j = [{ a: '戏子', b: '双生花', text: 'x', uses: 1 }, { a: '双生花', b: '丙', text: 'y', uses: 1, aTeam: 'townsfolk' }]
+    expect(jinxesOf(all, j, minion).map((x) => x.name)).toEqual(['戏子'])
+    expect(jinxesOf(all, j, townsfolk).map((x) => x.name)).toEqual(['丙'])
+    // 能力一样、只是类型写得不同的，还是用得最多的那个
+    expect(jinxesOf(all, j, typo).map((x) => x.name)).toEqual(['戏子'])
+    // 从另一边看，点过去的是写明的那个
+    expect(jinxesOf(all, j, role('丙', 'demon')).map((x) => exactRole(all, x.name, x.team)?.team)).toEqual(['townsfolk'])
+    const params = (r: CatalogRole) => Object.fromEntries(new URLSearchParams(roleQuery(all, r)))
+    expect(params(minion)).toEqual({ role: '双生花' })
+    expect(params(townsfolk)).toEqual({ role: '双生花', team: 'townsfolk' })
+    expect(exactRole([minion], '双生花', 'townsfolk')).toBeUndefined()
   })
 })
