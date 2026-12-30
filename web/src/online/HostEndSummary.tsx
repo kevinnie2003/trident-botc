@@ -1,7 +1,8 @@
 // 说书人结束游戏后的“结算”：和玩家结算页看到的一样（玩家评选 MVP、全场表现），再加上这局玩家达成了哪些成就（有几个稀有的），
 // 可以存成一张图分享。放在复盘页的第一页（ai/ReviewView）：刚结束时、说书记录、带过的局打开都是它。成就统计和画图的代码用到时才加载。
 // 房间里结束的就是这一局时看房间里的（MVP 还能公布）；别的存档、房间已经关了，看存档里存下的（game.endSummary，net/host.ts 存的）。
-// 站长后台（home/OwnerPage.tsx）也用它替说书人存图分享：owner 里是中转给的说书人看到的房间，不能公布、不算站长自己的说书人成就
+// 站长后台（home/OwnerPage.tsx）也用它替说书人存图分享：owner 里是中转给的说书人看到的房间，不能公布、不算站长自己的说书人成就；
+// 只记在玩家战绩里的局没有存档，final 是战绩里存的那份（精简过，没有标记，真实身份要用里面算好的）
 import { useEffect, useMemo, useState } from 'react'
 import type { GameSaveData } from '../game/types'
 import type { AchievementNote, FinalInfo, MvpInfo, RoomInfo, Winner } from '../net/protocol'
@@ -26,7 +27,7 @@ import { ThumbsDown, ThumbsUp } from 'lucide-react'
 const AchievementStats = lazyPart(() => import('../account/EndStats').then((m) => m.AchievementStats), { ahead: true })
 const HostEndAchievements = lazyPart(() => import('../account/StatsView').then((m) => m.HostEndAchievements), { ahead: true })
 
-export function HostEndSummary({ game, owner }: { game: GameSaveData; owner?: { room: RoomInfo | null } }) {
+export function HostEndSummary({ game, owner }: { game: GameSaveData; owner?: { room: Pick<RoomInfo, 'ended' | 'seats'> | null; final?: FinalInfo } }) {
   const hostEnded = useHost((s) => (s.status !== 'off' ? s.room?.ended : undefined))
   const hostSeats = useHost((s) => s.room?.seats)
   const roomEnded = owner ? owner.room?.ended ?? undefined : hostEnded
@@ -37,7 +38,7 @@ export function HostEndSummary({ game, owner }: { game: GameSaveData; owner?: { 
   const saved = useGame((s) => (s.gameID === game.gameID ? s.endSummary : undefined)) ?? game.endSummary
   const winner: Winner = game.winner === 'evil' ? 'evil' : 'good'
   // 按打开的这一局算真实身份（以前用的是小镇里正开着的那一局，从说书记录打开别的局时对不上）
-  const final = useMemo<FinalInfo>(() => ({ winner, results: [], recap: null, game, roles: rolesOf(game) }), [game, winner])
+  const final = useMemo<FinalInfo>(() => owner?.final ?? { winner, results: [], recap: null, game, roles: rolesOf(game) }, [game, winner, owner?.final])
   const names = useMemo(() => (ended ? ended.names ?? (seats ?? []).map((s, i) => (s.taken ? s.name : saved?.names[i] ?? '')) : saved?.names ?? []), [ended, seats, saved])
   const snapshot = ended?.achievements?.some((l) => l !== null) ? ended.achievements : saved?.achievements
   // 中转按登录了的玩家现在的战绩重算的：有的座位换掉结束时的快照
@@ -67,7 +68,7 @@ export function HostEndSummary({ game, owner }: { game: GameSaveData; owner?: { 
   const mvp = ended?.mvp?.winners ? ended.mvp : savedMvp
   const rating = ended?.rating && ended.rating.up + ended.rating.down > 0 ? ended.rating : saved?.rating
   // 这局的说书人摘要（算说书人成就用）：存档里的赞踩可能还没存进去，用正在显示的
-  const hostedNow = useMemo(() => game.gameID && game.gameID !== 'demo' ? hostedSummary(game.gameID, gameEndedAt(game) || Date.now(), { ...game, endSummary: { names: [], ...saved, ...(rating ? { rating } : {}) } }) : null, [game, saved, rating])
+  const hostedNow = useMemo(() => !owner && game.gameID && game.gameID !== 'demo' ? hostedSummary(game.gameID, gameEndedAt(game) || Date.now(), { ...game, endSummary: { names: [], ...saved, ...(rating ? { rating } : {}) } }) : null, [game, owner, saved, rating])
   const startedAt = gameStartedAt(game), endedAt = gameEndedAt(game)
   return (
     <>

@@ -1,13 +1,15 @@
-// 战绩里点开的一局：上面是这局的输赢、玩家评选 MVP、我的表现、这局达成的成就，下面和结算页一样是“时间线”“AI 复盘”（ai/FinalReview）。
-// 在账号页里打开，左上角返回账号页；不放礼炮（结算页那一下就够了）
+// 战绩里点开的一局：上面是这局的输赢、玩家评选 MVP、我的表现、这局达成的成就，下面和结算页一样是“时间线”“AI 复盘”（ai/PastReview）。
+// 在账号页里打开，左上角返回账号页；不放礼炮（结算页那一下就够了）。
+// 没有说书人存着的局（AI 说书、说书人没登录）还没有 AI 复盘的，在这里也能用自己的 AI 补
 import { useEffect, useMemo, useState } from 'react'
 import { Crown } from 'lucide-react'
-import type { FinalInfo, PlayRecord } from '../net/protocol'
+import type { FinalInfo, MvpInfo, PlayRecord } from '../net/protocol'
 import { fetchPlayDetail, useAccount } from '../net/account'
 import { mvpWinners } from '../net/mvpVotes'
-import { FinalReview } from '../ai/FinalReview'
+import { PastReview } from '../ai/PastReview'
 import { PerfCard } from '../online/PerfCard'
 import { MvpCard } from '../online/MvpCard'
+import { ShareEnd } from '../online/ShareEnd'
 import { gameAchievements } from './achievements'
 import { GameAchievementGrid, type OpenPlay } from './StatsView'
 import { useCompact } from '../ui/compact'
@@ -62,6 +64,7 @@ export function PlayDetail({ open, onBack }: { open: OpenPlay; onBack: () => voi
           {play.winner === 'evil' ? t('邪恶阵营胜利') : t('善良阵营胜利')} · {t('{n}号', { n: play.seat + 1 })} {play.role || t('未知角色')} · {date}
         </span>
       </div>
+      {final?.names ? <ShareFinal final={final} playName={play.playName} gameId={play.gameId} endedAt={play.endedAt} /> : null}
       {/* 我的表现（记战绩时算好存下的，旧战绩没有）/ 全场表现（复盘下载好了才有） */}
       <PlayMvp play={play} final={final} />
       <PerfCard mine={play.perf} role={{ name: play.role, evil: play.evil, team: play.team, icon: play.icon }} final={final} seat={play.seat} names={final?.names} />
@@ -70,10 +73,24 @@ export function PlayDetail({ open, onBack }: { open: OpenPlay; onBack: () => voi
         <LoadState compact error={error} onRetry={() => { setError(''); setTries((n) => n + 1) }} style={{ padding: '6px 2px' }} />
       ) : !final ? (
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在读取复盘…')}</div>
-      ) : <FinalReview final={final} noRecap={t('该局暂无 AI 复盘')} />}
+      ) : <PastReview final={final} gameId={play.gameId} onDone={() => setTries((n) => n + 1)} />}
       </div>
     </>
   )
+}
+
+/** 复盘里存的评选结果写成结算页那样的 */
+function mvpOfFinal(final: FinalInfo | null): (MvpInfo & { counts: number[] }) | undefined {
+  const counts = final?.mvp?.counts
+  if (!counts) return undefined
+  const total = counts.reduce((a, b) => a + b, 0)
+  return { voted: total, total, counts, winners: mvpWinners(counts) }
+}
+
+/** 存图分享：和说书人存的一样有全场成就 */
+function ShareFinal({ final, playName, gameId, endedAt }: { final: FinalInfo; playName: string; gameId: string; endedAt: number }) {
+  const game = final.game as { startedAt?: number; endedAt?: number } | null
+  return <ShareEnd playName={playName} winner={final.winner} final={final} names={final.names ?? []} mvp={mvpOfFinal(final)} startedAt={game?.startedAt} endedAt={game?.endedAt ?? endedAt} playId={gameId} />
 }
 
 /**
@@ -81,12 +98,11 @@ export function PlayDetail({ open, onBack }: { open: OpenPlay; onBack: () => voi
  * 以前的只记了我有没有当选、得了几票，就写一行
  */
 function PlayMvp({ play, final }: { play: PlayRecord; final: FinalInfo | null }) {
-  const mvp = final?.mvp
+  const mvp = mvpOfFinal(final)
   if (mvp) {
-    const total = mvp.counts.reduce((a, b) => a + b, 0)
     return (
       <MvpCard
-        mvp={{ voted: total, total, counts: mvp.counts, winners: mvpWinners(mvp.counts) }}
+        mvp={mvp}
         seats={mvp.counts.map((_, i) => ({ nick: final?.names?.[i] ?? '', role: final?.roles?.[i] }))}
         me={play.seat}
       />

@@ -28,7 +28,7 @@ import { applyFixes, cleanTranscript, dropEcho, talkContext } from '../../web/sr
 import { isEmoji, putReaction } from '../../web/src/game/emoji'
 import { withoutGroups } from '../../web/src/game/groupChat'
 import { MAX_ICONS, MAX_ICONS_TEXT, type IconMap } from '../../web/src/net/icons'
-import { playIcon, slimFinal } from '../../web/src/net/playDetail'
+import { playIcon, slimFinal, withWinner } from '../../web/src/net/playDetail'
 import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
 import { mvpWinners } from '../../web/src/net/mvpVotes'
 
@@ -800,7 +800,6 @@ export class Room extends DurableObject<Env> {
   private async recapTarget(data: RoomData | null, token: string): Promise<RoomError | { final: FinalInfo; by: RecapBy }> {
     if (!data) return { error: '房间不存在' }
     if (!data.ended) return { error: '对局尚未结束' }
-    if (data.aist?.recap === 'busy') return { error: '正在生成 AI 复盘' }
     const ends = data.endSeats?.seats ?? []
     const find = (list: SeatData[]) => {
       for (let i = 0; i < list.length; i++) {
@@ -816,8 +815,49 @@ export class Room extends DurableObject<Env> {
     if (!raw) return { error: '暂无复盘' }
     let final: FinalInfo
     try { final = JSON.parse(raw) as FinalInfo } catch { return { error: '暂无复盘' } }
-    if (final.recap) return { error: '已存在 AI 复盘', code: 'has-recap' }
-    return { final, by: { seat, name: name.slice(0, 40) } }
+    return this.noRecapYet(data, final) ?? { final, by: { seat, name: name.slice(0, 40) } }
+  }
+
+  /** 已经有复盘、正在写的不收 */
+  private noRecapYet(data: RoomData, final: FinalInfo): RoomError | null {
+    if (data.aist?.recap === 'busy') return { error: '正在生成 AI 复盘' }
+    return final.recap ? { error: '已存在 AI 复盘', code: 'has-recap' } : null
+  }
+
+  /** 这个房间结束了的是不是这一局（playId 是战绩里的编号） */
+  private async endedAs(playId: string): Promise<{ data: RoomData; final: FinalInfo } | null> {
+    const data = await this.load(), raw = await this.ctx.storage.get<string>('final')
+    if (!data?.ended || !raw) return null
+    try {
+      const final = JSON.parse(raw) as FinalInfo
+      return this.playIdOf(data, final) === playId ? { data, final } : null
+    } catch { return null }
+  }
+
+  /**
+   * 退出房间以后从战绩里、站长后台补 AI 复盘（recapSpread.ts）：房间还开着这一局就走这里，和在结算页上代替生成一样。
+   * 不是这一局返回 null；recap 是 null 只问能不能补。by 是哪个玩家，站长没打这局就没有
+   */
+  async playRecap(playId: string, recap: string | null, by?: RecapBy): Promise<'ok' | RoomError | null> {
+    const it = await this.endedAs(playId)
+    if (!it) return null
+    const no = this.noRecapYet(it.data, it.final)
+    if (no) return no
+    if (recap !== null) await this.putRecap(it.data, it.final, JSON.parse(recap), by)
+    return 'ok'
+  }
+
+  /** 管理接口改胜负（admin.ts）：房间里的结算、战绩一起改 */
+  async fixWinner(playId: string, winner: 'good' | 'evil'): Promise<boolean> {
+    const it = await this.endedAs(playId)
+    if (!it?.final.roles?.length) return false
+    const { data } = it, final = withWinner(it.final, winner)
+    await this.ctx.storage.put('final', JSON.stringify(final))
+    data.ended = { ...data.ended!, winner, results: final.results, version: (data.endedSeq = (data.endedSeq ?? data.ended!.version) + 1) }
+    await this.save()
+    this.broadcastRoom(data)
+    await this.recordPlays(data, final, final.results)
+    return true
   }
 
   /** 生成之前先问一下能不能传，免得 AI 白花钱：能传返回 ok */
@@ -888,7 +928,7 @@ export class Room extends DurableObject<Env> {
     const seats = data.endSeats?.seats ?? data.seats
     const names = seats.map((s) => (s.token !== null ? seatNameOf(s) ?? '' : ''))
     const talk = (await this.ctx.storage.get<TalkLine[]>('talkText')) ?? []
-    const detail = JSON.stringify(slimFinal({ ...final, results, names, ...(mvpResult ? { mvp: mvpResult } : {}), ...(talk.length ? { talk } : {}) }))
+    const detail = JSON.stringify(slimFinal({ ...final, results, names, ...(mvpResult ? { mvp: mvpResult } : {}), ...(talk.length ? { talk } : {}), ...(data.aist ? { aist: true } : {}), ...(data.hostUserId ? {} : { noHost: true }) }))
     const alive = (final.game as { playersIsAlive?: unknown } | null)?.playersIsAlive
     // 一个座位坐了两个人：两个人的战绩都记这个座位
     const people = seats.flatMap((s, seat) => peopleOf(s).map((p) => ({ p, seat })))
@@ -918,6 +958,7 @@ export class Room extends DurableObject<Env> {
           ...(data.messages.some((m) => m.kind === 'grimoire' && m.seat === seat && m.readAt && !m.cancelled) ? { sawGrimoire: true } : {}),
           // 和另一个人坐同一个座位（成就“同舟共济”）
           ...(peopleOf(seats[seat]).length > 1 ? { shared: true } : {}),
+          ...(data.aist ? { aist: true } : {}),
           // 同桌也登录了账号的人（显示名字时按编号查，见 accountRoutes）
           mates: people.flatMap(({ p: o, seat: i }) => (o !== s && o.userId && there.has(o.userId) ? [{ id: o.userId, evil: !!final.roles?.[i]?.evil }] : [])),
         }, detail)

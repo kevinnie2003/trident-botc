@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import { seatPerf } from '../net/playMetrics'
 import { gameTimeline } from '../net/timeline'
+import { slimFinal } from '../net/playDetail'
+import { contextFromSave, recapUser } from '../ai/recapPrompt'
 import { makeCharacter } from '../game/types'
 import { apply } from './ops'
 import { finalOf, saveOf } from './record'
@@ -123,4 +125,16 @@ test('随便玩的局都能换算，死活、胜负和这一局对得上', async
     for (let k = 0; k < 7; k++) expect(seatPerf(f.game, k, f.roles!)!.days).toBe(g.log.filter((e) => e.k === 'phase' && e.at[0] === 'D').length)
     expect(save.allLogs.map((e) => e.timestamp)).toEqual([...save.allLogs.map((e) => e.timestamp)].sort((a, b) => a - b))
   }
+})
+
+test('战绩里存的够写 AI 复盘：退出房间以后补的，发给 AI 的内容和结束时一样', async () => {
+  const talk = [{ at: T0 + 60_000, phase: '第1天', text: '我是占卜师' }]
+  const r = seeded(120), ai = fakeAI(r), { game: g } = await play(await dealGame(ai, script, await makePlans(ai, script), 7, r), ai, r), f = finalOf(g, 'x', [], talk)!
+  const kept = slimFinal({ ...f, talk, aist: true, noHost: true }), again = slimFinal(kept)
+  const user = (game: unknown) => recapUser(contextFromSave(game as ReturnType<typeof saveOf>))
+  expect(user({ ...(kept.game as object), transcript: kept.talk })).toBe(user(f.game))
+  // 管理接口改了记录会再精简一遍，不能越存越少
+  expect(again).toEqual(kept)
+  // 说书人账号里有存档的不多存
+  expect((slimFinal({ ...f, talk }).game as ReturnType<typeof saveOf>).playersStates).toBeUndefined()
 })

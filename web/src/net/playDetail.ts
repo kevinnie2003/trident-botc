@@ -1,6 +1,7 @@
 // 战绩里每一局存的复盘（纯函数）：中转记战绩时把结束游戏传上来的 FinalInfo 精简一下存进玩家账号。
 // 只留结算页的时间线（ai/ReviewTimeline）和 AI 复盘长图（ai/RecapStory、ai/RecapPoster）用得到的：
 // 剧本名、各座位的角色和死活、整局记录、AI 复盘。剧本全部角色的能力、提示标记这些不留，画出来和结算页一模一样。
+// 没有说书人存着的局（noHost）多留写 AI 复盘要的（recapFields）：退出房间以后玩家还能在战绩里补复盘。
 // 测试在 relay/test/account.test.ts
 import type { FinalInfo, TalkLine } from './protocol'
 import { mvpWinners } from './mvpVotes'
@@ -30,13 +31,26 @@ function slimCharacter(v: unknown) {
   }
 }
 
-/** 记录只留时间线要的字段，不要录音地址、时间戳 */
-function slimLog(v: unknown) {
+/** 写 AI 复盘还要的（ai/recapPrompt 的 contextFromSave）：剧本每个角色的能力、标记、恶魔伪装、特殊规则 */
+function recapFields(g: Obj) {
+  const full = (v: unknown) => { const c = obj(v); return { ...slimCharacter(c), imageURL: playIcon(c.imageURL) ?? '', ability: String(c.ability ?? '').slice(0, 600), setup: !!c.setup } }
+  const marks = (v: unknown) => list(v).map(obj).map(({ from = '', effect = '', team = 5, playerId = -1, isGlobal = false, isReversed = false }) => ({ from, effect, team, playerId, isGlobal, isReversed }))
+  return {
+    gameState: g.gameState ?? 0, playableCharacters: list(g.playableCharacters).map(full), playersHasDeathVote: list(g.playersHasDeathVote),
+    playersStates: list(g.playersStates).map(marks), globalStates: marks(g.globalStates), allReminders: [],
+    notPresentedGoodCharacters: list(g.notPresentedGoodCharacters).map(slimCharacter), selectedFabledCharacters: list(g.selectedFabledCharacters).map(full),
+    jinxList: list(g.jinxList).map(obj).map(({ name = '', description = '', type = 0 }) => ({ name, description, type, imageURL: '' })),
+  }
+}
+
+/** 记录只留时间线要的字段，不要录音地址、时间戳（timed：写复盘要和录音对上先后，留着时间戳） */
+function slimLog(v: unknown, timed = false) {
   const e = obj(v)
   return {
     id: e.id ?? '', type: e.type ?? 0, message: e.message ?? '', messager: e.messager ?? 0, characterName: e.characterName ?? '',
     logText: e.logText ?? '', playerNumbers: list(e.playerNumbers), playerCharacters: list(e.playerCharacters), playerTeams: list(e.playerTeams),
     ...(e.exile ? { exile: true } : {}),
+    ...(timed && typeof e.timestamp === 'number' ? { timestamp: e.timestamp, ...(typeof e.at === 'number' ? { at: e.at } : {}) } : {}),
     // 投票时活着几个、一共几个、谁用了死人票（复盘长图写差几票、画死人票）
     ...(e.type === 5 ? { ...(typeof e.alive === 'number' ? { alive: e.alive } : {}), ...(typeof e.players === 'number' ? { players: e.players } : {}), ...(list(e.ghosts).length ? { ghosts: nums(e.ghosts) } : {}) } : {}),
     // 标记是哪个角色放的（僧侣、占卜师这些角色专属成就认它）
@@ -80,12 +94,29 @@ export function slimFinal(final: FinalInfo): FinalInfo {
     ...(final.names ? { names: list(final.names).map((n) => String(n ?? '').slice(0, 40)) } : {}),
     // 录下来转成的文字（公聊、私聊）：战绩里点开一局的“录音”分页
     ...(final.talk?.length ? { talk: slimTalk(final.talk) } : {}),
+    ...(final.aist ? { aist: true } : {}),
+    ...(final.noHost ? { noHost: true } : {}),
     game: {
       playName: g.playName ?? '', gameID: g.gameID ?? '', winner: g.winner ?? '', aliveCount: g.aliveCount ?? 0,
       playersIsAlive: list(g.playersIsAlive),
       playersAssignedCharacters: list(g.playersAssignedCharacters).map(slimCharacter),
       ...(gone.length ? { playableCharacters: gone } : {}),
-      allLogs: list(g.allLogs).map(slimLog),
+      ...(final.noHost ? recapFields(g) : {}),
+      // 分享图上写几点开始、玩了多久
+      ...(typeof g.startedAt === 'number' ? { startedAt: g.startedAt } : {}), ...(typeof g.endedAt === 'number' ? { endedAt: g.endedAt } : {}),
+      allLogs: list(g.allLogs).map((e) => slimLog(e, final.noHost)),
     },
+  }
+}
+
+/** 改胜负（判错了时用，relay/src/admin.ts）：输赢按座位的阵营重算，记录里“游戏结束”那句、AI 复盘写的胜方一起改 */
+export function withWinner(final: FinalInfo, winner: 'good' | 'evil'): FinalInfo {
+  const side = winner === 'evil' ? '邪恶' : '善良' // i18n-ignore 存下的数据值
+  const said = (x: unknown) => (typeof x === 'string' ? x.replace(/(游戏结束：)(善良|邪恶)(阵营胜利)/, `$1${side}$3`) : x) // i18n-ignore 同上
+  const g = obj(final.game)
+  return {
+    ...final, winner, results: (final.roles ?? []).map((r) => !!r.evil === (winner === 'evil')),
+    ...(final.recap ? { recap: { ...final.recap, winner: side } } : {}),
+    game: { ...g, winner, ...(Array.isArray(g.allLogs) ? { allLogs: g.allLogs.map((e) => (String(obj(e).message ?? '').startsWith('游戏结束：') ? { ...obj(e), message: said(obj(e).message), logText: said(obj(e).logText) } : e)) } : {}) }, // i18n-ignore 同上
   }
 }

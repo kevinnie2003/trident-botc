@@ -4,7 +4,7 @@ import { create } from 'zustand'
 import { relayURL } from './relay'
 import { playerPushEndpoint } from './push'
 import { lang, t } from '../i18n'
-import type { AccountUser, AchievementNote, AchievementRates, AuthResult, PlayRecord, FinalInfo, FriendInfo, FriendRequest, FriendStats, HostedGame } from './protocol'
+import type { AccountUser, AchievementNote, AchievementRates, AuthResult, PlayRecord, FinalInfo, FriendInfo, FriendRequest, FriendStats, HostedGame, RoomError } from './protocol'
 import { HOME } from '../site'
 
 const TOKEN_KEY = 'AccountToken'
@@ -188,6 +188,16 @@ export const counted = <T extends { hidden?: boolean }>(list: T[]): T[] => list.
 /** 不计入（或恢复计入）说书人战绩里的一局；改完发 plays-changed，账号页重新读 */
 export const setHostedHidden = (id: string, hidden: boolean) => accountAPI<{ ok: true }>(`/me/hosted/${encodeURIComponent(id)}/hidden`, { body: { hidden } })
 export const fetchPlayDetail = (gameId: string) => accountAPI<FinalInfo>(`/me/plays/${encodeURIComponent(gameId)}`)
+/** 退出房间以后给一局补 AI 复盘（没有说书人存着的局，FinalInfo.noHost）：不带 recap 先问能不能补。成功返回 null */
+export async function playRecap(gameId: string, recap?: unknown): Promise<RoomError | null> {
+  try {
+    await accountAPI(`/me/plays/${encodeURIComponent(gameId)}/recap`, recap === undefined ? {} : { body: { recap } })
+    return null
+  } catch (e) {
+    const { message, status } = e as Error & { status?: number }
+    return { error: message, ...(status === 409 ? { code: 'has-recap' as const } : {}) }
+  }
+}
 /** 一局里登录了的各座位按现在的规则新达成的成就（中转按他们的战绩现算，不用登录）：座位从 0 开始 */
 // 带上这台设备的时差：“天亮了”、“夜猫子”这类按本地时间算（中转在 UTC）
 export const fetchEndNotes = (gameId: string) => accountAPI<{ seats: Record<string, AchievementNote[]> }>(`/plays/${encodeURIComponent(gameId)}/achievements?tz=${new Date().getTimezoneOffset()}`)

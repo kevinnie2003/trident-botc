@@ -1,10 +1,11 @@
 // 说书人没设 AI、没生成复盘时，房间里坐着的玩家（结束后才坐下的也行）用自己的 AI Key 代替生成（玩家结算页“AI 复盘”那一页）。
 // 生成好传给中转（net/player.ts 的 uploadRecap），大家手机上都会显示，说书人那边也存一份；中转只在还没有复盘时收。
+// 退出房间以后从战绩里（account/PlayDetail）、站长后台给没有说书人存着的局补复盘也用它，传到 upload 给的地方。
 // 生成要一两分钟，进度存在这个文件的 store 里：切到“时间线”再切回来（卡片被拿掉又放回来）还接着显示，不会重新来
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import type { GameSaveData } from '../game/types'
-import type { FinalInfo } from '../net/protocol'
+import type { FinalInfo, RoomError } from '../net/protocol'
 import { uploadRecap } from '../net/player'
 import { rounded } from '../ui/kit'
 import { aiErrorText } from './client'
@@ -25,7 +26,9 @@ let controller = new AbortController()
 
 const keyOf = (final: FinalInfo) => String((final.game as { gameID?: unknown } | null)?.gameID ?? '') + '|' + final.winner
 
-async function generate(final: FinalInfo) {
+type Upload = (recap?: unknown) => Promise<RoomError | null>
+
+async function generate(final: FinalInfo, upload: Upload, onDone?: () => void) {
   if (useJob.getState().busy) return
   const key = keyOf(final)
   useJob.setState({ key, busy: true, error: '', startedAt: Date.now(), progress: t('正在检查生成条件…') })
@@ -35,21 +38,23 @@ async function generate(final: FinalInfo) {
   const say = (progress: string) => { if (!signal.aborted) useJob.setState({ progress }) }
   try {
     // 先问中转能不能传（没坐在这个房间、已经有复盘了），免得 AI 白花钱
-    const blocked = await uploadRecap()
-    if (blocked) { fail(blocked.code === 'has-recap' ? '' : t(blocked.error)); return }
+    const blocked = await upload()
+    if (blocked) { fail(blocked.code === 'has-recap' ? '' : t(blocked.error)); if (blocked.code === 'has-recap') onDone?.(); return }
     if (signal.aborted) return
     say(t('正在思考…'))
     // 和说书人那边一样的提示词（不加说书人的本店规矩：那是说书人设置里的）
-    const ctx = contextFromSave(final.game as GameSaveData)
+    const game = final.game as GameSaveData
+    const ctx = contextFromSave(final.talk?.length && !game.transcript?.length ? { ...game, transcript: final.talk } : game)
     const object = await recapJSON(recapSystem, ctx, { progress: say, signal })
     if (signal.aborted) return
     const recap = recapFrom(object, ctx.transcript)
     // 胜负以说书人结束游戏时选的为准
     recap.winner = final.winner === 'evil' ? '邪恶' : '善良' // i18n-ignore 存下的数据值，提示词也要求这么填
     say(t('正在发给大家…'))
-    const failed = await uploadRecap(recap)
+    const failed = await upload(recap)
     // 别人先传上去了：中转会发新的复盘过来，这里不算出错
     fail(failed && failed.code !== 'has-recap' ? t(failed.error) : '')
+    if (!failed || failed.code === 'has-recap') onDone?.()
   } catch (e) {
     fail(aiErrorText(e))
   }
@@ -60,8 +65,8 @@ function stop() {
   useJob.setState({ busy: false, error: '' })
 }
 
-/** ai：AI 说书的局，没有说书人可等 */
-export function PlayerRecapMaker({ final, ai = false }: { final: FinalInfo; ai?: boolean }) {
+/** ai：没有说书人可等的局。upload 传到哪（默认是现在的房间），onDone 有复盘了（房间里会自己收到，战绩里要重新读） */
+export function PlayerRecapMaker({ final, ai = false, upload = uploadRecap, onDone }: { final: FinalInfo; ai?: boolean; upload?: Upload; onDone?: () => void }) {
   const ready = useAIReady()
   const job = useJob()
   const mine = job.key === keyOf(final)
@@ -75,7 +80,7 @@ export function PlayerRecapMaker({ final, ai = false }: { final: FinalInfo; ai?:
         <div style={{ ...rounded(15), lineHeight: 1.5 }}>{ai ? t('可以用你自己的 AI Key 生成，大家都能看到。') : t('若 1–2 分钟后仍未生成，可能是说书人未配置 AI。可以用你自己的 AI Key 生成，大家都能看到。')}</div>
         {mine ? <AIErrorText text={job.error} /> : null}
         <div style={{ display: 'flex' }}>
-          {ready ? <AIButton filled text={t('用我的 AI 生成')} onClick={() => { void generate(final) }} /> : <AIButton filled text={t('请先配置 AI Key')} onClick={() => setShowSettings(true)} />}
+          {ready ? <AIButton filled text={t('用我的 AI 生成')} onClick={() => { void generate(final, upload, onDone) }} /> : <AIButton filled text={t('请先配置 AI Key')} onClick={() => setShowSettings(true)} />}
         </div>
         {ready ? <button onClick={() => setShowSettings(true)} style={{ ...rounded(14, 700), alignSelf: 'center', color: 'var(--ai-secondary)', textDecoration: 'underline' }}>{t('AI 设置')}</button> : null}
       </>}

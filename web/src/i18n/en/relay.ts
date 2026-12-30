@@ -45,6 +45,7 @@ export default {
   '对局尚未结束': 'The game has not ended yet.',
   '正在生成 AI 复盘': 'The AI recap is already being generated.',
   '已存在 AI 复盘': 'An AI recap already exists.',
+  '该局由说书人生成 AI 复盘': 'The storyteller generates the AI recap for this game.',
   '网络连接失败': 'Network connection failed.',
   '无法添加自己为好友': 'Cannot add yourself as a friend.',
   '未找到该账号': 'Account not found.',

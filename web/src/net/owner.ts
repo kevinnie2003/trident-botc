@@ -14,7 +14,7 @@ export interface OwnerStats {
 }
 export interface ClientError { key: string; page: string; msg: string; stack: string; ua: string; ver: string; firstAt: number; lastAt: number; count: number }
 export interface OwnerHosted extends HostedGame { uid: string; host: string }
-export interface OwnerPlay { gameId: string; playName: string; endedAt: number; winner: Winner; players: number; people: { uid: string; name: string; seat: number }[] }
+export interface OwnerPlay { gameId: string; playName: string; endedAt: number; winner: Winner; players: number; aist?: boolean; people: { uid: string; name: string; seat: number }[] }
 export interface OwnerRoom { code: string; gameId: string; online: boolean; uid: string; host: string; phase: string; updatedAt: number; ended: { winner: Winner; recapBy?: unknown } | null; seats: { name: string }[][]; leavers: { seat: number; name: string }[] }
 export interface Feedback { n: number; id: string; name: string; author: string; kind: string; text: string; contact: string; at: number }
 

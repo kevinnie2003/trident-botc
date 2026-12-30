@@ -6,7 +6,7 @@
 //   GET    /me/owner/games                           全站对局：说书人同步上来的存档（hosted），和只记在玩家战绩里的局（plays）
 //   GET    /me/owner/games/<uid>/<gameId>            这个说书人的一局存档、AI 复盘，房间还在的话带上说书人看到的房间（结算页用）
 //   POST   /me/owner/games/<uid>/<gameId>/recap {recap}   补 AI 复盘：存进说书人账号；房间还在就发给大家、记进战绩，房间没了就直接改各人的战绩
-//   GET    /me/owner/plays/<gameId>?uid=<账号编号>    只记在玩家战绩里的局：这个账号存的精简复盘
+//   GET    /me/owner/plays/<gameId>?uid=<账号编号>    只记在玩家战绩里的局（AI 说书、说书人没登录）：这个账号存的精简复盘；补 AI 复盘走 /me/plays/<gameId>/recap
 //   GET    /me/owner/rooms                           24 小时内开着房间的说书人：房间现在什么样
 //   POST   /me/owner/rooms/<uid>/<gameId>/final {FinalInfo}   替说书人结束（和他点结束一样），结束后的存档也存回他的账号
 //   GET    /me/owner/errors                          网页出错的报告（errors.ts）；DELETE /me/owner/errors[/<key>] 删掉一条或全部
@@ -27,7 +27,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const LIST = 400
 
 export interface OwnerHosted extends HostedGame { uid: string; host: string }
-export interface OwnerPlay { gameId: string; playName: string; endedAt: number; winner: Winner; players: number; people: { uid: string; name: string; seat: number }[] }
+export interface OwnerPlay { gameId: string; playName: string; endedAt: number; winner: Winner; players: number; aist?: boolean; people: { uid: string; name: string; seat: number }[] }
 
 export async function handleOwner(request: Request, env: Env, parts: string[], user: AccountUser): Promise<Response> {
   if (!(await communityOf(env).isOwner(user.id))) return json({ error: '仅限管理员使用' }, 403)
@@ -56,7 +56,7 @@ export async function handleOwner(request: Request, env: Env, parts: string[], u
       const d = dataOf(u.id)
       for (const g of await d.hosted()) hosted.push({ ...g, uid: u.id, host: u.name })
       for (const p of await d.rawPlays()) {
-        const row = plays.get(p.gameId) ?? { gameId: p.gameId, playName: p.playName, endedAt: p.endedAt, winner: p.winner, players: p.playerCount, people: [] }
+        const row = plays.get(p.gameId) ?? { gameId: p.gameId, playName: p.playName, endedAt: p.endedAt, winner: p.winner, players: p.playerCount, ...(p.aist ? { aist: true } : {}), people: [] }
         row.people.push({ uid: u.id, name: u.name, seat: p.seat })
         plays.set(p.gameId, row)
       }

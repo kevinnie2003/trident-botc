@@ -1,0 +1,14 @@
+// 打完的局的时间线和 AI 复盘：战绩里点开的（account/PlayDetail）、站长后台打开的只记在玩家战绩里的局（home/OwnerPage）。
+// 没有说书人存着的局（AI 说书、说书人没登录）还没有 AI 复盘时，下面放按钮，用自己的 AI 补一份，大家的战绩里都有
+import type { FinalInfo } from '../net/protocol'
+import { playRecap } from '../net/account'
+import { lazyPart } from '../ui/lazyPart'
+import { t } from '../i18n'
+import { FinalReview } from './FinalReview'
+
+const PlayerRecapMaker = lazyPart(() => import('./PlayerRecap').then((m) => m.PlayerRecapMaker))
+
+/** gameId 是战绩里的编号；onDone：补好了，重新读这一局 */
+export function PastReview({ final, gameId, onDone }: { final: FinalInfo; gameId: string; onDone: () => void }) {
+  return <FinalReview final={final} noRecap={t('该局暂无 AI 复盘')} maker={final.noHost ? <PlayerRecapMaker final={final} ai upload={(recap) => playRecap(gameId, recap)} onDone={onDone} /> : undefined} />
+}

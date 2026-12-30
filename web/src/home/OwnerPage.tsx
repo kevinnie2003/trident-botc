@@ -16,6 +16,7 @@ import {
   type ClientError, type Feedback, type OwnerHosted, type OwnerPlay, type OwnerRoom, type OwnerStats,
 } from '../net/owner'
 import { reportPlay, scriptLink } from '../net/library'
+import { mvpWinners } from '../net/mvpVotes'
 import { listTimeText } from '../online/gameTime'
 import { SetSegments } from '../settings/SettingsKit'
 import { showAlert } from '../ui/Alert'
@@ -31,7 +32,7 @@ import { showToast } from '../ui/Toasts'
 import { t } from '../i18n'
 
 const ReviewView = lazy(() => import('../ai/ReviewView').then((m) => ({ default: m.ReviewView })))
-const FinalReview = lazy(() => import('../ai/FinalReview').then((m) => ({ default: m.FinalReview })))
+const PastReview = lazy(() => import('../ai/PastReview').then((m) => ({ default: m.PastReview })))
 const HostEndSummary = lazy(() => import('../online/HostEndSummary').then((m) => ({ default: m.HostEndSummary })))
 
 type Tab = 'rooms' | 'games' | 'ai' | 'stats' | 'errors' | 'feedback'
@@ -59,7 +60,7 @@ interface Open { uid: string; gameId: string; game: GameSaveData; recap: unknown
 export function OwnerPage({ onBack }: { onBack: () => void }) {
   const [tab, setTab] = useState<Tab>('rooms')
   const [open, setOpen] = useState<Open | null>(null)
-  const [play, setPlay] = useState<{ title: string; final: FinalInfo } | null>(null)
+  const [play, setPlay] = useState<{ p: OwnerPlay; final: FinalInfo } | null>(null)
   const [stamp, setStamp] = useState(0)
   useBackLayer(!!open, () => setOpen(null))
   useBackLayer(!!play, () => setPlay(null))
@@ -68,6 +69,7 @@ export function OwnerPage({ onBack }: { onBack: () => void }) {
   const openGame = (uid: string, gameId: string) => {
     ownerGame(uid, gameId).then((g) => setOpen({ uid, gameId, game: g.game, recap: g.recap, room: g.room })).catch(fail(t('无法打开该局')))
   }
+  const openPlay = (p: OwnerPlay) => { ownerPlay(p.gameId, p.people[0].uid).then((final) => setPlay({ p, final })).catch(fail(t('无法打开该局'))) }
   /** 生成好的 AI 复盘传上去：结束了的局才传（没结束的只是看看） */
   const upload = (o: Open) => (recap: unknown) => {
     if (o.game.winner !== 'good' && o.game.winner !== 'evil') return
@@ -88,7 +90,7 @@ export function OwnerPage({ onBack }: { onBack: () => void }) {
       <SetSegments full options={[['rooms', t('房间')], ['games', t('对局')], ['ai', 'AI'], ['stats', t('数据')], ['errors', t('出错')], ['feedback', t('反馈')]]} value={tab} onChange={setTab} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 30 }}>
         {tab === 'rooms' ? <Rooms key={stamp} onOpen={openGame} onEnded={(o) => { reload(); setOpen(o) }} /> : null}
-        {tab === 'games' ? <Games onOpen={openGame} onPlay={(p) => ownerPlay(p.gameId, p.people[0].uid).then((final) => setPlay({ title: p.playName || t('无名剧本'), final })).catch(fail(t('无法打开该局')))} /> : null}
+        {tab === 'games' ? <Games onOpen={openGame} onPlay={openPlay} /> : null}
         {tab === 'ai' ? <OwnerLend /> : null}
         {tab === 'stats' ? <Stats /> : null}
         {tab === 'errors' ? <ErrorList /> : null}
@@ -104,12 +106,29 @@ export function OwnerPage({ onBack }: { onBack: () => void }) {
         </Suspense>
       ) : null}
       {play ? (
-        <Page title={play.title} onClose={() => setPlay(null)} zIndex={60}>
-          <Suspense fallback={null}><FinalReview final={play.final} noRecap={t('该局暂无 AI 复盘。说书人未登录，服务器无存档，无法补传。')} /></Suspense>
+        <Page title={play.p.playName || t('无名剧本')} onClose={() => setPlay(null)} zIndex={60}>
+          <Suspense fallback={null}><PlayEnd p={play.p} final={play.final} onRecap={() => openPlay(play.p)} /></Suspense>
         </Page>
       ) : null}
     </>
   )
+}
+
+/** 只记在玩家战绩里的局（AI 说书、说书人没登录）：和说书人的结算页一样，能存图分享、补 AI 复盘 */
+function PlayEnd({ p, final, onRecap }: { p: OwnerPlay; final: FinalInfo; onRecap: () => void }) {
+  const owner = useMemo(() => {
+    const counts = final.mvp?.counts, total = (counts ?? []).reduce((a, b) => a + b, 0)
+    const ended = {
+      winner: final.winner, results: final.results, version: 0, playId: p.gameId, names: final.names ?? [],
+      ...(counts ? { mvp: { voted: total, total, counts, winners: mvpWinners(counts) } } : {}),
+    }
+    return { room: { ended, seats: [] }, final }
+  }, [final, p.gameId])
+  return (<div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '4px 14px 24px' }}>
+    <div style={{ ...rounded(20, 900), color: winColor(final.winner) }}>{winText(final.winner)}</div>
+    <HostEndSummary game={final.game as GameSaveData} owner={owner} />
+    <PastReview final={final} gameId={p.gameId} onDone={onRecap} />
+  </div>)
 }
 
 function Loading({ error }: { error: string }) {
@@ -177,17 +196,18 @@ function Rooms({ onOpen, onEnded }: { onOpen: (uid: string, gameId: string) => v
   </>)
 }
 
-/** 全站对局：说书人同步上来的，和只记在玩家战绩里的 */
+/** 全站对局：说书人同步上来的，AI 说书的，和说书人没登录、只记在玩家战绩里的 */
 function Games({ onOpen, onPlay }: { onOpen: (uid: string, gameId: string) => void; onPlay: (p: OwnerPlay) => void }) {
   const [data, setData] = useState<{ hosted: OwnerHosted[]; plays: OwnerPlay[] } | null>(null)
   const [error, setError] = useState('')
   const [q, setQ] = useState('')
-  const [which, setWhich] = useState<'hosted' | 'plays'>('hosted')
+  const [which, setWhich] = useState<'hosted' | 'aist' | 'plays'>('hosted')
   useEffect(() => { ownerGames().then(setData, (e: Error) => setError(e.message)) }, [])
   const word = q.trim().toLowerCase()
   const hosted = useMemo(() => (data?.hosted ?? []).filter((g) => !word || `${g.playName} ${g.host}`.toLowerCase().includes(word)), [data, word])
   const plays = useMemo(() => (data?.plays ?? []).filter((p) => !word || `${p.playName} ${p.people.map((x) => x.name).join(' ')}`.toLowerCase().includes(word)), [data, word])
   if (!data) return <Loading error={error} />
+  const ai = plays.filter((p) => p.aist), rest = plays.filter((p) => !p.aist), shown = which === 'aist' ? ai : rest
   const row = (key: string, title: string, sub: string, winner: string | undefined, onClick: () => void, first: boolean) => (
     <button key={key} onClick={onClick} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '11px 14px', textAlign: 'left', color: 'var(--ink)', boxShadow: first ? undefined : 'inset 0 1px 0 var(--line)' }}>
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -203,15 +223,15 @@ function Games({ onOpen, onPlay }: { onOpen: (uid: string, gameId: string) => vo
       <SFIcon name="magnifyingglass" size={16} color="var(--muted)" />
       <PlainTextArea singleLine value={q} onChange={setQ} placeholder={t('搜剧本名、说书人、玩家')} style={{ flex: 1, ...rounded(15, 600) }} />
     </div>
-    <SetSegments full options={[['hosted', t('说书人同步的 {n}', { n: hosted.length })], ['plays', t('只有玩家战绩 {n}', { n: plays.length })]]} value={which} onChange={setWhich} />
+    <SetSegments full options={[['hosted', t('说书人 {n}', { n: hosted.length })], ['aist', t('AI 说书 {n}', { n: ai.length })], ['plays', t('仅战绩 {n}', { n: rest.length })]]} value={which} onChange={setWhich} />
     <div style={{ ...muted, padding: '0 4px' }}>
-      {which === 'hosted' ? t('说书人登录了账号、存档同步到中转的局：能看完整记录，结束了的能补 AI 复盘。') : t('说书人没登录、只记在玩家战绩里的局：只有精简的记录。')}
+      {which === 'hosted' ? t('说书人登录了账号、存档同步到中转的局：能看完整记录，结束了的能补 AI 复盘。') : which === 'aist' ? t('没有说书人的局：能看记录、存图分享、补 AI 复盘。投票决定不计入战绩的局不保存。') : t('说书人没登录、只记在玩家战绩里的局：只有精简的记录。')}
     </div>
     {/* flexShrink：外面是竖着排的滑动区，不写会被压成一屏高，多出来的裁掉、滑不动 */}
     <div style={{ background: 'var(--paper)', borderRadius: 16, display: 'flex', flexDirection: 'column', overflow: 'hidden', flexShrink: 0 }}>
       {which === 'hosted'
         ? (hosted.length ? hosted.map((g, i) => row(`${g.uid}-${g.id}`, g.playName || t('无名剧本'), [g.host, dateText(g.savedAt), t('{n} 人', { n: g.players })].join(' · '), g.winner, () => onOpen(g.uid, g.id), i === 0)) : <div style={{ ...muted, padding: 20, textAlign: 'center' }}>{t('没有找到。')}</div>)
-        : (plays.length ? plays.map((p, i) => row(p.gameId, p.playName || t('无名剧本'), [dateText(p.endedAt), p.people.map((x) => `${x.seat + 1}. ${x.name}`).join('、')].join(' · '), p.winner, () => onPlay(p), i === 0)) : <div style={{ ...muted, padding: 20, textAlign: 'center' }}>{t('没有找到。')}</div>)}
+        : (shown.length ? shown.map((p, i) => row(p.gameId, p.playName || t('无名剧本'), [dateText(p.endedAt), p.people.map((x) => `${x.seat + 1}. ${x.name}`).join('、')].join(' · '), p.winner, () => onPlay(p), i === 0)) : <div style={{ ...muted, padding: 20, textAlign: 'center' }}>{t('没有找到。')}</div>)}
     </div>
   </>)
 }

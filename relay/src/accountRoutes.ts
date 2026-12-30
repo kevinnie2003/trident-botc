@@ -31,6 +31,7 @@
 //   GET  /me/achievement-rates?tz=<分钟>            每个成就有多少玩家达成了 {players, done}（achievementRates.ts）
 //   GET  /me/hosted                                 说书人战绩：同步上来的每一局的摘要
 //   GET  /me/plays/<gameId>                         战绩里一局的复盘（精简过的 FinalInfo）
+//   GET/POST /me/plays/<gameId>/recap {recap}       没有说书人存着的局（AI 说书等）：用自己的 AI 补 AI 复盘，GET 先问能不能补（recapSpread.ts）。打过的人、站长
 //   POST /me/hosted/<id>/hidden     {hidden}        说书人战绩里不计入（或恢复）这一局
 //   GET  /plays/<gameId>/achievements?tz=<分钟>     一局里登录了的各座位按现在的规则新达成的成就 {seats: {座位: [...]}}，说书人结算页用，不用登录（局的编号只有同桌的人知道）；tz 是说书人设备的时差
 //   GET  /me/ai、POST /me/ai/…                      用站长借出的 AI（lend.ts）
@@ -40,7 +41,8 @@ import { verifyGoogleToken } from './google'
 import { achievementRates } from './achievementRates'
 import type { AccountUser, AchievementNote, PlayRecord, PushSub, SyncRequest } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
-import { spreadOwnRecap } from './recapSpread'
+import { addPlayRecap, spreadOwnRecap } from './recapSpread'
+import { findPlaysOf } from './admin'
 import { savedWinner, type Accounts } from './accounts'
 import { libraryOf, noteScriptPlayed } from './library'
 import { communityOf } from './community'
@@ -346,6 +348,18 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     const id = decodeURIComponent(parts[2])
     const d = id.length <= 80 ? await data.playDetail(id) : null
     return d !== null ? new Response(d, { headers }) : json({ error: '该局暂无复盘' }, 404)
+  }
+  if (parts[1] === 'plays' && parts.length === 4 && parts[3] === 'recap' && (method === 'GET' || method === 'POST')) {
+    const id = decodeURIComponent(parts[2])
+    const b = method === 'POST' ? await body<{ recap?: unknown }>(request) : null
+    if (id.length > 80 || (method === 'POST' && !b?.recap)) return json({ error: '格式不正确' }, 400)
+    // 自己没打这局的只有站长能补
+    const mine = (await data.playSeat(id)) !== null
+    const f = mine || (await communityOf(env).isOwner(user.id)) ? (await findPlaysOf(env, id)).find((x) => !mine || x.userId === user.id) : undefined
+    const raw = f && await env.USERDATA.get(env.USERDATA.idFromName(f.userId)).playDetail(id)
+    if (!raw) return json({ error: '该局暂无复盘' }, 404)
+    const res = await addPlayRecap(env, id, f.play.roomCode, raw, b ? JSON.stringify(b.recap) : null, mine ? { seat: f.play.seat, name: f.play.nickname } : undefined)
+    return res === 'ok' ? json({ ok: true }) : json(res, res.code === 'has-recap' ? 409 : 400)
   }
 
   const id = parts[2]

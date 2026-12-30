@@ -505,10 +505,23 @@ describe('玩家战绩', () => {
       winner: 'evil', results: [false, true], recap: { headline: '恶魔赢了' }, roles: [{ name: '厨师', evil: false }, { name: '小恶魔', evil: true }],
       game: { gameID: 'detail-1', playName: '暗流涌动', aliveCount: 1, playersIsAlive: [false, true], playersAssignedCharacters: [chef, imp], characters: [chef, imp], allReminders: [{ from: '厨师' }], allLogs: [log] },
     }
-    await exports.default.fetch(`${BASE}/rooms/${code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(final) })
+    const post = () => exports.default.fetch(`${BASE}/rooms/${code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(final) })
+    await post()
+    // 说书人没登录：没有人存着这一局，写 AI 复盘要的也留着
+    const bare = (await call<FinalInfo>('/me/plays/detail-1', { token: alice.token })).body
+    expect(bare).toMatchObject({ noHost: true, game: { allLogs: [{ id: 'l1', timestamp: 1 }], playersStates: [] } })
+    // 登录了的说书人自己有存档，玩家这边不存
+    const st = await connect(code), storyteller = await register()
+    st.send({ type: 'hello', hostToken })
+    await st.waitFor('host')
+    st.send({ type: 'account', token: storyteller.token })
+    const hostId = () => runInDurableObject(env.ROOM.get(env.ROOM.idFromName(code)), async (_o, state) => (await state.storage.get<{ hostUserId?: string }>('room'))?.hostUserId)
+    for (let i = 0; i < 50 && !(await hostId()); i++) await new Promise((r) => setTimeout(r, 10))
+    await post()
 
     const plays = (await call<PlayRecord[]>('/me/plays', { token: alice.token })).body
     expect(plays[0]).toMatchObject({ gameId: 'detail-1', detail: true })
+    expect((await call('/me/plays/detail-1/recap', { token: alice.token })).status).toBe(400)
     const d = await call<{ winner: string; results: boolean[]; recap: unknown; game: Record<string, unknown> }>('/me/plays/detail-1', { token: alice.token })
     expect(d.status).toBe(200)
     expect(d.body).toMatchObject({ winner: 'evil', results: [false, true], recap: { headline: '恶魔赢了' } })
@@ -520,6 +533,7 @@ describe('玩家战绩', () => {
     expect(d.body.game.allLogs).toEqual([{ id: 'l1', type: 6, message: '1号玩家 厨师 死亡', messager: 0, characterName: '厨师', logText: '', playerNumbers: [0], playerCharacters: ['厨师'], playerTeams: [0] }])
     expect(d.body.game.characters).toBeUndefined()
     expect(d.body.game.allReminders).toBeUndefined()
+    expect(d.body).not.toHaveProperty('noHost')
     // 别人看不到，没有的局 404
     const bob = await register()
     expect((await call('/me/plays/detail-1', { token: bob.token })).status).toBe(404)

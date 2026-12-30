@@ -335,6 +335,10 @@ export interface FinalInfo {
   endId?: string
   /** 这一局录下转成的文字（公聊和玩家录的私聊）：中转记战绩时加上，战绩里点开一局能看 */
   talk?: TalkLine[]
+  /** AI 说书的局（中转记战绩时加上） */
+  aist?: boolean
+  /** 没有哪个说书人的账号存着这一局（AI 说书、说书人没登录）：战绩里存得全一些，玩过的人能在战绩里用自己的 AI 补复盘 */
+  noHost?: boolean
 }
 
 export interface SeatRole {
@@ -423,6 +427,8 @@ export interface PlayRecord {
   sawGrimoire?: boolean
   /** 和另一个人坐同一个座位 */
   shared?: boolean
+  /** AI 说书的局 */
+  aist?: boolean
   /** 同桌也登录了账号的人：账号编号、是不是邪恶。name、avatar 是读战绩时按编号查的现在的用户名、头像，删了账号的没有 */
   mates?: { id: string; evil: boolean; name?: string; avatar?: string }[]
 }

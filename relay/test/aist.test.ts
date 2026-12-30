@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { anyReply, seeded } from '../../web/src/aist/simulate'
 import type { Script, Game } from '../../web/src/aist/types'
 import type { View } from '../../web/src/aist/view'
-import { makeCharacter } from '../../web/src/game/types'
+import { makeCharacter, type GameSaveData } from '../../web/src/game/types'
 import type { AistOrder, AuthResult, ClientMessage, FinalInfo, PlayRecord, RoomInfo, ServerMessage } from '../../web/src/net/protocol'
 import { buildRequest, failure, readAnswer } from '../src/aist'
 import { googleToken } from './googleTestKey'
@@ -96,6 +96,15 @@ async function start(n: number) {
 const stub = (code: string) => env.ROOM.get(env.ROOM.idFromName(code))
 /** 中转重启：内存里的一局没了，只剩存盘的，网页的连接还在 */
 const restart = (code: string) => evictDurableObject(stub(code))
+async function api<T = unknown>(path: string, token: string, body?: unknown): Promise<{ status: number; body: T }> {
+  const res = await exports.default.fetch(`${BASE}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { Authorization: `Bearer ${token}` }, body: body === undefined ? undefined : JSON.stringify(body) })
+  return { status: res.status, body: await res.json() as T }
+}
+const login = async () => (await api<AuthResult>('/auth/google', '', { credential: await googleToken({ sub: `g-${crypto.randomUUID()}`, name: '玩家' }) })).body
+async function until<T>(get: () => Promise<T>, what: string): Promise<NonNullable<T>> {
+  for (let i = 0; i < 200; i++) { const v = await get(); if (v) return v; await new Promise((x) => setTimeout(x, 20)) }
+  throw new Error(`等不到 ${what}`)
+}
 const gameOf = (code: string) => runInDurableObject(stub(code), async (_, ctx) => JSON.parse((await ctx.storage.get<string>('aistGame'))!) as Game)
 
 const finalOf = async (code: string) => await (await exports.default.fetch(`${BASE}/rooms/${code}/final`)).json() as FinalInfo
@@ -250,6 +259,52 @@ describe('AI 说书：结束后写复盘', () => {
     expect(await upload(code, p)).toBe(200)
     await p.until(() => p.room.ended?.recapBy, '玩家生成的复盘')
   })
+
+  /** 开着的房间、关掉了的房间各一次 */
+  it.each([['房间还开着', true], ['房间已经没了', false]])('退出房间以后在战绩里补 AI 复盘（%s）', async (_name, live) => {
+    const { code, phones, p, end } = await day()
+    const users = await Promise.all([0, 1, 2].map(() => login()))
+    for (const i of [0, 1]) {
+      phones[i].send({ type: 'account', token: users[i].token })
+      await phones[i].until(() => phones[i].last('account')?.username, '登录')
+    }
+    await runInDurableObject(stub(code), (_, ctx) => ctx.storage.put('aistKey', { ...KEY, key: 'bad' }))
+    await end()
+    await p.until(() => p.room.aist!.recap === 'failed', '写失败')
+    for (const x of phones) x.send({ type: 'countVote', yes: true })
+    await p.until(() => p.room.ended!.count!.result, '计入战绩')
+    const [me, mate, other] = users
+    const play = await until(async () => (await api<PlayRecord[]>('/me/plays', me.token)).body[0], '记进战绩')
+    expect(play).toMatchObject({ aist: true, playName: script.name, winner: 'good' })
+    const url = `/me/plays/${play.gameId}`
+    // 存的比说书人带的局全：写复盘要的角色能力、伪装都在
+    const saved = (await api<FinalInfo>(url, me.token)).body, game = saved.game as GameSaveData
+    expect(saved).toMatchObject({ aist: true, noHost: true })
+    expect(game.playableCharacters.map((c) => c.ability)).toEqual(script.characters.map((c) => c.ability))
+
+    // 站长后台的列表认得出是 AI 说书的
+    await api('/admin/owners', 'test-admin', { id: other.user.id, on: true })
+    const list = (await api<{ plays: { gameId: string; aist?: boolean }[] }>('/me/owner/games', other.token)).body
+    expect(list.plays.find((x) => x.gameId === play.gameId)).toMatchObject({ aist: true })
+    expect((await api(`${url}/recap`, other.token)).status).toBe(200)
+    await api('/admin/owners', 'test-admin', { id: other.user.id, on: false })
+    expect((await api(`${url}/recap`, other.token)).status).toBe(404)
+
+    // 改胜负：房间里的一起改，之后补复盘再记一遍战绩也不会变回去
+    expect((await api(`/admin/plays/${play.gameId}/winner`, 'test-admin', { winner: 'evil' })).status).toBe(200)
+    await p.until(() => p.room.ended!.winner === 'evil', '房间里改了胜负')
+    if (!live) { await runInDurableObject(stub(code), (_, ctx) => ctx.storage.deleteAll()); await restart(code) }
+
+    expect((await api(`${url}/recap`, me.token)).status).toBe(200)
+    expect((await api(`${url}/recap`, me.token, { recap: '不是复盘' })).status).toBe(400)
+    expect((await api(`${url}/recap`, me.token, { recap: { summary: '补的' } })).status).toBe(200)
+    expect((await api(`${url}/recap`, mate.token, { recap: { summary: '又一份' } })).status).toBe(409)
+    for (const u of [me, mate]) {
+      expect((await api<FinalInfo>(url, u.token)).body).toMatchObject({ winner: 'evil', recap: { summary: '补的' }, noHost: true })
+      expect((await api<PlayRecord[]>('/me/plays', u.token)).body[0].winner).toBe('evil')
+    }
+    if (live) await p.until(() => p.room.ended?.recapBy?.seat === 0, '房间里的人也收到')
+  }, 60_000)
 
   it('写到一半中转重启：接着写；正在写时玩家不能再传一份', async () => {
     const { code, p, end } = await day()
