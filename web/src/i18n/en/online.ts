@@ -700,4 +700,7 @@ export default {
   '彩带##句中': 'confetti',
   '枕头##句中': 'a pillow',
   '金币##句中': 'coins',
+  '开启联机房间？': 'Open an online room?',
+  '开启后，玩家可凭房间号入座。': 'Players can then take a seat with the room code.',
+  '开启##房间': 'Open',
 } satisfies Record<string, string>

@@ -18,7 +18,9 @@ export const POOL: Prize[] = (() => {
     if (old) old.items.push({ slot, id: x.id })
     else out.set(id, { id, rarity, items: [{ slot, id: x.id }], name: FX_SET_NAMES[id] ?? x.name })
   }
-  return [...out.values()].sort((a, b) => b.rarity - a.rarity)
+  // 传说按出的先后排，新的在后面
+  const sets = Object.keys(FX_SET_NAMES)
+  return [...out.values()].sort((a, b) => b.rarity - a.rarity || sets.indexOf(a.id) - sets.indexOf(b.id))
 })()
 export const prizeOf = (id: string): Prize | undefined => POOL.find((p) => p.id === id)
 

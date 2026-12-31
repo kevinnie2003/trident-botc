@@ -17,7 +17,7 @@ import { fetchHosted, fetchPlays, setAvatar, useAccount } from '../net/account'
 import { ROLES } from '../game/roleNames'
 import { isEnglish, t } from '../i18n'
 import { BADGES, type BadgeInfo } from './achievements'
-import { type AnyPart, COLORS, DEFAULT_LOOK, decodeLook, encodeLook, FX_SET_NAMES, HAIR_COLORS, LOOK_ITEMS, LOOK_SLOTS, lookItem, EXTRA_PARTS, partItems, setFrame, SKINS, TINT, tinted, type Look, type LookItem, type LookPart, type Unlock } from './look'
+import { type AnyPart, COLORS, DEFAULT_LOOK, decodeLook, encodeLook, FX_SET_NAMES, HAIR_COLORS, INSPIRED, LOOK_ITEMS, LOOK_SLOTS, lookItem, EXTRA_PARTS, partItems, setFrame, SKINS, TINT, tinted, type Look, type LookItem, type LookPart, type Unlock } from './look'
 import { isUnlocked, lockedIn, lookRecord, unlockProgress, type LookRecord } from './lookUnlock'
 import { colorKind, MASKED } from './lookArt'
 import { LookFigure } from './LookFigure'
@@ -291,7 +291,7 @@ function LockLine({ item, rarity, record, onDraw }: { item: LookItem; rarity: Ra
       <SFIcon name={p.done ? 'checkmark' : 'lock'} size={18} weight="bold" style={{ flexShrink: 0, color: dim(60) }} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, ...rounded(14.5, 900) }}><span style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>{p.done ? item.name() : t('{name}未解锁', { name: item.name() })}<RarityTag rarity={rarity} size={11.5} /></span><span style={{ color: dim(55) }}>{p.done || item.unlock.by === 'draw' ? null : `${p.have}/${p.need}`}</span></div>
-        <div style={{ ...rounded(13, 600), color: dim(65), lineHeight: 1.35 }}>{unlockText(item.unlock)}</div>
+        <div style={{ ...rounded(13, 600), color: dim(65), lineHeight: 1.35 }}>{[unlockText(item.unlock), item.unlock.by === 'draw' && INSPIRED[item.unlock.prize] ? t('灵感来源：{name}', { name: INSPIRED[item.unlock.prize] }) : ''].filter(Boolean).join(' · ')}</div>
         {p.need > 1 && !p.done ? <Bar pct={p.have / p.need} /> : null}
       </div>
       {item.unlock.by === 'draw' && !p.done ? <button onClick={onDraw} style={{ ...rounded(14.5, 900), height: 36, padding: '0 15px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', whiteSpace: 'nowrap', flexShrink: 0 }}>{t('抽卡')}</button> : null}

@@ -7,6 +7,7 @@ import { draftIsMine, loadSetupDraft, openSetup } from '../setup/setupDraft'
 import { bagCount, cardsNeeded, useSetupFlow } from '../setup/flowState'
 import { openRoomNow, useHost } from '../net/host'
 import { SFIcon } from '../ui/SFIcon'
+import { showAlert } from '../ui/Alert'
 import { rounded } from '../ui/kit'
 import { allDealt, beginGame } from './beginGame'
 import { PlayerCount } from './PlayerCount'
@@ -42,18 +43,26 @@ function Tile({ icon, title, hint, main, disabled, tour, onClick }: { icon: stri
   )
 }
 
-/** 联机房间：没开时点一下就开好，开着写房间号和入座人数，点开是联机面板 */
+/** 联机房间：没开时点了先确认再开（用户 2026-12-31 要的，以前误触就开出空房间），开着写房间号和入座人数，点开是联机面板 */
 function RoomTile() {
   const code = useHost((s) => s.code)
   const status = useHost((s) => s.status)
   const joined = useHost((s) => s.room?.seats.filter((x) => x.taken).length ?? 0)
   const total = useGame((s) => s.playerCount)
+  const open = () => {
+    // 教程里是演示房间，不用确认
+    if (code || status === 'connecting' || useGame.getState().gameID === 'demo') { void openRoomNow(); return }
+    showAlert({
+      title: t('开启联机房间？'), message: t('开启后，玩家可凭房间号入座。'),
+      buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('开启##房间'), action: () => { void openRoomNow() } }],
+    })
+  }
   return (
     <Tile
       tour="setup.room" icon="person.2" disabled={!total}
       title={code ? t('房间 {code}', { code }) : t('开联机房间')}
       hint={code ? (status === 'online' ? t('{joined}/{total} 人入座', { joined, total }) : t('正在重连…')) : status === 'connecting' ? t('正在开房间…') : t('玩家用手机入座、接收信息')}
-      onClick={() => { void openRoomNow() }}
+      onClick={open}
     />
   )
 }

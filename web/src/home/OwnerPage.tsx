@@ -12,7 +12,7 @@ import { phaseText } from '../game/phase'
 import { resultsOf, rolesOf } from '../game/seatRoles'
 import { teamInk } from '../game/teams'
 import {
-  clearErrors, ownerErrors, ownerFeedback, ownerFinal, ownerGame, ownerGames, ownerPlay, ownerRecap, ownerRoomGame, ownerRooms, ownerStats, ownerUsers, removeFeedback,
+  clearErrors, ownerClose, ownerErrors, ownerFeedback, ownerFinal, ownerGame, ownerGames, ownerPlay, ownerRecap, ownerRoomGame, ownerRooms, ownerStats, ownerUsers, removeFeedback,
   type ClientError, type Feedback, type OwnerHosted, type OwnerPlay, type OwnerRoom, type OwnerStats,
 } from '../net/owner'
 import { reportPlay, scriptLink } from '../net/library'
@@ -173,6 +173,14 @@ function Rooms({ onOpen, onRoom, onEnded }: { onRoom: (r: OwnerRoom) => void; on
         : [{ label: t('善良阵营胜利'), action: () => send('good') }, { label: t('邪恶阵营胜利'), action: () => send('evil') }, { label: t('取消'), role: 'cancel' }],
     })
   }
+  /** 还没开局的（开着忘了关的测试房间）能直接关 */
+  const idle = (r: OwnerRoom) => !r.ended && (r.aist ? r.aist.stage !== 'play' && r.aist.stage !== 'over' : !r.phase || r.phase === '配版') // i18n-ignore 数据
+  const close = (r: OwnerRoom) => showAlert({
+    title: t('关闭房间？'), message: t('房间 {code} 尚未开局，关闭后所有人将退出。', { code: r.code }),
+    buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('关闭'), role: 'destructive', action: () => {
+      ownerClose(r.code).then(() => setRooms((list) => list?.filter((x) => x.code !== r.code) ?? null), fail(t('关闭失败')))
+    } }],
+  })
   /** 进行中的 AI 说书：站长自己可能就在这一局里，先问一遍 */
   const peek = (r: OwnerRoom) => showAlert({
     title: t('查看进行中的对局？'), message: t('将显示所有人的身份。'),
@@ -199,11 +207,11 @@ function Rooms({ onOpen, onRoom, onEnded }: { onRoom: (r: OwnerRoom) => void; on
           ))}
         </div>
         {r.leavers.length ? <div style={muted}>{t('中途离开：{names}', { names: r.leavers.map((l) => `${l.seat + 1}. ${l.name}`).join('、') })}</div> : null}
-        {r.uid || r.ended || r.aist?.stage === 'play' ? <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', paddingTop: 2 }}>
+        {r.uid || r.ended || r.aist?.stage === 'play' || idle(r) ? <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', paddingTop: 2 }}>
           {!r.uid ? (r.ended ? <button style={pill} onClick={() => onRoom(r)}>{r.aist ? t('看记录、判定和复盘') : t('看记录和复盘')}</button>
             : r.aist?.stage === 'play' ? <button style={pill} onClick={() => peek(r)}>{t('看记录和判定')}</button> : null)
             : <button style={pill} onClick={() => onOpen(r.uid, r.gameId)}>{r.ended ? t('看记录和复盘') : t('看记录')}</button>}
-          {r.ended || !r.uid ? null : <button style={dark} onClick={() => { void end(r) }}>{t('替他结束')}</button>}
+          {idle(r) ? <button style={dark} onClick={() => close(r)}>{t('关闭房间')}</button> : r.ended || !r.uid ? null : <button style={dark} onClick={() => { void end(r) }}>{t('替他结束')}</button>}
         </div> : null}
       </HomeCard>
     ))}

@@ -605,4 +605,5 @@ export default {
   '哔哔##宠物': 'Beep',
   '呜～##宠物': 'Boo~',
   '嘎！##宠物': 'Honk!',
+  '灵感来源：{name}': 'Inspired by {name}',
 } as Record<string, string>

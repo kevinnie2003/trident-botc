@@ -74,6 +74,7 @@
 .dp-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; pointer-events: none; }
 .dp-head button { pointer-events: auto; }
 .dp-title { font: 900 29px/1.15 ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; letter-spacing: .03em; text-shadow: 0 2px 12px rgba(0, 0, 0, .6); }
+.dp-from { margin-top: 3px; font: 700 13.5px/1.3 ui-rounded, 'SF Pro Rounded', system-ui, sans-serif; text-shadow: 0 1px 6px rgba(0, 0, 0, .7); }
 .dp-small { height: 30px; padding: 0 14px; border-radius: 999px; background: #fff; color: #111; }
 /* 头像框比头像大一圈：按钮留 10px 把它整个装进去，这一排的上下留白够选中时放大，不然边上会被切掉。变暗不用 filter，iPhone 上会切掉按钮外面的部分 */
 .dp-strip { position: relative; display: flex; margin: 3px -16px 0; padding: 7px 10px; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; touch-action: pan-x; }

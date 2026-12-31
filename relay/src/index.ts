@@ -672,6 +672,15 @@ export class Room extends DurableObject<Env> {
     }
   }
 
+  /** 站长后台：关掉还没开局的房间（开着忘了关的测试房间）。开了局的只能结束，结束了的有记录要看，到时自己会过期 */
+  async closeIdle(): Promise<'ok' | RoomError> {
+    const data = await this.load()
+    if (!data) return { error: '房间不存在' }
+    if (data.ended || (data.aist ? data.aist.stage === 'play' || data.aist.stage === 'over' : data.phase && data.phase !== SETUP_PHASE)) return { error: '只能关闭尚未开局的房间' }
+    await this.wipe(data.code, '管理员关闭了房间')
+    return 'ok'
+  }
+
   /** 管理接口：结束的结果没送到时替说书人补上，只认他正在带的这一局，已经结束了的不动 */
   async finalFor(userId: string, gameId: string, body: string): Promise<'ok' | RoomError> {
     const room = await this.hostedBy(userId)
@@ -1097,8 +1106,8 @@ export class Room extends DurableObject<Env> {
   }
 
   /** 关掉房间，存的全删 */
-  private async wipe(code?: string) {
-    this.closeAll()
+  private async wipe(code?: string, message?: string) {
+    this.closeAll(message)
     this.aist.drop()
     await this.ctx.storage.deleteAll()
     this.data = null
@@ -2364,9 +2373,9 @@ export class Room extends DurableObject<Env> {
     for (const p of out) await this.presence(p.userId, data.code, 'noPlayer')
   }
 
-  private closeAll() {
+  private closeAll(message = '说书人关闭了房间') {
     for (const ws of this.sockets()) {
-      this.send(ws, { type: 'error', code: 'closed', message: '说书人关闭了房间' })
+      this.send(ws, { type: 'error', code: 'closed', message })
       try { ws.close(1000, 'closed') } catch { /* 已经断了 */ }
     }
   }

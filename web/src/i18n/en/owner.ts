@@ -32,6 +32,8 @@ export default {
   '看记录和复盘': 'Log and recap',
   '看记录': 'View log',
   '替他结束': 'End for them',
+  '房间 {code} 尚未开局，关闭后所有人将退出。': 'Room {code} has not started. Closing it removes everyone.',
+  '关闭失败': 'Could not close',
   '搜剧本名、说书人、玩家': 'Search script, storyteller or player',
   '说书人 {n}': 'Storyteller {n}',
   'AI 说书 {n}': 'AI {n}',

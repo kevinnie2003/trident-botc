@@ -1460,6 +1460,20 @@ describe('好友', () => {
     const rooms = async () => (await call<Room[]>('/me/owner/rooms', { token: owner.token })).body
     await until(async () => (await rooms()).some((r) => r.code === code))
     expect((await rooms()).find((r) => r.code === code)).toMatchObject({ gameId: 'owner-1', uid: host.user.id, host: host.user.username, ended: null })
+    // 还没开局的能直接关；开了局的不能，不是站长的也不能
+    const idle = (await call<{ code: string; hostToken: string }>('/rooms', { body: { seats: 5 } })).body
+    const lazy = await connect(idle.code)
+    lazy.send({ type: 'hello', hostToken: idle.hostToken })
+    await lazy.waitFor('host')
+    lazy.send({ type: 'phase', phase: '配版', night: false })
+    await lazy.waitFor('room', (m) => m.room.phase === '配版')
+    expect((await call(`/me/owner/rooms/${idle.code}/close`, { token: host.token, body: {} })).status).toBe(403)
+    expect((await call(`/me/owner/rooms/${idle.code}/close`, { token: owner.token, body: {} })).status).toBe(200)
+    expect(await lazy.waitFor('error')).toMatchObject({ code: 'closed', message: '管理员关闭了房间' })
+    expect((await call(`/me/owner/rooms/${idle.code}/close`, { token: owner.token, body: {} })).status).toBe(400)
+    h.send({ type: 'phase', phase: '第1夜', night: true })
+    await h.waitFor('room', (m) => !!m.room.night)
+    expect((await call(`/me/owner/rooms/${code}/close`, { token: owner.token, body: {} })).status).toBe(400)
     // 替说书人结束：玩家进结算、战绩记上，结束了的存档存回说书人账号
     const ended = { ...save, winner: 'evil', endedAt: Date.now() }
     const final = { winner: 'evil', results: [true, false], recap: null, endId: 'e1', roles: [{ name: '小恶魔', evil: true }, { name: '洗衣妇', evil: false }], game: ended }

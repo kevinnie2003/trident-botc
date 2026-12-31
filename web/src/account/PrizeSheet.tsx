@@ -7,7 +7,7 @@ import { useBackLayer } from '../ui/backLayer'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
 import { BADGE_TICKETS, DAILY_TICKETS, type DrawState, GAME_TICKETS, MIN_MINUTES, MIN_PLAYERS, MVP_TICKETS, ODDS, POOL, PRICE, type Prize, prizeOf } from './drawPool'
-import { encodeLook, LOOK_ITEMS, type Look, type LookSlot } from './look'
+import { encodeLook, INSPIRED, LOOK_ITEMS, type Look, type LookSlot } from './look'
 import { LookFigure } from './LookFigure'
 import { PartStage, PartThumb } from './FxParts'
 import { RARITY_COLOR, RARITY_NAME } from './lookRarity'
@@ -79,6 +79,7 @@ export function PrizeSheet({ base, state, busy, onSwap, onWear, onClose }: { bas
               <div style={rounded(16, 900)}>{picked.name()}</div>
               <RarityTag rarity={picked.rarity} size={11.5} />
               <div style={{ ...rounded(13, 700), color: dim(60) }}>{owned.has(picked.id) ? t('已拥有') : t('碎片 {have}/{need}', { have: state?.shards ?? 0, need: PRICE[picked.rarity] })}</div>
+              {INSPIRED[picked.id] ? <div style={{ ...rounded(13, 700), color: dim(60) }}>{t('灵感来源：{name}', { name: INSPIRED[picked.id] })}</div> : null}
             </div>
             {owned.has(picked.id)
               ? first?.slot === 'gift' ? null : <button onClick={() => onWear(wearOf(picked))} style={{ ...rounded(15.5, 900), height: 42, padding: '0 18px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', whiteSpace: 'nowrap' }}>{t('换上##装扮')}</button>

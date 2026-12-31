@@ -564,7 +564,7 @@ function onMessage(msg: ServerMessage) {
       if (msg.code === 'closed' || msg.code === 'no-room' || msg.code === 'bad-token') {
         stopHost()
         writeSaved(null)
-        set({ code: '', room: null, messages: [], whispers: [], error: msg.code === 'closed' ? '' : t('房间已过期，请重新创建。') })
+        set({ code: '', room: null, messages: [], whispers: [], error: msg.code !== 'closed' ? t('房间已过期，请重新创建。') : msg.message.startsWith('管理员') ? t(msg.message) : '' }) // i18n-ignore 中转的字
       } else {
         set({ error: t(msg.message) })
       }

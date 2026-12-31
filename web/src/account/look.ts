@@ -217,6 +217,14 @@ const BG: LookItem[] = [
 export const FX_SET_NAMES: Record<string, () => string> = { 'set.fiend': () => t('血月恶魔'), 'set.seer': () => t('星空占卜师'), 'set.lord': () => t('钟楼之主##装扮'), 'set.abyss': () => t('深海君王'), 'set.frost': () => t('冰雪女王'), 'set.forest': () => t('森林女神'),
   'set.phoenix': () => t('浴火凤凰'), 'set.seraph': () => t('炽天使'), 'set.reaper': () => t('幽冥死神'), 'set.neon': () => t('霓虹骇客'), 'set.immortal': () => t('云海剑仙'), 'set.thunder': () => t('雷霆战神'), 'set.summer': () => t('夏日泳装'), 'set.patcher': () => t('缝魂人'), 'set.ronin': () => t('过客##装扮') }
 
+/** 照着哪位玩家做的（用户 2026-12-31 要写上），键是抽到的那一份的编号，值是昵称 */
+export const INSPIRED: Record<string, string> = {
+  'set.patcher': '命运', 'set.ronin': '过客', // i18n-ignore 昵称，下同
+  'pet.cabbage': '卷心菜', 'pet.tendinos': '十只恐龙', 'pet.cory': '鼠鱼', 'pet.duckling': '小鸭鸭', 'pet.tangyuan': '汤圆', 'pet.noodles': '冷面', // i18n-ignore
+  'pet.leafling': '叶叶叶', 'pet.blossom': '朵儿', 'pet.scholarbin': '学术垃圾', 'pet.pony': '骏_', 'pet.sheep': '羊...', 'pet.lemonade': 'lemonade', // i18n-ignore
+  'pet.hedgehog': '白秋', 'pet.pearl': '珠珠', 'pet.snail': '过客', 'pet.gostones': 'WeiqiZhou', 'pet.bao': '吃了吗', 'pet.swissroll': '卷', 'pet.toycar': '玩具车', 'pet.peach': 'MoMo', // i18n-ignore
+}
+
 /** 要挑的部位和里面的东西 */
 export const LOOK_ITEMS = { hair: HAIR, face: FACE, wear: WEAR, hat: HAT, back: BACK, hand: HAND, pet: PET, bg: BG }
 export type LookSlot = keyof typeof LOOK_ITEMS

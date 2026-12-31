@@ -38,6 +38,7 @@
 //   DELETE /admin/users/<账号编号>                    删掉一个没人用的账号和它的存档（重复注册、登录不了的旧账号）；
 //                                                    站长、记了战绩的不删。改不回来，先问用户
 //   GET    /admin/hosting?uid=<账号编号>              这个账号正在说书的房间：是哪一局、结束了没有、谁坐哪、谁中途离开了。不写 uid 是所有开着的房间
+//   POST   /admin/rooms/<房间号>/close              关掉还没开局的房间
 //   POST   /admin/hosting/<gameId>/final?uid=<账号编号> {FinalInfo}  替说书人补上结束（结束的结果没送到中转时），和说书人点结束一样；已经结束了的不收
 // 重算时角色、输赢、死活、个人表现、AI 复盘的 MVP、同桌按实际座位重新算；昵称、玩家评选 MVP 跟着人走不变；
 // 复盘里的座位昵称、评选票数也换到实际座位上（map 里没写的座位清空）；“看过魔典”按座位发的，对不上就去掉
@@ -159,6 +160,10 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
     return json({ removed: id, name })
   }
   if (parts[1] === 'daily' && method === 'POST') return json(await runDaily(env))
+  if (parts[1] === 'rooms' && parts.length === 4 && parts[3] === 'close' && method === 'POST') {
+    const res = await env.ROOM.get(env.ROOM.idFromName(parts[2])).closeIdle()
+    return res === 'ok' ? json({ ok: true }) : json(res, 400)
+  }
   if (parts[1] === 'hosting') {
     const uid = url.searchParams.get('uid') ?? ''
     // 不写 uid：所有开着的房间，一次问完（逐个账号问一遍要用掉一百多次请求）

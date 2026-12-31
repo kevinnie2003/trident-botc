@@ -13,7 +13,7 @@ import { type Drawn, EPIC_PITY, LEGEND_PITY, POOL, PRICE, type Prize, prizeOf, t
 import { PrizeSheet, wearOf } from './PrizeSheet'
 import { draw, exchange, loadDraw, useDrawState } from './drawStore'
 import { type DrawPrize, DrawStage } from './DrawStage'
-import { encodeLook, type Look } from './look'
+import { encodeLook, INSPIRED, type Look } from './look'
 import { LookFigure, LookScene } from './LookFigure'
 import type { FxSet } from './lookFxArt'
 import { RARITY_COLOR } from './lookRarity'
@@ -104,7 +104,10 @@ export function DrawPage({ base, onWear, onClose }: { base: Look; onWear: (wear:
       <button className="dp-round dp-arrow dp-next" aria-label={t('下一套')} onClick={() => show(at + 1, true)}><SFIcon name="chevron.right" size={20} weight="bold" /></button>
       <div className="dp-foot">
         <div className="dp-head">
-          <div className="dp-title">{cur.name()}</div>
+          <div style={{ minWidth: 0 }}>
+            <div className="dp-title">{cur.name()}</div>
+            {INSPIRED[cur.id] ? <div className="dp-from">{t('灵感来源：{name}', { name: INSPIRED[cur.id] })}</div> : null}
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
             <RarityTag rarity={3} size={13} />
             {has ? <button className="dp-small" style={rounded(13, 900)} onClick={() => onWear(wearOf(cur))}>{t('换上##装扮')}</button> : null}

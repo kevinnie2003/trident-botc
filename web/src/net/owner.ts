@@ -48,6 +48,8 @@ export const ownerRecap = (uid: string, gameId: string, recap: unknown) => accou
 export const ownerPlay = (gameId: string, uid: string) => accountAPI<FinalInfo>(`/me/owner/plays/${encodeURIComponent(gameId)}?uid=${encodeURIComponent(uid)}`)
 /** 没有说书人账号的房间（AI 说书、说书人没登录）的整局：群聊、判定、录音、赞踩都在。live：没结束的 AI 说书也要 */
 export const ownerRoomGame = (code: string, live: boolean) => accountAPI<FinalInfo>(`/me/owner/rooms/${encodeURIComponent(code)}/game${live ? '?live=1' : ''}`)
+/** 关掉还没开局的房间 */
+export const ownerClose = (code: string) => accountAPI<{ ok: true }>(`/me/owner/rooms/${encodeURIComponent(code)}/close`, { body: {} })
 export const ownerRooms = () => accountAPI<OwnerRoom[]>('/me/owner/rooms')
 export const ownerFinal = (uid: string, gameId: string, final: FinalInfo) =>
   accountAPI<{ ok: true; room: string }>(`/me/owner/rooms/${encodeURIComponent(uid)}/${encodeURIComponent(gameId)}/final`, { body: final })

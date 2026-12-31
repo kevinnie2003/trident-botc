@@ -11,6 +11,7 @@
 //   GET    /me/owner/rooms                           24 小时内开着房间的说书人：房间现在什么样
 //                                                  AI 说书、说书人没登录的房间也在里面（uid 是空的）；GET /me/owner/rooms/<房间号>/game 结束后的整局（群聊、判定、录音、赞踩），
 //                                                  加 ?live=1 连没结束的 AI 说书也给
+//   POST   /me/owner/rooms/<房间号>/close            关掉还没开局的房间（管理接口 POST /admin/rooms/<房间号>/close 一样）
 //   POST   /me/owner/rooms/<uid>/<gameId>/final {FinalInfo}   替说书人结束（和他点结束一样），结束后的存档也存回他的账号
 //   GET    /me/owner/errors                          网页出错的报告（errors.ts）；DELETE /me/owner/errors[/<key>] 删掉一条或全部
 //   /me/owner/lend…                                  把 AI Key 借给别的说书人（lend.ts）
@@ -123,6 +124,10 @@ export async function handleOwner(request: Request, env: Env, parts: string[], u
   if (what === 'rooms' && a && b === 'game' && !c && method === 'GET') {
     const raw = await env.ROOM.get(env.ROOM.idFromName(a)).looseGame(url.searchParams.get('live') === '1')
     return raw ? new Response(raw, { headers }) : json({ error: '对局尚未结束' }, 404)
+  }
+  if (what === 'rooms' && a && b === 'close' && !c && method === 'POST') {
+    const res = await env.ROOM.get(env.ROOM.idFromName(a)).closeIdle()
+    return res === 'ok' ? json({ ok: true }) : json(res, 400)
   }
   if (what === 'rooms' && a && b && c === 'final' && method === 'POST') {
     const text = await request.text()
