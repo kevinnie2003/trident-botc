@@ -1,22 +1,21 @@
-// 玩家页用到时才下载的部分：账号页和战绩、结算、复盘、旁观、全部角色、笔记、教程、规则；入座后空闲时先下载结算要用的（prefetchEnd）
+// 玩家页用到时才下载的部分：“我的”和战绩、结算、复盘、旁观、全部角色、笔记、教程、规则；入座后空闲时先下载结算要用的（prefetchEnd）
 
-// 用到时才下载的部分（玩家页打开时只下载入座、收信息要用的）：账号页和战绩、结算页的复盘、全部角色能力。
+// 用到时才下载的部分（玩家页打开时只下载入座、收信息要用的）：“我的”和战绩、结算页的复盘、全部角色能力。
 
 import { lazy, useState, useEffect, Suspense } from 'react'
 import { joinFriendRoom } from './PlayerApp'
-import { PushSettings } from './bars'
 import { usePlayer } from '../net/player'
+import { useBackLayer } from '../ui/backLayer'
 import { opened, quietly } from '../errorReport'
 
 // 入座后趁手机闲着先把结算要用的下载好（prefetchEnd），游戏结束时不用等
-export const loadAccount = () => import('../account/AccountView')
 export const loadStats = () => import('../account/StatsView')
 export const loadFinal = () => import('../ai/FinalReview')
 export const loadCharacterInfos = () => import('../overlays/AllCharacterInfos')
 export const loadPerf = () => import('../online/PerfCard')
 export const loadRate = () => import('../online/RateScript')
 export const loadSpectator = () => import('./SpectatorStory')
-export const AccountViewLazy = lazy(() => opened(loadAccount).then((m) => ({ default: m.AccountView })))
+const MePageLazy = lazy(() => opened(() => import('./MePage')).then((m) => ({ default: m.MePage })))
 export const EndAchievements = lazy(() => opened(loadStats).then((m) => ({ default: m.EndAchievements })))
 export const FinalReview = lazy(() => opened(loadFinal).then((m) => ({ default: m.FinalReview })))
 /** 说书人没生成 AI 复盘时玩家用自己的 AI 生成：点开“AI 复盘”那一页才下载 */
@@ -49,12 +48,20 @@ export function prefetchEnd() {
     else run()
   }, 5000)
 }
-/** 账号页：第一次打开时才下载，下载好以后一直挂着（关上时有动画） */
-export function AccountView(props: React.ComponentProps<typeof AccountViewLazy>) {
-  const [used, setUsed] = useState(props.open)
-  useEffect(() => { if (props.open) setUsed(true) }, [props.open])
+/** “我的”：第一次打开时才下载，下载好以后一直挂着（关上时有动画）。onIntro、onRules：在房间里能看使用说明和规则 */
+export function MePage({ open, onClose, onIntro, onRules }: { open: boolean; onClose: () => void; onIntro?: () => void; onRules?: () => void }) {
+  const [used, setUsed] = useState(open)
+  const [rules, setRules] = useState(false)
+  useEffect(() => { if (open) setUsed(true) }, [open])
+  useBackLayer(rules, () => setRules(false))
   // 坐在房间里（或在旁观）：好友列表里能邀请不在房间的好友进来
   const inviteCode = usePlayer((s) => (s.code && (s.seat >= 0 || s.watching) ? s.code : undefined))
-  if (!used && !props.open) return null
-  return <Suspense fallback={null}><AccountViewLazy {...props} settings={<PushSettings />} inviteCode={inviteCode} onJoin={(code) => { props.onClose(); joinFriendRoom(code) }} /></Suspense>
+  if (!used && !open) return null
+  const then = (go: () => void) => () => { onClose(); go() }
+  return (
+    <Suspense fallback={null}>
+      <MePageLazy open={open} onClose={onClose} inviteCode={inviteCode} onJoin={(code) => { onClose(); joinFriendRoom(code) }} onIntro={onIntro && then(onIntro)} onRules={then(onRules ?? (() => setRules(true)))} />
+      {rules ? <RulesPage overlay onClose={() => setRules(false)} /> : null}
+    </Suspense>
+  )
 }

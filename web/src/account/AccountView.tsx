@@ -1,5 +1,5 @@
 // 账号页：用 Google 账号或邮箱登录；登录后看个人信息、同步状态和战绩（StatsView），改用户名、退出；删除账号在最下面，要输入用户名确认。
-// 说书人页（设置里）和玩家页都用这一个
+// 魔典的设置和剧本工坊用；主网站、玩家页的“我的”（home/MeTab.tsx）也用这里的几块
 import { useEffect, useState } from 'react'
 import { Sheet } from '../ui/Sheet'
 import { alertInputValue, showAlert } from '../ui/Alert'
@@ -20,7 +20,6 @@ import { YearReviewEntry } from './YearReviewEntry'
 import { EmailForm, LoginOptions, useEmailOn } from './EmailLogin'
 import { GoogleButton } from './GoogleButton'
 import { PlayDetail } from './PlayDetail'
-import { LanguagePicker } from './LanguagePicker'
 import { FriendPage, FriendsSection } from './Friends'
 import type { FriendInfo } from '../net/protocol'
 import { isEnglish, locale, t } from '../i18n'
@@ -50,19 +49,16 @@ function openPlayerRoom(code: string) {
   else window.open(url, '_blank')
 }
 
-/**
- * top：放在最上面的一节，玩家入座后用来放“离开座位”；settings：玩家页没有设置页，通知开关放在这里；
- * onJoin：好友列表里点“进房间”（玩家页直接进，说书人页默认新开一个玩家页）
- */
-export function AccountView({ open, onClose, storyteller = false, top, settings, onJoin = openPlayerRoom, inviteCode }: { open: boolean; onClose: () => void; storyteller?: boolean; top?: React.ReactNode; settings?: React.ReactNode; onJoin?: (code: string) => void; inviteCode?: string }) {
+/** 魔典的设置、剧本工坊里打开的账号页。主网站和玩家页是“我的”（home/MeTab.tsx） */
+export function AccountView({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Sheet open={open} onClose={onClose} width="min(calc(100vw - 48px), 640px)">
-      {open ? <AccountContent onClose={onClose} storyteller={storyteller} top={top} settings={settings} onJoin={onJoin} inviteCode={inviteCode} /> : null}
+      {open ? <AccountContent onClose={onClose} /> : null}
     </Sheet>
   )
 }
 
-function AccountContent({ onClose, storyteller, top, settings, onJoin, inviteCode }: { onClose: () => void; storyteller: boolean; top?: React.ReactNode; settings?: React.ReactNode; onJoin: (code: string) => void; inviteCode?: string }) {
+function AccountContent({ onClose }: { onClose: () => void }) {
   const compact = useCompact()
   const user = useAccount((s) => s.user)
   // 战绩里点开的一局：盖在账号页上，账号页藏起来但不卸载，返回时还停在原来的位置
@@ -86,29 +82,25 @@ function AccountContent({ onClose, storyteller, top, settings, onJoin, inviteCod
       ) : null}
       {friend ? (
         <div style={{ display: achList ? 'none' : 'contents' }}>
-          <FriendPage friend={friend} onBack={() => setFriend(null)} onJoin={onJoin} onAchievements={setAchList} />
+          <FriendPage friend={friend} onBack={() => setFriend(null)} onJoin={openPlayerRoom} onAchievements={setAchList} />
         </div>
       ) : null}
       <div style={{ display: covered ? 'none' : 'contents' }}>
       <STPageHeader title={t('账号')} onClose={onClose} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: compact ? 20 : 26, paddingBottom: 30 }}>
-        {top}
         {!accountAvailable() ? (
           <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('账号服务暂不可用')}</div>
         ) : user ? (
-          <SignedIn storyteller={storyteller} onOpen={setOpenPlay} onAchievements={setAchList} onFriend={setFriend} onJoin={onJoin} inviteCode={inviteCode} />
+          <SignedIn onOpen={setOpenPlay} onAchievements={setAchList} onFriend={setFriend} />
         ) : (
           <STSection title={t('登录')}>
             <LoginOptions />
           </STSection>
         )}
-        {settings}
         <div style={{ ...rounded(13), color: dim(55), lineHeight: 1.5 }}>
           {t('登录后自动同步说书存档与 AI 复盘，并记录玩家战绩。不登录亦可正常使用。')}
           <StoredNote />
         </div>
-        {/* 说书人的语言在设置里，玩家页没有设置，放在账号页靠下 */}
-        {storyteller ? null : <LanguagePicker />}
         <DeleteAccount />
       </div>
       </div>
@@ -116,19 +108,16 @@ function AccountContent({ onClose, storyteller, top, settings, onJoin, inviteCod
   )
 }
 
-function SignedIn({ storyteller, onOpen, onAchievements, onFriend, onJoin, inviteCode }: {
-  storyteller: boolean
+function SignedIn({ onOpen, onAchievements, onFriend }: {
   onOpen: (o: OpenPlay) => void
   onAchievements: (a: OpenAchievements) => void
   onFriend: (f: FriendInfo) => void
-  onJoin: (code: string) => void
-  inviteCode?: string
 }) {
   return (
     <>
-      <Profile storyteller={storyteller} />
+      <Profile storyteller />
       <YearReviewEntry />
-      <FriendsSection onOpen={onFriend} onJoin={onJoin} inviteCode={inviteCode} />
+      <FriendsSection onOpen={onFriend} onJoin={openPlayerRoom} />
       <StatsView onOpen={onOpen} onAchievements={onAchievements} />
     </>
   )

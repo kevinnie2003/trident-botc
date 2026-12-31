@@ -137,7 +137,7 @@ export function MakerView() {
           <SearchPalette onClose={() => setSearching(false)} onScript={(id) => { location.href = `${PATHS.library}?script=${encodeURIComponent(id)}` }} onRole={(query) => { location.href = `${PATHS.roles}${query}` }} />
         </Suspense>
       ) : null}
-      {showAccount ? <Suspense fallback={null}><AccountView open onClose={() => { waiting.current = null; setShowAccount(false) }} storyteller /></Suspense> : null}
+      {showAccount ? <Suspense fallback={null}><AccountView open onClose={() => { waiting.current = null; setShowAccount(false) }} /></Suspense> : null}
     </HomePage>
   )
 }

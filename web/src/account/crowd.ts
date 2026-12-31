@@ -81,7 +81,7 @@ export const TELLER_LOOK = 'look-q000101010000010100010000'
 /** 名字牌：几号、昵称；说书人只写名字 */
 export const tagOf = (p: CrowdPerson) => (p.seat === HOST_SEAT ? p.name : `${p.seat + 1} ${p.name}`.trim())
 /** 玩家页的小镇：地平线在屏幕多高的地方（矮屏上也要在顶栏和那两行字下面），钟楼的钟在地平线上面多少 */
-export const HORIZON = 'var(--horizon, max(37%, 288px))'
+export const HORIZON = 'var(--horizon, max(34.5%, 266px))'
 /** 大屏上房子、说书人放大几倍 */
 export const TOWN_K = 'var(--town-k, 1)'
 export const CLOCK_UP = 83

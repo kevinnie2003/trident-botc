@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 import { Flag as FlagIcon } from 'lucide-react'
 import { Maximize2, Megaphone, PictureInPicture2, ShieldCheck, Pin, VolumeX, WifiOff } from 'lucide-react'
-import { Keyboard, Smile, Bell, BellOff, ChevronsUpDown, Compass, MapPin, Ellipsis, House, LibraryBig, SquarePlus, Lock, LockOpen, CircleUserRound, MessagesSquare, Heart, Shirt } from 'lucide-react'
+import { Keyboard, Smile, Bell, BellOff, ChevronsUpDown, Compass, MapPin, Ellipsis, House, LibraryBig, SquarePlus, Lock, LockOpen, CircleUserRound, MessagesSquare, Heart, Shirt, LogOut } from 'lucide-react'
 
 const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
   'house': { icon: House },
@@ -18,6 +18,7 @@ const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
   'pip.exit': { icon: Maximize2 },
   'wifi.slash': { icon: WifiOff },
   'ellipsis': { icon: Ellipsis },
+  'rectangle.portrait.and.arrow.right': { icon: LogOut },
   'plus.app': { icon: SquarePlus },
   'safari': { icon: Compass },
   'mappin': { icon: MapPin },

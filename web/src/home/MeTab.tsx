@@ -40,10 +40,14 @@ async function openGame(id: string) {
   resumeGame()
 }
 
+/** 玩家页盖在房间上打开的（player/MePage.tsx）：最上面的标题行；进好友的房间不用换页面；能邀请好友进来；教程换成使用说明和新手规则 */
+export interface MeRoom { header: React.ReactNode; onJoin: (code: string) => void; inviteCode?: string; onIntro?: () => void; onRules: () => void }
+
 /** records：打开就看说书记录（首页的“更多工具”过来的） */
-export function MeTab({ records: startRecords = false, onRecords }: { records?: boolean; onRecords?: () => void }) {
+export function MeTab({ records: startRecords = false, onRecords, room }: { records?: boolean; onRecords?: () => void; room?: MeRoom }) {
   const compact = useCompact()
   const desktop = useDesktop()
+  const join = room?.onJoin ?? joinOnline
   const user = useAccount((s) => s.user)
   // 一层盖一层：全部战绩 → 一局；好友 → 好友的成就。下面的藏起来不卸载，返回时停在原来的位置
   const [stats, setStats] = useState(false)
@@ -77,7 +81,7 @@ export function MeTab({ records: startRecords = false, onRecords }: { records?: 
   const account = !accountAvailable() ? (
     <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('账号服务暂不可用')}</div>
   ) : user ? (
-    <><Profile storyteller /><YearReviewEntry /></>
+    <><Profile storyteller={!room} /><YearReviewEntry /></>
   ) : (
     <HomeCard style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: 18 }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
@@ -88,10 +92,12 @@ export function MeTab({ records: startRecords = false, onRecords }: { records?: 
     </HomeCard>
   )
   const summary = user ? <StatsSummary onOpen={() => setStats(true)} onAchievements={setBadges} /> : null
-  const friends = user ? <FriendsSection onOpen={setFriend} onJoin={joinOnline} /> : null
+  const friends = user ? <FriendsSection onOpen={setFriend} onJoin={join} inviteCode={room?.inviteCode} /> : null
   const records = (
     <HomeRows><HomeRow first icon="list.bullet.clipboard" title={t('说书记录')} sub={t('已带对局：继续、复盘、导出')} onClick={() => setArchive(true)} />
-      <HomeRow icon="questionmark.circle" title={t('新手教程')} sub={t('基础规则、联机指南与带局演示')} onClick={startAnyTutorial} />
+      {room?.onIntro ? <HomeRow icon="questionmark.circle" title={t('使用说明')} onClick={room.onIntro} /> : null}
+      {room ? <HomeRow icon="books.vertical" title={t('新手规则')} onClick={room.onRules} />
+        : <HomeRow icon="questionmark.circle" title={t('新手教程')} sub={t('基础规则、联机指南与带局演示')} onClick={startAnyTutorial} />}
       {owner ? <HomeRow icon="checkmark.shield" title={t('站长后台')} sub={t('全站对局、替说书人结算、补 AI 复盘、数据和反馈')} onClick={() => setBackstage(true)} /> : null}
       {canInstall ? <HomeRow icon="plus.app" title={t('添加到主屏幕')} sub={t('像 app 一样打开，能收提醒')} onClick={() => window.dispatchEvent(new Event(OPEN_INSTALL))} /> : null}
     </HomeRows>
@@ -105,18 +111,22 @@ export function MeTab({ records: startRecords = false, onRecords }: { records?: 
 
   return (
     <>
-      <ArchiveView open={archive} onClose={closeArchive} onLoad={(id) => { void openGame(id) }} />
+      <ArchiveView open={archive} onClose={closeArchive} onLoad={(id) => {
+        if (!room) { void openGame(id); return }
+        showAlert({ title: t('打开这一局？'), message: t('将离开联机页面，座位保留。'), buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('打开'), action: () => void openGame(id) }] })
+      }} />
+      {covered ? null : room?.header}
       {user && stats ? layer(!!play || !!badges, (<>
         <BackBar title={t('我的战绩')} onBack={() => setStats(false)} />
         <div className="scroll-hidden scroll-y" style={{ ...column, flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 30 }}><StatsView onOpen={setPlay} onAchievements={setBadges} /></div>
       </>)) : null}
-      {user && friend ? layer(!!badges, <FriendPage friend={friend} onBack={() => setFriend(null)} onJoin={joinOnline} onAchievements={setBadges} />) : null}
+      {user && friend ? layer(!!badges, <FriendPage friend={friend} onBack={() => setFriend(null)} onJoin={join} onAchievements={setBadges} />) : null}
       {user && badges ? layer(!!play, <AchievementsPage open={badges} onBack={() => setBadges(null)} onOpen={setPlay} />) : null}
       {user && play ? layer(false, <PlayDetail open={play} onBack={() => setPlay(null)} />) : null}
       {user && owner && backstage ? layer(false, <Suspense fallback={null}><OwnerPage onBack={() => setBackstage(false)} /></Suspense>) : null}
       <div className="scroll-hidden scroll-y" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: covered ? 'none' : 'block', padding: `${compact ? 14 : 32}px ${side}px 30px` }}>
-        {compact || (!user && !desktop) ? (
-          <div style={{ ...column, maxWidth: 560, margin: '0 auto' }}>{account}<NotifyCard />{summary}{friends}{records}<Settings />{foot}</div>
+        {compact || room || (!user && !desktop) ? (
+          <div style={{ ...column, maxWidth: 560, margin: '0 auto' }}>{account}<NotifyCard />{summary}{friends}{records}<Settings room={!!room} />{foot}</div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 24, alignItems: 'start', maxWidth: 1200, margin: '0 auto' }}>
             <div style={column}>{account}<NotifyCard />{friends}{user ? null : records}{user ? null : foot}</div>
@@ -140,7 +150,7 @@ function BackBar({ title, onBack }: { title: string; onBack: () => void }) {
 }
 
 /** 深色模式、语言，说书用的那些点开再看：和魔典里的设置是同一份 */
-function Settings() {
+function Settings({ room = false }: { room?: boolean }) {
   const appearance = useSettings((s) => s.appearance)
   const set = useSettings((s) => s.set)
   const lang = savedLang() ?? 'zh'
@@ -148,11 +158,12 @@ function Settings() {
   useBackLayer(all, () => setAll(false))
   return (
     <SetGroup title={t('设置')}>
-      <SetRow title={t('深色模式')} hint={appearance === 'game' ? t('入夜自动切换深色，天亮恢复浅色') : undefined}>
+      {/* 玩家页只在夜里变深色，不看这一项 */}
+      {room ? null : <SetRow title={t('深色模式')} hint={appearance === 'game' ? t('入夜自动切换深色，天亮恢复浅色') : undefined}>
         <SetSegments<'light' | 'dark' | 'game'>
           full options={[['light', t('浅色')], ['dark', t('深色')], ['game', t('跟随昼夜')]]} value={appearance} onChange={(v) => set('appearance', v)}
         />
-      </SetRow>
+      </SetRow>}
       <NotifyRow />
       <SetRow title={t('说书设置')} hint={t('魔典座位、带局习惯、AI')} chevron onClick={() => setAll(true)} />
       <SettingsView inMe open={all} onClose={() => setAll(false)} />
@@ -208,7 +219,7 @@ function useNotify() {
   }
   return { state, act: () => void act() }
 }
-const NOTIFY_CHANGED = 'trident-notify-changed'
+export const NOTIFY_CHANGED = 'trident-notify-changed'
 
 function NotifyRow() {
   const { state, act } = useNotify()

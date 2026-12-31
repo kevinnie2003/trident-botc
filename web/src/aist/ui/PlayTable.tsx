@@ -42,9 +42,9 @@ export interface TableProps {
   corner?: React.ReactNode
   /** 名字下面多写的：房间号、连接状态 */
   line?: React.ReactNode
-  /** 联机时有账号页 */
+  /** 联机时有“我的” */
   onAccount?: () => void
-  /** 有要他马上看的，外面盖着的页面（账号、规则）也收起来 */
+  /** 有要他马上看的，外面盖着的页面（“我的”、规则）也收起来 */
   onMust?: () => void
   /** 计时下面的提示和录音条。calm 是没有事要做（夜里等着、白天讨论）；busy 是正在看信息、回答、投票，只留要紧的 */
   notice?: (calm: boolean, busy: boolean) => React.ReactNode
@@ -121,7 +121,7 @@ export function PlayTable(p: TableProps) {
         <SeatTab icon="person.2" label={t('玩家')} onClick={() => setOpen('players')} />
         <SeatTab icon="doc.on.doc" label={t('角色')} onClick={() => setOpen('roles')} />
         <SeatTab icon="list.bullet.clipboard" label={t('记录')} onClick={() => setOpen('log')} />
-        {p.onAccount ? <SeatTab icon="person.crop.circle" label={t('账号')} onClick={p.onAccount} /> : null}
+        {p.onAccount ? <SeatTab icon="person.crop.circle" label={t('我的')} onClick={p.onAccount} /> : null}
       </>}
       // 选人、看信息、投票时也能翻，盖在上面，关掉接着选；还没看自己的角色时没有
       quick={me < 0 || over || card === 'role' ? null : busy ? 'top' : 'bottom'} fresh={fresh} onOpen={setOpen}

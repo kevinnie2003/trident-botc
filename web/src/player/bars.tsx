@@ -3,11 +3,11 @@ import { useState, useEffect } from 'react'
 import { t } from '../i18n'
 import { moveToRoom, syncPush, usePlayer } from '../net/player'
 import { type PushState, pushState, askPermission } from '../net/push'
-import { rounded, STSection, STChoice, mono } from '../ui/kit'
+import { rounded, mono } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { clockText } from '../ui/clockText'
 import { useAccount, accountAvailable } from '../net/account'
-import { AccountView } from './lazyParts'
+import { MePage } from './lazyParts'
 import { talkWhoAll } from '../game/talkWho'
 import { SeatPick } from './SeatPick'
 import { publicAllowed, publicRecorder, setTalkWith, startTalk, stopTalk, talkAllowed, useMyTalkCount, useTalk } from './talkRecorder'
@@ -55,7 +55,7 @@ export function PushPrompt() {
     )
   }
   const text = state === 'ios-install'
-    ? t('iPhone 需先添加到主屏幕方可接收通知。请在顶部“账号”中离开座位，通过 Safari 分享菜单“添加到主屏幕”，再从主屏幕打开三叉戟重新加入房间。')
+    ? t('iPhone 需先添加到主屏幕方可接收通知。请先点右上角的按钮退出房间，通过 Safari 分享菜单“添加到主屏幕”，再从主屏幕打开三叉戟重新加入房间。')
     : state === 'unsupported'
       ? t('夜间请保持此页面开启，以免错过通知。')
       : t('锁屏或切换应用时将无法收到说书人提醒。')
@@ -73,59 +73,6 @@ export function PushPrompt() {
         <button disabled={busy} onClick={() => { void enable() }} style={{ ...rounded(17, 900), padding: '11px 0', borderRadius: 12, background: '#fff', color: 'var(--warningRed)', opacity: busy ? 0.6 : 1 }}>{t('开启通知')}</button>
       ) : null}
     </div>
-  )
-}
-/**
- * 账号页里的“通知”：现在开没开（在系统设置里改了，切回来就更新），没开可以在这里开。
- * 玩家页没有设置页，和语言放在一起
- */
-export function PushSettings() {
-  const [state, setState] = useState<PushState>(() => pushState())
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  useEffect(() => {
-    const check = () => setState(pushState())
-    document.addEventListener('visibilitychange', check)
-    window.addEventListener('focus', check)
-    // 浏览器支持的话，权限一变马上知道
-    let status: PermissionStatus | null = null
-    navigator.permissions?.query({ name: 'notifications' as PermissionName }).then((s) => { status = s; s.onchange = check }).catch(() => {})
-    return () => {
-      document.removeEventListener('visibilitychange', check)
-      window.removeEventListener('focus', check)
-      if (status) status.onchange = null
-    }
-  }, [])
-  const enable = async () => {
-    setBusy(true)
-    setError('')
-    const next = await askPermission()
-    // 入座了就把订阅交给中转；还没入座的话，入座时会交
-    if (next === 'granted' && usePlayer.getState().seat >= 0 && !(await syncPush())) setError(t('开启通知失败，请稍后再试'))
-    if (next === 'denied') setError(t('浏览器已屏蔽通知权限，请在系统设置中开启。'))
-    setBusy(false)
-    setState(next)
-    window.dispatchEvent(new Event('push-state'))
-  }
-  const hint = state === 'granted' ? t('已开启，切换应用时可接收说书人提醒与好友邀请通知。')
-    : state === 'denied' ? t('已关闭，请在系统设置中为此网页开启通知。')
-    : state === 'ios-install' ? t('iPhone 需通过 Safari 分享菜单“添加到主屏幕”，从主屏幕打开后方可接收通知。')
-    : state === 'unsupported' ? t('这个浏览器不支持通知。')
-    : t('未开启。开启后切换应用时可接收说书人提醒与好友邀请通知。')
-  return (
-    <STSection title={t('通知')}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <span style={{ width: 10, height: 10, borderRadius: '50%', flexShrink: 0, background: state === 'granted' ? '#34c759' : state === 'default' ? '#ff9f0a' : '#ff3b30' }} />
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span style={rounded(17, 800)}>{state === 'granted' ? t('通知已开启') : t('通知未开启')}</span>
-          <span style={{ ...rounded(14, 600), color: 'color-mix(in srgb, currentColor 65%, transparent)', lineHeight: 1.4 }}>{hint}</span>
-          {error ? <span style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>{error}</span> : null}
-        </div>
-        {state === 'default' || state === 'denied' ? (
-          <STChoice selected disabled={busy} onClick={() => { void enable() }}><span style={rounded(16, 800)}>{t('开启')}</span></STChoice>
-        ) : null}
-      </div>
-    </STSection>
   )
 }
 /**
@@ -237,7 +184,7 @@ export function StatusDot() {
     </span>
   )
 }
-/** 账号那一行：登录了就说战绩记到哪，没登录就给个登录按钮；点开是账号页（战绩在里面）。held：AI 说书的局，还没投出来计不计入战绩 */
+/** 账号那一行：登录了就说战绩记到哪，没登录就给个登录按钮；点开是“我的”（战绩在里面）。held：AI 说书的局，还没投出来计不计入战绩 */
 export function AccountLine({ when, held = false }: { when: 'seat' | 'end'; held?: boolean }) {
   const user = useAccount((s) => s.user)
   const linked = usePlayer((s) => s.accountName)
@@ -254,7 +201,7 @@ export function AccountLine({ when, held = false }: { when: 'seat' | 'end'; held
         <button onClick={() => setOpen(true)} style={{ ...rounded(16, 900), padding: '10px 18px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0 }}>
           {t('登录')}
         </button>
-        <AccountView open={open} onClose={() => setOpen(false)} />
+        <MePage open={open} onClose={() => setOpen(false)} />
       </div>
     )
   }
@@ -268,7 +215,7 @@ export function AccountLine({ when, held = false }: { when: 'seat' | 'end'; held
       <button onClick={() => setOpen(true)} style={{ ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '1px solid var(--line)', flexShrink: 0 }}>
         {user ? t('我的战绩') : t('登录')}
       </button>
-      <AccountView open={open} onClose={() => setOpen(false)} />
+      <MePage open={open} onClose={() => setOpen(false)} />
     </div>
   )
 }

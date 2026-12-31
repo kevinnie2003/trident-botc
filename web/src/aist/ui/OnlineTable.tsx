@@ -1,18 +1,19 @@
 // AI 说书的联机房间，入座以后看到的：等人、配板时是等待页，开始以后是 PlayTable。
 // 私信、群聊从 view 算好放回联机玩家页用的地方。房主也是玩家，多几个按钮（net/aistRoom.ts），看不到别人的身份
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { t } from '../../i18n'
 import { AISettingsView } from '../../ai/AISettingsView'
 import { aistKey, aistOrder, keepPlans, openAistRoom, ownsRoom } from '../../net/aistRoom'
 import { accountToken } from '../../net/account'
-import { changeSeat, claimSeat, leaveRoom, moveToRoom, putTalk, sendAist, usePlayer, whenRefused } from '../../net/player'
+import { changeSeat, claimSeat, moveToRoom, putTalk, sendAist, usePlayer, whenRefused } from '../../net/player'
 import type { AistOrder } from '../../net/protocol'
-import { AccountView, RulesPage } from '../../player/lazyParts'
+import { MePage, RulesPage } from '../../player/lazyParts'
 import { NextRoomBar, PushPrompt, RecordingNotice, StatusDot, TalkBar } from '../../player/bars'
 import { ExitRoomButton } from '../../player/EndView'
 import { ScriptPage, SpectatorList } from '../../player/pages'
 import { TownSquare } from '../../player/TownSquare'
 import { SeatLine, SeatPage, SeatTab } from '../../player/SeatPage'
+import { RoomMenu } from '../../player/RoomMenu'
 import { TownNote } from '../../player/DayView'
 import { bigButton, page } from '../../player/styles'
 import { phaseText } from '../../game/phase'
@@ -21,7 +22,7 @@ import { SetStepper } from '../../settings/SettingsKit'
 import { HOME } from '../../site'
 import { showAlert } from '../../ui/Alert'
 import { useBackLayer } from '../../ui/backLayer'
-import { rounded, STChoice, STSection } from '../../ui/kit'
+import { rounded } from '../../ui/kit'
 import { LoadState } from '../../ui/LoadState'
 import { showToast } from '../../ui/Toasts'
 import { counts, roleOf } from '../table'
@@ -105,50 +106,38 @@ export function OnlineTable() {
   }, [view, table, seat])
   useEffect(() => { whenRefused((no) => showToast({ id: 'aist', group: 'aist', title: refusedText(no) })); return () => whenRefused(() => {}) }, [])
   useEffect(() => { if (owner && table) keepPlans(table.script, table.plans) }, [owner, table])
-  // 开始了、结束了：别让账号页盖着
+  // 开始了、结束了：别让“我的”盖着
   useEffect(() => { setAccount(false) }, [stage])
 
   const waiting = stage === 'read' || stage === 'lobby'
   const ask = (title: string, label: string, action: () => void, message?: string) => showAlert({ title, message, buttons: [{ label: t('取消'), role: 'cancel' }, { label, role: 'destructive', action }] })
-  const choice = (label: string, onClick: () => void, red = false) => (
-    <STChoice selected={false} onClick={onClick} style={red ? { color: 'var(--warningRed)' } : undefined}><span style={rounded(16, 800)}>{label}</span></STChoice>
+  const menu = stage === 'over' ? <ExitRoomButton /> : (
+    <RoomMenu onSeat={waiting ? () => { changeSeat() } : undefined} host={owner ? [
+      ...(stage === 'play' ? [
+        { label: t('跳过等待'), role: 'plain' as const, action: () => ask(t('跳过等待？'), t('跳过'), () => { void run({ op: 'skip' }) }, t('未作答的玩家视为不发动能力。')) },
+        { label: t('提前结束'), role: 'plain' as const, action: () => showAlert({
+          title: t('提前结束对局'), message: t('选择获胜阵营，结束后公布全部身份。'),
+          buttons: [{ label: t('善良获胜'), action: () => void run({ op: 'end', side: 'good' }) }, { label: t('邪恶获胜'), action: () => void run({ op: 'end', side: 'evil' }) }, { label: t('取消'), role: 'cancel' }],
+        }) },
+      ] : []),
+      { label: t('关闭房间'), role: 'destructive', action: () => ask(t('关闭房间？'), t('关闭房间'), () => void run({ op: 'close' }), t('所有玩家都会离开，对局不会计入战绩。')) },
+    ] : []} />
   )
-  const row: React.CSSProperties = { display: 'flex', gap: 10, flexWrap: 'wrap' }
   const accountPage = (
     <>
-      <AccountView open={account} onClose={() => setAccount(false)} top={<>
-        <STSection title={t('你的座位')}>
-          <div style={row}>
-            {waiting ? choice(t('换座位'), () => { if (changeSeat()) setAccount(false) }) : null}
-            {choice(t('新手规则'), () => { setAccount(false); setRules(true) })}
-            {choice(t('离开座位'), () => ask(t('离开座位？'), t('离开'), () => leaveRoom(true), t('离开后座位会空出来，回来要重新选座位。')), true)}
-          </div>
-        </STSection>
-        {owner && stage !== 'over' ? (
-          <STSection title={t('房主')}>
-            <div style={row}>
-              {stage === 'play' ? choice(t('跳过等待'), () => ask(t('跳过等待？'), t('跳过'), () => { void run({ op: 'skip' }).then((ok) => { if (ok) setAccount(false) }) }, t('未作答的玩家视为不发动能力。'))) : null}
-              {stage === 'play' ? choice(t('提前结束'), () => showAlert({
-                title: t('提前结束对局'), message: t('选择获胜阵营，结束后公布全部身份。'),
-                buttons: [{ label: t('善良获胜'), action: () => void run({ op: 'end', side: 'good' }) }, { label: t('邪恶获胜'), action: () => void run({ op: 'end', side: 'evil' }) }, { label: t('取消'), role: 'cancel' }],
-              })) : null}
-              {choice(t('关闭房间'), () => ask(t('关闭房间？'), t('关闭房间'), () => void run({ op: 'close' }), t('所有玩家都会离开，对局不会计入战绩。')), true)}
-            </div>
-          </STSection>
-        ) : null}
-      </>} />
+      <MePage open={account} onClose={() => setAccount(false)} onRules={() => setRules(true)} />
       {rules ? <Suspense fallback={null}><RulesPage overlay onClose={() => setRules(false)} /></Suspense> : null}
     </>
   )
 
-  if (!room || waiting || stage === 'deal') return <><Lobby owner={owner} onAccount={() => setAccount(true)} />{accountPage}</>
+  if (!room || waiting || stage === 'deal') return <><Lobby owner={owner} onAccount={() => setAccount(true)} corner={menu} />{accountPage}</>
   if (!view || !table) return <><div style={page}><LoadState /></div>{accountPage}</>
   const names = room.ended?.names ?? room.seats.map((s) => s.name)
   return (
     <>
       <PlayTable
         key={code} id={code} view={view} script={table.script} plans={table.plans} names={names} me={seat} send={sendAist}
-        line={<RoomLine code={code} />} onAccount={() => setAccount(true)} onMust={() => { setAccount(false); setRules(false) }} corner={stage === 'over' ? <ExitRoomButton /> : undefined}
+        line={<RoomLine code={code} />} onAccount={() => setAccount(true)} onMust={() => { setAccount(false); setRules(false) }} corner={menu}
         notice={(calm, busy) => <>
           <Stuck code={code} owner={owner} />
           {stage === 'over' ? null : <RecordingNotice />}
@@ -178,7 +167,7 @@ function Again({ code }: { code: string }) {
 }
 
 /** 等人、读剧本、配板 */
-function Lobby({ owner, onAccount }: { owner: boolean; onAccount: () => void }) {
+function Lobby({ owner, onAccount, corner }: { owner: boolean; onAccount: () => void; corner: ReactNode }) {
   const code = usePlayer((s) => s.code), seat = usePlayer((s) => s.seat), name = usePlayer((s) => s.name)
   const room = usePlayer((s) => s.room), script = usePlayer((s) => s.script), table = usePlayer((s) => s.table)
   const [roles, setRoles] = useState(false)
@@ -198,11 +187,11 @@ function Lobby({ owner, onAccount }: { owner: boolean; onAccount: () => void }) 
   const soft: React.CSSProperties = { borderRadius: 14, background: 'color-mix(in srgb, var(--mainbg) 78%, transparent)', flexShrink: 0 }
   return (
     <SeatPage
-      town seat={seat} name={name} quick={null} onOpen={() => {}}
+      town seat={seat} name={name} quick={null} onOpen={() => {}} corner={corner}
       line={<>{owner ? <span style={{ color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('房主')}</span> : null}<StatusDot /></>}
       tabs={<>
         <SeatTab icon="doc.on.doc" label={t('角色')} onClick={() => setRoles(true)} />
-        <SeatTab icon="person.crop.circle" label={t('账号')} onClick={onAccount} />
+        <SeatTab icon="person.crop.circle" label={t('我的')} onClick={onAccount} />
       </>}
       layers={roles ? <ScriptPage notes={table ? Object.fromEntries(table.plans.flatMap((x) => (x.note && x.note !== roleOf(table.script, x.role)?.ability ? [[x.role, x.note]] : []))) : undefined} tags={rulingTags(cannot)} onClose={() => setRoles(false)} /> : null}
     >

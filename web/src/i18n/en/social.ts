@@ -58,10 +58,6 @@ export default {
   '退出房间将返回首页；选择入座则前往选座参加本局。': 'Leave the room to return home, or take a seat to join the game.',
 
   // 通知设置
-  '已开启，切换应用时可接收说书人提醒与好友邀请通知。': 'Enabled. Receive Storyteller alerts and friend invites while using other apps.',
-  '已关闭，请在系统设置中为此网页开启通知。': 'Disabled. Enable notifications for this site in system settings.',
-  'iPhone 需通过 Safari 分享菜单“添加到主屏幕”，从主屏幕打开后方可接收通知。': 'On iPhone, use Safari Share > "Add to Home Screen" and open Trident from there to receive notifications.',
-  '未开启。开启后切换应用时可接收说书人提醒与好友邀请通知。': 'Off. Enable to receive Storyteller alerts and friend invites while using other apps.',
   '通知已开启': 'Notifications on',
   '通知未开启': 'Notifications off',
   '暂无记录': 'No records yet',

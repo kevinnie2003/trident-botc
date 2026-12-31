@@ -263,7 +263,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
         </div>
       </div>
       <AISettingsView open={showAISettings} onClose={() => setShowAISettings(false)} />
-      {showAccount ? <AccountView open onClose={() => setShowAccount(false)} storyteller /> : null}
+      {showAccount ? <AccountView open onClose={() => setShowAccount(false)} /> : null}
     </div>
   )
 }

@@ -36,7 +36,7 @@ export function TownBackdrop({ night }: { night: boolean }) {
         </svg>
       </div>
       <svg viewBox="-1260 0 2520 200" width="2520" height="200" style={{ position: 'absolute', left: '50%', marginLeft: -1260, top: `calc(${HORIZON} - 190px)`, transform: `scale(${TOWN_K})`, transformOrigin: '50% 190px', display: 'block', overflow: 'visible' }}>
-        <circle cx="138" cy="-60" r={night ? 11 : 17} fill={c.orb} />
+        <circle cx="190" cy="62" r={night ? 11 : 17} fill={c.orb} />
         {night ? null : <g fill={c.cloud} opacity=".75">{[-700, -110, 60, 640].map((x, i) => <g key={x} transform={`translate(${x} ${i % 2 ? 26 : 74})`}><ellipse rx="29" ry="7" /><ellipse cx="9" cy="-6" rx="16" ry="8" /></g>)}</g>}
         {STREET.map((x) => <path key={x} transform={`translate(${x} 0)`} d="M-180 160Q-120 120 -50 152T80 144T180 160V190H-180Z" fill={x % 720 ? c.far : c.hill} />)}
         {STREET.flatMap((s, k) => HOUSES.map(([x, w, h], i) => house(s + x, w, h, i + k)))}

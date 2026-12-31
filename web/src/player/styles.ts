@@ -29,7 +29,7 @@ export const shownKind = (m: RoomMessage) => KINDS.includes(m.kind)
 export const SETUP_PHASE = '配版' // i18n-ignore 阶段名是数据，界面写“配板”，这里不能改
 /** 座位页顶上那排按钮：图标加字 */
 export const tabButton: React.CSSProperties = {
-  flex: 1, minWidth: 0, height: 38, borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)',
+  flex: 1, minWidth: 0, height: 34, borderRadius: 11, background: 'var(--panel2)', color: 'var(--ink)',
   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4, ...rounded(14, 800), whiteSpace: 'nowrap', overflow: 'hidden',
 }
 export const headerButton: React.CSSProperties = {

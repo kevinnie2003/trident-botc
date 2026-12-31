@@ -8,7 +8,7 @@ import { YearReviewHost } from '../account/yearReviewOpen'
 import { preloadIcon } from '../ui/iconThumb'
 import { autoClearNotes, autoLock, useNotesEpoch } from './roleLock'
 import { SFIcon } from '../ui/SFIcon'
-import { rounded, STChoice, STSection } from '../ui/kit'
+import { rounded } from '../ui/kit'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { AlertHost, showAlert } from '../ui/Alert'
 import { ToastHost } from '../ui/Toasts'
@@ -20,13 +20,14 @@ import { NoticeBanner } from './NoticeBanner'
 import { GiftLayer } from '../ui/GiftLayer'
 import { dressed } from '../account/crowd'
 import { SeatLine, SeatPage, SeatTab } from './SeatPage'
+import { RoomMenu } from './RoomMenu'
 import { TownSquare } from './TownSquare'
 import { DayView, NightView } from './DayView'
 import { playerAvatar, playerLabel, RulesButton, RulesPageButton } from './RoomRules'
-import { isEnglish, t } from '../i18n'
+import { t } from '../i18n'
 import { HOME } from '../site'
 import { bigButton, field, page, SETUP_PHASE, shownKind } from './styles'
-import { AccountView, loadTable, OnlineTable, PlayerTour, prefetchEnd, RulesPage } from './lazyParts'
+import { loadTable, MePage, OnlineTable, PlayerTour, prefetchEnd, RulesPage } from './lazyParts'
 import { CountDot, GroupPage } from './groups'
 import { WatchScreen } from './watch'
 import { PendingMessage, RoleHold } from './messages'
@@ -313,6 +314,7 @@ function SeatedScreen() {
   const unreadSent = usePlayer((s) => s.sent.filter((w) => !w.readAt).length)
   const [showGroup, setShowGroup] = useState(false)
   const ended = !!room?.ended
+  const started = !!room?.phase && room.phase !== SETUP_PHASE
   // 演示房间的教程替玩家开关页面（“帮我做”、跳过几步时，上一步开着的页面不能盖着下一步）
   useEffect(() => {
     if (code !== PLAYER_DEMO_CODE) return
@@ -353,15 +355,27 @@ function SeatedScreen() {
 
   return (
     <SeatPage
-      town={!pending && !ended} seat={seat} name={name} corner={ended ? <ExitRoomButton /> : undefined}
+      town={!pending && !ended} seat={seat} name={name} corner={ended ? <ExitRoomButton /> : (
+        <RoomMenu
+          // 中转记着中途退出的人（noteLeaver），没有别人来坐就照样记战绩
+          exitNote={accountName && started ? t('只要没有别人来坐，这局结束时照样记进你的战绩。') : ''}
+          // 开始以后不能换（用户 2026-12-31）：真坐错了，退出房间再进来选
+          onSeat={started ? undefined : () => showAlert({
+            title: t('换座位？'), message: t('现在的座位会空出来，再按你在桌上的位置选一个。说书人发给这个座位的信息不会跟过去。'),
+            buttons: [{ label: t('取消'), role: 'cancel' }, {
+              label: t('换座位'), action: () => { if (!changeSeat()) showAlert({ title: t('连接失败'), message: t('连上房间后再换座位。'), buttons: [{ label: t('好') }] }) },
+            }],
+          })}
+        />
+      )}
       line={<SeatLine phase={room?.phase ? phaseText(room.phase) : ''} code={code}><StatusDot /></SeatLine>}
-      // 玩家、角色、账号：图标加字，一眼看得出是什么。收到过的信息在“私信说书人”里看
+      // 玩家、角色、我的：图标加字，一眼看得出是什么。收到过的信息在“私信说书人”里看
       tabs={<>
         <SeatTab icon="person.2" label={t('玩家')} aria={t('玩家列表')} onClick={() => setShowPlayers(true)} />
         <SeatTab icon="doc.on.doc" label={t('角色')} aria={t('全部角色')} onClick={() => setShowScript(true)} />
         <RulesButton closeOn={pendingId} />
-        {/* 账号：游戏中途也能登录，这局结束时就会记进战绩；换座位、离开座位也在这里 */}
-        <SeatTab tour="account-tab" icon="person.crop.circle" label={t('账号')} aria={accountName ? t('账号：{name}', { name: accountName }) : t('账号')} onClick={() => setShowAccount(true)} />
+        {/* 我的：游戏中途也能登录，这局结束时就会记进战绩 */}
+        <SeatTab tour="account-tab" icon="person.crop.circle" label={t('我的')} onClick={() => setShowAccount(true)} />
       </>}
       // 正在选人、看信息时后面还排着别的信息，私信上有个点，可以先去看
       quick={ended ? null : pending ? 'top' : 'bottom'} fresh={!!pending && waiting.length > 1} mark={<CountDot n={unreadSent} />}
@@ -375,39 +389,7 @@ function SeatedScreen() {
       {showWhisper ? <WhisperPage onClose={() => setShowWhisper(false)} /> : null}
       {showPlayers ? <PlayersPage onClose={() => setShowPlayers(false)} /> : null}
       {showScript ? <ScriptPage onClose={() => setShowScript(false)} /> : null}
-      <AccountView open={showAccount} onClose={() => setShowAccount(false)} top={(
-        <STSection title={t('你的座位')}>
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <STChoice selected={false} onClick={() => showAlert({
-              title: t('换座位？'), message: t('现在的座位会空出来，再按你在桌上的位置选一个。说书人发给这个座位的信息不会跟过去。'),
-              buttons: [{ label: t('取消'), role: 'cancel' }, {
-                label: t('换座位'), action: () => {
-                  if (changeSeat()) setShowAccount(false)
-                  else showAlert({ title: t('连接失败'), message: t('连上房间后再换座位。'), buttons: [{ label: t('好') }] })
-                },
-              }],
-            })}>
-              <span style={rounded(16, 800)}>{t('换座位')}</span>
-            </STChoice>
-            <STChoice selected={false} onClick={() => { setShowAccount(false); setShowIntro(true) }}>
-              <span style={rounded(16, 800)}>{t('使用说明')}</span>
-            </STChoice>
-            <STChoice selected={false} onClick={() => { setShowAccount(false); setShowRules(true) }}>
-              <span style={rounded(16, 800)}>{t('新手规则')}</span>
-            </STChoice>
-            <STChoice selected={false} onClick={() => showAlert({
-              title: t('离开座位？'), message: [
-                t('离开后座位会空出来，回来要重新选座位。'),
-                // 中转记着中途退出的人（noteLeaver），没有别人来坐就照样记战绩
-                accountName && !ended && room?.phase && room.phase !== SETUP_PHASE ? t('只要没有别人来坐，这局结束时照样记进你的战绩。') : '',
-              ].filter(Boolean).join(isEnglish ? ' ' : ''),
-              buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('离开'), role: 'destructive', action: () => { setShowAccount(false); leaveRoom(true) } }],
-            })} style={{ borderColor: 'var(--warningRed)', color: 'var(--warningRed)' }}>
-              <span style={rounded(16, 800)}>{t('离开座位')}</span>
-            </STChoice>
-          </div>
-        </STSection>
-      )} />
+      <MePage open={showAccount} onClose={() => setShowAccount(false)} onIntro={() => setShowIntro(true)} onRules={() => setShowRules(true)} />
       </>}
     >
       {!ended ? <TimerBar /> : null}

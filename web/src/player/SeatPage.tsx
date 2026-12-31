@@ -33,17 +33,17 @@ export function SeatPage({ town, seat, name, line, corner, tabs, quick, fresh, m
 }) {
   const night = usePlayer((s) => !!s.room?.night)
   return (
-    <div style={{ ...page, gap: 12 }}>
+    <div style={{ ...page, gap: 8, paddingTop: 'max(10px, env(safe-area-inset-top))' }}>
       {town ? <TownBackdrop night={night} /> : null}
       <div className={town ? 'on-town' : undefined} style={{ display: 'contents' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           {seat >= 0 ? <div style={{
-            width: 44, height: 44, borderRadius: '50%', background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0,
-            display: 'flex', alignItems: 'center', justifyContent: 'center', ...rounded(24, 900),
+            width: 36, height: 36, borderRadius: '50%', background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', ...rounded(19, 900),
           }}>{seat + 1}</div> : null}
-          <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
+          <div style={{ flex: 1, minWidth: 0, lineHeight: 1.15 }}>
             {/* 座位号已经在左边圆圈里，这里只写昵称；没填昵称才写几号 */}
-            <div style={{ ...rounded(18, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name || t('{n}号', { n: seat + 1 })}</div>
+            <div style={{ ...rounded(17, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name || t('{n}号', { n: seat + 1 })}</div>
             {/* 阶段、房间号、连接状态放第二行；放不下就换行，不截成“…” */}
             <div style={{ ...rounded(13, 700), display: 'flex', gap: '0 8px', alignItems: 'center', flexWrap: 'wrap', whiteSpace: 'nowrap' }}>{line}</div>
           </div>
@@ -51,7 +51,7 @@ export function SeatPage({ town, seat, name, line, corner, tabs, quick, fresh, m
         </div>
         <div data-tour="player-tabs" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>{tabs}</div>
         {quick === 'top' ? (
-          <div style={{ display: 'flex', gap: 6, flexShrink: 0, marginTop: -6 }}>
+          <div style={{ display: 'flex', gap: 6, flexShrink: 0, marginTop: -2 }}>
             <SeatTab icon="bubble.left.and.bubble.right" label={t('私信')} aria={fresh ? t('私信说书人，有新消息') : t('私信说书人')} dot={fresh} onClick={() => onOpen('whisper')} />
             <GroupButton tab onClick={() => onOpen('group')} />
             <SeatTab icon="pencil" label={t('笔记')} onClick={() => onOpen('notes')} />

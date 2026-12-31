@@ -3,7 +3,7 @@ import { useEffect, useState, Suspense } from 'react'
 import { ThumbsDown, ThumbsUp } from 'lucide-react'
 import { ConfirmButton } from '../online/MvpCard'
 import { inkOf } from '../game/teams'
-import { t } from '../i18n'
+import { isEnglish, t } from '../i18n'
 import { usePlayer, voteMvp, sendAchievements, leaveRoom, rateHost, voteCount } from '../net/player'
 import { PLAYER_DEMO_CODE } from '../net/playerDemo'
 import type { CountInfo } from '../net/protocol'
@@ -141,14 +141,17 @@ function CountVote({ count, canVote }: { count: CountInfo; canVote: boolean }) {
     </div>
   )
 }
-/** 游戏结束后右上角一个“退出房间”：以前要到账号页里点“离开座位”，不好找（2026-12-12 用户要的） */
+/** 退出房间，先问一句；note 是另外要说的 */
+export function askExit(note = '') {
+  showAlert({
+    title: t('退出房间？'), message: (usePlayer.getState().seat >= 0 ? t('座位会空出来，回到首页。') : t('会回到首页。')) + (note && isEnglish ? ' ' : '') + note,
+    buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('退出'), role: 'destructive', action: () => leaveRoom(true) }],
+  })
+}
+/** 游戏结束后右上角一个“退出房间”，平时在右上角的“设置”里 */
 export function ExitRoomButton() {
-  const seated = usePlayer((s) => s.seat >= 0)
   return (
-    <button style={{ ...rounded(15, 900), padding: '9px 14px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', border: '1px solid var(--line)', flexShrink: 0, whiteSpace: 'nowrap' }} onClick={() => showAlert({
-      title: t('退出房间？'), message: seated ? t('座位会空出来，回到首页。') : t('会回到首页。'),
-      buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('退出'), role: 'destructive', action: () => leaveRoom(true) }],
-    })}>{t('退出房间')}</button>
+    <button style={{ ...rounded(15, 900), padding: '9px 14px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', border: '1px solid var(--line)', flexShrink: 0, whiteSpace: 'nowrap' }} onClick={() => askExit()}>{t('退出房间')}</button>
   )
 }
 /** 结尾的感叹号挂在外面，不占居中的宽度：“胜利！”的“胜利”和下面一行对齐（全角“！”右边还空着半个字） */

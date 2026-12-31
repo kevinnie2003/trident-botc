@@ -291,7 +291,7 @@ export function ScriptPage({ onClose, notes, tags }: { onClose: () => void; note
   }, [script])
   return <Suspense fallback={null}><CharacterInfosPage data={data} name={script?.name ?? ''} notes={notes} tags={tags} onClose={onClose} /></Suspense>
 }
-/** 第一次入座弹出的使用说明（看过存在 RoomIntroSeen，以前的 RoomFirstHint 是一行小字版）；账号页“使用说明”能再打开 */
+/** 第一次入座弹出的使用说明（看过存在 RoomIntroSeen，以前的 RoomFirstHint 是一行小字版）；“我的”里“使用说明”能再打开 */
 export const INTRO_KEY = 'RoomIntroSeen'
 export function FirstHint() {
   const [hidden, setHidden] = useState(() => { try { return localStorage.getItem(INTRO_KEY) === '1' } catch { return false } })
@@ -310,7 +310,7 @@ export function IntroSheet({ onClose, onRules }: { onClose: () => void; onRules:
     ['lock', t('我的角色'), t('长按底部按钮查看角色，松手自动隐藏。开局后自动锁定以防误触或窥视，点击锁图标即可解锁。')],
     ['person.2', t('玩家'), t('谁还活着、谁有死人票、怎么死的，还有这个人数的默认配置。')],
     ['doc.on.doc', t('角色'), t('这个剧本的全部角色和能力，可以生成剧本图。')],
-    ['person.crop.circle', t('账号'), t('登录后记战绩和成就；换座位、离开座位、改语言也在这里。')],
+    ['person.crop.circle', t('我的'), t('登录后记战绩和成就，也能换装扮、看好友、改设置。')],
     ['pencil', t('笔记'), t('圆盘上点座位，标他是什么角色、像善良还是邪恶；也能随手写文字。只存在这台手机上。')],
     ['paperplane.fill', t('私信说书人'), t('想发动能力、想私聊，写好发给说书人。他发给你的信息、你每晚选了谁，也都在里面。')],
     ['eye.slash', t('请勿截图或展示屏幕'), t('角色、信息与私信仅限本人查看，截图或展示屏幕属于场外信息，将破坏对局公平性。')],
