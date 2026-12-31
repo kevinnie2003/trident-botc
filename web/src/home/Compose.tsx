@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { MAX_CONTACT, MAX_PLACE, MAX_TEXT, MAX_TITLE, type GameCard, type PostDraft, type PostKind, type YearCard } from '../game/community'
 import { favorites, recentScripts } from '../game/libraryShelf'
 import { searchLibrary, type LibraryEntry } from '../game/scriptLibrary'
+import { lookCounts } from '../account/achievementRates'
 import { toYearCard } from '../account/yearCard'
 import { yearReview } from '../account/yearReview'
 import { REVIEW_YEAR } from '../account/yearReviewTime'
@@ -90,9 +91,9 @@ export function Compose({ start, onClose, onSent }: { start: ComposeStart; onClo
     if (kind !== 'year' || year) return
     let alive = true
     setYearError('')
-    Promise.all([fetchPlays(), fetchHosted()]).then(([plays, hosted]) => {
+    Promise.all([fetchPlays(), fetchHosted(), lookCounts()]).then(([plays, hosted, counts]) => {
       if (!alive) return
-      const r = yearReview(plays, hosted)
+      const r = yearReview(plays, hosted, counts)
       if (r.games || r.host) setYear(toYearCard(r, useAccount.getState().user?.avatar))
       else setYearError(t('今年还没有记下对局'))
     }).catch((e: Error) => { if (alive) setYearError(e.message) })

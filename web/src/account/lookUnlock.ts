@@ -29,6 +29,8 @@ export function unlockProgress(u: Unlock | undefined, r: LookRecord | null): { h
   if (u.by === 'team') return of(r.stats.byTeam[u.team].games, u.n)
   return of(u.by === 'games' ? r.stats.games : u.by === 'scripts' ? r.stats.scripts : r.stats.mates.length, u.n)
 }
+/** 靠战绩解锁了的装扮（“部位.编号”），免费的、抽卡的不算 */
+export const earnedLooks = (r: LookRecord): string[] => LOOK_SLOTS.flatMap((s) => partItems(s).filter((x) => x.unlock && x.unlock.by !== 'draw' && unlockProgress(x.unlock, r).done).map((x) => `${s}.${x.id}`))
 export const isUnlocked = (slot: AnyPart, id: string, r: LookRecord | null): boolean => unlockProgress(lookItem(slot, id).unlock, r).done
 /** 穿在身上、还没解锁的 */
 export const lockedIn = (l: Look, r: LookRecord | null): LookPart[] => [...LOOK_SLOTS, ...EXTRA_PARTS].filter((s) => !isUnlocked(s, l[s], r))

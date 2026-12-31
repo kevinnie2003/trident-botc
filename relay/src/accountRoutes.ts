@@ -32,7 +32,7 @@
 //   GET  /me/room                                   我正开着的房间（说书人）{code, gameId, online}，没有是 null
 //   POST /me/room/take  {gameId}                    换到这台设备接着带这个存档的房间：返回新口令，原来那台断开
 //   GET  /me/plays                                  我的战绩
-//   GET  /me/achievement-rates?tz=<分钟>            每个成就有多少玩家达成了 {players, done}（achievementRates.ts）
+//   GET  /me/achievement-rates?tz=<分钟>            每个成就有多少玩家达成了、每件装扮有几人解锁 {players, done, looks}（achievementRates.ts）
 //   GET  /me/hosted                                 说书人战绩：同步上来的每一局的摘要
 //   GET  /me/plays/<gameId>                         战绩里一局的复盘（精简过的 FinalInfo）
 //   GET/POST /me/plays/<gameId>/recap {recap}       没有说书人存着的局（AI 说书等）：用自己的 AI 补 AI 复盘，GET 先问能不能补（recapSpread.ts）。打过的人、站长

@@ -12,12 +12,12 @@ import type { AccountUser, AchievementNote, AILend, AILendState, AuthResult, Fin
 import { HOSTED_VERSION, PERF_VERSION, hostedSummary, mvpOf, realRoles, seatPerf } from '../../web/src/net/playMetrics'
 import { mvpWinners } from '../../web/src/net/mvpVotes'
 import { playIcon } from '../../web/src/net/playDetail'
-import { hostedStats, playStats } from '../../web/src/account/stats'
-import { achievements, gameAchievements, toNotes, withTimezone } from '../../web/src/account/achievements'
+import { hostedStats } from '../../web/src/account/stats'
+import { gameAchievements, toNotes, withTimezone } from '../../web/src/account/achievements'
 import { decodeLook, isLook } from '../../web/src/account/look'
 import { OUTFIT_MAX, OUTFIT_NAME } from '../../web/src/net/protocol'
-import { canWear, lookRecord, myGifts } from '../../web/src/account/lookUnlock'
-import { type DrawState, type Drawn, drawOne, PRICE, prizeOf, SHARDS, ticketsDue } from '../../web/src/account/drawPool'
+import { canWear, earnedLooks, lookRecord, myGifts } from '../../web/src/account/lookUnlock'
+import { type DrawReportRow, type DrawState, type Drawn, drawOne, PRICE, prizeOf, SHARDS, ticketsDue } from '../../web/src/account/drawPool'
 
 /** 登录口令多久没用就失效（每次用都会续上） */
 export const SESSION_TTL = 90 * 24 * 60 * 60 * 1000
@@ -826,6 +826,11 @@ export class Accounts extends DurableObject<object> {
     return this.sql.exec<{ id: string; name: string }>('SELECT id, name FROM users').toArray()
   }
 
+  /** 所有账号和现在的头像（站长看装扮用） */
+  async userLooks(): Promise<{ id: string; name: string; avatar?: string }[]> {
+    return this.sql.exec<{ id: string; name: string; avatar: string | null }>('SELECT id, name, avatar FROM users').toArray().map((u) => ({ id: u.id, name: u.name, ...(u.avatar ? { avatar: u.avatar } : {}) }))
+  }
+
   /** 删除账号这一行和登录、好友等，他的数据由调用的地方先删（accountRoutes.ts 的 removeAccount） */
   async deleteUser(id: string): Promise<void> {
     const email = this.sql.exec<{ email: string | null }>('SELECT email FROM users WHERE id = ?', id).toArray()[0]?.email
@@ -1184,6 +1189,11 @@ export class UserData extends DurableObject<object> {
     this.refundPrice()
     return this.drawState()
   }
+  /** 站长看的抽卡情况：只读，不补券 */
+  drawSummary(): Omit<DrawReportRow, 'id' | 'name' | 'avatar'> {
+    const s = this.drawState(), count = (sql: string) => this.sql.exec<{ n: number }>(sql).one().n
+    return { drawn: count('SELECT COUNT(*) AS n FROM draws WHERE paid > 0'), tickets: count('SELECT COUNT(*) AS n FROM tickets') ? s.tickets : null, shards: s.shards, owned: s.owned }
+  }
   /** 兑换调低以后，以前多花的碎片补回来：把那一笔改成现在的价，再调一次也只补差的那部分 */
   private refundPrice() {
     for (const r of this.sql.exec<{ n: number; prize: string; shards: number }>('SELECT n, prize, shards FROM draws WHERE shards < 0').toArray()) {
@@ -1240,14 +1250,14 @@ export class UserData extends DurableObject<object> {
     })
   }
 
-  /** 达成了的成就各到了第几级（算有多少玩家达成用）；没有战绩、也没带完过局的是 null。tz：不知道他的时差时用的 */
-  async achievementLevels(tz: number | null): Promise<Record<string, number> | null> {
+  /** 达成了的成就各到了第几级、靠战绩解锁了哪些装扮（算有多少玩家达成用）；没有战绩、也没带完过局的是 null。tz：不知道他的时差时用的 */
+  async achievementLevels(tz: number | null): Promise<{ levels: Record<string, number>; looks: string[] } | null> {
     const plays = await this.plays()
     const hosted = (await this.hosted()).filter((g) => !g.hidden)
     const h = hosted.length ? hostedStats(hosted) : null
     if (!plays.length && !h?.finished) return null
-    const list = withTimezone(await this.ctx.storage.get<number>('tz') ?? tz, () => achievements(playStats(plays), h, plays))
-    return Object.fromEntries(list.filter((a) => a.done).map((a) => [a.id, a.level]))
+    const r = withTimezone(await this.ctx.storage.get<number>('tz') ?? tz, () => lookRecord(plays, hosted))
+    return { levels: Object.fromEntries([...r.badges.values()].filter((a) => a.done).map((a) => [a.id, a.level])), looks: earnedLooks(r) }
   }
 
   /** 存着的战绩原样拿出来（不重算，管理接口用） */

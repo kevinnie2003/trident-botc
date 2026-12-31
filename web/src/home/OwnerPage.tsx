@@ -34,6 +34,7 @@ import { t } from '../i18n'
 
 const ReviewView = lazy(() => import('../ai/ReviewView').then((m) => ({ default: m.ReviewView })))
 const PastReview = lazy(() => import('../ai/PastReview').then((m) => ({ default: m.PastReview })))
+const OwnerDraws = lazy(() => import('./OwnerDraws').then((m) => ({ default: m.OwnerDraws })))
 const HostEndSummary = lazy(() => import('../online/HostEndSummary').then((m) => ({ default: m.HostEndSummary })))
 
 type Tab = 'rooms' | 'games' | 'ai' | 'stats' | 'errors' | 'feedback'
@@ -270,6 +271,7 @@ function Stats() {
     </div>
     <BackupLine stats={stats} />
     <AsrUsage stats={stats} />
+    <Suspense fallback={null}><OwnerDraws /></Suspense>
     {users ? (<>
       <div style={{ background: 'var(--paper)', borderRadius: 14, padding: '9px 12px', display: 'flex', alignItems: 'center', gap: 8 }}>
         <SFIcon name="magnifyingglass" size={16} color="var(--muted)" />

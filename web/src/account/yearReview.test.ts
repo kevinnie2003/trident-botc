@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { HostedGame, PlayRecord } from '../net/protocol'
 import { isRare } from './achievements'
+import type { LookSlot } from './look'
+import { rarityOf } from './lookRarity'
 import { partnerKind, yearRange, yearReview } from './yearReview'
 import { REVIEW_OPENS } from './yearReviewTime'
 import wrangler from '../../../relay/wrangler.jsonc?raw'
@@ -167,6 +169,21 @@ describe('年度称号', () => {
     expect(yearReview([...games(5), play({}), play({})], []).title.id).toBe('villager')
     // 输得不算多，又三次当选全场 MVP：给“镇长人选”
     expect(yearReview(games(5).map((p, i) => (i < 3 ? { ...p, peerMvp: true } : p)), []).title.id).toBe('mvp')
+  })
+
+  it('解锁的装扮：稀有的在前，同样稀有的先放解锁的人少的；没读到人数就照原来的顺序，件数不变', () => {
+    const plays = Array.from({ length: 30 }, (_, i) => play({ endedAt: at(1 + (i % 12), 1 + i % 28), peerMvp: true, peerVotes: 3, playName: `剧本${i % 12}` }))
+    const plain = yearReview(plays, []), rarity = (key: string) => { const [slot, id] = key.split('.'); return rarityOf(slot as LookSlot, id) }
+    const top = plain.looks.filter((k) => rarity(k) === rarity(plain.looks[0]))
+    expect(top.length).toBeGreaterThan(2)
+    const last = top[top.length - 1], counts = Object.fromEntries(plain.looks.map((k) => [k, k === last ? 2 : 9]))
+    const r = yearReview(plays, [], counts)
+    expect(r.looks[0]).toBe(last)
+    expect(r.looks.map(rarity)).toEqual([...r.looks.map(rarity)].sort((a, b) => b - a))
+    expect([...r.looks].sort()).toEqual([...plain.looks].sort())
+    // 中转还没数到的，按只有我一个算
+    const { [top[1]]: _, ...missing } = counts
+    expect(yearReview(plays, [], missing).looks[0]).toBe(top[1])
   })
 
   it('说书人带得比玩得多是“钟楼之主”', () => {

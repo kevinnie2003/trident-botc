@@ -96,5 +96,7 @@ export function ticketsDue(plays: PlayRecord[], hosted: HostedGame[], have: Tick
 
 /** 抽卡页要的：还有几张券、几片碎片、有了哪些、离保底多远、最近几局各给了几张 */
 export interface DrawState { tickets: number; shards: number; owned: string[]; sinceEpic: number; sinceLegend: number; recent: TicketRow[] }
+/** 站长看的一个账号：穿着什么、抽过几次、有哪些（含兑换和送的）；tickets 是 null 的还没打开过抽卡页，券没补 */
+export interface DrawReportRow { id: string; name: string; avatar?: string; drawn: number; tickets: number | null; shards: number; owned: string[] }
 /** 抽到一份：shards 是已经有了换成的碎片 */
 export interface Drawn { prize: string; shards?: number }

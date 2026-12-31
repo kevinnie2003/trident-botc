@@ -12,6 +12,16 @@ export function loadRates() {
   fetchAchievementRates().then((rates) => useRates.setState({ rates }), () => { loadedAt = 0 })
 }
 
+/** 每件装扮有几人解锁（年度总结挑哪几件用）；读不到、太慢就算了 */
+export function lookCounts(): Promise<Record<string, number> | undefined> {
+  const kept = useRates.getState().rates?.looks
+  if (kept) return Promise.resolve(kept)
+  return Promise.race([
+    fetchAchievementRates().then((rates) => { useRates.setState({ rates }); return rates.looks }, () => undefined),
+    new Promise<undefined>((r) => setTimeout(() => r(undefined), 5000)),
+  ])
+}
+
 /** 写成“12%”。mine：我自己达成了，刚达成、中转还没重新算的也至少有我一个 */
 export function rateText(rates: AchievementRates, id: string, level: number, mine: boolean): string {
   const n = Math.max(rates.done[id]?.[level - 1] ?? 0, mine ? 1 : 0)

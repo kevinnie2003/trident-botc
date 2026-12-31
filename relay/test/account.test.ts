@@ -937,7 +937,7 @@ describe('重算过的“这局新达成的成就”', () => {
 describe('成就有多少玩家达成', () => {
   it('按所有有战绩的账号算，没玩过的不算；只有人数；一小时内用算好的；没登录不给', async () => {
     const [alice, bob, host, idle] = [await register(uniq('甲')), await register(uniq('乙')), await register(uniq('丙')), await register(uniq('丁'))]
-    type Rates = { players: number; done: Record<string, number[]> }
+    type Rates = { players: number; done: Record<string, number[]>; looks: Record<string, number> }
     const rates = async (token?: string) => call<Rates>('/me/achievement-rates?tz=480', token ? { token } : {})
     const play = async (seats: [number, { token: string }][]) => {
       const { code, hostToken } = (await (await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 2 }) })).json()) as { code: string; hostToken: string }
@@ -965,7 +965,11 @@ describe('成就有多少玩家达成', () => {
     expect(first.done.wins[0]).toBeGreaterThanOrEqual(1)
     expect(first.done.wins[0]).toBeLessThan(first.players)
     expect(first.done.host[0]).toBeGreaterThanOrEqual(1)
-    expect(Object.keys(first).sort()).toEqual(['done', 'players'])
+    expect(Object.keys(first).sort()).toEqual(['done', 'looks', 'players'])
+    // 装扮只有人数：玩过一局的甲、乙都有嫩芽；免费的、抽卡的不数
+    expect(first.looks['hat.sprout']).toBeGreaterThanOrEqual(2)
+    expect(first.looks['hat.sprout']).toBeLessThanOrEqual(first.players)
+    expect(first.looks['hat.beret']).toBeUndefined()
     await play([[0, idle]])
     expect((await rates(alice.token)).body).toEqual(first)
   })
@@ -1419,7 +1423,7 @@ describe('好友', () => {
     await call('/admin/owners', { token: 'test-admin', body: { id: owner.user.id } })
     expect((await call<{ users: number }>('/me/owner', { token: owner.token })).body.users).toBeGreaterThan(0)
     // 网页和中转不在同一个域名：返回要带跨域头，不然浏览器拿不到（2026-12-20 上线后入口一直不出来）
-    for (const path of ['/me/owner', '/me/owner/games', '/me/owner/rooms', '/me/owner/users', '/me/owner/feedback']) {
+    for (const path of ['/me/owner', '/me/owner/games', '/me/owner/rooms', '/me/owner/users', '/me/owner/draws', '/me/owner/feedback']) {
       const res = await exports.default.fetch(`${BASE}${path}`, { headers: { Authorization: `Bearer ${owner.token}` } })
       expect(res.headers.get('Access-Control-Allow-Origin'), path).toBe('*')
     }
@@ -2145,6 +2149,23 @@ describe('2026-12-22 检查出来的', () => {
     // 补回来的能接着换
     expect((await call<{ shards: number }>('/me/draw/exchange', { token, body: { prize: of(3)[1].id } })).body.shards).toBe(right - PRICE[3])
     expect(await have()).toBe(right - PRICE[3])
+  })
+
+  it('站长看抽卡情况：抽了几次、剩几张、有哪些、穿着什么；只读，不替人补券；别人看不了', async () => {
+    const [a, b] = [await register(), await register()], legend = POOL.find((p) => p.rarity === 3)!
+    type Row = { id: string; name: string; avatar?: string; drawn: number; tickets: number | null; shards: number; owned: string[] }
+    const all = async (token = 'test-admin') => call<Row[]>('/admin/draws', { token }), of = async (id: string) => (await all()).body.find((r) => r.id === id)
+    expect((await all(a.token)).status).toBe(404)
+    expect((await call('/me/owner/draws', { token: a.token })).status).toBe(403)
+    const got = (await call<{ got: { prize: string }[]; state: { shards: number } }>('/me/draw', { token: a.token, body: { times: 10 } })).body
+    await call(`/admin/users/${a.user.id}/gift`, { token: 'test-admin', body: { prize: legend.id } })
+    const avatar = encodeLook({ ...DEFAULT_LOOK, hat: 'beret' })
+    await call('/me/prefs', { token: a.token, body: { avatar, tz: 480 } })
+    const row = (await of(a.user.id))!
+    expect(row).toMatchObject({ name: a.username, avatar, drawn: 10, tickets: 10, shards: got.state.shards })
+    expect([...row.owned].sort()).toEqual([...new Set([...got.got.map((x) => x.prize), legend.id])].sort())
+    expect(await of(b.user.id)).toEqual({ id: b.user.id, name: b.username, drawn: 0, tickets: null, shards: 0, owned: [] })
+    expect((await of(b.user.id))!.tickets).toBeNull()
   })
 
   it('送装扮：不花券、不动保底，送了就能穿，再送一次不变；头像范围跟着存', async () => {

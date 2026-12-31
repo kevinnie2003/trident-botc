@@ -10,6 +10,7 @@ import { rounded, STPageHeader } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { locale, t } from '../i18n'
 import { ImagePreview } from './ShareStats'
+import { lookCounts } from './achievementRates'
 import { yearReview } from './yearReview'
 import { reviewOpen } from './yearReviewOpen'
 import { REVIEW_OPENS, REVIEW_YEAR } from './yearReviewTime'
@@ -105,9 +106,9 @@ function Review({ title, onClose }: { title: string; onClose: () => void }) {
     let alive = true
     setError('')
     // 带的局没取到也算没取到：以前当成没带过，说书人的图就少了一半
-    Promise.all([fetchPlays(), fetchHosted()])
-      .then(async ([plays, hosted]) => {
-        const r = yearReview(plays, hosted)
+    Promise.all([fetchPlays(), fetchHosted(), lookCounts()])
+      .then(async ([plays, hosted, counts]) => {
+        const r = yearReview(plays, hosted, counts)
         const blob = await renderYearPoster(me, r)
         if (!alive) return
         setEmpty(!r.games && !r.host)

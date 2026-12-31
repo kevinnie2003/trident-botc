@@ -281,7 +281,6 @@ export default {
   '更换装扮': 'Change outfit',
   '设置装扮': 'Set up your outfit',
   '取消点赞': 'Unlike',
-  '点踩': 'Dislike',
   '取消点踩': 'Remove dislike',
   '穿同款': 'Try it on',
   // 抽卡和最难的成就送的装扮

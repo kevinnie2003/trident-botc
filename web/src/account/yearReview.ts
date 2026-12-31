@@ -4,9 +4,9 @@ import { t } from '../i18n/core'
 import type { HostedGame, PlayRecord } from '../net/protocol'
 import { REVIEW_YEAR } from './yearReviewTime'
 import { achievements, isRare, type Achievement } from './achievements'
-import { LOOK_ITEMS, LOOK_SLOTS } from './look'
+import type { LookSlot } from './look'
 import { rarityOf } from './lookRarity'
-import { lookRecord, unlockProgress } from './lookUnlock'
+import { earnedLooks, lookRecord } from './lookUnlock'
 import { hostedStats, playStats, type MateTally, type RoleTally, type Tally } from './stats'
 
 /** 某一年（本地时间）里的毫秒范围 */
@@ -78,11 +78,13 @@ export interface YearReview {
   lookCount: number
 }
 
-/** 这一年解锁的装扮，算法和下面的成就一样 */
-function looksIn(allPlays: PlayRecord[], allHosted: HostedGame[], from: number, to: number): string[] {
-  const upto = (end: number) => lookRecord(allPlays.filter((p) => p.endedAt < end), allHosted.filter((g) => g.savedAt < end)), was = upto(from), now = upto(to)
-  return LOOK_SLOTS.flatMap((slot) => LOOK_ITEMS[slot].filter((x) => x.unlock && unlockProgress(x.unlock, now).done && !unlockProgress(x.unlock, was).done).map((x) => ({ key: `${slot}.${x.id}`, rarity: rarityOf(slot, x.id) })))
-    .sort((a, b) => b.rarity - a.rarity).map((x) => x.key)
+/** 这一年解锁的装扮，算法和下面的成就一样。稀有的在前，同样稀有的先放解锁的人少的（用户 2026-12-31 定的，不然每个人的图上都是那几件） */
+function looksIn(allPlays: PlayRecord[], allHosted: HostedGame[], from: number, to: number, counts: Record<string, number> = {}): string[] {
+  const upto = (end: number) => earnedLooks(lookRecord(allPlays.filter((p) => p.endedAt < end), allHosted.filter((g) => g.savedAt < end))), was = new Set(upto(from))
+  const rarity = (key: string) => { const [slot, id] = key.split('.'); return rarityOf(slot as LookSlot, id) }
+  // 刚解锁、中转还没数到的，至少有我一个
+  return upto(to).filter((key) => !was.has(key)).map((key) => ({ key, rarity: rarity(key), n: counts[key] ?? 1 }))
+    .sort((a, b) => b.rarity - a.rarity || a.n - b.n).map((x) => x.key)
 }
 /** 这一年解锁的成就：年初以前算一遍、到年底算一遍，比较等级。和账号页的成就一样，说书人的也算 */
 function unlockedIn(allPlays: PlayRecord[], allHosted: HostedGame[], from: number, to: number): Achievement[] {
@@ -101,7 +103,8 @@ function unlockedIn(allPlays: PlayRecord[], allHosted: HostedGame[], from: numbe
 /** 凌晨 0–5 点结束的算前一天的深夜，排在 23 点后面 */
 const lateness = (d: Date) => ((d.getHours() + 18) % 24) * 60 + d.getMinutes()
 
-export function yearReview(allPlays: PlayRecord[], allHosted: HostedGame[], year = REVIEW_YEAR): YearReview {
+/** lookCounts：每件装扮有几人解锁（achievementRates.ts），没读到就不管 */
+export function yearReview(allPlays: PlayRecord[], allHosted: HostedGame[], lookCounts?: Record<string, number>, year = REVIEW_YEAR): YearReview {
   const [from, to] = yearRange(year)
   const plays = allPlays.filter((p) => p.endedAt >= from && p.endedAt < to)
   const s = playStats(plays)
@@ -122,7 +125,7 @@ export function yearReview(allPlays: PlayRecord[], allHosted: HostedGame[], year
   }
   const hosted = allHosted.filter((g) => !g.hidden && g.winner && g.savedAt >= from && g.savedAt < to)
   const unlocked = unlockedIn(allPlays, allHosted, from, to)
-  const looks = looksIn(allPlays, allHosted, from, to)
+  const looks = looksIn(allPlays, allHosted, from, to, lookCounts)
   const r: Omit<YearReview, 'title'> = {
     looks, lookCount: looks.length, unlocked, unlockedCount: unlocked.length, rare: unlocked.filter((a) => isRare(a.id, a.level)).length,
     year, games: s.games, wins: s.wins, scripts: s.scripts, hours,

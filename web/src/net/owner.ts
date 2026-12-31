@@ -2,6 +2,7 @@
 import { accountAPI } from './account'
 import type { AILendState, AILendStyle, FinalInfo, HostedGame, RoomInfo, Winner } from './protocol'
 import type { GameSaveData } from '../game/types'
+import type { DrawReportRow } from '../account/drawPool'
 
 export interface OwnerStats {
   users: number; newUsers7d: number; activeSessions7d: number; plays: number; backup: boolean; backupUsage: { blocked?: string } | null;
@@ -38,6 +39,7 @@ export async function isOwner(userId: string): Promise<boolean> {
 
 export const ownerStats = () => accountAPI<OwnerStats>('/me/owner')
 export const ownerUsers = () => accountAPI<{ id: string; name: string }[]>('/me/owner/users')
+export const ownerDraws = () => accountAPI<DrawReportRow[]>('/me/owner/draws')
 export const ownerGames = () => accountAPI<{ hosted: OwnerHosted[]; plays: OwnerPlay[] }>('/me/owner/games')
 const path = (uid: string, gameId: string) => `/me/owner/games/${encodeURIComponent(uid)}/${encodeURIComponent(gameId)}`
 /** room：房间还在时说书人看到的房间（结算页的 MVP、赞踩、成就统计、昵称） */

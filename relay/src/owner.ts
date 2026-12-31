@@ -3,6 +3,7 @@
 // 删一局、按备份恢复、改座位重算这些改不回来的照旧只能用管理口令（admin.ts）。
 //   GET    /me/owner                                 是不是站长（不是返回 403），带上数据统计
 //   GET    /me/owner/users                           所有账号的编号和名字
+//   GET    /me/owner/draws                           每个账号穿着什么、抽到了什么（drawReport.ts）
 //   GET    /me/owner/games                           全站对局：说书人同步上来的存档（hosted），和只记在玩家战绩里的局（plays）
 //   GET    /me/owner/games/<uid>/<gameId>            这个说书人的一局存档、AI 复盘，房间还在的话带上说书人看到的房间（结算页用）
 //   POST   /me/owner/games/<uid>/<gameId>/recap {recap}   补 AI 复盘：存进说书人账号；房间还在就发给大家、记进战绩，房间没了就直接改各人的战绩
@@ -18,6 +19,7 @@ import type { Env } from './index'
 import type { Accounts } from './accounts'
 import type { AccountUser, FinalInfo, HostedGame, PlayRecord, Winner } from '../../web/src/net/protocol'
 import { communityOf } from './community'
+import { drawReport } from './drawReport'
 import { libraryOf } from './library'
 import { spreadRecap } from './recapSpread'
 import { ASR_LIMITS } from './transcribe'
@@ -65,6 +67,7 @@ export async function handleOwner(request: Request, env: Env, parts: string[], u
   if (what === 'errors' && method === 'GET') return json(await accounts.clientErrors())
   if (what === 'errors' && method === 'DELETE') { await accounts.clearClientErrors(a || undefined); return json({ ok: true }) }
   if (what === 'users' && method === 'GET') return json(await accounts.allUsers())
+  if (what === 'draws' && !a && method === 'GET') return json(await drawReport(env))
   if (what === 'lend') return handleOwnerLend(request, env, a, user)
 
   if (what === 'games' && !a && method === 'GET') {

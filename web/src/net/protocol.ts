@@ -252,10 +252,11 @@ export interface AchievementNote {
   change: 'new' | 'up'
 }
 
-/** 有战绩的玩家一共几人、每个成就各级有几人达成（分级的 done 里是每一级的人数，没人达成的不写） */
+/** 有战绩的玩家一共几人、每个成就各级有几人达成（分级的 done 里是每一级的人数，没人达成的不写）、每件要解锁的装扮（“部位.编号”）有几人解锁（抽卡的不算） */
 export interface AchievementRates {
   players: number
   done: Record<string, number[]>
+  looks?: Record<string, number>
 }
 
 /** 旁观的人：说书人和旁观的人都收到这份名单，带在不在线（2026-12-18）；玩家只有在 AI 说书的房间才收到（2026-12-30） */
