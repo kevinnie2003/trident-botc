@@ -9,10 +9,10 @@ import { t } from '../i18n'
 import { rounded } from './kit'
 import { GiftIcon, GiftSplat } from './GiftArt'
 import { GIFT_CSS } from './giftCss'
-import { dressed } from '../account/crowd'
+import { dressed, HOST_SEAT } from '../account/crowd'
 import { LazyGiftTarget } from '../account/LazyAvatar'
 
-const giftSaid: Record<GiftKind, string> = { egg: t('鸡蛋##句中'), tomato: t('番茄##句中'), flower: t('鲜花##句中'), snow: t('雪球##句中'), pie: t('奶油派##句中'), water: t('水球##句中'), confetti: t('彩带##句中'), pillow: t('枕头##句中'), coin: t('金币##句中') }
+const giftSaid: Record<GiftKind, string> = { bucket: t('水桶##句中'), egg: t('鸡蛋##句中'), tomato: t('番茄##句中'), flower: t('鲜花##句中'), snow: t('雪球##句中'), pie: t('奶油派##句中'), water: t('水球##句中'), confetti: t('彩带##句中'), pillow: t('枕头##句中'), coin: t('金币##句中') }
 function lineText(g: Gift, me: number, nameOf: Names): string {
   const a = nameOf(g.from), b = nameOf(g.to), what = giftSaid[g.what]
   if (g.what === 'flower') return g.to === me ? t('{a} 向你送上{what}', { a, what }) : t('{a} 向 {b} 送上{what}', { a, b, what })
@@ -53,10 +53,14 @@ const Line = ({ gift, text }: { gift: Gift; text: string }) => (
 function Flying({ gift, me, avatar }: { gift: Gift; me: number; avatar?: string }) {
   // 扔出来那一刻座位在哪；之后滑动了也不追
   const [spots, setSpots] = useState<{ from: ReturnType<typeof seatAt>; to: ReturnType<typeof seatAt> } | null>(null)
-  useLayoutEffect(() => { setSpots({ from: me < 0 ? seatAt(gift.from) : null, to: me < 0 ? seatAt(gift.to) : null }) }, [gift, me])
+  useLayoutEffect(() => {
+    // 说书人的魔典、玩家的小镇上看得到这个人，就从扔的人那里飞过去砸在他身上；被别的页面盖住不算
+    const seen = (seat: number) => { const p = seatAt(seat); return p && (me === HOST_SEAT || document.elementFromPoint(p.x, p.y)?.closest(`[data-seat="${seat}"]`)) ? p : null }
+    setSpots({ from: seen(gift.from), to: seen(gift.to) })
+  }, [gift, me])
   const n = parseInt(gift.id.slice(0, 4), 16) || 0
   // 座位画在屏幕上的（说书人）看着它飞过去，不用再画人
-  if (dressed(avatar) && spots && !spots.to) {
+  if (dressed(avatar) && spots && (!spots.to || gift.to === me)) {
     const big = gift.to === me, size = big ? Math.min(230, innerWidth * 0.6) : 112
     return (
       <div style={{ position: 'absolute', left: '50%', top: big ? '50%' : 'calc(env(safe-area-inset-top) + 54px)', transform: big ? 'translate(-50%, -54%)' : 'translateX(-50%)' }}>
@@ -71,17 +75,18 @@ function Flying({ gift, me, avatar }: { gift: Gift; me: number; avatar?: string 
     return <Throw gift={gift} from={{ x: innerWidth * (n % 2 ? 0.95 : 0.05), y: innerHeight + 40 }} to={to} size={size} />
   }
   if (!spots?.to) return null
-  return <Throw gift={gift} from={spots.from ?? { x: innerWidth / 2, y: -40 }} to={spots.to} size={Math.max(56, Math.min(104, spots.to.r * 1.05))} />
+  return <Throw gift={gift} from={spots.from ?? (gift.to === HOST_SEAT ? { x: innerWidth * (n % 2 ? 0.9 : 0.1), y: innerHeight } : { x: innerWidth / 2, y: -40 })} to={spots.to} size={Math.max(56, Math.min(104, spots.to.r * 1.05))} />
 }
 
-/** me：玩家页自己坐几号，说书人、旁观是 -1 */
+/** me：玩家页自己坐几号，说书人是 21（HOST_SEAT），旁观是 -1 */
 export function GiftLayer({ me, nameOf, avatarOf }: { me: number; nameOf: Names; /** 玩家页给：画被扔的人 */ avatarOf?: Avatars }) {
   const list = useGifts((s) => s.list)
   if (!list.length) return null
   return createPortal(
     <div aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 2850, pointerEvents: 'none', overflow: 'hidden' }}>
       <style>{GIFT_CSS}</style>
-      {list.map((g) => <Flying key={g.id} gift={g} me={me} avatar={avatarOf?.(g.to)} />)}
+      {/* 扔给说书人的，他自己只看到顶上一行字，不挡他的屏幕（用户 2026-12-31 要的） */}
+      {list.filter((g) => me !== HOST_SEAT || g.to !== HOST_SEAT).map((g) => <Flying key={g.id} gift={g} me={me} avatar={avatarOf?.(g.to)} />)}
       <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(env(safe-area-inset-top) + 10px)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
         {list.slice(-3).map((g) => (
           <Line key={g.id} gift={g} text={lineText(g, me, nameOf)} />

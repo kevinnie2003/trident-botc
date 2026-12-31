@@ -7,18 +7,18 @@ import { CloseButton } from './groups'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { ChatInput } from '../online/ChatInput'
 import { ChatPicture } from '../online/ChatPicture'
+import { stickerIn, stickerText } from '../net/stickers'
+import { LazySticker } from '../account/LazyAvatar'
 import { useSendImage } from '../online/chatImage'
 import { emojiStyle, Reactable } from '../online/Reactions'
 import { useBackLayer } from '../ui/backLayer'
 import { rounded, STChoice } from '../ui/kit'
 import { PhaseDivider } from '../online/PhaseDivider'
 import { chatStamps, chatTimeText } from '../online/gameTime'
-import { usePlayer, ackMessage, react, sendWhisper, throwGift, useCanSendImage } from '../net/player'
+import { usePlayer, ackMessage, react, sendWhisper, useCanSendImage } from '../net/player'
 import { isPlayerDemo } from '../net/playerDemo'
-import { GIFT_GAP_MS } from '../net/protocol'
-import { fetchGifts, useAccount } from '../net/account'
-import { GIFT_ITEMS } from '../account/giftItems'
-import { GiftIcon } from '../ui/GiftArt'
+import { GiftRow } from './GiftRow'
+import { HOST_SEAT } from '../account/crowd'
 import { isTextChoose, chooseWhat, chooseResult } from '../net/choose'
 import { SFIcon } from '../ui/SFIcon'
 import { LazyAvatar, LazyZoom } from '../account/LazyAvatar'
@@ -96,8 +96,10 @@ export function WhisperPage({ onClose, top }: { onClose: () => void; /** 放在�
   const seat = usePlayer((s) => String(s.seat))
   // AI 说书的局里说书人是 AI，不加回应
   const aist = usePlayer((s) => !!s.room?.aist)
+  const my = usePlayer((s) => s.room?.seats[s.seat]?.avatar), host = usePlayer((s) => s.room?.host?.avatar)
   const bubble = (id: string, body: string, mine: boolean, state?: string, pending = false, reacts?: Reaction[], img?: ChatImage) => {
-    const words = img ? <span style={{ opacity: pending ? 0.6 : 1 }}><ChatPicture img={img} /></span> : (
+    const sticker = stickerIn(body)
+    const words = img ? <span style={{ opacity: pending ? 0.6 : 1 }}><ChatPicture img={img} /></span> : sticker ? <span style={{ opacity: pending ? 0.6 : 1 }}><LazySticker avatar={mine ? my : host} id={sticker} size={132} /></span> : (
       <span className="selectable-text" style={{
         ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
         ...(pending ? { border: '1.5px dashed var(--muted)', color: 'var(--ink)' } : !mine ? { border: '1px solid var(--line)', color: 'var(--ink)' } : { border: '1px solid var(--line)', background: 'var(--ink)', color: 'var(--paper)' }),
@@ -106,7 +108,7 @@ export function WhisperPage({ onClose, top }: { onClose: () => void; /** 放在�
     )
     return (
     <div key={id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: mine ? 'flex-end' : 'flex-start' }}>
-      {reacts && !aist ? <Reactable mine={mine} text={img ? '' : body} reacts={reacts} me={seat} nameOf={(r) => (r.by === 'host' ? t('说书人') : t('我'))} onReact={(e) => react(id, e)}>{words}</Reactable> : words}
+      {reacts && !aist ? <Reactable mine={mine} text={img || sticker ? '' : body} reacts={reacts} me={seat} nameOf={(r) => (r.by === 'host' ? t('说书人') : t('我'))} onReact={(e) => react(id, e)}>{words}</Reactable> : words}
       {state ? <span style={note}>{state}</span> : null}
     </div>
     )
@@ -131,7 +133,7 @@ export function WhisperPage({ onClose, top }: { onClose: () => void; /** 放在�
         {sending.map((w) => bubble(w.id, w.text, true, t('发送中…'), true, undefined, w.img))}
       </div>
       <div data-tour="whisper-input" style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexShrink: 0 }}>
-        <ChatInput value={text} onChange={setText} onSend={send} onImage={canSend ? sendPic : undefined} placeholder={t('输入消息内容')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
+        <ChatInput value={text} onChange={setText} onSend={send} onImage={canSend ? sendPic : undefined} onSticker={aist ? undefined : (id) => { sendWhisper('text', stickerText(id)) }} avatar={my} placeholder={t('输入消息内容')} style={{ ...field, flex: 1, minHeight: 48, maxHeight: 140, lineHeight: 1.4 }} />
         <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
       </div>
     </div>
@@ -178,35 +180,6 @@ export function SpectatorList() {
     </div>
   )
 }
-/** 账号能扔的道具，打开网页后只问一次 */
-const myGifts = new Map<string, string[]>()
-/** 解锁了的道具，扔出去后隔两秒才能再扔 */
-function GiftRow({ to }: { to: number }) {
-  const uid = useAccount((s) => s.user?.id)
-  const [mine, setMine] = useState(() => myGifts.get(uid ?? ''))
-  useEffect(() => {
-    if (!uid || myGifts.has(uid)) return
-    let alive = true
-    fetchGifts().then((list) => { myGifts.set(uid, list); if (alive) setMine(list) }).catch(() => { /* 读不到就只有免费的 */ })
-    return () => { alive = false }
-  }, [uid])
-  const [wait, setWait] = useState(false)
-  useEffect(() => {
-    if (!wait) return
-    const timer = window.setTimeout(() => setWait(false), GIFT_GAP_MS)
-    return () => window.clearTimeout(timer)
-  }, [wait])
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${isEnglish ? 2 : 3}, minmax(0, 1fr))`, gap: 8, padding: '2px 12px 10px' }}>
-      {GIFT_ITEMS.filter((x) => !x.unlock || mine?.includes(x.id)).map((x) => (
-        <button key={x.id} disabled={wait} onClick={() => { if (throwGift(to, x.id)) setWait(true) }} style={{
-          ...rounded(14, 800), minWidth: 0, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, height: 42, borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)', opacity: wait ? 0.45 : 1,
-        }}><GiftIcon what={x.id} size={24} />{x.name()}</button>
-      ))}
-    </div>
-  )
-}
-
 /** 玩家列表的内容：活着几个、默认配置，下面每个座位一行（谁坐着、死了没、死人票）。玩家列表页和没被允许看魔典的旁观页共用 */
 export function PlayersList() {
   const room = usePlayer((s) => s.room)
@@ -219,6 +192,8 @@ export function PlayersList() {
   // 点一个人，下面展开道具；夜里手机不能亮，不给扔
   const night = usePlayer((s) => !!s.room?.night && !s.room.ended)
   const canGift = mySeat >= 0 && !night && !isPlayerDemo() && seats.some((s, i) => s.taken && i !== mySeat)
+  // 也能扔给说书人；AI 说书的房间没有说书人
+  const hostGift = mySeat >= 0 && !night && !isPlayerDemo() && !room?.aist
   const [giftTo, setGiftTo] = useState(-1)
   // 点头像看全身；说书人是 -1
   const [zoom, setZoom] = useState<number | null>(null)
@@ -249,11 +224,15 @@ export function PlayersList() {
       <div className="scroll-hidden" style={{ flex: '0 1 auto', minHeight: 0, overflowY: 'auto', background: 'var(--paper)', borderRadius: 16 }}>
         {/* 最上面一行是说书人（登录了账号才知道是谁） */}
         {room?.host ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 43, padding: '5px 14px 5px 10px' }}>
-            {room.host.avatar ? <button aria-label={t('查看 {name} 的头像', { name: room.host.name })} onClick={() => setZoom(-1)} style={{ flexShrink: 0 }}><LazyAvatar avatar={room.host.avatar} name={room.host.name} size={32} /></button> : <LazyAvatar name={room.host.name} size={32} />}
+          <>
+          <div role={hostGift ? 'button' : undefined} aria-expanded={hostGift ? giftTo === HOST_SEAT : undefined} onClick={hostGift ? () => setGiftTo(giftTo === HOST_SEAT ? -1 : HOST_SEAT) : undefined}
+            style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 43, padding: '5px 14px 5px 10px', cursor: hostGift ? 'pointer' : undefined }}>
+            {room.host.avatar ? <button aria-label={t('查看 {name} 的头像', { name: room.host.name })} onClick={(e) => { e.stopPropagation(); setZoom(-1) }} style={{ flexShrink: 0 }}><LazyAvatar avatar={room.host.avatar} name={room.host.name} size={32} /></button> : <LazyAvatar name={room.host.name} size={32} />}
             <span style={{ ...rounded(16.5, 800), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{room.host.name}</span>
             <span style={{ ...rounded(13.5, 700), flexShrink: 0, color: 'var(--muted)' }}>{t('说书人')}</span>
           </div>
+          {hostGift && giftTo === HOST_SEAT ? <GiftRow to={HOST_SEAT} /> : null}
+          </>
         ) : null}
         {seats.map((s, i) => {
           const dead = room?.alive?.[i] === false

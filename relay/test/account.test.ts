@@ -2146,7 +2146,7 @@ describe('2026-12-22 检查出来的', () => {
     expect((await call<unknown[]>('/me/outfits', { token })).body).toHaveLength(2)
     expect((await save([])).body).toEqual([])
     expect((await call('/me/outfits')).status).toBe(401)
-    expect((await call<string[]>('/me/gifts', { token })).body).toEqual(['egg', 'tomato', 'flower', 'snow', 'pie', 'confetti'])
+    expect((await call<string[]>('/me/gifts', { token })).body).toEqual(['egg', 'tomato', 'flower', 'snow', 'pie', 'confetti', 'bucket'])
     await call(`/admin/users/${user.id}/gift`, { token: 'test-admin', body: { prize: 'gift.coin' } })
     expect((await call<string[]>('/me/gifts', { token })).body).toContain('coin')
   })

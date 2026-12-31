@@ -24,6 +24,8 @@ import { embeddedIcons, iconsKey, type IconMap } from './icons'
 import { announceNextRoom, createRoom, encodeForRelay, fitsRelay, relayURL, RoomSocket, type SocketStatus } from './relay'
 import { setImageAccess } from './imageAccess'
 import { IMAGE_WORD } from './protocol'
+import { chatWords } from './stickers'
+import { trialTracker } from './trial'
 import { showGift } from './gifts'
 import type { ChatImage, ClientMessage, FinalInfo, TalkDone, TalkErrorCode, TalkSetup, TalkStat, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, HostRoom, TakenRoom, TimerReport, WatchMessage, Whisper } from './protocol'
 import { dealtFrom, loggedResponses, loggedWhispers } from './takeover'
@@ -233,7 +235,7 @@ function logResponses(prev: RoomMessage[], next: RoomMessage[]) {
 export const whisperLabel: Record<Whisper['kind'], string> = { ability: t('申请发动能力'), talk: t('申请私聊'), text: t('私信') }
 
 /** 一条私信写成一行：“申请发动能力：……” */
-export const whisperText = (w: Whisper) => (w.img ? t('{label}：{text}', { label: whisperLabel[w.kind], text: t('[图片]') }) : w.text ? t('{label}：{text}', { label: whisperLabel[w.kind], text: w.text }) : whisperLabel[w.kind])
+export const whisperText = (w: Whisper) => (w.text ? t('{label}：{text}', { label: whisperLabel[w.kind], text: chatWords(w) }) : whisperLabel[w.kind])
 
 /**
  * 打开和某个座位的私信：上面是这一局的往来，下面直接写、直接发。
@@ -302,7 +304,7 @@ function announceWhispers(next: Whisper[], logged: string[] = []) {
       tone: { kind: 'private', team: settings().hideTeamColors ? '' : players[w.seat]?.team ?? '' }, role: seatName(w.seat),
       title: w.kind === 'text' ? who(w.seat, w.by) : t('{label}：{text}', { label: who(w.seat, w.by), text: whisperLabel[w.kind] }),
       titleFor: (n) => t('{group}：{n} 条新消息', { group: who(w.seat), n }),
-      message: w.img ? t('[图片]') : w.text || (w.kind === 'talk' ? t('他想单独和你说话') : w.kind === 'ability' ? t('他想发动能力') : ''),
+      message: chatWords(w) || (w.kind === 'talk' ? t('他想单独和你说话') : w.kind === 'ability' ? t('他想发动能力') : ''),
       onReply: () => openWhisper(w.seat),
       markRead: () => markWhispersRead([w.id]),
       onSeen: () => markWhispersRead([w.id]),
@@ -335,7 +337,7 @@ function announceGroups(groups: GroupInfo[]) {
       tone: GROUP, role: seatName(m.from),
       title: t('{group}：{who}', { group: name, who: who(m.from) }),
       titleFor: (n) => t('{group}：{n} 条新消息', { group: name, n }),
-      message: m.img ? t('[图片]') : m.text,
+      message: chatWords(m),
       onReply: () => openGroupChat(g.id),
     })
   }
@@ -392,7 +394,7 @@ function announceWatch(chat: WatchMessage[]) {
       group: 'watch',
       title: t('旁观聊天：{who}', { who: m.name || t('旁观的人') }),
       titleFor: (n) => t('旁观聊天：{n} 条新消息', { n }),
-      message: m.img ? t('[图片]') : m.text,
+      message: chatWords(m),
       onReply: openWatchChat,
     })
   }
@@ -651,6 +653,12 @@ function watchGame() {
     if (status) socket?.send({ type: 'status', ...status, deaths: publicDeaths(s.allLogs, alive) })
     sendTimer()
   }
+  // 提名和投票结果：选好人、点了投票、撤销时各发一次
+  const track = trialTracker()
+  const pushTrial = (sync = false) => {
+    const trial = track(game(), sync)
+    if (trial !== undefined) socket?.send({ type: 'trial', trial, ...(sync && !(trial && !trial.votes) ? { sync } : {}) })
+  }
   let last = ''
   let lastChars: unknown[] = []
   // 计时器开始、暂停、归零、换白天黑夜时同步一次（平时玩家手机自己走秒）
@@ -660,12 +668,13 @@ function watchGame() {
     const phase = phaseLabel(s.gameState, s.allLogs)
     const key = `${s.playersAssignedCharacters.length}|${phase}|${s.playersIsAlive.join()}|${s.seemSeats.join()}|${s.playersHasDeathVote.join()}`
     if (key !== last) { last = key; push() }
+    pushTrial()
     // 发角色、挂标记会改变旅行者座位数（travelerSeats）；pushScript 里内容没变就不发
     const chars = [s.playableCharacters, s.travelers, s.fabled, s.playName, s.playersAssignedCharacters, s.playersStates, s.jinxList]
     if (chars.some((c, i) => c !== lastChars[i])) { lastChars = chars; pushScript() }
   })
   unsubGame = () => { unsubGameOnly(); unsubTimer() }
-  return push
+  return () => { push(); pushTrial(true) }
 }
 
 /**
@@ -801,7 +810,7 @@ export async function openRoom() {
   }
 }
 
-/** 座位页上的“开联机房间”：点一下就开好，面板里直接是房间号。这一局的房间开在另一台设备上时不另开，面板里让他选接管还是开新的 */
+/** 座位页上的“开联机房间”确认以后：直接开好，面板里直接是房间号。这一局的房间开在另一台设备上时不另开，面板里让他选接管还是开新的 */
 export async function openRoomNow() {
   const { gameID } = game()
   set({ showPanel: true })
@@ -1200,7 +1209,7 @@ const sentLog = (seat: number, text: string, kind: SentKind): GameLogEntry => ma
 const addLogs = (logs: GameLogEntry[]) => setGame((s) => ({ allLogs: [...s.allLogs, ...logs] }))
 
 export function sendText(seat: number, text: string): boolean {
-  const log = sentLog(seat, text, 'text')
+  const log = sentLog(seat, chatWords({ text }), 'text')
   return sendStep({ id: uuid(), seat, kind: 'text', text }, () => addLogs([log]), () => sendText(seat, text))
 }
 

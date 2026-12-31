@@ -4,10 +4,11 @@ import { useRef, useState } from 'react'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { SFIcon } from '../ui/SFIcon'
 import { EmojiGrid } from './Reactions'
+import { LazyStickerGrid } from '../account/LazyAvatar'
 import { useSettings } from '../settings/store'
 import { t } from '../i18n'
 
-export function ChatInput({ value, onChange, onSend, onImage, placeholder, style }: { value: string; onChange: (v: string) => void; onSend: () => void; /** 发图片，不给就没有这个按钮（AI 说书的房间、演示房间） */ onImage?: (file: Blob) => void; placeholder: string; style: React.CSSProperties }) {
+export function ChatInput({ value, onChange, onSend, onImage, onSticker, avatar, placeholder, style }: { value: string; onChange: (v: string) => void; onSend: () => void; /** 发图片，不给就没有这个按钮（AI 说书的房间、演示房间） */ onImage?: (file: Blob) => void; /** 发装扮表情包，不给就没有；avatar 是自己的头像 */ onSticker?: (id: string) => void; avatar?: string; placeholder: string; style: React.CSSProperties }) {
   const files = useRef<HTMLInputElement>(null)
   const input = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState(false)
@@ -22,7 +23,7 @@ export function ChatInput({ value, onChange, onSend, onImage, placeholder, style
           </button>
         </>
       ) : null}
-      <div className="mouse-only" style={{ position: 'relative', flexShrink: 0 }}>
+      <div className={onSticker ? undefined : 'mouse-only'} style={{ position: 'relative', flexShrink: 0 }}>
         <button aria-label={t('表情##输入')} aria-expanded={open} onMouseDown={(e) => e.preventDefault()} onClick={() => { setOpen(!open); input.current?.focus() }} style={{ width: 34, height: style.minHeight as number, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ink)' }}>
           <SFIcon name="face.smiling" size={24} />
         </button>
@@ -30,8 +31,9 @@ export function ChatInput({ value, onChange, onSend, onImage, placeholder, style
           <>
             <div onMouseDown={(e) => { e.preventDefault(); setOpen(false) }} style={{ position: 'fixed', inset: 0, zIndex: 20 }} />
             {/* 点表情时光标留在输入框里，选完直接回车 */}
-            <div className="st-raised" onMouseDown={(e) => e.preventDefault()} style={{ position: 'absolute', left: 0, bottom: 'calc(100% + 8px)', zIndex: 21, padding: 8, borderRadius: 20, background: 'var(--paper)', boxShadow: '0 8px 30px rgba(0,0,0,.22)', animation: 'st-pop .14s ease-out' }}>
-              <EmojiGrid onPick={(e) => onChange(`${value}${e}`.slice(0, 500))} />
+            <div className="st-raised" onMouseDown={(e) => e.preventDefault()} style={{ position: 'absolute', left: onSticker && onImage ? -38 : 0, bottom: 'calc(100% + 8px)', zIndex: 21, padding: 8, borderRadius: 20, background: 'var(--paper)', boxShadow: '0 8px 30px rgba(0,0,0,.22)', animation: 'st-pop .14s ease-out' }}>
+              {onSticker ? <div style={{ width: 'min(327px, calc(100vw - 48px))' }}><LazyStickerGrid avatar={avatar} onPick={(id) => { setOpen(false); onSticker(id) }} /></div> : null}
+              <div className="mouse-only"><EmojiGrid onPick={(e) => onChange(`${value}${e}`.slice(0, 500))} /></div>
             </div>
           </>
         ) : null}

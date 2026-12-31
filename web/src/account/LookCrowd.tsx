@@ -5,7 +5,7 @@ import { rounded } from '../ui/kit'
 import { t } from '../i18n'
 import type { GiftKind } from '../net/protocol'
 import { GiftIcon, GiftSplat } from '../ui/GiftArt'
-import { crowdLayout, dressed, TALL, type CrowdPerson } from './crowd'
+import { crowdLayout, dressed, tagOf, TALL, type CrowdPerson } from './crowd'
 import { decodeLook, DEFAULT_LOOK, encodeLook } from './look'
 import { Entrance } from './lookEffects'
 import { LookFigure, LookScene } from './LookFigure'
@@ -35,7 +35,7 @@ const enterOf = (avatar?: string) => (dressed(avatar) && decodeLook(avatar)?.ent
 export const crowdTag: CSSProperties = { ...rounded(12, 800), lineHeight: '18px', color: '#fff', background: 'rgba(0,0,0,.58)', borderRadius: 99, padding: '0 5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%', boxSizing: 'border-box', position: 'relative' }
 
 /** 量外面的框多大 */
-function useBox() {
+export function useBox() {
   const ref = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
   useLayoutEffect(() => {
@@ -52,15 +52,15 @@ function useBox() {
 
 /** 站在同一个背景前。fill 占满外面剩下的高度，不然按人数要多高给多高；width 给了就不量（画成图片时）；onPick 点一个人；live 特效会动、做动作；arrived 是刚来的座位，演他选的登场特效 */
 export function LookCrowd({ people, bg, fill, width, max = 150, live, onPick, arrived, style }: {
-  people: CrowdPerson[]; bg: string; fill?: boolean; width?: number; max?: number; live?: boolean; onPick?: (p: CrowdPerson) => void; arrived?: ReadonlySet<number>; style?: CSSProperties
+  people: CrowdPerson[]; /** 不给就没有底，人直接站在页面上 */ bg?: string; fill?: boolean; width?: number; max?: number; live?: boolean; onPick?: (p: CrowdPerson) => void; arrived?: ReadonlySet<number>; style?: CSSProperties
 }) {
   const { ref, w, h } = useBox()
   const { size, rows, height } = crowdLayout(people.length, width ?? w, fill ? h : undefined, max)
   let from = 0
   // 从前排排起，座位号小的在后排
   return (
-    <div ref={ref} style={{ position: 'relative', borderRadius: 20, overflow: 'hidden', background: '#2b2733', width, ...(fill ? { flex: 1, minHeight: 0 } : { height, flexShrink: 0 }), ...style }}>
-      <div style={{ position: 'absolute', inset: 0 }}><LookScene code={scene(bg)} part="bg" /></div>
+    <div ref={ref} style={{ position: 'relative', ...(bg ? { borderRadius: 20, overflow: 'hidden', background: '#2b2733' } : null), width, ...(fill ? { flex: 1, minHeight: 0 } : { height, flexShrink: 0 }), ...style }}>
+      {bg ? <div style={{ position: 'absolute', inset: 0 }}><LookScene code={scene(bg)} part="bg" /></div> : null}
       {/* 框太矮，人小得看不清就只留背景 */}
       {size < 34 ? null : (
         <div style={{ position: 'absolute', inset: 0, padding: '6px 6px 8px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
@@ -69,7 +69,7 @@ export function LookCrowd({ people, bg, fill, width, max = 150, live, onPick, ar
             return (
               <div key={k} style={{ display: 'flex' }}>
                 {row.map((p) => {
-                  const label = `${p.seat + 1} ${p.name}`.trim()
+                  const label = tagOf(p)
                   const pick = onPick && dressed(p.avatar) ? onPick : undefined
                   const man = <Person avatar={p.avatar} size={size} live={live} moves={live} />
                   const body = <>{live ? <Entrance id={arrived?.has(p.seat) ? enterOf(p.avatar) : 'none'} size={size}>{man}</Entrance> : man}<span style={{ ...crowdTag, marginTop: -4, marginBottom: 8 }}>{label}</span></>
@@ -136,7 +136,8 @@ export function GiftTarget({ avatar, what, size, n, ms }: { avatar: string; what
   if (!look) return null
   const flower = what === 'flower', code = flower ? encodeLook({ ...look, hand: 'none' }) : avatar
   // 手在画面的 (150, 170)；脸和胸口在 (100, 90) 到 (100, 180)
-  const at = flower ? { x: 0.75, y: 0.66 } : { x: 0.36 + (n % 29) / 100, y: 0.36 + (n % 23) / 100 }
+  // 水桶扣在头上
+  const at = flower ? { x: 0.75, y: 0.66 } : what === 'bucket' ? { x: 0.5, y: 0.35 } : { x: 0.36 + (n % 29) / 100, y: 0.36 + (n % 23) / 100 }
   const s = size * (flower ? 0.46 : 0.62), icon = Math.max(30, size * 0.34)
   const place = (k: number): CSSProperties => ({ position: 'absolute', left: size * at.x - k / 2, top: size * TALL * at.y - k / 2, width: k, height: k })
   return (

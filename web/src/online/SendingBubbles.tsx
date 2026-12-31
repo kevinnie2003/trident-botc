@@ -4,11 +4,13 @@ import { rounded } from '../ui/kit'
 import { t } from '../i18n'
 import type { ChatImage } from '../net/protocol'
 import { ChatPicture } from './ChatPicture'
+import { stickerIn } from '../net/stickers'
+import { LazySticker } from '../account/LazyAvatar'
 
-export function SendingBubbles({ list }: { list: { id: string; text: string; img?: ChatImage }[] }) {
+export function SendingBubbles({ list, avatar }: { list: { id: string; text: string; img?: ChatImage }[]; /** 发的人的头像，画表情包用 */ avatar?: string }) {
   return list.map((m) => (
     <div key={m.id} style={{ alignSelf: 'flex-end', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: 'flex-end' }}>
-      {m.img ? <span style={{ opacity: 0.6 }}><ChatPicture img={m.img} /></span> : <span className="selectable-text" style={{
+      {m.img ? <span style={{ opacity: 0.6 }}><ChatPicture img={m.img} /></span> : stickerIn(m.text) ? <span style={{ opacity: 0.6 }}><LazySticker avatar={avatar} id={stickerIn(m.text)!} size={132} /></span> : <span className="selectable-text" style={{
         ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
         border: '1.5px dashed var(--muted)', color: 'var(--ink)',
       }}>{m.text}</span>}

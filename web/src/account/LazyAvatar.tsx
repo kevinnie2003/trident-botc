@@ -2,6 +2,8 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { lazyPart } from '../ui/lazyPart'
 import type { DeathScene } from './DeathScene'
+import type { Sticker, StickerGrid } from './Sticker'
+import type { DayTown, HungTeller, MoveTray, NightTown, SleepTown, TrialDuel, TrialVotes } from './TownStage'
 import type { Duelists, GiftTarget, LookCrowd, MvpStage } from './LookCrowd'
 
 export const LazyAvatar = lazyPart<{ avatar?: string; name: string; size: number }>(() => import('./avatars').then((m) => m.Avatar), {
@@ -22,6 +24,18 @@ export const LazyCrowd = lazyPart<ComponentProps<typeof LookCrowd>>(() => crowd(
 export const LazyMvpStage = lazyPart<ComponentProps<typeof MvpStage>>(() => crowd().then((m) => m.MvpStage), { silent: true, fallback: ({ children }) => <div style={{ minHeight: 330, borderRadius: 16, background: '#15131c', color: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 6, padding: '14px 16px', boxSizing: 'border-box' }}>{children}</div> })
 export const LazyDuelists = lazyPart<ComponentProps<typeof Duelists>>(() => crowd().then((m) => m.Duelists), { silent: true, fallback: () => <div style={{ height: 176, borderRadius: 20, background: 'var(--panel2)', flexShrink: 0 }} /> })
 export const LazyGiftTarget = lazyPart<ComponentProps<typeof GiftTarget>>(() => crowd().then((m) => m.GiftTarget), { silent: true })
+/** 白天的小镇、提名投票、入夜睡觉（TownStage.tsx），表情包（Sticker.tsx） */
+const town = () => import('./TownStage')
+const blank = <div style={{ flex: 1, borderRadius: 20, background: 'var(--panel2)' }} />
+export const LazyDayTown = lazyPart<ComponentProps<typeof DayTown>>(() => town().then((m) => m.DayTown), { silent: true, fallback: () => blank })
+export const LazyTrialDuel = lazyPart<ComponentProps<typeof TrialDuel>>(() => town().then((m) => m.TrialDuel), { silent: true, fallback: () => blank })
+export const LazyTrialVotes = lazyPart<ComponentProps<typeof TrialVotes>>(() => town().then((m) => m.TrialVotes), { silent: true, fallback: () => blank })
+export const LazyNightTown = lazyPart<ComponentProps<typeof NightTown>>(() => town().then((m) => m.NightTown), { silent: true, fallback: () => blank })
+export const LazySleepTown = lazyPart<ComponentProps<typeof SleepTown>>(() => town().then((m) => m.SleepTown), { silent: true })
+export const LazyHungTeller = lazyPart<ComponentProps<typeof HungTeller>>(() => town().then((m) => m.HungTeller), { silent: true })
+export const LazyMoves = lazyPart<ComponentProps<typeof MoveTray>>(() => town().then((m) => m.MoveTray), { silent: true })
+export const LazySticker = lazyPart<ComponentProps<typeof Sticker>>(() => import('./Sticker').then((m) => m.Sticker), { silent: true, fallback: ({ size }) => <span style={{ width: size, height: size * 1.04, flexShrink: 0 }} /> })
+export const LazyStickerGrid = lazyPart<ComponentProps<typeof StickerGrid>>(() => import('./Sticker').then((m) => m.StickerGrid), { silent: true, fallback: () => <div style={{ height: 250 }} /> })
 export const loadDeathScene = () => import('./DeathScene')
 /** 死亡动画。没下载下来就显示 fallback（卡片里的名单），不能因为图没到就不说谁死了 */
 export const lazyDeathScene = (list: (p: ComponentProps<typeof DeathScene>) => ReactNode) => lazyPart<ComponentProps<typeof DeathScene>>(() => loadDeathScene().then((m) => m.DeathScene), { silent: true, fallback: list })

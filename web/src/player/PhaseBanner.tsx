@@ -10,7 +10,8 @@ import type { PublicDeath, RoomInfo } from '../net/protocol'
 import { phaseOrder, phaseText } from '../game/phase'
 import { rounded } from '../ui/kit'
 import { readDeadLog, revivedOf, trackDead, writeDeadLog } from './revived'
-import { LazyAvatar, lazyDeathScene, loadDeathScene } from '../account/LazyAvatar'
+import { dressed } from '../account/crowd'
+import { LazyAvatar, lazyDeathScene, LazySleepTown, loadDeathScene } from '../account/LazyAvatar'
 import type { DeadPerson } from '../account/DeathScene'
 import { t } from '../i18n'
 
@@ -142,12 +143,15 @@ function Banner({ phase, onClose }: { phase: string; onClose: () => void }) {
   const back = revivedOf(readDeadLog(), code ?? '', phase, alive ?? [])
   const person = (seat: number) => ({ seat, name: seats[seat]?.name ?? '', avatar: seats[seat]?.avatar })
   const people: DeadPerson[] = [...list.map((d) => ({ ...person(d.seat), cause: d.cause, text: deathCauseText(d) })), ...back.map((s) => ({ ...person(s), cause: 'revived' as const, text: t('复活') }))]
+  // 入夜后活着的人都睡了
+  const sleepers = night ? seats.flatMap((s, i) => (s.taken && alive?.[i] !== false ? [person(i)] : [])) : []
+  const asleep = sleepers.some((p) => dressed(p.avatar))
   const lines: string[] = []
   if (!night && at.n === 1) lines.push(t('说书人吊死在钟楼上'))
   if (night && at.n > 1 && !list.some((d) => d.cause !== 'died')) lines.push(t('今天没有人被处决'))
   if (!night && at.n > 1 && !list.length) lines.push(t('昨晚是平安夜'))
   return (
-    <PopCard icon={night ? Moon : Sunrise} title={night ? t('入夜了') : t('天亮了')} at={phaseText(phase)} onClose={onClose}>
+    <PopCard icon={night ? Moon : Sunrise} title={night ? t('入夜了') : t('天亮了')} at={phaseText(phase)} tight={asleep && people.length > 0} onClose={onClose}>
       {lines.map((l) => (
         <div key={l} style={{ ...rounded(18, 800), textAlign: 'center', lineHeight: 1.35 }}>{l}</div>
       ))}
@@ -157,12 +161,13 @@ function Banner({ phase, onClose }: { phase: string; onClose: () => void }) {
           {people.length > MAX_SCENE ? <DeathList people={people} night={night} /> : <DeathScene key={phase} people={people} night={night} />}
         </div>
       ) : null}
+      {asleep ? <LazySleepTown people={sleepers} /> : null}
     </PopCard>
   )
 }
 
 /** 换阶段时弹在中间的卡片。直接挂在 body 上，盖过角色详情、账号这些页面（1000），看着别的页面也注意得到；弹框（3000）还在它上面 */
-export function PopCard({ icon: Icon, title, at, children, onClose }: { icon: LucideIcon; title: string; at: string; children: ReactNode; onClose: () => void }) {
+export function PopCard({ icon: Icon, title, at, tight, children, onClose }: { /** 内容多，标题小一点 */ tight?: boolean; icon: LucideIcon; title: string; at: string; children: ReactNode; onClose: () => void }) {
   return createPortal(
     <div
       data-tour="phase-banner"
@@ -174,14 +179,14 @@ export function PopCard({ icon: Icon, title, at, children, onClose }: { icon: Lu
       <div role="dialog" aria-label={title} style={{
         width: 330, maxWidth: '100%', maxHeight: '100%', overflowY: 'auto', background: 'var(--paper)', color: 'var(--ink)', borderRadius: 24,
         border: '1px solid var(--line)', boxShadow: '0 12px 36px rgba(0,0,0,0.28)', animation: 'st-pop .25s ease-out',
-        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, padding: '22px 18px 18px',
+        display: 'flex', flexDirection: 'column', alignItems: 'center', gap: tight ? 10 : 14, padding: tight ? '14px 18px 16px' : '22px 18px 18px',
       }} className="scroll-hidden st-raised">
         <span style={{
-          width: 72, height: 72, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+          width: tight ? 46 : 72, height: tight ? 46 : 72, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center',
           background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0,
-        }}><Icon size={38} strokeWidth={2.2} /></span>
+        }}><Icon size={tight ? 25 : 38} strokeWidth={2.2} /></span>
         <div style={{ textAlign: 'center', lineHeight: 1.2 }}>
-          <div style={rounded(30, 900)}>{title}</div>
+          <div style={rounded(tight ? 24 : 30, 900)}>{title}</div>
           <div style={{ ...rounded(14, 800), opacity: 0.6, marginTop: 2 }}>{at}</div>
         </div>
         {children}

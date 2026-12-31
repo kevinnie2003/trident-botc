@@ -1080,6 +1080,9 @@ export interface PublicDeath {
 /** 说书人点“发给所有人”那一刻的场上情况：活着几个、几票上处决台（game/voting.ts 的 tableCount）。at 是中转收到的时刻 */
 export interface TableNotice extends TableCount { id: string; at: number }
 
+/** 白天的提名：谁提名谁（座位，21 是说书人；exile 是流放）；投完票多了举手的座位、票数和结果（登上处决台或流放、平票、票数不足、没超过最高票）。at 是中转收到的时刻 */
+export interface Trial { from: number; to: number; exile?: boolean; votes?: number[]; count?: number; need?: number; result?: 'up' | 'tie' | 'low' | 'less'; at?: number }
+
 export interface RoomInfo {
   code: string
   seats: SeatInfo[]
@@ -1098,6 +1101,8 @@ export interface RoomInfo {
   deaths?: PublicDeath[]
   /** 游戏结束了（没结束是 null） */
   ended?: EndedInfo | null
+  /** 说书人记下的提名：投完票才有 votes（举手的座位）。换阶段后没有了 */
+  trial?: Trial | null
   /** 计时（还没开始游戏是 null） */
   timer?: TimerInfo | null
   /** 中转发这条消息时的时间，玩家拿来校准本机时钟 */
@@ -1127,7 +1132,7 @@ export interface RoomInfo {
 }
 
 /** 玩家互相扔着玩的道具。哪几样要解锁在 account/look.ts 的 GIFT_ITEMS，中转收到时核对 */
-export const GIFTS = ['egg', 'tomato', 'flower', 'snow', 'pie', 'water', 'confetti', 'pillow', 'coin'] as const
+export const GIFTS = ['egg', 'tomato', 'flower', 'snow', 'pie', 'water', 'confetti', 'pillow', 'coin', 'bucket'] as const
 export type GiftKind = (typeof GIFTS)[number]
 /** 存下来的一套搭配：look 是装扮那串字 */
 export interface Outfit { name: string; look: string }
@@ -1138,6 +1143,9 @@ export interface Gift { id: string; from: number; to: number; what: GiftKind }
 /** 同一个人隔多久才能再扔、一局最多扔几个 */
 export const GIFT_GAP_MS = 2_000
 export const GIFT_MAX = 30
+/** 当众做动作：同一个人两次之间最少隔多久，一局最多几次 */
+export const ACT_GAP_MS = 4_000
+export const ACT_MAX = 60
 /** 房间规则最多几个字 */
 export const RULES_MAX = 1000
 
@@ -1320,6 +1328,8 @@ export type ClientMessage =
   | { type: 'reply'; id: string; text: string }
   /** 扔道具给几号 */
   | { type: 'gift'; to: number; what: GiftKind }
+  /** 白天在小镇上当众做一个动作（look.ts 的 MOVE_ITEMS） */
+  | { type: 'act'; move: string }
   | { type: 'leave' }
   /** 游戏结束后投全场 MVP（座位从 0 开始，null 是撤回） */
   | { type: 'mvpVote'; seat: number | null }
@@ -1354,6 +1364,8 @@ export type ClientMessage =
   | { type: 'timer'; timer: TimerReport | null }
   /** 把场上情况弹到每个人手机上（白天） */
   | ({ type: 'notice'; id: string } & TableCount)
+  /** 白天的提名和投票结果，null 是撤下。sync 是刚连上时补的：只用来了结房间里还停在“等待投票”的那次 */
+  | { type: 'trial'; trial: Trial | null; sync?: boolean }
   /** 下一局继续用这个房间：清掉上一局的信息和结果，大家重新选座位（reseat 是旧版发的，以前可以选 false 沿用座位，现在不看，一律重新选） */
   | { type: 'reset'; reseat?: boolean }
   | { type: 'whisperRead'; ids: string[] }
@@ -1431,6 +1443,7 @@ export type ServerMessage =
   | { type: 'watchChat'; messages: WatchMessage[] }
   /** 有人扔了道具：所有人都收到，不存 */
   | { type: 'gift'; gift: Gift }
+  | { type: 'act'; seat: number; move: string }
   /** 说书人允许看魔典时是魔典、夜晚顺序和记录，不允许是 null */
   | { type: 'live'; grimoire: GrimoireInfo | null; story?: LiveStory | null }
   /** 录音转出来的文字（说书人允许看魔典的旁观、结束后的玩家和旁观收到）：reset 是整份重来，不然接在后面 */

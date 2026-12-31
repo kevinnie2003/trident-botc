@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { winnersOf } from '../online/WinPhoto'
-import { crowdLayout, dressed, TAG, TALL } from './crowd'
+import { crowdLayout, dressed, TAG, tagOf, TALL, TELLER_LOOK } from './crowd'
 import { DEFAULT_LOOK, encodeLook, isLook } from './look'
 
 it('几个人都排得下：不出框，前排不比后排少', () => {
@@ -35,4 +35,15 @@ describe('获胜方合影', () => {
   it('没有每个人的输赢时按角色的阵营算', () => {
     expect(winnersOf('evil', undefined, roles, names, [look, look, look]).map((p) => p.seat)).toEqual([1])
   })
+})
+
+it('说书人：没穿装扮的戴礼帽，名字牌不写几号', () => {
+  expect(TELLER_LOOK).toBe(encodeLook({ ...DEFAULT_LOOK, hat: 'top', face: 'smile' }))
+  expect(tagOf({ seat: 21, name: '说书人' })).toBe('说书人')
+  expect(tagOf({ seat: 4, name: '冷面' })).toBe('5 冷面')
+})
+it('名字写得下：人只小一点就多排一排，小太多就不换', () => {
+  expect(crowdLayout(12, 343, 275, 118).rows).toEqual([6, 6])
+  expect(crowdLayout(12, 343, 275, 118, true).rows).toEqual([4, 4, 4])
+  expect(crowdLayout(12, 343, 190, 118, true).rows).toEqual([6, 6])
 })

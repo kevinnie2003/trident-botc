@@ -9,6 +9,8 @@ import { pixelSvg } from './lookPixel'
 export const MOVES: Record<string, { s: number; face?: string }> = {
   none: { s: 1 }, wave: { s: 2.6, face: 'smile' }, bow: { s: 3, face: 'calm' }, jump: { s: 1.5, face: 'smile' }, cheer: { s: 2, face: 'smile' }, cry: { s: 1.6, face: 'cry' }, rage: { s: 1.8, face: 'angry' }, doze: { s: 4, face: 'sleepy' },
   dance: { s: 1.8, face: 'wink' }, spin: { s: 2.4, face: 'smile' }, heart: { s: 2.6, face: 'love' }, swing: { s: 1.8, face: 'sly' }, float: { s: 3.6, face: 'calm' }, dead: { s: 4.6, face: 'dizzy' },
+  // 只在提名、投票、表情包里用，不能选
+  raise: { s: 1.8, face: 'smile' }, point: { s: 1.6, face: 'angry' }, gasp: { s: 1.2, face: 'shock' }, vow: { s: 2.6, face: 'smile' }, eye: { s: 2.4, face: 'sly' },
 }
 const PLAIN = new Set(['calm', 'smile', 'sly', 'shy', 'shock', 'sleepy', 'angry', 'cry', 'wink'])
 

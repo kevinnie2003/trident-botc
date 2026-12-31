@@ -19,7 +19,9 @@ import { PhaseBanner } from './PhaseBanner'
 import { NoticeBanner } from './NoticeBanner'
 import { GiftLayer } from '../ui/GiftLayer'
 import { dressed } from '../account/crowd'
+import { TownBackdrop } from './TownBackdrop'
 import { TownSquare } from './TownSquare'
+import { DayView, NightView } from './DayView'
 import { playerAvatar, playerLabel, RulesButton, RulesPageButton } from './RoomRules'
 import { isEnglish, t } from '../i18n'
 import { HOME } from '../site'
@@ -349,8 +351,11 @@ function SeatedScreen() {
     setShowGroup(false)
   }, [pendingId, pendingIsText])
 
+  const town = !pending && !ended
   return (
     <div style={{ ...page, gap: 12 }}>
+      {town ? <TownBackdrop night={!!room?.night} /> : null}
+      <div className={town ? 'on-town' : undefined} style={{ display: 'contents' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
         <div style={{
           width: 44, height: 44, borderRadius: '50%', background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0,
@@ -421,6 +426,7 @@ function SeatedScreen() {
           <button data-tour="notes-button" style={{ ...bigButton(false), flex: 1, padding: '15px 4px' }} onClick={() => setShowNotes(true)}>{t('笔记')}</button>
         </div>
       ) : null}
+      </div>
       {showNotes ? <NotesPage key={notesEpoch} onClose={() => setShowNotes(false)} /> : null}
       {showIntro ? <IntroSheet onClose={() => setShowIntro(false)} onRules={() => { setShowIntro(false); setShowRules(true) }} /> : null}
       {showRules ? <Suspense fallback={null}><RulesPage overlay onClose={() => setShowRules(false)} /></Suspense> : null}
@@ -469,7 +475,9 @@ function Waiting({ night, setup, dealt }: { night: boolean; setup: boolean; deal
   const countdown = useCountdown()
   const seats = usePlayer((s) => s.room?.seats)
   const taken = seats?.filter((s) => s.taken) ?? []
+  if (!setup && !night && taken.length) return <DayView countdown={countdown} />
   if (countdown) return <BigCountdown {...countdown} />
+  if (!setup && taken.length) return <NightView />
   if (setup && !night && !dealt && taken.some((s) => dressed(s.avatar))) {
     return (
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -477,7 +485,7 @@ function Waiting({ night, setup, dealt }: { night: boolean; setup: boolean; deal
           <span style={{ ...rounded(24, 900), flex: 1 }}>{t('等待开局')}</span>
           <span style={{ ...rounded(15, 800), color: 'color-mix(in srgb, currentColor 65%, transparent)' }}>{t('已入座 {a}/{b}', { a: taken.length, b: seats?.length ?? 0 })}</span>
         </div>
-        <TownSquare fill />
+        <TownSquare fill bare />
         <div style={{ ...rounded(14, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)', lineHeight: 1.4, textAlign: 'center', flexShrink: 0 }}>{t('对局开始后将在此显示角色与信息，请保持页面开启。')}</div>
       </div>
     )

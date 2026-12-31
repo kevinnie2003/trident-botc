@@ -15,6 +15,8 @@ import { useRoleLock, setRoleLocked } from './roleLock'
 import { ReminderChipView, CompactSeatCard, secondaryColor } from '../town/SeatCardView'
 import { showAlert } from '../ui/Alert'
 import { ChatPicture } from '../online/ChatPicture'
+import { stickerIn } from '../net/stickers'
+import { LazySticker } from '../account/LazyAvatar'
 
 /** 一条要处理的：信息、选人、角色、发动能力 */
 export function PendingMessage({ message: m }: { message: RoomMessage }) {
@@ -78,7 +80,7 @@ export function PendingMessage({ message: m }: { message: RoomMessage }) {
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ ...rounded(16, 800), textAlign: 'center', opacity: 0.6, marginTop: 6 }}>{t('说书人给你的信息')}</div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        {m.img ? <ChatPicture img={m.img} large /> : <div style={{ ...rounded(m.text.length > 40 ? 26 : m.text.length > 16 ? 34 : 46, 900), textAlign: 'center', lineHeight: 1.3, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+        {m.img ? <ChatPicture img={m.img} large /> : stickerIn(m.text) ? <LazySticker avatar={usePlayer.getState().room?.host?.avatar} id={stickerIn(m.text)!} size={240} /> : <div style={{ ...rounded(m.text.length > 40 ? 26 : m.text.length > 16 ? 34 : 46, 900), textAlign: 'center', lineHeight: 1.3, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
           {m.text}
         </div>}
       </div>

@@ -585,6 +585,7 @@ export default {
   '雪球': 'Snowball',
   '奶油派': 'Cream pie',
   '彩带': 'Confetti',
+  '水桶': 'Bucket',
   '水球': 'Water balloon',
   '枕头': 'Pillow',
   '金币': 'Coins',

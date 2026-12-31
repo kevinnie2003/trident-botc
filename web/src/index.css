@@ -21,6 +21,9 @@ html[lang='en'] .room-code-input::placeholder { font-size: 20px; letter-spacing:
 /* 玩家页顶栏的三四个按钮：英文字长短不一（Characters、Account），等宽会截掉长的，按字的长短分宽度，字和图标也小一点 */
 html[lang='en'] .player-tab { flex: 1 1 auto !important; padding: 0 5px !important; font-size: 12px !important; gap: 3px !important; }
 html[lang='en'] .player-tab svg { width: 14px; height: 14px; }
+/* 玩家页铺了小镇底图时（player/TownBackdrop.tsx），按钮、卡片换成半透明的白，和画面连在一起 */
+.on-town { --panel2: rgba(255, 255, 255, .74); --line: transparent; }
+:root[data-theme="dark"] .on-town { --panel2: rgba(255, 255, 255, .1); }
 .set-group > .set-sep:first-child { display: none; }
 
 /* 录公聊时的红点（说书人录公聊 online/RecordButton.tsx、玩家录私聊 player/bars.tsx） */

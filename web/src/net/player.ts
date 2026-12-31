@@ -5,7 +5,8 @@ import { relayURL, RoomSocket, type SocketStatus } from './relay'
 import { fillIcons, type IconMap } from './icons'
 import { setImageAccess } from './imageAccess'
 import { showGift } from './gifts'
-import { GIFT_GAP_MS, type GiftKind } from './protocol'
+import { ACT_GAP_MS, GIFT_GAP_MS, type GiftKind } from './protocol'
+import { showAct } from './acts'
 import type { AchievementNote, ChatImage, ClientMessage, FinalInfo, GrimoireInfo, GroupAsk, GroupInfo, LiveStory, RoomError, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, TalkLine, TalkStat, WatchMessage, Whisper, WhisperKind } from './protocol'
 import { uuid } from '../game/uuid'
 import { getSubscription } from './push'
@@ -288,6 +289,9 @@ function onMessage(msg: ServerMessage) {
     }
     case 'gift':
       showGift(msg.gift)
+      return
+    case 'act':
+      showAct(msg.seat, msg.move)
       return
     case 'talkStat':
       set({ talkStat: msg.stat })
@@ -642,6 +646,14 @@ let giftAt = 0
 export function throwGift(to: number, what: GiftKind): boolean {
   if (Date.now() - giftAt < GIFT_GAP_MS || !socket?.send({ type: 'gift', to, what })) return false
   giftAt = Date.now()
+  return true
+}
+
+/** 当众做一个动作，做得太快就不做 */
+let actAt = 0
+export function doAct(move: string): boolean {
+  if (Date.now() - actAt < ACT_GAP_MS || !socket?.send({ type: 'act', move })) return false
+  actAt = Date.now()
   return true
 }
 

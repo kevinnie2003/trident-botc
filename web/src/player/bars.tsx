@@ -273,7 +273,8 @@ export function AccountLine({ when, held = false }: { when: 'seat' | 'end'; held
   )
 }
 /** 说书人开着倒计时（走着，或者停在中途、到点了）时剩几秒；没开倒计时、还没开始走的是 null */
-export function useCountdown(): { left: number; total: number; running: boolean } | null {
+export interface Countdown { left: number; total: number; running: boolean }
+export function useCountdown(): Countdown | null {
   const timer = usePlayer((s) => s.room?.timer)
   const offset = usePlayer((s) => s.clockOffset)
   const [now, setNow] = useState(() => Date.now())
@@ -289,7 +290,7 @@ export function useCountdown(): { left: number; total: number; running: boolean 
   return { left: Math.max(0, timer.countdown - value), total: timer.countdown, running: timer.running }
 }
 /** 白天限时讨论这类：倒计时在页面中间大字显示，最后 30 秒变红，到点了写“时间到” */
-export function BigCountdown({ left, total, running }: { left: number; total: number; running: boolean }) {
+export function BigCountdown({ left, total, running }: Countdown) {
   const up = left <= 0
   const urgent = !up && left <= Math.min(30, total / 4)
   const color = up || urgent ? 'var(--warningRed)' : 'var(--ink)'

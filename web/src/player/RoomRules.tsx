@@ -7,15 +7,18 @@ import { useBackLayer } from '../ui/backLayer'
 import { CloseButton } from './groups'
 import { bigButton, headerButton, page, tabButton } from './styles'
 import { t } from '../i18n'
+import { HOST_SEAT } from '../account/crowd'
+import { tellerOf } from './teller'
 
 /** “3号 小鱼” */
 export const playerLabel = (seat: number) => {
+  if (seat === HOST_SEAT) return t('说书人')
   const name = usePlayer.getState().room?.seats[seat]?.name
   return name ? t('{n}号 {name}', { n: seat + 1, name }) : t('{n}号', { n: seat + 1 })
 }
 
 /** 被扔道具的人穿着什么 */
-export const playerAvatar = (seat: number) => usePlayer.getState().room?.seats[seat]?.avatar
+export const playerAvatar = (seat: number) => (seat === HOST_SEAT ? tellerOf(usePlayer.getState().room?.host?.avatar).avatar : usePlayer.getState().room?.seats[seat]?.avatar)
 
 function RoomRulesPage({ text, onClose }: { text: string; onClose: () => void }) {
   useBackLayer(true, onClose)

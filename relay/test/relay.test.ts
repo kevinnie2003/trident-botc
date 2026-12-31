@@ -1,5 +1,6 @@
 // 中转的联机规则：开一个房间，说书人和几个玩家用 WebSocket 连上，按协议发消息，看中转发出来的东西对不对。
 // 规则约定见仓库的 .claude/rules/game.md
+import { MOVE_ITEMS } from '../../web/src/account/look'
 import { env, exports } from 'cloudflare:workers'
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { describe, expect, it } from 'vitest'
@@ -1832,5 +1833,49 @@ describe('聊天图片、房间规则、道具', () => {
     players[1].send({ type: 'gift', to: 0, what: 'egg' })
     await host.settle()
     expect(gifts(host)).toHaveLength(1)
+  })
+
+  it('道具能扔给说书人；动作当众做，不认识的、要解锁的、连着做的、夜里做的不发', async () => {
+    const { code, host, players } = await openRoom(3, 3)
+    const acts = (c: Client) => c.log.filter((m) => m.type === 'act').map((m) => (m as Extract<ServerMessage, { type: 'act' }>))
+    players[0].send({ type: 'gift', to: 21, what: 'egg' })
+    expect((await host.waitFor('gift')).gift).toMatchObject({ from: 0, to: 21, what: 'egg' })
+    host.send({ type: 'act', move: 'wave' })
+    players[1].send({ type: 'act', move: 'none' })
+    players[1].send({ type: 'act', move: 'nope' })
+    for (const x of MOVE_ITEMS.filter((m) => m.unlock)) players[1].send({ type: 'act', move: x.id })
+    players[1].send({ type: 'act', move: 'wave' })
+    players[1].send({ type: 'act', move: 'bow' })
+    await players[2].waitFor('act')
+    await host.settle()
+    for (const c of [host, ...players]) expect(acts(c)).toMatchObject([{ seat: 1, move: 'wave' }])
+    host.send({ type: 'phase', phase: '第1夜', night: true })
+    await players[2].waitFor('room', (m) => !!m.room.night)
+    players[2].send({ type: 'act', move: 'wave' })
+    await host.settle()
+    expect(acts(host)).toHaveLength(1)
+    expect(code).toHaveLength(4)
+  })
+
+  it('提名和投票结果：只有说书人能发，换阶段就没有；重连重发的结果不顶掉时间', async () => {
+    const { host, players } = await openRoom(3, 3), trial = { from: 0, to: 2 }
+    host.send({ type: 'phase', phase: '第1天', night: false })
+    players[0].send({ type: 'trial', trial })
+    host.send({ type: 'trial', trial })
+    expect((await players[1].waitFor('room', (m) => !!m.room.trial)).room.trial).toMatchObject(trial)
+    const done = { ...trial, votes: [0, 1], count: 2, need: 2, result: 'up' as const }
+    host.send({ type: 'trial', trial: done, sync: true })
+    const at = (await players[1].waitFor('room', (m) => !!m.room.trial?.votes)).room.trial
+    expect(at).toMatchObject(done)
+    host.send({ type: 'trial', trial: done, sync: true })
+    host.send({ type: 'trial', trial: { from: 99, to: 'x' } as never, sync: true })
+    await host.settle()
+    host.send({ type: 'rules', text: '看一眼现在的房间' })
+    expect((await players[1].waitFor('room', (m) => !!m.room.rules)).room.trial).toEqual(at)
+    host.send({ type: 'phase', phase: '第2夜', night: true })
+    expect((await players[1].waitFor('room', (m) => !!m.room.night)).room.trial ?? null).toBeNull()
+    host.send({ type: 'trial', trial })
+    await host.settle()
+    expect(players[1].log.filter((m) => m.type === 'room').at(-1)).toMatchObject({ room: { night: true } })
   })
 })

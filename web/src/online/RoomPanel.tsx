@@ -5,6 +5,8 @@ import { PhaseDivider } from './PhaseDivider'
 import { SendingBubbles } from './SendingBubbles'
 import { ChatInput } from './ChatInput'
 import { ChatPicture } from './ChatPicture'
+import { chatWords, stickerIn, stickerText } from '../net/stickers'
+import { LazySticker } from '../account/LazyAvatar'
 import { useSendImage } from './chatImage'
 import { emojiStyle, Reactable } from './Reactions'
 import { chatInk, chatTint, GROUP, type ChatTone } from '../ui/ChatTag'
@@ -478,7 +480,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
                   {g.name || t('群聊')}<span style={{ color: 'color-mix(in srgb, currentColor 55%, transparent)', fontWeight: 700 }}> · {t('{n} 人', { n: g.seats.length })}</span>
                 </span>
                 <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {last ? `${last.from < 0 ? t('你') : seatLabel(last.from, last.by || roomSeats?.[last.from]?.name)}：${last.img ? t('[图片]') : last.text}` : g.seats.map((x) => seatLabel(x, roomSeats?.[x]?.name)).join(t('、'))}
+                  {last ? `${last.from < 0 ? t('你') : seatLabel(last.from, last.by || roomSeats?.[last.from]?.name)}：${chatWords(last)}` : g.seats.map((x) => seatLabel(x, roomSeats?.[x]?.name)).join(t('、'))}
                 </span>
               </span>
               {last ? <span style={listTime}>{listTimeText(last.at)}</span> : null}
@@ -497,7 +499,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
                 {t('旁观聊天')}<span style={{ color: 'color-mix(in srgb, currentColor 55%, transparent)', fontWeight: 700 }}> · {t('{n} 人', { n: spectators.length })}</span>
               </span>
               <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {watchLast ? `${watchLast.from === 'host' ? t('你') : watchLast.name || t('旁观的人')}：${watchLast.img ? t('[图片]') : watchLast.text}` : t('只有旁观的人和你看得到')}
+                {watchLast ? `${watchLast.from === 'host' ? t('你') : watchLast.name || t('旁观的人')}：${chatWords(watchLast)}` : t('只有旁观的人和你看得到')}
               </span>
             </span>
             {watchLast ? <span style={listTime}>{listTimeText(watchLast.at)}</span> : null}
@@ -535,7 +537,7 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
                   </span>
                 </span>
                 <span style={{ ...rounded(13, unread ? 800 : 600), opacity: unread ? 0.9 : 0.6, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {last ? (last.fromPlayer ? (last.by ? t('{name}：{text}', { name: last.by, text: last.text }) : last.text) : t('你：{text}', { text: last.text })) : taken ? t('还没有往来') : ''}
+                  {last ? (last.fromPlayer ? (last.by ? t('{name}：{text}', { name: last.by, text: chatWords(last) }) : chatWords(last)) : t('你：{text}', { text: chatWords(last) })) : taken ? t('还没有往来') : ''}
                 </span>
               </span>
               {/* 右边：最后一条的时间，底下是未读条数（像微信的聊天列表，2026-12-12 用户要的） */}
@@ -566,6 +568,7 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
   const whispers = useHost((s) => s.whispers)
   const nickname = useHost((s) => s.room?.seats[seat]?.name ?? '')
   const taken = useHost((s) => !!s.room?.seats[seat]?.taken)
+  const avatar = useHost((s) => s.room?.seats[seat]?.avatar), hostFace = useHost((s) => s.room?.host?.avatar)
   const players = useGame((s) => s.playersAssignedCharacters)
   const playable = useGame((s) => s.playableCharacters)
   const bluffs = useGame((s) => s.notPresentedGoodCharacters)
@@ -644,8 +647,8 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
                 {l.stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', padding: '2px 0 6px' }}>{chatTimeText(l.at)}</div> : null}
                 {l.by ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)', marginBottom: 2 }}>{l.by}</span> : null}
                 <div style={{ maxWidth: '85%' }}>
-                  <MaybeReact id={l.id} mine={!l.fromPlayer} text={l.img ? '' : l.text} reacts={l.reacts} me="host" nameOf={() => seatLabel(seat, nickname)} onReact={(e) => { react(l.id!, e) }}>
-                    {l.img ? <ChatPicture img={l.img} /> : <div className="selectable-text" style={{
+                  <MaybeReact id={l.id} mine={!l.fromPlayer} text={l.img || stickerIn(l.text) ? '' : l.text} reacts={l.reacts} me="host" nameOf={() => seatLabel(seat, nickname)} onReact={(e) => { react(l.id!, e) }}>
+                    {l.img ? <ChatPicture img={l.img} /> : stickerIn(l.text) ? <LazySticker avatar={l.fromPlayer ? avatar : hostFace} id={stickerIn(l.text)!} size={132} /> : <div className="selectable-text" style={{
                       ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, lineHeight: 1.35, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
                       background: l.fromPlayer ? chatTint(tone, BUBBLE) : 'var(--ink)', color: l.fromPlayer ? 'var(--ink)' : 'var(--paper)', ...emojiStyle(l.text),
                     }}>{l.text}</div>}
@@ -656,7 +659,7 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
             ))}
           </div>
         ))}
-        {sending.length ? <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: groups.length ? -8 : 0 }}><SendingBubbles list={sending} /></div> : null}
+        {sending.length ? <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: groups.length ? -8 : 0 }}><SendingBubbles list={sending} avatar={hostFace} /></div> : null}
       </div>
       {/* 词块那一栏的顶上：收起、展开 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, borderTop: '1px solid var(--line)', paddingTop: 8, flexShrink: 0 }}>
@@ -688,10 +691,13 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
           onChange={setText}
           onSend={() => { if (taken) send() }}
           onImage={taken && !demo ? sendPic : undefined}
+          // 打了字就换成“展示”，一行放得下
+          onSticker={taken && !text.trim() ? (id) => { sendText(seat, stickerText(id)) } : undefined}
+          avatar={hostFace}
           placeholder={taken ? t('发给 {who}', { who: seatLabel(seat, nickname) }) : t('这个座位还没人入座')}
           style={{ ...rounded(16, 700), flex: 1, minWidth: 0, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }}
         />
-        {floating ? null : <STChoice selected={false} disabled={!text.trim()} onClick={() => setShowing(true)}><span style={rounded(16, 900)}>{t('展示')}</span></STChoice>}
+        {floating || !text.trim() ? null : <STChoice selected={false} onClick={() => setShowing(true)}><span style={rounded(16, 900)}>{t('展示')}</span></STChoice>}
         <STChoice selected disabled={!text.trim() || !taken} onClick={send}><span style={rounded(16, 900)}>{t('发送')}</span></STChoice>
       </div>
       {showing ? <ShowBigText text={text.trim()} onClose={() => setShowing(false)} /> : null}
@@ -981,7 +987,7 @@ function MuteGroups() {
 /** 说书人在群里聊天 */
 function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; onEdit: (g: GroupInfo) => void }) {
   const g = useHost((s) => s.groups.find((x) => x.id === id))
-  const roomSeats = useHost((s) => s.room?.seats)
+  const roomSeats = useHost((s) => s.room?.seats), hostFace = useHost((s) => s.room?.host?.avatar)
   const [text, setText] = useDraft(`group${id}`)
   const scroller = useRef<HTMLDivElement>(null)
   const saying = useHost((s) => s.saying)
@@ -1020,8 +1026,8 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
               {stamp ? <div style={{ ...rounded(12, 700), alignSelf: 'center', color: 'color-mix(in srgb, currentColor 55%, transparent)', paddingTop: 4 }}>{chatTimeText(m.at)}</div> : null}
             <div style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: me ? 'flex-end' : 'flex-start' }}>
               {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{seatLabel(m.from, m.by || roomSeats?.[m.from]?.name)}</span> : null}
-              <Reactable mine={me} text={m.img ? '' : m.text} reacts={m.reacts} me="host" nameOf={(r) => seatLabel(Number(r.by), roomSeats?.[Number(r.by)]?.name)} onReact={(e) => { react(m.id, e, { group: g.id }) }}>
-                {m.img ? <ChatPicture img={m.img} /> : <span className="selectable-text" style={{
+              <Reactable mine={me} text={m.img || stickerIn(m.text) ? '' : m.text} reacts={m.reacts} me="host" nameOf={(r) => seatLabel(Number(r.by), roomSeats?.[Number(r.by)]?.name)} onReact={(e) => { react(m.id, e, { group: g.id }) }}>
+                {m.img ? <ChatPicture img={m.img} /> : stickerIn(m.text) ? <LazySticker avatar={me ? hostFace : roomSeats?.[m.from]?.avatar} id={stickerIn(m.text)!} size={132} /> : <span className="selectable-text" style={{
                   ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
                   background: me ? 'var(--ink)' : chatTint(GROUP, BUBBLE), color: me ? 'var(--paper)' : 'var(--ink)', ...emojiStyle(m.text),
                 }}>{m.text}</span>}
@@ -1030,10 +1036,10 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
             </Fragment>
           )
         })}
-        <SendingBubbles list={sending} />
+        <SendingBubbles list={sending} avatar={hostFace} />
       </div>
       <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
-        <ChatInput value={text} onChange={setText} onSend={send} onImage={demo ? undefined : sendPic} placeholder={t('发到群里')} style={{ ...rounded(16, 700), flex: 1, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }} />
+        <ChatInput value={text} onChange={setText} onSend={send} onImage={demo ? undefined : sendPic} onSticker={(x) => { sayInGroup(g.id, stickerText(x)) }} avatar={hostFace} placeholder={t('发到群里')} style={{ ...rounded(16, 700), flex: 1, minHeight: 46, maxHeight: 140, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', color: 'var(--ink)', lineHeight: 1.4 }} />
         <STChoice selected disabled={!text.trim()} onClick={send}><span style={rounded(16, 900)}>{t('发送')}</span></STChoice>
       </div>
     </div>

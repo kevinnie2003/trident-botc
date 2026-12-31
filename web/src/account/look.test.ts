@@ -37,7 +37,7 @@ describe('装扮', () => {
   })
   it('道具：免费的都能扔，其余看战绩和抽卡', () => {
     const none = { plays: [], hosted: [], owned: [] as string[] }
-    expect(myGifts(lookRecord(none.plays, none.hosted, none.owned))).toEqual(['egg', 'tomato', 'flower', 'snow', 'pie', 'confetti'])
+    expect(myGifts(lookRecord(none.plays, none.hosted, none.owned))).toEqual(['egg', 'tomato', 'flower', 'snow', 'pie', 'confetti', 'bucket'])
     expect(myGifts(lookRecord(none.plays, none.hosted, ['gift.coin']))).toContain('coin')
   })
   it('存下来的编号不能变：只能往后加', () => {

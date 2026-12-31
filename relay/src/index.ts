@@ -3,12 +3,13 @@
 // 用 WebSocket 推给说书人和玩家。消息格式见 web/src/net/protocol.ts
 import { DurableObject } from 'cloudflare:workers'
 import {
-  CODE_CHARS, CODE_LENGTH, GIFT_GAP_MS, GIFT_MAX, GIFTS, IMAGE_WORD, normalizeCode, RULES_MAX, type Gift,
-  type AchievementNote, type ChatImage, type ClientMessage, type TableNotice, type CountInfo, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type RecapBy, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type WatchMessage, type Whisper,
+  CODE_CHARS, CODE_LENGTH, ACT_GAP_MS, ACT_MAX, GIFT_GAP_MS, GIFT_MAX, GIFTS, IMAGE_WORD, normalizeCode, RULES_MAX, type Gift,
+  type AchievementNote, type ChatImage, type ClientMessage, type TableNotice, type Trial, type CountInfo, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type RecapBy, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type WatchMessage, type Whisper,
   HostRoom, TakenRoom, type TalkLine, type TalkChunk, type TalkDone, type TalkSetup, type TalkStat, type TalkErrorCode, type RoomError, type RoomErrorCode
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
 import { GIFT_ITEMS } from '../../web/src/account/giftItems'
+import { decodeLook, MOVE_ITEMS } from '../../web/src/account/look'
 import { Aist, MAX_PLAYERS, MIN_PLAYERS, type AistHost, type AistRoom } from './aist'
 import { publicState, scriptInfo } from '../../web/src/aist/public'
 import type { Refused } from '../../web/src/aist/engine'
@@ -391,6 +392,16 @@ function peopleOf(s: SeatData | undefined): SeatData[] {
   if (!s || s.token === null) return []
   return s.mates?.length ? [s, ...s.mates] : [s]
 }
+/** 说书人发来的提名：座位 0 到 21（21 是说书人），别的不收 */
+function trialOf(v: unknown): Trial | null {
+  const x = v as Trial | null, int = (n: unknown, max: number) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= max
+  if (!x || !int(x.from, 21) || !int(x.to, 21)) return null
+  const num = (n: unknown) => (int(n, 99) ? (n as number) : 0), result = (['up', 'tie', 'low', 'less'] as const).find((r) => r === x.result)
+  return {
+    from: x.from, to: x.to, ...(x.exile ? { exile: true } : {}),
+    ...(Array.isArray(x.votes) && result ? { votes: [...new Set(x.votes.filter((n) => int(n, 20)))].slice(0, 21), count: num(x.count), need: num(x.need), result } : {}),
+  }
+}
 /** 显示用的昵称：几个人一起坐时合起来（“小明、小红”） */
 function seatNameOf(s: SeatData): string {
   const ps = peopleOf(s)
@@ -455,6 +466,8 @@ interface RoomData {
   nextRoom?: string
   /** 说书人发给所有人的场上情况：换了阶段、结束了就删 */
   notice?: TableNotice
+  /** 白天正在进行的提名、最后一次投票的结果，玩家的小镇上画出来：换了阶段就删 */
+  trial?: Trial
   /** 每个存档（gameID）第一次结束时的 endId：同一个存档又结束一次、endId 不一样，就是接着玩的另一局，战绩另起编号 */
   endIds?: Record<string, string>
   /**
@@ -1186,6 +1199,7 @@ export class Room extends DurableObject<Env> {
       ...(data.talkKey ? {} : { talkWav: true }),
       ...(data.talking?.length ? { talking: data.talking } : {}),
       ...(data.notice && !data.ended ? { notice: data.notice } : {}),
+      ...(data.trial && !data.ended ? { trial: data.trial } : {}),
       ...(data.nextRoom ? { nextRoom: data.nextRoom } : {}),
       ...(data.aist ? { aist: { stage: data.aist.stage, ...(data.aist.read ? { read: data.aist.read } : {}), ...(data.aist.stuck ? { stuck: data.aist.stuck } : {}), ...(data.aist.cannot ? { cannot: data.aist.cannot } : {}), ...(data.aist.join ? { join: true as const } : {}), ...(data.aist.recap ? { recap: data.aist.recap } : {}), ...(data.aist.recorder === undefined ? {} : { recorder: data.aist.recorder }) } } : {}),
     }
@@ -1789,6 +1803,7 @@ export class Room extends DurableObject<Env> {
 
   /** 每个座位口令上次扔道具的时刻、这一局扔了几个（只记在内存里，休眠了从头算） */
   private gifts = new Map<string, { at: number; n: number }>()
+  private acts = new Map<string, { at: number; n: number }>()
   /** 登录的玩家能扔哪些道具：问一次账号记十分钟，不用每扔一次都问 */
   private throwable = new Map<string, { at: number; list: string[] }>()
   private async canThrow(userId: string | undefined, what: string): Promise<boolean> {
@@ -2331,6 +2346,8 @@ export class Room extends DurableObject<Env> {
     if (data.images?.length) await Promise.all(data.images.map((x) => this.ctx.storage.delete(`img:${x.id}`)))
     delete data.images
     this.gifts.clear()
+    this.acts.clear()
+    delete data.trial
     data.timer = null
     await this.ctx.storage.delete('final')
     await this.clearTalk()
@@ -2978,13 +2995,26 @@ export class Room extends DurableObject<Env> {
       case 'gift': {
         if (who.role !== 'player' || (data.night && !data.ended) || !GIFTS.includes(msg.what)) return
         const to = Number(msg.to), key = who.token ?? ''
-        if (!Number.isInteger(to) || to === who.seat || !data.seats[to]?.token) return
+        // 21 是说书人，AI 说书的房间没有
+        if (!Number.isInteger(to) || to === who.seat || !(to === 21 ? !data.aist : data.seats[to]?.token)) return
         const last = this.gifts.get(key), now = Date.now()
         if (last && (now - last.at < GIFT_GAP_MS - 200 || last.n >= GIFT_MAX)) return
         this.gifts.set(key, { at: now, n: (last?.n ?? 0) + 1 })
         if (GIFT_ITEMS.find((x) => x.id === msg.what)?.unlock && !(await this.canThrow(peopleOf(data.seats[who.seat]).find((p) => p.token === who.token)?.userId, msg.what))) return
         const gift: Gift = { id: crypto.randomUUID(), from: who.seat, to, what: msg.what }
         for (const s of this.sockets()) if (this.who(s).role !== 'guest') this.send(s, { type: 'gift', gift })
+        return
+      }
+
+      // 当众做动作：所有人的小镇上都看得到。和扔道具一样夜里不行、不存、限次数；只能做免费的和自己换上的那个
+      case 'act': {
+        if (who.role !== 'player' || (data.night && !data.ended)) return
+        const key = who.token ?? '', last = this.acts.get(key), now = Date.now(), move = MOVE_ITEMS.find((x) => x.id === msg.move)
+        if (!move || move.id === 'none' || (last && (now - last.at < ACT_GAP_MS - 200 || last.n >= ACT_MAX))) return
+        const avatar = peopleOf(data.seats[who.seat]).find((p) => p.token === who.token)?.avatar
+        if (move.unlock && decodeLook(avatar ?? '')?.move !== move.id) return
+        this.acts.set(key, { at: now, n: (last?.n ?? 0) + 1 })
+        for (const s of this.sockets()) if (this.who(s).role !== 'guest') this.send(s, { type: 'act', seat: who.seat, move: move.id })
         return
       }
 
@@ -3173,7 +3203,7 @@ export class Room extends DurableObject<Env> {
         const changed = data.phase !== String(msg.phase).slice(0, 20)
         data.phase = String(msg.phase).slice(0, 20)
         data.night = !!msg.night
-        if (changed) delete data.notice
+        if (changed) { delete data.notice; delete data.trial }
         // 回到配板：是新的一局了，上一局退出的人不算
         if (data.phase === SETUP_PHASE) delete data.leavers
         // 入夜：私聊录音玩家手机自己停，这里也不再写谁在录
@@ -3299,6 +3329,19 @@ export class Room extends DurableObject<Env> {
           gameStart: now - num(t.gameElapsed), phaseStart: now - num(t.phaseElapsed), night: !!t.night,
           timerAt: now, timerElapsed: num(t.timerElapsed), running: !!t.running, countdown: num(t.countdown),
         } : null
+        await this.save(false)
+        this.broadcastRoom(data)
+        return
+      }
+
+      // 提名和投票结果，都是公开的。sync 是说书人刚连上时对一遍：已经看过的结果不再演一次
+      case 'trial': {
+        if (who.role !== 'host' || data.night || data.ended) return
+        const next = trialOf(msg.trial), had = data.trial, open = !!had && !had.votes
+        if (msg.sync && next?.votes && !(open && had.from === next.from && had.to === next.to)) { if (!open) return; delete data.trial }
+        else if (next) data.trial = { ...next, at: Date.now() }
+        else if (!had || (msg.sync && !open)) return
+        else delete data.trial
         await this.save(false)
         this.broadcastRoom(data)
         return
