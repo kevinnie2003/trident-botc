@@ -13,7 +13,8 @@ import { LazySticker } from '../account/LazyAvatar'
 import { useSendImage } from '../online/chatImage'
 import { emojiStyle, Reactable } from '../online/Reactions'
 import { useBackLayer } from '../ui/backLayer'
-import { rounded, STChoice } from '../ui/kit'
+import type { SeatMode } from '../settings/store'
+import { rounded } from '../ui/kit'
 import { PhaseDivider } from '../online/PhaseDivider'
 import { chatStamps, chatTimeText } from '../online/gameTime'
 import { usePlayer, ackMessage, react, sendWhisper, useCanSendImage } from '../net/player'
@@ -312,7 +313,7 @@ export function IntroSheet({ onClose, onRules }: { onClose: () => void; onRules:
     ['person.2', t('玩家'), t('谁还活着、谁有死人票、怎么死的，还有这个人数的默认配置。')],
     ['doc.on.doc', t('角色'), t('这个剧本的全部角色和能力，可以生成剧本图。')],
     ['person.crop.circle', t('我的'), t('登录后记战绩和成就，也能换装扮、看好友、改设置。')],
-    ['pencil', t('笔记'), t('圆盘上点座位，标他是什么角色、像善良还是邪恶；也能随手写文字。只存在这台手机上。')],
+    ['pencil', t('笔记'), t('自己的魔典：标记角色、阵营倾向，放标记，记录恶魔伪装，也可记录文字。仅保存在本机。')],
     ['paperplane.fill', t('私信说书人'), t('想发动能力、想私聊，写好发给说书人。他发给你的信息、你每晚选了谁，也都在里面。')],
     ['eye.slash', t('请勿截图或展示屏幕'), t('角色、信息与私信仅限本人查看，截图或展示屏幕属于场外信息，将破坏对局公平性。')],
   ]
@@ -346,18 +347,38 @@ export function IntroSheet({ onClose, onRules }: { onClose: () => void; onRules:
   )
 }
 /**
- * 笔记：两页。圆盘：座位围成一圈，点座位标角色、阵营、备注（SeatNotes）；文字：像备忘录一样随手记。
- * 都自动存在这台手机上，每局开始游戏时清空（roleLock.ts 的 autoClearNotes），也可以自己清空。上次看的哪页存在 RoomNotesTab
+ * 笔记：魔典的四种摆法（SeatNotes），和像备忘录一样随手记的文字。
+ * 都自动存在这台手机上，每局开始游戏时清空（roleLock.ts 的 autoClearNotes），也可以自己清空。上次看的哪页存在 RoomNotesTab（以前的“圆盘”存成 circle，就是魔典）
  */
 export const NOTES_KEY = 'RoomPlayerNotes'
 export const NOTES_TAB_KEY = 'RoomNotesTab'
+type NotesTab = 'grimoire' | 'text'
+const NOTES_TABS: [NotesTab, string][] = [['grimoire', t('魔典')], ['text', t('文字')]]
+// 摆法和说书人设置里的四种一样，存在自己的键里，不动这台设备上说书人的设置
+const NOTES_LAYOUT_KEY = 'RoomNotesLayout'
+const LAYOUTS: [SeatMode, string][] = [['ring', t('圆桌')], ['cards', t('卡片')], ['ledger', t('名册')], ['token', t('官方魔典')]]
+const readKey = (key: string) => { try { return localStorage.getItem(key) } catch { return null } }
+const writeKey = (key: string, v: string) => { try { localStorage.setItem(key, v) } catch { /* 存不了就算了 */ } }
+
+/** 笔记右上角：魔典换一种摆法 */
+function LayoutButton({ value, onChange }: { value: SeatMode; onChange: (v: SeatMode) => void }) {
+  return (
+    <button
+      aria-label={t('摆法')}
+      onClick={(e) => showAlert({
+        title: t('摆法'), sheet: true, anchor: e.currentTarget,
+        buttons: [...LAYOUTS.map(([v, label]) => ({ label: v === value ? `✓ ${label}` : label, role: 'plain' as const, action: () => onChange(v) })), { label: t('取消'), role: 'cancel' }],
+      })}
+      style={{ ...rounded(15, 800), display: 'flex', alignItems: 'center', gap: 6, height: 40, padding: '0 14px', borderRadius: 999, background: 'var(--panel2)', whiteSpace: 'nowrap' }}
+    >{LAYOUTS.find(([v]) => v === value)?.[1]}<SFIcon name="chevron.down" size={12} weight="bold" /></button>
+  )
+}
 export function NotesPage({ onClose }: { onClose: () => void }) {
   useBackLayer(true, onClose)
-  const [tab, setTabState] = useState<'circle' | 'text'>(() => { try { return localStorage.getItem(NOTES_TAB_KEY) === 'text' ? 'text' : 'circle' } catch { return 'circle' } })
-  const setTab = (v: 'circle' | 'text') => {
-    setTabState(v)
-    try { localStorage.setItem(NOTES_TAB_KEY, v) } catch { /* 存不了就算了 */ }
-  }
+  const [tab, setTabState] = useState<NotesTab>(() => (readKey(NOTES_TAB_KEY) === 'text' ? 'text' : 'grimoire'))
+  const setTab = (v: NotesTab) => { setTabState(v); writeKey(NOTES_TAB_KEY, v) }
+  const [layout, setLayoutState] = useState<SeatMode>(() => LAYOUTS.find(([v]) => v === readKey(NOTES_LAYOUT_KEY))?.[0] ?? 'ring')
+  const setLayout = (v: SeatMode) => { setLayoutState(v); writeKey(NOTES_LAYOUT_KEY, v) }
   const [text, setText] = useState(() => { try { return localStorage.getItem(NOTES_KEY) ?? '' } catch { return '' } })
   const [saved, setSaved] = useState(true)
   const change = (v: string) => {
@@ -369,12 +390,12 @@ export function NotesPage({ onClose }: { onClose: () => void }) {
     <div style={{ ...page, zIndex: 40, gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ ...rounded(22, 900), flex: 1 }}>{t('笔记')}</div>
-        {tab === 'text' ? <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 55%, transparent)' }}>{saved ? t('已自动保存') : t('存储空间已满')}</span> : null}
+        {tab === 'text' ? <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 55%, transparent)' }}>{saved ? t('已自动保存') : t('存储空间已满')}</span> : <LayoutButton value={layout} onChange={setLayout} />}
         <button aria-label={t('关闭')} onClick={onClose} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--paper)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <SFIcon name="xmark" size={22} weight="bold" />
         </button>
       </div>
-      {tab === 'circle' ? <Suspense fallback={<div style={{ flex: 1 }} />}><SeatNotes /></Suspense> : (<>
+      {tab === 'grimoire' ? <Suspense fallback={<div style={{ flex: 1 }} />}><SeatNotes layout={layout} /></Suspense> : (<>
       <PlainTextArea
         value={text}
         onChange={change}
@@ -394,10 +415,14 @@ export function NotesPage({ onClose }: { onClose: () => void }) {
         }}
       >{t('清空')}</button>
       </>)}
-      {/* 圆盘和文字的切换放在最下面，拇指够得着 */}
-      <div style={{ display: 'flex', gap: 8, flexShrink: 0, justifyContent: 'center' }}>
-        <STChoice selected={tab === 'circle'} onClick={() => setTab('circle')}><span style={rounded(15, 800)}>{t('圆盘')}</span></STChoice>
-        <STChoice selected={tab === 'text'} onClick={() => setTab('text')}><span style={rounded(15, 800)}>{t('文字')}</span></STChoice>
+      {/* 切换放在最下面，拇指够得着 */}
+      <div role="tablist" style={{ display: 'flex', gap: 4, flexShrink: 0, justifyContent: 'center', padding: 4, borderRadius: 14, background: 'var(--panel2)', width: '100%', maxWidth: 300, alignSelf: 'center', boxSizing: 'border-box' }}>
+        {NOTES_TABS.map(([v, label]) => (
+          <button key={v} role="tab" aria-selected={tab === v} onClick={() => setTab(v)} style={{
+            ...rounded(14, 800), flex: 1, padding: '8px 4px', borderRadius: 10, whiteSpace: 'nowrap', transition: 'background .15s, color .15s',
+            background: tab === v ? 'var(--ink)' : 'transparent', color: tab === v ? 'var(--paper)' : 'var(--ink)',
+          }}>{label}</button>
+        ))}
       </div>
     </div>
   )

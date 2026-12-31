@@ -4,6 +4,14 @@ import { fitToken, nightDot, nightDotAt, overlaps, placePlus, placeReminders, ri
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y)
 
 describe('ringSeats', () => {
+  it('转几格：每个座位顺时针挪到后面几个座位的位置，转一整圈回到原处', () => {
+    const at = (turn: number) => ringSeats(12, 180, 280, 140, 230, turn).map((p) => [Math.round(p.x), Math.round(p.y)])
+    const still = at(0)
+    expect(at(3)).toEqual(still.map((_, i) => still[(i + 3) % 12]))
+    expect(at(12)).toEqual(still)
+    expect(at(-2)).toEqual(still.map((_, i) => still[(i + 10) % 12]))
+  })
+
   it('没有座位时是空的', () => {
     expect(ringSeats(0, 100, 100, 80, 50)).toEqual([])
   })

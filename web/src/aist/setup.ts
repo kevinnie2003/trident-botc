@@ -7,7 +7,8 @@ import { apply, isObj, readOps, readPlans, seatNo } from './ops'
 import { bagSystem, bagUser, dealSystem, dealUser, fixPrompt, planSystem, planUser } from './prompts'
 import { counts, deceived, evilTeam, guessPlan, isDemon, noEvil, PLAYED, roleOf, teamOf } from './table'
 import { canTravel } from './unable'
-import type { Character } from '../game/types'
+import { tagTexts } from '../game/tagChoices'
+import type { Character, Reminder } from '../game/types'
 import type { FabledState, Game, RolePlan, Script, Seat, Side } from './types'
 
 type Rand = () => number
@@ -16,7 +17,7 @@ type Rand = () => number
 const travelersOf = (l: readonly Character[]) => { const out = l.filter((c, i) => c.team === 'traveler' && canTravel(c.ability) && l.findIndex((x) => x.name === c.name) === i); return out.length ? out : null }
 
 /** 读好的剧本里 AI 说书要用的：角色、相克、剧本带的传奇角色 */
-export const toScript = (d: { playName: string; characters: Character[]; travelers?: Character[]; jinxList: { name: string; description: string }[]; fabled: Character[]; infoOrder: [number, number] }): Script => ({
+export const toScript = (d: { playName: string; characters: Character[]; travelers?: Character[]; jinxList: { name: string; description: string }[]; fabled: Character[]; infoOrder: [number, number]; allReminders?: Reminder[] }): Script => ({
   name: d.playName,
   // 旅行者另外放；读剧本时补上的官方传奇、“善良”“邪恶”这些不要
   characters: d.characters.filter((c, i) => PLAYED.includes(c.team) && !isPseudoRole(c.name) && d.characters.findIndex((x) => x.name === c.name) === i),
@@ -26,7 +27,7 @@ export const toScript = (d: { playName: string; characters: Character[]; travele
     const c = [...d.fabled, ...d.characters].find((x) => x.name === r.name && !PLAYED.includes(x.team) && (x.firstNightOrder || x.otherNightOrder))
     return c ? { ...r, night: [c.firstNightOrder, c.otherNightOrder] as [number, number] } : r
   }),
-  infoOrder: d.infoOrder,
+  infoOrder: d.infoOrder, reminders: tagTexts(d.allReminders ?? []),
 })
 
 const shuffled = <T>(list: readonly T[], rand: Rand): T[] => {

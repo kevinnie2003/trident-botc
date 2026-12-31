@@ -1,4 +1,5 @@
 // 小镇里需要组合几个状态的操作
+import { notesMode } from '../town/notesMode'
 import { noDeathVoteOnDeath } from './traveler'
 import type { Character, GameLogEntry, OrderInfo, Reminder } from './types'
 import { noDraft } from './voting'
@@ -165,6 +166,8 @@ export function openTagPicker(playerIndex: number) {
 
 /** 打开角色选择：给几号座位换（恶魔伪装在 overlays/BluffPage.tsx） */
 export function openCharacterSelection(playerIndex: number) {
+  const notes = notesMode()
+  if (notes.on) { notes.open(playerIndex); return }
   setGame({ currentSelectedPlayerID: playerIndex, selectNewCharacter: true })
 }
 

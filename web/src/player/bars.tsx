@@ -171,18 +171,29 @@ export function NextRoomBar() {
     </div>
   )
 }
-export function StatusDot() {
+function useStatus() {
   const status = usePlayer((s) => s.status)
   const hostOnline = usePlayer((s) => s.room?.hostOnline ?? false)
   const ok = status === 'online'
-  const label = !ok ? (status === 'connecting' ? t('连接中') : t('断线重连中')) : hostOnline ? t('已连接') : t('说书人不在线')
+  return {
+    fine: ok && hostOnline, color: ok && hostOnline ? '#34c759' : ok ? '#ff9f0a' : '#ff3b30',
+    label: !ok ? (status === 'connecting' ? t('连接中') : t('断线重连中')) : hostOnline ? t('已连接') : t('说书人不在线'),
+  }
+}
+/** short：只画点，字另外写（StatusText） */
+export function StatusDot({ short = false }: { short?: boolean }) {
+  const { fine, color, label } = useStatus()
   return (
-    <span role="status" aria-label={label} title={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, ...rounded(13, 700), opacity: 0.8, whiteSpace: 'nowrap' }}>
-      <span style={{ width: 9, height: 9, borderRadius: '50%', flexShrink: 0, background: ok && hostOnline ? '#34c759' : ok ? '#ff9f0a' : '#ff3b30' }} />
+    <span role="status" aria-label={label} title={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, ...rounded(13, 700), opacity: 0.8, whiteSpace: 'nowrap', flexShrink: 0 }}>
+      <span style={{ width: 9, height: 9, borderRadius: '50%', flexShrink: 0, background: color }} />
       {/* 连上了只留绿点，省地方；有问题才写字 */}
-      {ok && hostOnline ? null : <span>{label}</span>}
+      {fine || short ? null : <span>{label}</span>}
     </span>
   )
+}
+export function StatusText() {
+  const { fine, label } = useStatus()
+  return fine ? null : <span aria-hidden>{label}</span>
 }
 /** 账号那一行：登录了就说战绩记到哪，没登录就给个登录按钮；点开是“我的”（战绩在里面）。held：AI 说书的局，还没投出来计不计入战绩 */
 export function AccountLine({ when, held = false }: { when: 'seat' | 'end'; held?: boolean }) {

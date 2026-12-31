@@ -1,5 +1,6 @@
 // AI 说书的一局写成联机房间里大家都看得到的样子。中转和网页都用，不引用界面
-import type { ClientMessage, RoomInfo, ScriptInfo } from '../net/protocol'
+import type { Character } from '../game/types'
+import type { ClientMessage, RoomInfo, ScriptCharacter, ScriptInfo } from '../net/protocol'
 import type { Input } from './engine'
 import { noReply, type Reply, type Script } from './types'
 import type { View } from './view'
@@ -18,10 +19,14 @@ export function publicState(view: View): PublicState {
   }
 }
 
+const open = (s: Script, c: Character): ScriptCharacter => ({
+  id: c.id, name: c.name, ability: c.ability, imageURL: c.imageURL, team: c.team, firstNightOrder: c.firstNightOrder, otherNightOrder: c.otherNightOrder,
+  ...(s.reminders?.[c.name] ? { reminders: s.reminders[c.name] } : {}),
+})
 export const scriptInfo = (s: Script): ScriptInfo => ({
   name: s.name, infoOrder: s.infoOrder,
-  characters: s.characters.map((c) => ({ id: c.id, name: c.name, ability: c.ability, imageURL: c.imageURL, team: c.team, firstNightOrder: c.firstNightOrder, otherNightOrder: c.otherNightOrder })),
-  ...(s.travelers?.length ? { travelers: s.travelers.map((c) => ({ id: c.id, name: c.name, ability: c.ability, imageURL: c.imageURL, team: c.team, firstNightOrder: c.firstNightOrder, otherNightOrder: c.otherNightOrder })) } : {}),
+  characters: s.characters.map((c) => open(s, c)),
+  ...(s.travelers?.length ? { travelers: s.travelers.map((c) => open(s, c)) } : {}),
   jinxes: s.rules.map((r) => ({ name: r.name, description: r.text, type: 0, imageURL: '' })),
 })
 

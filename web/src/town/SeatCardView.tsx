@@ -100,7 +100,7 @@ export function Nickname({ name, color, size }: { name: string; color: string; s
  * 没有标签时 ⊕ 放在第一行右边（卡片高度和以前一样）。
  * 点哪里做什么由外面给：说书人能切死活、换角色、加标签，旁观的人只能点角色名看能力
  */
-export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, aliveKnown = true, hide = false, fontScale, chips, first = false, awake = false, onNumber, onName, onIcon, extra, below, ability, seem = '', size = 1, big = false }: {
+export function CompactSeatCard({ index, name, empty, nickname, team, imageURL, alive, aliveKnown = true, hide = false, fontScale, chips, first = false, awake = false, onNumber, onName, onIcon, extra, below, ability, seem = '', size = 1, big = false }: {
   index: number
   name: string
   nickname: string
@@ -123,6 +123,8 @@ export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, 
   extra?: React.ReactNode
   /** 名字下面再写一行（旁观看的：死人票） */
   below?: React.ReactNode
+  /** 没有角色时写什么，不写是“未分配” */
+  empty?: string
   /** 大屏：卡片大一号，能力写在卡片上，⊕ 一直放在标签那一行 */
   big?: boolean
   ability?: string
@@ -179,13 +181,13 @@ export function CompactSeatCard({ index, name, nickname, team, imageURL, alive, 
           <div
             data-tour={first ? 'card.name' : undefined}
             onClick={onName}
-            style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', cursor: onName && name ? 'pointer' : undefined }}
+            style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', cursor: onName && (name || empty) ? 'pointer' : undefined }}
           >
             <FitText
-              text={name || t('未分配')}
+              text={name || empty || t('未分配')}
               fontSize={cardFont(big ? 20 : 16, fontScale)}
               minScale={0.55}
-              style={{ ...rounded(cardFont(big ? 20 : 16, fontScale), 800), color: name ? ink : 'var(--muted)', lineHeight: 1.15 }}
+              style={{ ...rounded(cardFont(big ? 20 : 16, fontScale), 800), color: name ? ink : empty ? 'var(--ink)' : 'var(--muted)', lineHeight: 1.15 }}
             />
             {nickname || dead || seem ? (
               // 手机上有昵称就只写昵称：“已死亡”会把两个字的昵称挤没，号码划掉、整张变淡已经看得出来

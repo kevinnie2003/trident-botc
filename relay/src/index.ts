@@ -3223,7 +3223,7 @@ export class Room extends DurableObject<Env> {
 
       case 'phase': {
         if (who.role !== 'host') return
-        const changed = data.phase !== String(msg.phase).slice(0, 20)
+        const changed = data.phase !== String(msg.phase).slice(0, 20), dawn = data.night && !msg.night, before = data.phase
         data.phase = String(msg.phase).slice(0, 20)
         data.night = !!msg.night
         if (changed) { delete data.notice; delete data.trial }
@@ -3233,11 +3233,12 @@ export class Room extends DurableObject<Env> {
         if (data.night) delete data.talking
         // 天亮了：间谍、寡妇看的魔典收回（删掉内容，还没看的也不再显示）
         const revoked = data.night ? new Set<number>() : this.revokeGrimoires(data)
-        // 新的一晚：之前没回的（上一晚没选的人、没回的发动能力这些）不再显示，免得和今晚的混在一起。
+        // 天亮了：夜里没回的（让他选、发动能力）收回，白天不再盖着页面（用户 2026-12-31 定的，以前到下一晚才收）。
+        // 新的一晚：白天发的、没回的也收回，免得和今晚的混在一起。
         // 角色不算；说书人发的文字也不算（白天回的话、给的信息，手机锁着没看到，入夜就没了）
-        if (data.night && changed) {
+        if (changed && (data.night || dawn)) {
           for (const m of data.messages) {
-            if (m.readAt || m.cancelled || m.kind === 'role' || m.kind === 'text' || m.phase === data.phase) continue
+            if (m.readAt || m.cancelled || m.kind === 'role' || m.kind === 'text' || (dawn ? m.phase !== before : m.phase === data.phase)) continue
             m.cancelled = true
             m.readAt = Date.now()
             revoked.add(m.seat)
@@ -3287,6 +3288,7 @@ export class Room extends DurableObject<Env> {
           id: String(c.id ?? '').slice(0, 60), name: String(c.name ?? '').slice(0, 30), ability: String(c.ability ?? '').slice(0, 400),
           imageURL: String(c.imageURL ?? '').slice(0, 300), team: String(c.team ?? '').slice(0, 20),
           firstNightOrder: Number(c.firstNightOrder) || 0, otherNightOrder: Number(c.otherNightOrder) || 0,
+          ...(Array.isArray(c.reminders) && c.reminders.length ? { reminders: c.reminders.slice(0, 12).map((x) => String(x).slice(0, 40)) } : {}),
         }))
         data.script = {
           name: String(s?.name ?? '').slice(0, 60), characters: clean(s?.characters), travelers: clean(s?.travelers), fabled: clean(s?.fabled),

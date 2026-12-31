@@ -260,6 +260,7 @@ async function loadScript(): Promise<ScriptInfo | null> {
       return {
         id: (isEnglish ? String(x.id) : stem ?? String(x.id)).replace(/_/g, ''), name: String(x.name), ability: String(x.ability ?? ''),
         imageURL: String(x.image ?? ''), team: String(x.team ?? ''), firstNightOrder: Number(x.firstNight ?? 0), otherNightOrder: Number(x.otherNight ?? 0),
+        reminders: Array.isArray(x.reminders) ? [...new Set(x.reminders.map(String))] : [],
       }
     })
     return {

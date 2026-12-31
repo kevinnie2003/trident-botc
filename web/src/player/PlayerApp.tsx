@@ -277,7 +277,7 @@ function SeatScreen() {
 // ——— 入座以后 ———
 /**
  * 说书人发来剧本后，空闲时把角色图标先下载好（service worker 存起来），
- * 打开“全部角色”、笔记圆盘时不用一张张等
+ * 打开“全部角色”、笔记时不用一张张等
  */
 function usePrefetchIcons() {
   const script = usePlayer((s) => s.script)
@@ -368,7 +368,7 @@ function SeatedScreen() {
           })}
         />
       )}
-      line={<SeatLine phase={room?.phase ? phaseText(room.phase) : ''} code={code}><StatusDot /></SeatLine>}
+      line={<SeatLine phase={room?.phase ? phaseText(room.phase) : ''} code={code} />}
       // 玩家、角色、我的：图标加字，一眼看得出是什么。收到过的信息在“私信说书人”里看
       tabs={<>
         <SeatTab icon="person.2" label={t('玩家')} aria={t('玩家列表')} onClick={() => setShowPlayers(true)} />

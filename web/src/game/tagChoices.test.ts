@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { tagChoices } from './tagChoices'
+import { tagChoices, tagTexts } from './tagChoices'
 import { makeReminder, type Character } from './types'
 
 const role = (name: string) => ({ name }) as Character
@@ -9,6 +9,16 @@ describe('选标签页列哪些标签', () => {
   it('角色的标记给场上每个拿着这个角色的座位来一份，没人拿着的不列', () => {
     const list = tagChoices([makeReminder('投毒者', '中毒', 2), makeReminder('占卜师', '红鲱鱼', 0)], seats, [])
     expect(list.map((r) => [r.effect, r.playerId])).toEqual([['中毒', 0], ['中毒', 2]])
+  })
+
+  it('玩家的笔记：没人拿着的也列一份，不写座位号', () => {
+    const list = tagChoices([makeReminder('投毒者', '中毒', 2), makeReminder('占卜师', '红鲱鱼', 0)], seats, [], true)
+    expect(list.map((r) => [r.effect, r.playerId])).toEqual([['中毒', 0], ['中毒', 2], ['红鲱鱼', -2]])
+  })
+
+  it('发给玩家的标记按角色收在一起，同样的只留一个，已经放到座位上的不算', () => {
+    expect(tagTexts([makeReminder('投毒者', '中毒', 2), makeReminder('投毒者', '中毒', 2), makeReminder('洗衣妇', '镇民', 0), makeReminder('洗衣妇', '错误', 0), { ...makeReminder('僧侣', '保护', 0), playerId: 1 }]))
+      .toEqual({ 投毒者: ['中毒'], 洗衣妇: ['镇民', '错误'] })
   })
 
   it('全局标记照列，传奇角色的只列已经加上的', () => {

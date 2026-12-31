@@ -6,8 +6,8 @@ export interface Point { x: number; y: number }
 /** 椭圆上从正上方顺时针转 a 弧度的点 */
 const at = (cx: number, cy: number, rx: number, ry: number, a: number): Point => ({ x: cx + rx * Math.sin(a), y: cy - ry * Math.cos(a) })
 
-/** count 个座位在椭圆（圆心 cx、cy，横半径 rx，竖半径 ry）上的位置 */
-export function ringSeats(count: number, cx: number, cy: number, rx: number, ry: number): Point[] {
+/** count 个座位在椭圆（圆心 cx、cy，横半径 rx，竖半径 ry）上的位置。turn 是顺时针转过几个座位（玩家笔记里能转） */
+export function ringSeats(count: number, cx: number, cy: number, rx: number, ry: number, turn = 0): Point[] {
   if (count <= 0) return []
   // 把椭圆切成很多小段量出周长，再按周长等分
   const steps = 1024
@@ -22,7 +22,8 @@ export function ringSeats(count: number, cx: number, cy: number, rx: number, ry:
   const seats: Point[] = []
   let i = 0
   for (let k = 0; k < count; k++) {
-    const want = (perimeter * k) / count
+    const want = (perimeter * ((((k + turn) % count) + count) % count)) / count
+    if (along[i] > want) i = 0
     while (along[i + 1] < want) i++
     // 落在第 i 段里，按比例插值出角度
     const part = along[i + 1] === along[i] ? 0 : (want - along[i]) / (along[i + 1] - along[i])
@@ -47,7 +48,7 @@ export const SEAT_BOX: SeatBox = { side: 34, top: 12, bottom: 40, gapX: 20, gapY
 export const TOKEN_BOX: SeatBox = { side: 22, top: 9, bottom: NAME_H + 6, gapX: 22, gapY: NAME_H + 10 }
 
 /** 一圈座位的圆心在哪、椭圆多大，图标直径 size */
-export function ringShape(count: number, w: number, h: number, size: number, box: SeatBox = SEAT_BOX) {
+export function ringShape(count: number, w: number, h: number, size: number, box: SeatBox = SEAT_BOX, turn = 0) {
   const seatW = size + box.side
   const top = size / 2 + box.top
   const bottom = size / 2 + box.bottom
@@ -55,7 +56,7 @@ export function ringShape(count: number, w: number, h: number, size: number, box
   const cy = (top + h - bottom) / 2
   const rx = Math.max(w / 2 - seatW / 2 - 2, 80)
   const ry = Math.max((h - bottom - top) / 2, 120)
-  return { cx, cy, rx, ry, seats: ringSeats(count, cx, cy, rx, ry) }
+  return { cx, cy, rx, ry, seats: ringSeats(count, cx, cy, rx, ry, turn) }
 }
 
 export const overlaps = (seats: Point[], size: number, box: SeatBox) => seats.length > 2 && seats.some((p, i) => {

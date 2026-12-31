@@ -5,6 +5,8 @@ import { game, setGame, useGame } from '../game/store'
 import { applySaveData, archiveLoad, makeSaveData, markLoaded, recapLoad, recapPosterDelete, recapSave, reloadIfStale, saveGame, saveLastGame } from '../game/persistence'
 import { syncNow, useSync } from '../game/cloudSync'
 import { makeLog } from '../game/log'
+import { tagTexts } from '../game/tagChoices'
+import { useNotesMode } from '../town/notesMode'
 import { phaseLabel } from '../game/phase'
 import { publicDeaths } from '../game/deaths'
 import { isNight, shareableStatus } from '../game/rules'
@@ -576,8 +578,9 @@ function onMessage(msg: ServerMessage) {
 /** 这一局的剧本（玩家手机上看全部角色能力） */
 function scriptInfo(): ScriptInfo {
   const s = game()
+  const tags = tagTexts(s.allReminders)
   const list = (cs: Character[]): ScriptCharacter[] => cs.filter((c) => c.name).map((c) => ({
-    ...roleInfo(c), id: c.id, firstNightOrder: c.firstNightOrder, otherNightOrder: c.otherNightOrder,
+    ...roleInfo(c), id: c.id, firstNightOrder: c.firstNightOrder, otherNightOrder: c.otherNightOrder, ...(tags[c.name] ? { reminders: tags[c.name] } : {}),
   }))
   const travelerSeats = s.playersAssignedCharacters.filter((_, i) => isTravelerSeat(s, i)).length
   const jinxes = s.jinxList.map((j) => ({ name: j.name, description: j.description, imageURL: j.imageURL, type: j.type }))
@@ -1124,8 +1127,10 @@ const FINAL_TIMEOUT_MS = 30_000
 export const hostOnline = () => useHost.getState().status === 'online'
 
 /** 某个座位玩家的昵称：开着联机房间、这个座位有人才有，否则是空字符串。断线重连的时候照样显示 */
-export const useSeatNickname = (seat: number) =>
-  useHost((s) => (s.status !== 'off' && s.room?.seats[seat]?.taken ? s.room.seats[seat].name : ''))
+export function useSeatNickname(seat: number) {
+  const note = useNotesMode((s) => s.names[seat] ?? '')
+  return useHost((s) => (s.status !== 'off' && s.room?.seats[seat]?.taken ? s.room.seats[seat].name : '')) || note
+}
 
 /** 开着房间，这个座位有人坐：能给他发私信 */
 export const seatTaken = (seat: number) => { const s = useHost.getState(); return !!s.code && !!s.room?.seats[seat]?.taken }

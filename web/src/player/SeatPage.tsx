@@ -7,8 +7,9 @@ import { usePlayer } from '../net/player'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { t } from '../i18n'
+import { StatusDot, StatusText } from './bars'
 import { GroupButton } from './groups'
-import { bigButton, page, tabButton, teamName } from './styles'
+import { bigButton, page, SETUP_PHASE, tabButton, teamName } from './styles'
 import { TownBackdrop } from './TownBackdrop'
 
 export type Quick = 'whisper' | 'group' | 'notes'
@@ -26,6 +27,18 @@ export function SeatTab({ icon, label, aria, dot, tour, onClick }: { icon: strin
 }
 
 const FOUR = ['townsfolk', 'outsider', 'minion', 'demon']
+/** 顶栏中间：场上活着几个（用户 2026-12-31 要的），开局后一直看得到。说书人还没同步死活时算全活 */
+function AliveCount() {
+  const total = usePlayer((s) => (s.room?.ended || !s.room?.phase || s.room.phase === SETUP_PHASE ? 0 : s.room.seats.length))
+  const dead = usePlayer((s) => s.room?.seats.filter((_, i) => s.room?.alive?.[i] === false).length ?? 0)
+  return total ? (
+    <div role="group" className="seat-alive" aria-label={t('存活 {n} 人', { n: total - dead })} style={{ flexShrink: 0, textAlign: 'center', lineHeight: 1.1 }}>
+      <div style={{ ...rounded(17, 900), fontVariantNumeric: 'tabular-nums' }}>{total - dead}<span style={{ fontSize: 13, color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>/{total}</span></div>
+      <div style={{ ...rounded(11, 700), whiteSpace: 'nowrap' }}>{t('存活')}</div>
+    </div>
+  ) : null
+}
+
 /** 顶栏中间：这个人数的默认配置，几个镇民、外来者、爪牙、恶魔（用户 2026-12-31 要的，不用点进“玩家”看）。窄的手机上类型只写一个字 */
 function SetupCounts() {
   const total = usePlayer((s) => (s.room?.ended ? 0 : s.room?.seats.length ?? 0)), travelers = usePlayer((s) => s.script?.travelerSeats ?? 0)
@@ -62,10 +75,14 @@ export function SeatPage({ town, seat, name, line, corner, tabs, quick, fresh, m
           }}>{seat + 1}</div> : null}
           <div style={{ flex: 1, minWidth: 0, lineHeight: 1.15 }}>
             {/* 座位号已经在左边圆圈里，这里只写昵称；没填昵称才写几号 */}
-            <div style={{ ...rounded(17, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name || t('{n}号', { n: seat + 1 })}</div>
-            {/* 阶段、房间号、连接状态放第二行；放不下就换行，不截成“…” */}
-            <div style={{ ...rounded(13, 700), display: 'flex', gap: '0 8px', alignItems: 'center', flexWrap: 'wrap', whiteSpace: 'nowrap' }}>{line}</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ ...rounded(17, 900), minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name || t('{n}号', { n: seat + 1 })}</span>
+              <StatusDot short />
+            </div>
+            {/* 阶段、房间号放第二行；放不下就换行，不截成“…”。连接状态的点跟在昵称后面，出了问题才在这一行写字 */}
+            <div style={{ ...rounded(13, 700), display: 'flex', gap: '0 8px', alignItems: 'center', flexWrap: 'wrap', whiteSpace: 'nowrap' }}>{line}<StatusText /></div>
           </div>
+          <AliveCount />
           <SetupCounts />
           {corner}
         </div>

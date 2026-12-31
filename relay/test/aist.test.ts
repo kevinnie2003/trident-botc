@@ -164,6 +164,12 @@ describe('AI 说书：开房和开始', () => {
     await a.until(() => a.room.seats.length === 6)
   })
 
+  it('剧本里角色的标记发给玩家，笔记里的魔典要用', async () => {
+    const [a] = script.characters
+    const { phones } = await open(5, 1, { op: 'open', script: { ...script, reminders: { [a.name]: ['中毒', '死亡'] } }, ai: KEY })
+    await phones[0].until(() => phones[0].last('script')?.script?.characters.some((x) => x.name === a.name && x.reminders?.join() === '中毒,死亡'), '收到标记')
+  })
+
   it('角色缺了字段的剧本照样能读', async () => {
     const bare = { ...script, characters: script.characters.map(({ name, team, ability, firstNightOrder, otherNightOrder }) => ({ name, team, ability, firstNightOrder, otherNightOrder })) } as unknown as Script
     const { phones } = await open(5, 1, { op: 'open', script: bare, ai: KEY })

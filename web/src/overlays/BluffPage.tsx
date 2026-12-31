@@ -15,6 +15,7 @@ import { rounded } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { Page, swallowTaps } from '../ui/Page'
 import { SFIcon } from '../ui/SFIcon'
+import { useNotesMode } from '../town/notesMode'
 import { t } from '../i18n'
 
 /** 换上选好的三个：游戏开始后每个新换上的记一条，能撤销 */
@@ -70,14 +71,16 @@ function Option({ character: c, on, full, icon, onTap }: { character: Character;
 
 function Picker() {
   const compact = useCompact()
+  // 玩家的笔记：谁在场只是猜的，不提醒；知道几个记几个
+  const notes = useNotesMode((s) => s.on)
   // 打开时算一次：选的过程中不跳
-  const [inPlay] = useState(() => { const s = game(); return namesInPlay(s.playersAssignedCharacters, s.playersStates, s.playableCharacters) })
+  const [inPlay] = useState(() => { const s = game(); return notes ? new Set<string>() : namesInPlay(s.playersAssignedCharacters, s.playersStates, s.playableCharacters) })
   const [choices] = useState(() => bluffChoices(game().playableCharacters, inPlay))
   const [chosen, setChosen] = useState(() => game().notPresentedGoodCharacters.filter((c) => c?.name))
   const close = () => setGame({ showBluffs: false })
   const has = (c: Character) => chosen.some((x) => x.name === c.name)
   const toggle = (c: Character) => setChosen((list) => (list.some((x) => x.name === c.name) ? list.filter((x) => x.name !== c.name) : list.length < 3 ? [...list, c] : list))
-  const short = choices.need - chosen.length
+  const short = notes ? 0 : choices.need - chosen.length
   const icon = compact ? 50 : 60
   const groups = [
     { title: t('镇民'), color: teamInk('townsfolk'), list: choices.townsfolk },

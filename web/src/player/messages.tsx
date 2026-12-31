@@ -89,16 +89,27 @@ export function PendingMessage({ message: m }: { message: RoomMessage }) {
     </div>
   )
 }
+/** 看完角色几秒后自动关：随时能在“长按查看我的角色”再看 */
+const CLOSE_S = 10
 /** 发来了角色：长按才看得到，看完点“记住了”（联机和 AI 说书一样）。extra 是跟角色一起看的字：换了阵营、得到的能力 */
 export function RoleArrived({ role, renewed, extra, onDone }: { role: NonNullable<RoomMessage['role']>; renewed?: boolean; extra?: string; onDone: () => void }) {
+  // 看过、松手以后倒数，到 0 就当点了“记住了”；又按住看就停下，松手重新数（用户 2026-12-31 要的：好多人看完忘了点）
+  const [left, setLeft] = useState(0)
+  const done = useRef(onDone)
+  useEffect(() => { done.current = onDone })
+  useEffect(() => {
+    if (!left) return
+    const id = window.setTimeout(() => { if (left > 1) setLeft(left - 1); else done.current() }, 1000)
+    return () => window.clearTimeout(id)
+  }, [left])
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16, justifyContent: 'center' }}>
       <div style={{ ...rounded(24, 900), textAlign: 'center' }}>{renewed ? t('你的角色变了') : t('说书人发来了你的角色')}</div>
       {renewed ? <div style={{ ...rounded(16, 800), textAlign: 'center' }}>{t('说书人发来了你现在的角色，以这个为准')}</div> : null}
       <div style={{ ...rounded(15, 600), textAlign: 'center', opacity: 0.65, lineHeight: 1.4 }}>{t('长按至进度条满后显示，松手自动隐藏。请注意遮挡屏幕。')}</div>
-      <RoleHold role={role} extra={extra} />
+      <RoleHold role={role} extra={extra} onSeen={(on) => setLeft(on ? 0 : CLOSE_S)} />
       <OffTableNote />
-      <button style={bigButton()} onClick={onDone}>{t('记住了')}</button>
+      <button style={bigButton()} onClick={onDone}>{t('记住了')}{left ? <span style={{ opacity: 0.55, fontVariantNumeric: 'tabular-nums' }}> {left}</span> : null}</button>
     </div>
   )
 }
@@ -135,7 +146,7 @@ function RoleCard({ role }: { role: NonNullable<RoomMessage['role']> }) {
 }
 export const HOLD_MS = 800
 /** 长按满进度条才显示自己的角色，松手就藏起来；碰一下不会显示 */
-export function RoleHold({ role, label = t('长按查看我的角色'), lockable = false, extra }: { role: NonNullable<RoomMessage['role']>; label?: string; lockable?: boolean; extra?: string }) {
+export function RoleHold({ role, label = t('长按查看我的角色'), lockable = false, extra, onSeen }: { role: NonNullable<RoomMessage['role']>; label?: string; lockable?: boolean; extra?: string; /** 显示出来了（true）、看完松手了（false） */ onSeen?: (on: boolean) => void }) {
   const [holding, setHolding] = useState(false)
   const [show, setShow] = useState(false)
   const locked = useRoleLock((s) => s.locked)
@@ -147,12 +158,13 @@ export function RoleHold({ role, label = t('长按查看我的角色'), lockable
     try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* 有的浏览器不支持 */ }
     setHolding(true)
     window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setShow(true), HOLD_MS)
+    timer.current = window.setTimeout(() => { setShow(true); onSeen?.(true) }, HOLD_MS)
   }
   const stop = () => {
     window.clearTimeout(timer.current)
     setHolding(false)
     setShow(false)
+    if (show) onSeen?.(false)
   }
   useEffect(() => () => window.clearTimeout(timer.current), [])
   // 先把角色图标下载好，长按显示时不会空着

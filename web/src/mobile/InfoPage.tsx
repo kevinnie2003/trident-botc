@@ -11,6 +11,7 @@ import { UndoToast } from '../town/UndoToast'
 import { ExtraCareView } from '../panels/ExtraCareView'
 import { MobilePage } from './MobilePage'
 import { useCover } from '../ui/cover'
+import { useNotesMode } from '../town/notesMode'
 import { t } from '../i18n'
 
 const box: React.CSSProperties = { background: 'var(--paper)', borderRadius: 16, overflow: 'hidden' }
@@ -22,7 +23,8 @@ export function Bluffs({ size = 54, plain = false }: { size?: number; plain?: bo
   const assigned = useGame((s) => s.playersAssignedCharacters)
   const tags = useGame((s) => s.playersStates)
   const all = useGame((s) => s.playableCharacters)
-  const names = namesInPlay(assigned, tags, all)
+  const notes = useNotesMode((s) => s.on)
+  const names = notes ? new Set<string>() : namesInPlay(assigned, tags, all)
   return (
     <div data-tour="bluffs" style={{ ...(plain ? null : box), display: 'flex', justifyContent: 'space-around', padding: plain ? '2px 0' : '12px 6px' }}>
       {[0, 1, 2].map((index) => {

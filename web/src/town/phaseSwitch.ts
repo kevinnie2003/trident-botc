@@ -2,7 +2,7 @@
 // 处决台上的人还活着、有人挂着“死亡”标签还活着时，确认框多一个“顺便让他死”的选项（不自动做，说书人自己选；
 // 高亮的是这一个，多半就是要它，高亮“只天亮”容易漏记死亡）；
 // 天亮时这样点死的，身上的“死亡”标签用完了，一起移除（规矩上天亮宣布死讯后就拿掉，留着下一夜挂到别人身上会问“移到”）。
-// 开着房间时，天亮前还有人没回应“让他选”也写进确认框（不回应的那条要到下一晚才收回）；今晚还有谁没唤醒也写。
+// 开着房间时，天亮前还有人没回应“让他选”也写进确认框（天亮后中转就收回，玩家不能再选）；今晚还有谁没唤醒也写。
 // 白天有一次提名投到一半、票还没记下时，入夜的确认框也写（入夜后那几票就没了，2026-12-22）。
 // 新手教程里普通的确认不问，教程要玩家点一下就切过去；处决、“死亡”标签的提醒照样弹
 import { goDay, goNight, killSeats } from '../game/actions'
@@ -61,7 +61,7 @@ export function askGoDay() {
   const waitLine = [
     rest.length ? (rest.length > 5 ? t('今晚还没唤醒：{who}，一共 {n} 个。', { who: names, n: rest.length }) : t('今晚还没唤醒：{who}。', { who: names })) : '',
     left.length ? t('还没告知：{who}。', { who: left.map(({ follow }) => (follow.seats.length ? t('{seats}（{role}）', { seats: seatList(follow.seats), role: follow.role }) : t('一名玩家（{role}）', { role: follow.role }))).join(t('、')) }) : '',
-    waiting.length ? t('{who} 还没回应“让他选”。', { who: seatList(waiting) }) : '',
+    waiting.length ? t('{who} 还没回应“让他选”，天亮后将收回。', { who: seatList(waiting) }) : '',
   ].filter(Boolean).join('\n')
   if (!seats.length && demo) { goDay(); return }
   if (!seats.length) {

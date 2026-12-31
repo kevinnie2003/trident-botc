@@ -18,6 +18,8 @@ import { PlusButton, ReminderChip, showSeat } from './PlayerCard'
 import type { Reminder } from '../game/types'
 import { useCompact } from '../ui/compact'
 import { SeemBadge, seemText, useSeem, useSeen } from './seatLife'
+import { useNotesMode } from './notesMode'
+import { sideColor, SideStamp } from './SideMark'
 import { t } from '../i18n'
 
 /** 圈上最多直接挂几个标签，多的写“+n”，点开中间看 */
@@ -34,8 +36,11 @@ function RingSeat({ index, size, k, selected, onSelect }: { index: number; size:
   const alive = useSeen(index), seem = useSeem(index)
   const awake = useGame((s) => s.currentlyAwakePlayerIndex === index && (s.gameState === 1 || s.gameState === 3))
   const hide = useSettings((s) => s.hideTeamColors)
+  const notes = useNotesMode((s) => s.on), side = useNotesMode((s) => s.sides[index])
   if (!character) return null
-  const ink = hide && isPlayerTeam(character.team) ? 'var(--muted)' : teamInk(character.team)
+  // 玩家的笔记里还没猜角色：圈用像善良、像邪恶的颜色，下面直接写昵称
+  const blank = notes && !character.name
+  const ink = blank ? (side && side !== 'unsure' ? sideColor[side] : 'var(--muted)') : hide && isPlayerTeam(character.team) ? 'var(--muted)' : teamInk(character.team)
   const first = index === 0
   return (
     <div style={{ width: size + 34, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
@@ -77,19 +82,20 @@ function RingSeat({ index, size, k, selected, onSelect }: { index: number; size:
           <SFIcon name="plus" size={12} weight="bold" />
         </button>
       </div>
+      {side ? <div style={{ position: 'relative', height: 0, width: size, zIndex: 1 }}><SideStamp index={index} size={Math.max(20, Math.round(22 * k))} style={{ right: -9, bottom: Math.round(size * 0.24) }} /></div> : null}
       {seem ? <div style={{ position: 'relative', height: 0, zIndex: 1 }}><div style={{ position: 'absolute', left: '50%', bottom: size * 0.32, transform: 'translateX(-50%)' }}><SeemBadge kind={seem} size={11} /></div></div> : null}
       {/* 角色名：点一下在中间看这个座位 */}
       <button
-        onClick={onSelect}
+        onClick={notes ? () => showSeat(index, nickname) : onSelect}
         data-tour={first ? 'card.name' : undefined}
         style={{
           // 一个词很长的（Washerwoman）字小一点，免得从中间断开
           ...rounded((longWord(character.name) ? 11.5 : 13) * fontK(k), 800), marginTop: -8, position: 'relative', maxWidth: size + 56, padding: '2px 8px', borderRadius: 7,
-          background: alive ? ink : 'var(--muted)', color: '#fff', lineHeight: 1.2, textAlign: 'center', overflowWrap: 'break-word', ...twoLines,
+          background: blank ? 'var(--panel2)' : alive ? ink : 'var(--muted)', color: blank ? 'var(--ink)' : '#fff', lineHeight: 1.2, textAlign: 'center', overflowWrap: 'break-word', ...twoLines,
           boxShadow: selected ? '0 0 0 2px var(--mainbg), 0 0 0 4px var(--ink)' : undefined, opacity: alive ? 1 : 0.6,
         }}
-      >{character.name || t('未分配')}</button>
-      {nickname ? <div style={{ ...rounded(11.5 * fontK(k), 700), color: 'var(--muted)', marginTop: 2, maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nickname}</div> : null}
+      >{character.name || (blank ? nickname || t('{n}号', { n: index + 1 }) : t('未分配'))}</button>
+      {nickname && !blank ? <div style={{ ...rounded(11.5 * fontK(k), 700), color: 'var(--muted)', marginTop: 2, maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{nickname}</div> : null}
     </div>
   )
 }
@@ -223,6 +229,7 @@ function tagPlace(p: { x: number; y: number }, cx: number, cy: number, size: num
 export function RingView() {
   const count = useGame((s) => Math.min(s.playersAssignedCharacters.length, s.playersStates.length, s.playersIsAlive.length))
   const [selected, setSelected] = useState<number | null>(null)
+  const turn = useNotesMode((s) => s.turn)
   const covered = useCover((s) => s.on)
   const token = useSettings((s) => s.ringToken), box = token ? TOKEN_BOX : SEAT_BOX, scale = useSettings(seatScale)
   // 哪些座位身上有标签（拼成字符串，选择器不返回新数组）
@@ -230,12 +237,13 @@ export function RingView() {
   const ref = useRef<HTMLDivElement>(null)
   const compact = useCompact()
   const [w, setW] = useState(0)
+  const notes = useNotesMode((s) => s.on)
   // 大屏：屏幕上给圆桌留了多高（滑动的那一块，减去圆桌上面和下面的东西）
   const [room, setRoom] = useState(0)
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
-    let scroller = compact ? null : el.parentElement
+    let scroller = compact && !notes ? null : el.parentElement
     while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement
     const measure = () => {
       setW(el.clientWidth)
@@ -256,7 +264,7 @@ export function RingView() {
       if (scroller.firstElementChild) ro.observe(scroller.firstElementChild)
     }
     return () => ro.disconnect()
-  }, [compact])
+  }, [compact, notes])
   // 大屏座位大一点
   const least = Math.round(tokenSize(count) * 1.1), tall = tokenRingHeight(w, room)
   const base = token ? (compact ? tokenSize(count) : fitToken(count, w, tall, least)) : seatSize(count) * (compact ? 1 : 1.2)
@@ -265,10 +273,12 @@ export function RingView() {
   const seatW = size + box.side
   // 手机屏幕是竖的，用竖着的长椭圆，圈里多留地方挂标签；大屏是横的，扁一点
   // 调大了的跟着加高到座位不叠，多的往下滑
-  const plain = compact ? Math.max(w * 1.6, 520) : token && base > least ? tall : wideRingHeight(count, w, room, size, box)
+  // 玩家的笔记：下面还有恶魔伪装，比说书人的矮一点、正好用满；矮太多、座位会叠到一起才加高（最高和说书人的一样），往下滑
+  const phone = Math.max(w * 1.6, 520)
+  const plain = compact && notes ? Math.max(room, room > phone * 0.88 ? 0 : Math.min(phone, roomyHeight(count, w, Math.max(room, 320), size, box))) : compact ? phone : token && base > least ? tall : wideRingHeight(count, w, room, size, box)
   const h = Math.round(scale > 1 ? roomyHeight(count, w, plain, size, box) : plain)
   // 座位图标的圆心在椭圆上：上面留号码，下面留名字和昵称
-  const { cx, cy, rx, ry, seats: positions } = ringShape(count, w, h, size, box)
+  const { cx, cy, rx, ry, seats: positions } = ringShape(count, w, h, size, box, turn)
   // 标签最宽多少：横着往里的不过圈中线，竖着的不比两个座位的间距宽
   const gap = positions.length > 1 ? Math.hypot(positions[1].x - positions[0].x, positions[1].y - positions[0].y) : w
   const inner = Math.max(token ? 230 : 0, Math.min(2 * rx - seatW - 30, token && !compact ? 290 : 240))

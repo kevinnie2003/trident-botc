@@ -292,7 +292,7 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
       for (const { userId, username, play: p } of await findPlays(env, () => true)) {
         const g = games.get(p.gameId) ?? { gameId: p.gameId, playName: p.playName, roomCode: p.roomCode, endedAt: p.endedAt, playerCount: p.playerCount, users: [], people: [] }
         g.users.push(username)
-        g.people.push({ userId, username, seat: p.seat, nickname: p.nickname, role: p.role, evil: p.evil, win: p.win, ...(p.mvp ? { mvp: true } : {}) })
+        g.people.push({ userId, username, seat: p.seat, nickname: p.nickname, role: p.role, evil: p.evil, win: p.win, ...(p.mvp?.length ? { mvp: true } : {}) })
         games.set(p.gameId, g)
       }
       return json([...games.values()].sort((a, b) => b.endedAt - a.endedAt))

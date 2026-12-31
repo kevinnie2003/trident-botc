@@ -187,6 +187,29 @@ describe('新的一晚', () => {
     expect(state).toEqual({ role: false, c1: true, a1: true, c2: false })
   })
 
+  it('天亮就收回夜里没回的让他选；说书人发的文字留着，白天发的到入夜才收', async () => {
+    const { host, players } = await openRoom(1)
+    host.send({ type: 'phase', phase: '第一夜', night: true })
+    send(host, [
+      { id: 'c1', seat: 0, kind: 'choose', text: '占卜师：请选择 2 名玩家', count: 2 },
+      { id: 'a1', seat: 0, kind: 'ask', text: '请发动你的能力' },
+      { id: 't1', seat: 0, kind: 'text', text: '你是占卜师' },
+    ])
+    await players[0].waitFor('inbox', (m) => m.messages.length === 3)
+    host.send({ type: 'phase', phase: '第1天', night: false })
+    const inbox = await players[0].waitFor('inbox', (m) => m.messages.some((x) => x.id === 'c1' && !!x.cancelled))
+    expect(Object.fromEntries(inbox.messages.map((x) => [x.id, !!x.cancelled]))).toEqual({ c1: true, a1: true, t1: false })
+    expect(host.hostMessages().find((x) => x.id === 'c1')!.cancelled).toBe(true)
+    send(host, [{ id: 'c2', seat: 0, kind: 'choose', text: '白天的', count: 1 }])
+    await players[0].waitFor('inbox', (m) => m.messages.some((x) => x.id === 'c2' && !x.cancelled))
+    host.send({ type: 'phase', phase: '第1天', night: false })
+    await host.settle()
+    expect(host.hostMessages().find((x) => x.id === 'c2')!.cancelled).toBeFalsy()
+    host.send({ type: 'phase', phase: '第2夜', night: true })
+    await host.settle()
+    expect(host.hostMessages().find((x) => x.id === 'c2')!.cancelled).toBe(true)
+  })
+
   it('已经回过的不算没回，不会被改成收回', async () => {
     const { host, players } = await openRoom(1)
     host.send({ type: 'phase', phase: '第一夜', night: true })
@@ -1130,10 +1153,12 @@ describe('房间过期', () => {
   it('剧本的特殊规则、爪牙和恶魔信息的位置发给玩家；位置写得不对的不要', async () => {
     const { host, players } = await openRoom(1)
     const jinxes = [{ name: '负伤', description: '负伤的玩家再次负伤，他死亡。', imageURL: '', type: 0 }]
-    host.send({ type: 'script', script: { name: '甲', characters: [], jinxes, infoOrder: [2000, 3000] } })
+    const role = { id: 'a', name: '投毒者', ability: '', imageURL: '', team: 'minion', firstNightOrder: 1, otherNightOrder: 2 }
+    host.send({ type: 'script', script: { name: '甲', characters: [{ ...role, reminders: ['中毒'] }, { ...role, name: '间谍' }], jinxes, infoOrder: [2000, 3000] } })
     await host.settle()
     const last = () => (players[0].log.filter((m) => m.type === 'script').at(-1) as { script: ScriptInfo }).script
     expect(last()).toMatchObject({ jinxes, infoOrder: [2000, 3000] })
+    expect(last().characters.map((c) => c.reminders)).toEqual([['中毒'], undefined])
     host.send({ type: 'script', script: { name: '乙', characters: [], infoOrder: ['x', 1] as unknown as [number, number] } })
     await host.settle()
     expect(last().infoOrder).toBeUndefined()

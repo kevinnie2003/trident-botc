@@ -6,7 +6,9 @@ import { seemOf } from '../game/life'
 import { teamIdColor } from '../game/teams'
 import { getImageURL, openCharacterSelection, lifeButtons, openTagPicker } from '../game/actions'
 import { useChipPress } from './chipMenu'
-import { CompactSeatCard, PlusMark, ReminderChipView } from './SeatCardView'
+import { cardFont, CompactSeatCard, PlusMark, ReminderChipView } from './SeatCardView'
+import { notesMode } from './notesMode'
+import { SideLine } from './SideMark'
 import { seemText, useSeem, useSeen } from './seatLife'
 import { showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
@@ -51,6 +53,7 @@ export function PlusButton({ index, size = 26 }: { index: number; size?: number 
 
 /** 点号码、点角色名都弹这个：能力，开局后加上“3号死亡 / 复活”（2026-12-23 用户定的，两处一样） */
 export function showSeat(index: number, nickname: string) {
+  if (notesMode().on) { notesMode().open(index); return }
   const s = game()
   const character = s.playersAssignedCharacters[index]
   const life = lifeButtons(index), seem = seemOf(s.playersIsAlive, s.seemSeats, index)
@@ -66,6 +69,9 @@ export function showSeat(index: number, nickname: string) {
     ],
   })
 }
+
+/** 玩家的笔记里还没猜角色的座位：昵称写在角色名的位置 */
+export const cardName = (name: string, nickname: string) => (notesMode().on && !name ? { name: '', nickname: '', empty: nickname || '\u00a0' } : { name, nickname })
 
 export function PlayerCard({ index }: { index: number }) {
   const compact = useCompact()
@@ -89,11 +95,12 @@ function CompactPlayerCard({ index }: { index: number }) {
   if (!character) return <div style={{ flex: 1 }} />
   return (
     <CompactSeatCard
-      index={index} name={character.name} nickname={nickname} team={character.team} imageURL={character.imageURL}
+      index={index} {...cardName(character.name, nickname)} team={character.team} imageURL={character.imageURL}
       alive={alive} aliveKnown={aliveKnown} seem={seemText(seem)} hide={hide} fontScale={fontScale} size={size} first={index === 0} awake={awake}
       onNumber={() => showSeat(index, nickname)}
       onName={() => showSeat(index, nickname)}
       onIcon={() => openCharacterSelection(index)}
+      below={<SideLine index={index} size={cardFont(11.5, fontScale)} />}
       extra={<PlusButton index={index} size={Math.round(26 * Math.max(0.85, size))} />}
       chips={(reminders ?? []).map((r, i) => (
         <ReminderChip key={`${i}-${r.from}-${r.effect}`} index={index} reminderIndex={i} reminder={r} fontScale={fontScale} compact />
@@ -116,11 +123,12 @@ function FullPlayerCard({ index }: { index: number }) {
   return (
     <CompactSeatCard
       big ability={character.ability}
-      index={index} name={character.name} nickname={nickname} team={character.team} imageURL={character.imageURL}
+      index={index} {...cardName(character.name, nickname)} team={character.team} imageURL={character.imageURL}
       alive={alive} aliveKnown={aliveKnown} seem={seemText(seem)} hide={hide} fontScale={fontScale} size={size} first={index === 0} awake={awake}
       onNumber={() => showSeat(index, nickname)}
       onName={() => showSeat(index, nickname)}
       onIcon={() => openCharacterSelection(index)}
+      below={<SideLine index={index} size={cardFont(13.5, fontScale)} />}
       extra={<PlusButton index={index} size={Math.round(32 * size)} />}
       chips={(reminders ?? []).map((r, i) => (
         <ReminderChip key={`${i}-${r.from}-${r.effect}`} index={index} reminderIndex={i} reminder={r} fontScale={fontScale} compact />

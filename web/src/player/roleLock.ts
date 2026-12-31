@@ -38,7 +38,7 @@ export function autoLock(room: RoomInfo, setupPhase: string) {
   if (next.lock) setRoleLocked(true)
 }
 
-// 笔记（文字、座位圆盘、圆盘转到哪）也是每局开始游戏时清空（2026-12-11 用户要的，以前文字一直留着，圆盘按房间号存，沿用房间时跨局）
+// 笔记（文字、魔典、圆桌转到哪）也是每局开始游戏时清空（2026-12-11 用户要的，以前文字一直留着，魔典按房间号存，沿用房间时跨局）
 const NOTES_GAME_KEY = 'RoomNotesGame'
 const NOTE_KEYS = ['RoomPlayerNotes', 'RoomSeatNotes', 'RoomSeatNotesTurn']
 /**

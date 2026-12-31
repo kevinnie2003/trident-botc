@@ -102,7 +102,7 @@ export default {
   "平安夜": "Peaceful night",
   "平票时两个人都下台。要比台上的人多，才能换上去。": "On a tie both come off the block. You need more votes than whoever is on it to replace them.",
   '底部按钮可随时长按查看角色；开局后自动锁定，点击右侧锁图标解锁。': 'Hold the bottom button anytime to view your role. It auto-locks at start; tap the lock to unlock.',
-  '点击圆环上的座位可标记阵营倾向与推测角色，亦可记录文字笔记。': 'Tap seats on the circle to mark alignment leans and suspected roles, or write text notes.',
+  '笔记中有一份自己的魔典，可标记推测角色与阵营倾向、放置标记、记录恶魔伪装，亦可记录文字。': 'Notes include your own grimoire: mark suspected characters and alignments, place reminders, record demon bluffs, or write text.',
   "怎么赢": "How to win",
   "恶魔 · 邪恶": "Demon · Evil",
   "恶魔信息": "Demon info",

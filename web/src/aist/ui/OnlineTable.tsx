@@ -8,7 +8,7 @@ import { accountToken } from '../../net/account'
 import { changeSeat, claimSeat, moveToRoom, putTalk, sendAist, usePlayer, whenRefused } from '../../net/player'
 import type { AistOrder } from '../../net/protocol'
 import { MePage, RulesPage } from '../../player/lazyParts'
-import { NextRoomBar, PushPrompt, RecordingNotice, StatusDot, TalkBar } from '../../player/bars'
+import { NextRoomBar, PushPrompt, RecordingNotice, TalkBar } from '../../player/bars'
 import { ExitRoomButton } from '../../player/EndView'
 import { ScriptPage, SpectatorList } from '../../player/pages'
 import { TownSquare } from '../../player/TownSquare'
@@ -72,7 +72,7 @@ function Stuck({ code, owner }: { code: string; owner: boolean }) {
 /** 阶段、房间号、连接状态、几个人在旁观 */
 function RoomLine({ code }: { code: string }) {
   const watching = usePlayer((s) => s.room?.spectators?.filter((x) => x.online).length ?? 0), phase = usePlayer((s) => s.room?.phase)
-  return <SeatLine phase={phase ? phaseText(phase) : ''} code={code}><StatusDot />{watching ? <span className="watching" style={{ color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('旁观 {n}', { n: watching })}</span> : null}</SeatLine>
+  return <SeatLine phase={phase ? phaseText(phase) : ''} code={code}>{watching ? <span className="watching" style={{ color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('旁观 {n}', { n: watching })}</span> : null}</SeatLine>
 }
 
 /** 有人来旁观：所有玩家都弹一条，免得有人偷看魔典没人知道。进房间时已经在旁观的不弹 */
@@ -188,7 +188,7 @@ function Lobby({ owner, onAccount, corner }: { owner: boolean; onAccount: () => 
   return (
     <SeatPage
       town seat={seat} name={name} quick={null} onOpen={() => {}} corner={corner}
-      line={<>{owner ? <span style={{ color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('房主')}</span> : null}<StatusDot /></>}
+      line={<>{owner ? <span style={{ color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('房主')}</span> : null}</>}
       tabs={<>
         <SeatTab icon="doc.on.doc" label={t('角色')} onClick={() => setRoles(true)} />
         <SeatTab icon="person.crop.circle" label={t('我的')} onClick={onAccount} />

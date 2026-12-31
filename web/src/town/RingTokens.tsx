@@ -22,6 +22,8 @@ import { SeemBadge, useSeem } from './seatLife'
 import { showSeat } from './PlayerCard'
 import { NAME_H, nightDot, nightDotAt, placePlus, placeReminders, plateWidth, ringShape, TOKEN_BOX, type Point } from './ringLayout'
 import type { Reminder } from '../game/types'
+import { useNotesMode } from './notesMode'
+import { SideStamp } from './SideMark'
 import { t } from '../i18n'
 
 export const tokenSize = (count: number) => (count <= 8 ? 78 : count <= 10 ? 70 : count <= 12 ? 62 : count <= 15 ? 54 : 46)
@@ -118,6 +120,7 @@ function RingSeat({ index, size, selected, more, plusHere, left, ranks, onSelect
   const started = useGame((s) => s.gameState !== 0 && index < s.playersIsAlive.length)
   const picking = useGame((s) => pickingNominee(s))
   const awake = useGame((s) => s.currentlyAwakePlayerIndex === index && (s.gameState === 1 || s.gameState === 3)) && !covered
+  const notes = useNotesMode((s) => s.on)
   const hide = useSettings((s) => s.hideTeamColors)
   if (!character) return null
   const ink = covered ? 'var(--line)' : !alive || (hide && isPlayerTeam(character.team)) ? 'var(--muted)' : teamInk(character.team)
@@ -153,19 +156,21 @@ function RingSeat({ index, size, selected, more, plusHere, left, ranks, onSelect
             onClick={() => { if (seem) showSeat(index, nickname); else if (alive) killSeats([index]); else toggleAlive(index) }}
             style={{ position: 'absolute', left: size * 0.22, right: size * 0.22, top: -size * 0.05, height: size * (alive ? 0.36 : 0.52), display: 'flex', justifyContent: 'center', alignItems: 'flex-start', zIndex: 1 }}
           ><Shroud size={size} /></button>
-        ) : started && !alive ? <div style={{ position: 'absolute', left: size * 0.3, top: -size * 0.05, pointerEvents: 'none' }}><Shroud size={size} /></div> : null}
-        {named && ranks[0] ? <NightDot first rank={ranks[0]} size={size} index={index} name={character.name} ability={character.ability} reminder={character.firstNightReminder} setHint={setHint} /> : null}
-        {named && ranks[1] ? <NightDot first={false} rank={ranks[1]} size={size} index={index} name={character.name} ability={character.ability} reminder={character.otherNightReminder} setHint={setHint} /> : null}
+        ) : (started || notes) && !alive ? <div style={{ position: 'absolute', left: size * 0.3, top: -size * 0.05, pointerEvents: 'none' }}><Shroud size={size} /></div> : null}
+        {named && !notes && ranks[0] ? <NightDot first rank={ranks[0]} size={size} index={index} name={character.name} ability={character.ability} reminder={character.firstNightReminder} setHint={setHint} /> : null}
+        {named && !notes && ranks[1] ? <NightDot first={false} rank={ranks[1]} size={size} index={index} name={character.name} ability={character.ability} reminder={character.otherNightReminder} setHint={setHint} /> : null}
         {!alive && vote ? (
           <span aria-label={t('有死人票')} title={t('有死人票')} style={{ position: 'absolute', [left ? 'left' : 'right']: size * 0.02, bottom: size * 0.02, width: nightDot(size), height: nightDot(size), borderRadius: '50%', background: '#2c2c30', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 4px rgba(0,0,0,.4)' }}>
             <Vote size={nightDot(size) * 0.68} strokeWidth={2.4} />
           </span>
         ) : null}
+        {/* 放在说书人那边写夜晚顺序的位置，不挡角色名 */}
+        <SideStamp index={index} size={Math.max(20, nightDot(size))} style={{ left: size / 2 - nightDotAt(size) - Math.max(20, nightDot(size)) / 2, top: (size - Math.max(20, nightDot(size))) / 2 }} />
         {seem && !covered ? <div style={{ position: 'absolute', left: 0, right: 0, top: size * 0.42, display: 'flex', justifyContent: 'center', pointerEvents: 'none', zIndex: 2 }}><SeemBadge kind={seem} size={big ? 14 : 12} /></div> : null}
       </div>
       {/* 名牌：号码和昵称，点一下在中间看这个座位 */}
       <button
-        onClick={covered ? undefined : () => { if (picking) nominateTo(index); else onSelect() }} aria-label={`${t('{n}号', { n: index + 1 })}${nickname ? ` ${nickname}` : ''}`}
+        onClick={covered ? undefined : () => { if (picking) nominateTo(index); else if (notes) showSeat(index, nickname); else onSelect() }} aria-label={`${t('{n}号', { n: index + 1 })}${nickname ? ` ${nickname}` : ''}`}
         data-tour={first ? 'card.name' : undefined}
         style={{
           ...rounded(big ? 14.5 : 12, 800), position: 'absolute', left: (size - plateWidth(size)) / 2, width: plateWidth(size), top: size + 4, height: NAME_H - 4, boxSizing: 'border-box', padding: big ? '0 9px' : '0 6px',
@@ -281,15 +286,16 @@ export function RingTokens({ count, w, h, size, selected, onSelect }: { count: n
   // 每个座位有几个标记（拼成字符串，选择器不返回新数组）
   const tags = useGame((s) => s.playersStates.map((x) => x.length).join())
   const characters = useGame((s) => s.playersAssignedCharacters)
+  const turn = useNotesMode((s) => s.turn)
   const covered = useCover((s) => s.on)
   const [hint, setHint] = useState<Hint>(null)
   const ranks = useMemo(() => nightRanks(characters), [characters])
   const tag = tagSize(size), plus = Math.max(26, Math.round(tag * 0.52))
   const { seats, places, counts, pluses, center, inner } = useMemo(() => {
-    const { cx, cy, rx, seats } = ringShape(count, w, h, size, TOKEN_BOX), counts = tags.split(',').map(Number), center = { x: cx, y: cy }
+    const { cx, cy, rx, seats } = ringShape(count, w, h, size, TOKEN_BOX, turn), counts = tags.split(',').map(Number), center = { x: cx, y: cy }
     const places = placeReminders(seats, counts, center, size, tag)
     return { seats, counts, center, places, pluses: placePlus(seats, places, center, size, tag, plus), inner: Math.max(160, 2 * rx - size * 2.4) }
-  }, [count, w, h, size, tag, tags, plus])
+  }, [count, w, h, size, tag, tags, plus, turn])
   const clear = ![...places.flat(), ...pluses].some((p) => p && Math.abs(p.x - center.x) < 100 + tag / 2 && Math.abs(p.y - center.y) < 26 + tag / 2)
   const tip = hint && !covered ? seats[hint.seat] : undefined
   return (

@@ -19,6 +19,7 @@ import { tagChoices } from '../game/tagChoices'
 import { t } from '../i18n'
 import { disablingTag } from '../game/sourceTags'
 import { offerSourceTags } from './SourceTags'
+import { notesMode } from '../town/notesMode'
 
 /** 给几个座位一起放上同一个标记（夜晚顺序里玩家选好人后一键放标记），记进记录，一次撤销全部收回 */
 export function addSeatReminder(targets: number[], selected: Reminder) {
@@ -40,7 +41,7 @@ export function addSeatReminder(targets: number[], selected: Reminder) {
     allLogs: [...s.allLogs, ...entries],
   })
   // 挂上“死亡”“中毒”“醉酒”：他放在别人身上的标签问一下要不要移除、倒置
-  if (disablingTag(selected)) seats.forEach((seat) => offerSourceTags(seat, selected))
+  if (disablingTag(selected) && !notesMode().on) seats.forEach((seat) => offerSourceTags(seat, selected))
   const names = seats.map((n) => t('{n}号', { n: n + 1 })).join(t('、'))
   registerUndo(t('已给 {seats} 加上“{effect}”', { seats: names, effect: selected.effect }), () => {
     setGame((st) => ({
@@ -208,7 +209,7 @@ function TagView() {
   const characters = useGame((s) => s.characters)
   const compact = useCompact()
   // 打开时算一次
-  const [groups] = useState(() => { const s = game(); return grouped(tagChoices(s.allReminders, s.playersAssignedCharacters, s.selectedFabledCharacters)) })
+  const [groups] = useState(() => { const s = game(); return grouped(tagChoices(s.allReminders, s.playersAssignedCharacters, s.selectedFabledCharacters, notesMode().on)) })
   const [custom, setCustom] = useState(false)
   const iconOf = (name: string) => characters.find((c) => c.name === name)?.imageURL ?? ''
   const addCustom = (r: Reminder) => {

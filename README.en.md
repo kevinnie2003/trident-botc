@@ -86,7 +86,7 @@ By day, everyone stands in a circle in the town square, wearing their own outfit
 
 ### Notes
 
-Notes stay on your device, with free-form text and circle markers for alignment leans and claims. Your character can be locked to prevent accidental reveals.
+Notes stay on your device, with free-form text and your own grimoire: four seat layouts, suspected characters and alignments, reminders, and demon bluffs. Your character can be locked to prevent accidental reveals.
 
 ![Player notes](docs/images/en/player-day.jpg)
 

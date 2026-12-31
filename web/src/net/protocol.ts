@@ -1195,6 +1195,8 @@ export interface ScriptCharacter extends RoleInfo {
   id: string
   firstNightOrder: number
   otherNightOrder: number
+  /** 这个角色的标记写什么：玩家在笔记里放标记用。旧版说书人不发 */
+  reminders?: string[]
 }
 
 /** 这一局的剧本：玩家在手机上看到和说书人一样的“全部角色能力” */

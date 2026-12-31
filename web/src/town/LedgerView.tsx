@@ -8,13 +8,14 @@ import { CachedImage } from '../ui/CachedImage'
 import { rounded } from '../ui/kit'
 import { useSeatNickname } from '../net/host'
 import { FitText } from './FitText'
-import { PlusButton, ReminderChip, showSeat } from './PlayerCard'
+import { cardName, PlusButton, ReminderChip, showSeat } from './PlayerCard'
+import { SideLine } from './SideMark'
 import { seemText, useSeem, useSeen } from './seatLife'
 import { t } from '../i18n'
 
 function LedgerRow({ index, wide }: { index: number; wide: boolean }) {
   const character = useGame((s) => s.playersAssignedCharacters[index])
-  const nickname = useSeatNickname(index)
+  const nick = useSeatNickname(index)
   const reminders = useGame((s) => s.playersStates[index]) ?? []
   const aliveKnown = useGame((s) => index < s.playersIsAlive.length)
   const alive = useSeen(index), seem = useSeem(index)
@@ -22,6 +23,7 @@ function LedgerRow({ index, wide }: { index: number; wide: boolean }) {
   const hide = useSettings((s) => s.hideTeamColors)
   const size = useSettings((s) => s.scaleLedger), fontScale = useSettings((s) => s.cardFontScale) * size, px = (n: number) => Math.round(n * size)
   if (!character) return null
+  const { nickname, empty } = { empty: '', ...cardName(character.name, nick) }
   const ink = hide && isPlayerTeam(character.team) ? 'var(--muted)' : teamInk(character.team)
   const dead = aliveKnown && !alive
   const first = index === 0
@@ -64,16 +66,17 @@ function LedgerRow({ index, wide }: { index: number; wide: boolean }) {
             style={{ flex: 1, minWidth: 0, cursor: character.name ? 'pointer' : undefined }}
           >
             <FitText
-              text={character.name || t('未分配')}
+              text={character.name || empty || t('未分配')}
               fontSize={cardFont(16, fontScale)}
               minScale={0.6}
-              style={{ ...rounded(cardFont(16, fontScale), 800), color: character.name ? ink : 'var(--muted)', lineHeight: 1.2 }}
+              style={{ ...rounded(cardFont(16, fontScale), 800), color: character.name ? ink : empty ? 'var(--ink)' : 'var(--muted)', lineHeight: 1.2 }}
             />
             {nickname || dead || seem ? (
               <div style={{ ...rounded(cardFont(11, fontScale), 600), color: 'var(--muted)', lineHeight: 1.25, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {[nickname, seem ? '' : dead ? t('已死亡') : ''].filter(Boolean).join('　')}{seem ? <b style={{ color: 'var(--ink)', marginLeft: nickname ? 8 : 0 }}>{seemText(seem)}</b> : null}
               </div>
             ) : null}
+            <SideLine index={index} size={cardFont(11.5, fontScale)} />
           </div>
           {hide && isPlayerTeam(character.team) ? <div style={{ ...rounded(13, 700), color: 'var(--muted)', flexShrink: 0 }}>{teamShortName(character.team)}</div> : null}
         </div>

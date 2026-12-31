@@ -227,7 +227,7 @@ export default {
   '{n}号 {name} 是哪个阵营？': 'Which team is {name} in seat {n} on?',
   "选了会给他加上对应的阵营标记。": 'The matching team reminder will be added to their seat.',
   '稍后再定': 'Decide later',
-  '{who} 还没回应“让他选”。': '{who} has not answered your “Choose” request yet.',
+  '{who} 还没回应“让他选”，天亮后将收回。': '{who} has not answered your “Choose” request. It will be withdrawn at dawn.',
   '仍然天亮': 'Start the day anyway',
   '已全部抽完。{who} 为旅行者，点击“确认”返回小镇分配角色。': 'All cards drawn. Travellers: {who}. Tap "Confirm" to assign them in town.',
   '当前已选 {count} 张牌（需 15 张）。第 16 位起为旅行者不参与抽牌，抽完后请在小镇分配角色。': '{count:card|cards} selected (15 required). Players beyond 15 are Travellers and do not draw; assign them in town afterward.',

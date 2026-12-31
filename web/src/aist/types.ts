@@ -18,6 +18,8 @@ export interface Script {
   rules: { name: string; text: string; night?: [number, number]; /** 传奇、奇遇角色：默认在场，开局当众公布 */ fabled?: true }[]
   /** “所有爪牙”“恶魔”在首夜顺序里的位置 */
   infoOrder: [number, number]
+  /** 每个角色的标记写什么：玩家在笔记里用 */
+  reminders?: Record<string, string[]>
 }
 
 /** 问玩家的一件事。选人、选角色和“让他选”是同一套设置，玩家页能直接用；withNote 是写一段话，options 是几个选项里挑一个 */

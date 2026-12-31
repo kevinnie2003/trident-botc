@@ -13,6 +13,7 @@ import { RingView } from './RingView'
 import { LedgerView } from './LedgerView'
 import { useCover } from '../ui/cover'
 import { useCompact } from '../ui/compact'
+import { useNotesMode } from './notesMode'
 import { t } from '../i18n'
 
 function GlobalChip({ reminder, reminderIndex }: { reminder: Reminder; reminderIndex: number }) {
@@ -88,7 +89,8 @@ export function PlayersView({ numCols: columns, forceGrid = false }: { numCols: 
       {Array.from({ length: count }, (_, i) => <div key={i} data-seat={i} style={{ display: 'flex', minWidth: 0 }}><PlayerCard index={i} /></div>)}
     </div>
   )
-  const tags = <div style={{ display: 'flex', flexDirection: 'column', flexShrink: 0, visibility: covered ? 'hidden' : undefined }}><GlobalTags /></div>
+  const notes = useNotesMode((s) => s.on)
+  const tags = notes ? null : <div style={{ display: 'flex', flexDirection: 'column', flexShrink: 0, visibility: covered ? 'hidden' : undefined }}><GlobalTags /></div>
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? 8 : 10, width: '100%' }}>
       {/* 放了全局标签才在最上面一栏，没放时只在下面有一个小按钮 */}

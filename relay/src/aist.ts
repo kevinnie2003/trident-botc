@@ -95,8 +95,9 @@ function readScript(v: unknown): Script | null {
   const travelers = read(Array.isArray(v.travelers) ? v.travelers : []).filter((c) => c.team === 'traveler' && canTravel(c.ability)).slice(0, 40)
   if (characters.length < MIN_PLAYERS || characters.length > 80) return null
   const rules = (Array.isArray(v.rules) ? v.rules.filter(isObj) : []).map((r) => ({ name: String(r.name ?? '').slice(0, 60), text: String(r.text ?? '').slice(0, 800), ...(Array.isArray(r.night) && r.night.length === 2 && r.night.every((x) => Number.isFinite(x)) ? { night: r.night as [number, number] } : {}), ...(r.fabled === true ? { fabled: true as const } : {}) })).slice(0, 80)
+  const reminders = Object.fromEntries((isObj(v.reminders) ? Object.entries(v.reminders) : []).slice(0, 200).flatMap(([k, l]) => (Array.isArray(l) ? [[k.slice(0, 60), l.slice(0, 12).map((x) => String(x).slice(0, 40))]] : [])))
   const order = Array.isArray(v.infoOrder) ? v.infoOrder.map(Number) : []
-  return { name: text(v.name, 80) || '', characters, travelers, rules, infoOrder: order.length === 2 && order.every(Number.isFinite) ? [order[0], order[1]] : [0, 0] }
+  return { name: text(v.name, 80) || '', characters, travelers, rules, reminders, infoOrder: order.length === 2 && order.every(Number.isFinite) ? [order[0], order[1]] : [0, 0] }
 }
 const readKey = (v: unknown): OwnKey | null => {
   if (!isObj(v)) return null
