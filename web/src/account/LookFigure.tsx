@@ -4,7 +4,6 @@ import { decodeLook, DEFAULT_LOOK, type Crop, type Look, type LookSlot } from '.
 import './lookFx.css'
 import { dollSvg, fxLayer, hasFx, LAYERS, type Layer } from './lookArt'
 import { FRAMES } from './lookPoolArt'
-import type { FxSet } from './lookFxArt'
 import { pixelSvg } from './lookPixel'
 
 const HEAD_LAYERS = LAYERS.filter((x) => x !== 'hand' && x !== 'pet')
@@ -44,7 +43,7 @@ export const LookFigure = memo(function LookFigure({ code, size, crop = 'full', 
   const paint = (part: Layer[]) => (look.style === 'p' ? (moves ? livePixel(look, part) : pixelSvg(look, part)) : dollSvg(look, uid, part, moves))
   const wide = own && own.s > 200 && !bare
   const html = wide ? wideBg(paint(['bg']), own) + paint(layers.filter((x) => x !== 'bg')) : paint(layers)
-  const frame = crop === 'round' ? FRAMES[look.frame as FxSet] : undefined
+  const frame = crop === 'round' ? FRAMES[look.frame] : undefined
   const figure = (
     <svg
       ref={moves ? playInView : undefined}

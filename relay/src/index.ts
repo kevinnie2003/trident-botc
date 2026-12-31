@@ -468,6 +468,8 @@ interface RoomData {
   notice?: TableNotice
   /** 白天正在进行的提名、最后一次投票的结果，玩家的小镇上画出来：换了阶段就删 */
   trial?: Trial
+  /** 站在处决台上的人，null 是没有人；没写是不公开 */
+  block?: number | null
   /** 每个存档（gameID）第一次结束时的 endId：同一个存档又结束一次、endId 不一样，就是接着玩的另一局，战绩另起编号 */
   endIds?: Record<string, string>
   /**
@@ -1200,6 +1202,7 @@ export class Room extends DurableObject<Env> {
       ...(data.talking?.length ? { talking: data.talking } : {}),
       ...(data.notice && !data.ended ? { notice: data.notice } : {}),
       ...(data.trial && !data.ended ? { trial: data.trial } : {}),
+      ...(data.block !== undefined && !data.ended ? { block: data.block } : {}),
       ...(data.nextRoom ? { nextRoom: data.nextRoom } : {}),
       ...(data.aist ? { aist: { stage: data.aist.stage, ...(data.aist.read ? { read: data.aist.read } : {}), ...(data.aist.stuck ? { stuck: data.aist.stuck } : {}), ...(data.aist.cannot ? { cannot: data.aist.cannot } : {}), ...(data.aist.join ? { join: true as const } : {}), ...(data.aist.recap ? { recap: data.aist.recap } : {}), ...(data.aist.recorder === undefined ? {} : { recorder: data.aist.recorder }) } } : {}),
     }
@@ -2360,6 +2363,7 @@ export class Room extends DurableObject<Env> {
     this.gifts.clear()
     this.acts.clear()
     delete data.trial
+    delete data.block
     data.timer = null
     await this.ctx.storage.delete('final')
     await this.clearTalk()
@@ -3226,7 +3230,7 @@ export class Room extends DurableObject<Env> {
         const changed = data.phase !== String(msg.phase).slice(0, 20), dawn = data.night && !msg.night, before = data.phase
         data.phase = String(msg.phase).slice(0, 20)
         data.night = !!msg.night
-        if (changed) { delete data.notice; delete data.trial }
+        if (changed) { delete data.notice; delete data.trial; delete data.block }
         // 回到配板：是新的一局了，上一局退出的人不算
         if (data.phase === SETUP_PHASE) delete data.leavers
         // 入夜：私聊录音玩家手机自己停，这里也不再写谁在录
@@ -3362,11 +3366,16 @@ export class Room extends DurableObject<Env> {
       // 提名和投票结果，都是公开的。sync 是说书人刚连上时对一遍：已经看过的结果不再演一次
       case 'trial': {
         if (who.role !== 'host' || data.night || data.ended) return
-        const next = trialOf(msg.trial), had = data.trial, open = !!had && !had.votes
-        if (msg.sync && next?.votes && !(open && had.from === next.from && had.to === next.to)) { if (!open) return; delete data.trial }
-        else if (next) data.trial = { ...next, at: Date.now() }
-        else if (!had || (msg.sync && !open)) return
-        else delete data.trial
+        const had = data.trial, open = !!had && !had.votes, on = data.block
+        if (msg.block === null) data.block = null
+        else if (msg.block !== undefined) { if (Number.isInteger(msg.block) && msg.block >= 0 && msg.block <= 21) data.block = msg.block; else delete data.block }
+        if (msg.trial !== undefined) {
+          const next = trialOf(msg.trial)
+          if (msg.sync && next?.votes && !(open && had.from === next.from && had.to === next.to)) { if (open) delete data.trial }
+          else if (next) data.trial = { ...next, at: Date.now() }
+          else if (!msg.sync || open) delete data.trial
+        }
+        if (data.trial === had && data.block === on) return
         await this.save(false)
         this.broadcastRoom(data)
         return

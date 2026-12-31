@@ -274,6 +274,9 @@ function LastCall({ view, me, send }: Pick<TableProps, 'view' | 'me'> & { send: 
 
 type PartProps = Pick<TableProps, 'view' | 'script' | 'names' | 'me'> & { send: (i: Input) => void }
 
+/** 处决台上的人的座位；票数保密时不知道有没有人，不画台子 */
+const onBlock = (view: View): number | null | undefined => (view.block === 'secret' ? undefined : view.block?.seat ?? null)
+
 /** 提名：点座位选人，没人提名就倒数到结束 */
 function Nominate(p: PartProps) {
   const { view, script, names, me, send } = p
@@ -289,10 +292,10 @@ function Nominate(p: PartProps) {
   const named = (i: number) => !!view.seats[i].traveler || noms.done.some((x) => x.to === i)
   return (
     <>
-      <RoundTable roles={travelers(view)} picked={picked} off={(i) => !guest(i) && (named(i) || (!!why && !!view.exiles?.some(guest)))} onPick={why && !view.exiles?.some(guest) ? undefined : (i) => setPicked(picked === i ? null : i)}>
+      <RoundTable roles={travelers(view)} block={onBlock(view)} votes={block && block !== 'secret' ? block.votes : undefined} picked={picked} off={(i) => !guest(i) && (named(i) || (!!why && !!view.exiles?.some(guest)))} onPick={why && !view.exiles?.some(guest) ? undefined : (i) => setPicked(picked === i ? null : i)}>
         <span style={faint}>{t('无人提名则结束')}</span>
-        <span style={bigNumber}>{left}</span>
-        <span style={faint}>{block === 'secret' ? t('票数保密') : block ? t('处决台：{who}，{n} 票', { who: seatText([], block.seat), n: block.votes }) : t('处决台暂无人')}</span>
+        <span style={{ ...bigNumber, fontSize: 32, lineHeight: 1.05 }}>{left}</span>
+        {block === 'secret' ? <span style={faint}>{t('票数保密')}</span> : null}
       </RoundTable>
       {canNominateStoryteller(script) && !why ? <button style={bigButton(false)} onClick={() => send({ t: 'nominate', from: me, to: -1 })}>{t('提名说书人')}</button> : null}
       {out ? <button style={bigButton()} onClick={() => askExile(picked, p)}>{t('流放 {who}', { who: seatText(names, picked) })}</button> : (
@@ -323,8 +326,8 @@ function Voting({ view, names, me, send }: PartProps) {
   return (
     <>
       <div style={{ ...rounded(20, 900), alignSelf: 'center', textAlign: 'center', flexShrink: 0, padding: '3px 16px', borderRadius: 14, background: 'color-mix(in srgb, var(--mainbg) 88%, transparent)' }}>{t('处决 {who}？', { who: seatText(names, vote.to) })}</div>
-      <RoundTable roles={travelers(view)} vote={{ hands: vote.hands, counted: passed, order: vote.order, step: Math.max(-1, step), to: vote.to, secret: vote.secret }}>
-        <span style={{ ...rounded(lead <= 0 && vote.secret ? 24 : 38, 900), fontVariantNumeric: 'tabular-nums', lineHeight: 1.1 }}>{lead > 0 ? lead : vote.secret ? t('保密') : count}</span>
+      <RoundTable roles={travelers(view)} to={vote.to} vote={{ hands: vote.hands, counted: passed, order: vote.order, step: Math.max(-1, step), to: vote.to, secret: vote.secret }}>
+        <span style={{ ...rounded(lead <= 0 && vote.secret ? 22 : 32, 900), fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>{lead > 0 ? lead : vote.secret ? t('保密') : count}</span>
         {lead > 0 || !vote.secret ? <span style={small}>{lead > 0 ? t('秒后计票') : count >= vote.goal ? t('票数够了##圆盘') : t('还差 {n} 票##圆盘', { n: vote.goal - count })}</span> : null}
       </RoundTable>
       {/* 没有字也占着一行：不然圆桌会跳一下 */}
@@ -414,7 +417,7 @@ function Daytime({ view, script, names, me, send, talk, text, setText, onAct, on
     const turn = speech.spoken.includes(speech.from) ? speech.to : speech.from
     return (
       <>
-        <TrialView from={speech.from} to={speech.to} on={turn} title={t('{a} 提名 {b}', { a: seatText(names, speech.from), b: seatText(names, speech.to) })} sub={turn === me ? t('轮到你发言，说完后开始下一步') : t('{who} 发言中', { who: seatText(names, turn) })} />
+        <TrialView block={onBlock(view)} from={speech.from} to={speech.to} on={turn} title={t('{a} 提名 {b}', { a: seatText(names, speech.from), b: seatText(names, speech.to) })} sub={turn === me ? t('轮到你发言，说完后开始下一步') : t('{who} 发言中', { who: seatText(names, turn) })} />
         {talk ? <Feed log={today(view.log)} lines={talk.lines} names={names} me={me} foot={typing} /> : null}
         {turn === me ? <>{box}<button style={bigButton()} onClick={() => { say(); send({ t: 'spoken', seat: me }) }}>{t('发言完毕')}</button></> : null}
       </>
@@ -425,7 +428,7 @@ function Daytime({ view, script, names, me, send, talk, text, setText, onAct, on
     <>
       {/* 打字聊天时地方留给聊天，谁死了看“玩家” */}
       {talk ? <Feed log={today(view.log)} lines={talk.lines} names={names} me={me} foot={typing ?? (ready && talk.more ? <button onClick={talk.more} style={{ ...rounded(13, 800), color: 'var(--muted)', alignSelf: 'center', padding: '6px 14px', borderRadius: 999, background: 'var(--panel2)' }}>{t('继续讨论')}</button> : null)} />
-        : <TownDay hung={false} roles={travelers(view)} extra={(i) => (view.seats[me] && view.exiles?.includes(i) ? <button onClick={() => askExile(i, { view, script, names, me, send })} style={{ ...rounded(14, 800), flexShrink: 0, height: 42, padding: '0 14px', borderRadius: 12, background: 'var(--ink)', color: 'var(--paper)', whiteSpace: 'nowrap' }}>{t('流放 {who}', { who: seatText(names, i) })}</button> : null)} sky={news.length ? (
+        : <TownDay hung={false} block={onBlock(view) ?? undefined} roles={travelers(view)} extra={(i) => (view.seats[me] && view.exiles?.includes(i) ? <button onClick={() => askExile(i, { view, script, names, me, send })} style={{ ...rounded(14, 800), flexShrink: 0, height: 42, padding: '0 14px', borderRadius: 12, background: 'var(--ink)', color: 'var(--paper)', whiteSpace: 'nowrap' }}>{t('流放 {who}', { who: seatText(names, i) })}</button> : null)} sky={news.length ? (
         // 今天公开的事写在天上，点开看全部
         <SkyBox onClick={onLog}><Feed log={news} names={names} me={me} /></SkyBox>
       ) : undefined} />}

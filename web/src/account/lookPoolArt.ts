@@ -2,6 +2,7 @@
 import { UPGRADE_ART } from './lookUpgradeArt'
 import { arms, at, blue, bolt, bubbles, butterfly, c, e, falling, flame, flower, fx, type FxArt, g, glint, GRIP, legs, lg, m, p, petal, px, pxFalling, pxRise, pxStar, r, rg, ring, rose, s, seeds, SET_ART, SET_FRAMES, type FxSet, shard, spark, star } from './lookFxArt'
 import { AURA_ART, AWARD_ART } from './lookAwardArt'
+import { AWARD_FRAMES } from './lookAwardFrames'
 import { MORE_FRAMES, MORE_SETS } from './lookSetArt'
 import { MORE_FRAMES2, MORE_SETS2 } from './lookSetArt2'
 import { MORE_FRAMES3, MORE_SETS3 } from './lookSetArt3'
@@ -170,5 +171,5 @@ function m6(x: string) { return x + `<g transform="matrix(-1 0 0 1 8 0)">${x}</g
 
 /** 所有会动的装扮。art 是空的：静止的样子画在 lookArt.ts，这里只有特效 */
 export const FX_ART: Record<string, Partial<FxArt>> = { ...SET_ART, ...MORE_SETS, ...MORE_SETS2, ...MORE_SETS3, ...MORE_POOL, ...POOL3, ...RARE, ...EPIC, ...AWARD_ART, ...AURA_ART, ...UPGRADE_ART }
-/** 整套的头像框 */
-export const FRAMES: Record<FxSet, string> = { ...SET_FRAMES, ...MORE_FRAMES, ...MORE_FRAMES2, ...MORE_FRAMES3, summer: SUMMER_FRAME }
+/** 头像框：整套带的、成就送的 */
+export const FRAMES: Record<string, string> = { ...({ ...SET_FRAMES, ...MORE_FRAMES, ...MORE_FRAMES2, ...MORE_FRAMES3, summer: SUMMER_FRAME } satisfies Record<FxSet, string>), ...AWARD_FRAMES }

@@ -1,7 +1,6 @@
 /* 对局里的小镇（TownStage.tsx） */
 .ts-ghost { filter: grayscale(1) brightness(1.18); opacity: .62; mask-image: linear-gradient(#000 66%, transparent 98%); -webkit-mask-image: linear-gradient(#000 66%, transparent 98%); animation: ts-bob 3.2s calc(var(--i) * -.6s) ease-in-out infinite; }
 @keyframes ts-bob { 0%, 100% { translate: 0 -2px } 50% { translate: 0 -8px } }
-.ts-hand { position: absolute; right: -7px; top: -2px; width: 23px; height: 23px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #fff; color: #1d1a22; box-shadow: 0 1px 4px rgba(0, 0, 0, .35); animation: ts-pop .3s calc(var(--i) * 70ms) cubic-bezier(.3, 1.6, .5, 1) both; }
 /* 圆桌投票时举着的手：比投票结果里的大，还没算的是白底，算了的是黑底 */
 .ts-raised { position: absolute; left: 50%; z-index: 3; pointer-events: none; translate: -50% 0; min-width: 30px; height: 30px; padding: 0 6px; box-sizing: border-box; border-radius: 15px; display: flex; align-items: center; justify-content: center; background: #fff; color: #1d1a22; box-shadow: 0 1px 5px rgba(0, 0, 0, .35); animation: ts-pop .25s cubic-bezier(.3, 1.6, .5, 1) both; }
 /* 投票时把人圈起来：举了手的细圈，正在计票的粗圈、底色更实，再往外一圈圈扩 */
@@ -15,6 +14,8 @@
 @keyframes ts-pop { from { opacity: 0; scale: .3 } }
 .ts-up { animation: ts-up .5s ease-out both; }
 @keyframes ts-up { from { translate: 0 30px } }
+.ts-walk { animation: ts-walk .5s ease-out both; }
+@keyframes ts-walk { from { translate: var(--from) 24px; opacity: 0; scale: .8 } }
 .ts-stand :is(.dt-doorL, .dt-doorR) { animation: none !important; }
 .ts-breath { animation: ts-breath 3.6s ease-in-out infinite; }
 @keyframes ts-breath { 0%, 100% { translate: 0 0 } 50% { translate: 0 2.5px } }
@@ -23,7 +24,7 @@
 .ts-hung { position: absolute; left: 50%; padding: 0; background: none; display: flex; flex-direction: column; align-items: center; opacity: 1; }
 .ts-swing { position: relative; display: block; transform-origin: 50% 0; animation: ts-swing 3.4s ease-in-out infinite; }
 @keyframes ts-swing { 0%, 100% { rotate: -5deg } 50% { rotate: 5deg } }
-@media (prefers-reduced-motion: reduce) { .ts-swing, .ts-ghost, .ts-breath, .ts-z, .ts-hand, .ts-raised, .ts-up, .ts-round, .ts-now::after { animation: none; } .ts-z { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ts-swing, .ts-ghost, .ts-breath, .ts-z, .ts-raised, .ts-up, .ts-walk, .ts-round, .ts-now::after { animation: none; } .ts-z { opacity: 1; } }
 
 /* 表情包 */
 .sticker-man { filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 1px 2px rgba(0, 0, 0, .35)); }

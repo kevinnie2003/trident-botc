@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from 'react'
 import { lazyPart } from '../ui/lazyPart'
 import type { DeathScene } from './DeathScene'
 import type { Sticker, StickerGrid } from './Sticker'
-import type { DayTown, HungTeller, MoveTray, NightTown, RoundTown, SleepTown, TrialDuel, TrialVotes } from './TownStage'
+import type { DayTown, HungTeller, MoveTray, NightTown, RoundTown, SleepTown } from './TownStage'
 import type { GiftTarget, LookCrowd, MvpStage } from './LookCrowd'
 
 export const LazyAvatar = lazyPart<{ avatar?: string; name: string; size: number }>(() => import('./avatars').then((m) => m.Avatar), {
@@ -27,8 +27,6 @@ export const LazyGiftTarget = lazyPart<ComponentProps<typeof GiftTarget>>(() => 
 const town = () => import('./TownStage')
 const blank = <div style={{ flex: 1, borderRadius: 20, background: 'var(--panel2)' }} />
 export const LazyDayTown = lazyPart<ComponentProps<typeof DayTown>>(() => town().then((m) => m.DayTown), { silent: true, fallback: () => blank })
-export const LazyTrialDuel = lazyPart<ComponentProps<typeof TrialDuel>>(() => town().then((m) => m.TrialDuel), { silent: true, fallback: () => blank })
-export const LazyTrialVotes = lazyPart<ComponentProps<typeof TrialVotes>>(() => town().then((m) => m.TrialVotes), { silent: true, fallback: () => blank })
 export const LazyRoundTown = lazyPart<ComponentProps<typeof RoundTown>>(() => town().then((m) => m.RoundTown), { fallback: () => blank })
 export const LazyNightTown = lazyPart<ComponentProps<typeof NightTown>>(() => town().then((m) => m.NightTown), { silent: true, fallback: () => blank })
 export const LazySleepTown = lazyPart<ComponentProps<typeof SleepTown>>(() => town().then((m) => m.SleepTown), { silent: true })

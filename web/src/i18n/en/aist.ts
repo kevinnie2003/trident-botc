@@ -18,8 +18,6 @@ export default {
   '死亡玩家不能提名': "Dead players can't nominate",
   '今天已提名过': 'Already nominated today',
   '无人提名则结束': 'Ends without a nomination',
-  '处决台：{who}，{n} 票': 'On the block: {who}, {n:vote|votes}',
-  '处决台暂无人': 'No one on the block',
   '提名说书人': 'Nominate the Storyteller',
   '点座位选择提名对象': 'Tap a seat to nominate',
   '提名 {who}': 'Nominate {who}',

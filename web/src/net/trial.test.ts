@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { makeLog } from '../game/log'
 import { useGame } from '../game/store'
 import { chatWords, stickerIn, STICKERS, stickerText } from './stickers'
-import { trialTracker } from './trial'
+import { blockTracker, trialTracker } from './trial'
 
 type S = Parameters<ReturnType<typeof trialTracker>>[0]
 const day = () => makeLog({ message: '白天', messager: 0, type: 10 })
@@ -49,6 +49,33 @@ describe('提名和投票结果同步给玩家', () => {
     const next = trialTracker(), a = table({ playersAssignedCharacters: [role('街头风琴手'), ...Array.from({ length: 7 }, () => role('厨师'))] })
     next(a); next({ ...a, voteDraft: draft(0, 3) })
     expect(next({ ...a, allLogs: [...a.allLogs, ...vote(1, 4, [1, 2, 3, 5])] })).toBeNull()
+  })
+})
+
+describe('处决台上是谁同步给玩家', () => {
+  it('够票上台，票更多的换人，平票、处决、撤销后没有人，入夜不公开', () => {
+    const next = blockTracker(), a = table(), add = (s: S, ...l: S['allLogs']) => ({ ...s, allLogs: [...s.allLogs, ...l] })
+    expect(next(a)).toBeNull()
+    expect(next({ ...a, voteDraft: draft(0, 3) })).toBeUndefined()
+    const b = add(a, ...vote(1, 4, [1, 2, 3, 5]))
+    expect(next(b)).toBe(3)
+    expect(next(add(b, ...vote(2, 5, [1])))).toBeUndefined()
+    const c = add(b, ...vote(2, 5, [1, 2, 3, 5, 6]))
+    expect(next(c)).toBe(4)
+    expect(next(add(b, ...vote(2, 5, [1, 2, 3, 6])))).toBeNull()
+    expect(next(c)).toBe(4)
+    expect(next(add(c, makeLog({ message: '', messager: 5, type: 6 })))).toBeNull()
+    expect(next(b)).toBe(3)
+    expect(next(a)).toBeNull()
+    expect(next({ ...b, gameState: 1 })).toBe(-1)
+    expect(next(b, true)).toBe(3)
+  })
+  it('流放不上台；街头风琴手在场不公开', () => {
+    const next = blockTracker(), a = table()
+    next(a)
+    const b = { ...a, allLogs: [...a.allLogs, ...vote(1, 4, [1, 2, 3, 5], true)] }
+    expect(next(b)).toBeUndefined()
+    expect(next({ ...b, playersAssignedCharacters: [role('街头风琴手'), ...a.playersAssignedCharacters.slice(1)] })).toBe(-1)
   })
 })
 

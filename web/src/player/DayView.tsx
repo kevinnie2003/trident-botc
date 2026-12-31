@@ -4,7 +4,7 @@ import { doAct, usePlayer } from '../net/player'
 import { isPlayerDemo } from '../net/playerDemo'
 import type { Trial } from '../net/protocol'
 import { useActs } from '../net/acts'
-import { LazyDayTown, LazyHungTeller, LazyMoves, LazyNightTown, LazyRoundTown, LazyTrialDuel, LazyTrialVotes, LazyZoom } from '../account/LazyAvatar'
+import { LazyDayTown, LazyHungTeller, LazyMoves, LazyNightTown, LazyRoundTown, LazyZoom } from '../account/LazyAvatar'
 import { dressed, HOST_SEAT, type CrowdPerson } from '../account/crowd'
 import type { TownPerson } from '../account/TownStage'
 import { GiftRow } from './GiftRow'
@@ -64,30 +64,37 @@ export function NightView({ title = t('请看着手机'), sub = t('等待说书�
   )
 }
 
-/** 提名、投票的场面：没有 votes 是两个人对峙，有就是全场举手。下面写谁提名谁、现在怎样 */
-export function TrialView({ from, to, on, even, votes, up = false, title, sub }: {
-  from: number; to: number; on?: number; even?: boolean; votes?: readonly number[]; up?: boolean; title: ReactNode; sub?: ReactNode
+/** 提名、投票结果的场面：大家还围着圆桌，提名的两个人站到中间的处决台前面。投完了（有 votes）举手的人在座位上举着手，够票的站上处决台 */
+export function TrialView({ from, to, on, even, votes, up = false, block, title, sub }: {
+  from: number; to: number; on?: number; even?: boolean; votes?: readonly number[]; up?: boolean; /** 处决台上现在的人，null 是没有人，不给就不画台子 */ block?: number | null; title: ReactNode; sub?: ReactNode
 }) {
-  const { people, who } = useTown()
+  const { people, who } = useTown(), me = usePlayer((s) => s.seat), top = block === undefined ? undefined : block === null ? null : who(block)
+  const said = (big: boolean) => (
+    <div style={{ textAlign: 'center', flexShrink: 0, lineHeight: 1.3 }}>
+      <div style={rounded(big ? 20 : 18, 900)}>{title}</div>
+      {sub && !votes ? <div style={{ ...rounded(15, 800), color: 'var(--muted)', marginTop: 2, textWrap: 'balance', fontVariantNumeric: 'tabular-nums' }}>{sub}</div> : null}
+    </div>
+  )
   return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, justifyContent: 'center' }}>
-      {votes ? <LazyTrialVotes people={people} to={who(to)} votes={new Set(votes)} up={up} /> : <LazyTrialDuel from={who(from)} to={who(to)} on={on} even={even} />}
-      <div style={{ textAlign: 'center', flexShrink: 0, lineHeight: 1.3 }}>
-        <div style={rounded(20, 900)}>{title}</div>
-        {sub ? <div style={{ ...rounded(15, 800), color: 'var(--muted)', marginTop: 2, textWrap: 'balance', fontVariantNumeric: 'tabular-nums' }}>{sub}</div> : null}
-      </div>
+    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, justifyContent: 'center', paddingTop: votes ? 14 : 0 }}>
+      {votes ? (
+        <LazyRoundTown people={people} me={me} result vote={{ hands: votes, counted: () => true, order: [], step: -1, to }} stage={up ? { to: who(to), up } : { block: top }}>
+          <div style={{ ...rounded(15, 900), textWrap: 'balance', fontVariantNumeric: 'tabular-nums', lineHeight: 1.3 }}>{sub}</div>
+        </LazyRoundTown>
+      ) : <LazyRoundTown people={people} me={me} stage={{ from: who(from), to: who(to), on, even, block: top }} />}
+      {said(!votes)}
     </div>
   )
 }
 
 /** 提名选人、一个个计票：围着的圆桌，中间写 children。普通联机的投票在说书人那边，只有 AI 说书用 */
-export function RoundTable({ roles, ...rest }: Omit<ComponentProps<typeof LazyRoundTown>, 'people' | 'me'> & { roles?: readonly (string | undefined)[] }) {
-  const me = usePlayer((s) => s.seat), { people } = useTown(), all = useMemo(() => (roles?.some(Boolean) ? people.map((p) => ({ ...p, role: roles[p.seat] })) : people), [people, roles])
-  return <LazyRoundTown people={all} me={me} {...rest} />
+export function RoundTable({ roles, block, votes, to, ...rest }: Omit<ComponentProps<typeof LazyRoundTown>, 'people' | 'me' | 'stage'> & { roles?: readonly (string | undefined)[]; /** 处决台上的人，null 是空台子 */ block?: number | null; /** 他几票 */ votes?: number; /** 正在被投票的人，站到中间 */ to?: number }) {
+  const me = usePlayer((s) => s.seat), { people, who } = useTown(), all = useMemo(() => (roles?.some(Boolean) ? people.map((p) => ({ ...p, role: roles[p.seat] })) : people), [people, roles])
+  return <LazyRoundTown people={all} me={me} stage={to !== undefined ? { to: who(to) } : block === undefined ? undefined : { block: block === null ? null : who(block), votes }} {...rest} />
 }
 
 /** 白天的小镇广场：点自己选动作，点别人扔道具、看装扮。hung 是钟楼上吊着说书人，AI 说书的局没有 */
-export function TownDay({ sky, hung = true, roles, extra }: { /** 点了一个人，道具前面另外放的 */ extra?: (seat: number) => ReactNode; sky?: ReactNode; hung?: boolean; /** 旅行者的角色 */ roles?: readonly (string | undefined)[] }) {
+export function TownDay({ sky, hung = true, roles, extra, block }: { /** 处决台上的人 */ block?: number; /** 点了一个人，道具前面另外放的 */ extra?: (seat: number) => ReactNode; sky?: ReactNode; hung?: boolean; /** 旅行者的角色 */ roles?: readonly (string | undefined)[] }) {
   const me = usePlayer((s) => s.seat), acts = useActs((s) => s.acts), { people, teller, who } = useTown()
   // 点了谁：自己是选动作，别人是扔道具、看装扮
   const [picked, setPicked] = useState(-1), [zoom, setZoom] = useState<CrowdPerson | null>(null)
@@ -97,7 +104,7 @@ export function TownDay({ sky, hung = true, roles, extra }: { /** 点了一个�
   return (
     <>
       {hung ? <LazyHungTeller p={teller} picked={picked === HOST_SEAT} onPick={() => pick(teller)} /> : null}
-      <LazyDayTown people={all} me={me} picked={picked} hung={hung} acts={acts} onPick={pick} sky={sky}>
+      <LazyDayTown block={block === undefined ? undefined : who(block)} people={all} me={me} picked={picked} hung={hung} acts={acts} onPick={pick} sky={sky}>
         {mine && p?.avatar ? <LazyMoves code={p.avatar} onPick={(move) => { if (doAct(move)) setPicked(-1) }} /> : p ? (
           <GiftRow to={p.seat} line none={demo}>
             {extra?.(p.seat)}
@@ -122,8 +129,8 @@ function SkyCountdown({ left, total, running }: Countdown) {
 }
 
 export function DayView({ countdown }: { countdown: Countdown | null }) {
-  const trial = useTrial()
-  if (!trial) return <TownDay sky={countdown ? <SkyCountdown {...countdown} /> : undefined} />
+  const trial = useTrial(), block = usePlayer((s) => s.room?.block)
+  if (!trial) return <TownDay block={block ?? undefined} sky={countdown ? <SkyCountdown {...countdown} /> : undefined} />
   const names = { a: playerLabel(trial.from), b: playerLabel(trial.to) }
-  return <TrialView from={trial.from} to={trial.to} votes={trial.votes} up={trial.result === 'up' && !trial.exile} title={trial.exile ? t('{a} 提议流放 {b}', names) : t('{a} 提名 {b}', names)} sub={trial.votes ? verdict(trial) : t('等待投票')} />
+  return <TrialView block={trial.exile ? undefined : block} from={trial.from} to={trial.to} votes={trial.votes} up={trial.result === 'up' && !trial.exile} title={trial.exile ? t('{a} 提议流放 {b}', names) : t('{a} 提名 {b}', names)} sub={trial.votes ? verdict(trial) : t('等待投票')} />
 }

@@ -1096,6 +1096,8 @@ export interface RoomInfo {
   hostOnline: boolean
   /** 说书人的用户名、头像：登录了账号才有，玩家和旁观的人都看得到（2026-12-29 用户要的） */
   host?: { name: string; avatar?: string }
+  /** 白天站在处决台上的人（座位，21 是说书人），null 是台上没有人；票数保密、夜里没有这一项 */
+  block?: number | null
   /** 谁活着、谁还有死人票（公开信息，说书人那边同步过来） */
   alive?: boolean[]
   deadVote?: boolean[]
@@ -1368,7 +1370,8 @@ export type ClientMessage =
   /** 把场上情况弹到每个人手机上（白天） */
   | ({ type: 'notice'; id: string } & TableCount)
   /** 白天的提名和投票结果，null 是撤下。sync 是刚连上时补的：只用来了结房间里还停在“等待投票”的那次 */
-  | { type: 'trial'; trial: Trial | null; sync?: boolean }
+  /** 提名和处决台，没变的那一项不写。block：座位，null 是台上没有人，-1 是不公开 */
+  | { type: 'trial'; trial?: Trial | null; block?: number | null; sync?: boolean }
   /** 下一局继续用这个房间：清掉上一局的信息和结果，大家重新选座位（reseat 是旧版发的，以前可以选 false 沿用座位，现在不看，一律重新选） */
   | { type: 'reset'; reseat?: boolean }
   | { type: 'whisperRead'; ids: string[] }

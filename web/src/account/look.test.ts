@@ -1,4 +1,5 @@
 import { FX_ART } from './lookPoolArt'
+import { FRAMES } from './lookPoolArt'
 import { rarityOf } from './lookRarity'
 import { describe, expect, it } from 'vitest'
 import type { PlayRecord } from '../net/protocol'
@@ -42,7 +43,7 @@ describe('装扮', () => {
   })
   it('存下来的编号不能变：只能往后加', () => {
     expect(Object.fromEntries(LOOK_SLOTS.map((s) => [s, LOOK_ITEMS[s].map((x) => x.id).join(' ')]))).toMatchSnapshot()
-    expect(FRAME_ITEMS.map((x) => x.id).join(' ')).toBe('none fiend seer lord abyss frost forest phoenix seraph reaper neon immortal thunder summer patcher ronin')
+    expect(FRAME_ITEMS.map((x) => x.id).join(' ')).toBe('none fiend seer lord abyss frost forest phoenix seraph reaper neon immortal thunder summer patcher ronin legend victor tenstreak scholar archfiend slayer renown raconteur')
     expect([SKINS.length, HAIR_COLORS.length, COLORS.length]).toEqual([6, 12, 14])
     expect(encodeLook(DEFAULT_LOOK)).toBe('look-q000101000000000100010000')
   })
@@ -139,7 +140,17 @@ describe('装扮', () => {
       expect(setFrame({ ...full, back: 'none' })).toBe('none')
       for (const l of [{ ...full, back: 'none' }, { ...full, frame: 'none' }, { ...DEFAULT_LOOK, frame: id, crop: clampCrop({ x: 34, y: 14, s: 132 }) }]) expect(decodeLook(encodeLook(l), true)).toEqual(l)
     }
-    expect(Object.keys(FX_SETS).sort()).toEqual(FRAME_ITEMS.slice(1).map((x) => x.id).sort())
+    expect(Object.keys(FX_SETS).sort()).toEqual(FRAME_ITEMS.filter((x) => x.unlock?.by === 'draw').map((x) => x.id).sort())
+    expect(setFrame(DEFAULT_LOOK)).toBe('none')
+  })
+  it('成就送的头像框：达成了才能戴，每个都有画', () => {
+    const mine = FRAME_ITEMS.filter((x) => x.unlock?.by === 'badge')
+    for (const x of mine) { expect(FRAMES[x.id], x.id).toContain('<'); expect(rarityOf('frame', x.id)).toBe(3) }
+    const l = encodeLook({ ...DEFAULT_LOOK, frame: 'legend' }), many = Array.from({ length: 100 }, (_, i) => play(i + 1))
+    expect(decodeLook(l, true)?.frame).toBe('legend')
+    expect(canWear(l, undefined, many.slice(1), [])).toBe(false)
+    expect(canWear(l, undefined, many, [])).toBe(true)
+    expect(newLooks(many, [], 'g100').map((x) => `${x.slot}.${x.item.id}`)).toContain('frame.legend')
   })
   it('头像框要有那一套才能戴，已经戴着的留着', () => {
     const l = encodeLook({ ...DEFAULT_LOOK, frame: 'neon' })

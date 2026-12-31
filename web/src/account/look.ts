@@ -229,8 +229,12 @@ export const INSPIRED: Record<string, string> = {
 export const LOOK_ITEMS = { hair: HAIR, face: FACE, wear: WEAR, hat: HAT, back: BACK, hand: HAND, pet: PET, bg: BG }
 export type LookSlot = keyof typeof LOOK_ITEMS
 export const LOOK_SLOTS = Object.keys(LOOK_ITEMS) as LookSlot[]
-/** 头像框：有哪套传说就能戴哪个，穿什么都行（用户 2026-12-31 定的）。跟着套装送，不算进解锁了几件，所以不在 LOOK_ITEMS 里。顺序也是存下来的编号，只能往后加 */
-export const FRAME_ITEMS: LookItem[] = [none, ...['fiend', 'seer', 'lord', 'abyss', 'frost', 'forest', 'phoenix', 'seraph', 'reaper', 'neon', 'immortal', 'thunder', 'summer', 'patcher', 'ronin'].map((id) => it(id, FX_SET_NAMES[`set.${id}`], draw(3, `set.${id}`)))]
+/** 头像框：有哪套传说就能戴哪个，穿什么都行（用户 2026-12-31 定的）。跟着套装送，后面几个是高难成就送的，都不算进解锁了几件，所以不在 LOOK_ITEMS 里。顺序也是存下来的编号，只能往后加 */
+export const FRAME_ITEMS: LookItem[] = [none, ...['fiend', 'seer', 'lord', 'abyss', 'frost', 'forest', 'phoenix', 'seraph', 'reaper', 'neon', 'immortal', 'thunder', 'summer', 'patcher', 'ronin'].map((id) => it(id, FX_SET_NAMES[`set.${id}`], draw(3, `set.${id}`))),
+  // 分级成就到最高一级送的，名字就是那个成就的
+  it('legend', () => t('小镇传说'), badge('games', 4)), it('victor', () => t('战无不胜'), badge('wins', 4)), it('tenstreak', () => t('十连胜'), badge('streak', 4)), it('scholar', () => t('博览群书'), badge('scripts', 4)),
+  it('archfiend', () => t('万魔之主'), badge('demonWin', 4)), it('slayer', () => t('屠魔英雄'), badge('demonHunter', 4)), it('renown', () => t('名留魔典'), badge('peerMvp', 4)), it('raconteur', () => t('传奇说书人'), badge('host', 4)),
+]
 // 动作、死亡特效、登场特效（道具在 giftItems.ts）：用户 2026-12-31 定的：前面的大多免费，后来加的都要抽（免费的够多了）。顺序是存下来的编号，只能往后加。动作怎么动在 lookMoves.ts，特效画在 lookEffects.tsx
 export const MOVE_ITEMS: LookItem[] = [
   it('none', () => t('站着##动作')), it('wave', () => t('挥手')), it('bow', () => t('鞠躬')), it('jump', () => t('蹦跳')), it('cheer', () => t('欢呼')), it('cry', () => t('大哭')), it('rage', () => t('气炸'), team('demon', 1)),
@@ -281,7 +285,7 @@ const LOOK_RE = /^look-([qp])((?:[0-9a-z]{2})+)$/
 
 export const isLook = (avatar?: string | null): boolean => !!avatar && LOOK_RE.test(avatar)
 const two = (n: number) => n.toString(36).padStart(2, '0')
-const SETS = FRAME_ITEMS.slice(1).map((f) => ({ id: f.id, wear: LOOK_SLOTS.flatMap((s) => LOOK_ITEMS[s].filter((x) => x.unlock?.by === 'draw' && x.unlock.prize === `set.${f.id}`).map((x) => [s, x.id] as const)) }))
+const SETS = FRAME_ITEMS.filter((f) => f.unlock?.by === 'draw').map((f) => ({ id: f.id, wear: LOOK_SLOTS.flatMap((s) => LOOK_ITEMS[s].filter((x) => x.unlock?.by === 'draw' && x.unlock.prize === `set.${f.id}`).map((x) => [s, x.id] as const)) }))
 /** 没单独选过头像框的：穿齐一套就是那一套的，不然没有（以前只有这一种，存的字里没写） */
 export const setFrame = (l: Record<LookSlot, string>): string => SETS.find((x) => x.wear.every(([s, id]) => l[s] === id))?.id ?? 'none'
 const TAIL = ['move', 'death', 'enter'] as const

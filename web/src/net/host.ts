@@ -27,7 +27,7 @@ import { announceNextRoom, createRoom, encodeForRelay, fitsRelay, relayURL, Room
 import { setImageAccess } from './imageAccess'
 import { IMAGE_WORD } from './protocol'
 import { chatWords } from './stickers'
-import { trialTracker } from './trial'
+import { blockTracker, trialTracker } from './trial'
 import { showGift } from './gifts'
 import type { ChatImage, ClientMessage, FinalInfo, TalkDone, TalkErrorCode, TalkSetup, TalkStat, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, HostRoom, TakenRoom, TimerReport, WatchMessage, Whisper } from './protocol'
 import { dealtFrom, loggedResponses, loggedWhispers } from './takeover'
@@ -656,11 +656,11 @@ function watchGame() {
     if (status) socket?.send({ type: 'status', ...status, deaths: publicDeaths(s.allLogs, alive) })
     sendTimer()
   }
-  // 提名和投票结果：选好人、点了投票、撤销时各发一次
-  const track = trialTracker()
+  // 提名、投票结果、处决台上是谁：选好人、点了投票、处决、撤销时各发一次
+  const track = trialTracker(), trackBlock = blockTracker()
   const pushTrial = (sync = false) => {
-    const trial = track(game(), sync)
-    if (trial !== undefined) socket?.send({ type: 'trial', trial, ...(sync && !(trial && !trial.votes) ? { sync } : {}) })
+    const trial = track(game(), sync), block = trackBlock(game(), sync)
+    if (trial !== undefined || block !== undefined) socket?.send({ type: 'trial', trial, block, ...(sync && !(trial && !trial.votes) ? { sync } : {}) })
   }
   let last = ''
   let lastChars: unknown[] = []

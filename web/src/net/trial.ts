@@ -26,6 +26,27 @@ export function voteTrial(d: DayState): Trial | null {
   }
 }
 
+/** 现在谁站在处决台上（座位），null 是没有人；夜里、票数保密时是 -1，不公开 */
+function blockSeat(s: Table): number | null {
+  if (s.gameState !== 2 || s.gameWinner || secretVote(s)) return -1
+  const d = dayState(s.allLogs, s.aliveCount, s.playersAssignedCharacters.length)
+  return d.votes[d.block]?.to ?? null
+}
+
+/** 处决台上的人变了没有：返回 undefined 是不用发 */
+export function blockTracker() {
+  let seen: unknown[] = [], last: number | null = -1
+  return (s: Table, fresh = false): number | null | undefined => {
+    const now = [s.allLogs, s.gameState, s.gameWinner, s.playersStates, s.playersIsAlive, s.playersAssignedCharacters]
+    if (!fresh && now.every((x, i) => x === seen[i])) return undefined
+    seen = now
+    const next = blockSeat(s)
+    if (!fresh && next === last) return undefined
+    last = next
+    return next
+  }
+}
+
 /** 跟着这一局算要不要发：返回 undefined 是不用发，null 是撤下 */
 export function trialTracker() {
   let n = 0, last = 'null', game = '', logs: unknown, draft: unknown, day = false
