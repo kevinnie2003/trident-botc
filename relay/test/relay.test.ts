@@ -552,6 +552,30 @@ describe('拉群', () => {
     players[1].send({ type: 'groupAsk', ask: null })
     await players[1].waitFor('groupAsks', (m) => m.asks.length === 0)
 
+    // 往群里加人：不在群里的人不能加，已经在的不算；同意后新来的人看得到这个群
+    players[1].send({ type: 'groupAsk', ask: { id: 'b0', name: '', seats: [2], group: 'a1' } })
+    players[0].send({ type: 'groupAsk', ask: { id: 'b1', name: '', seats: [2], group: 'a1' } })
+    players[0].send({ type: 'groupAsk', ask: { id: 'b2', name: '', seats: [1, 2], group: 'a1' } })
+    expect((await host.waitFor('groupAsks', (m) => m.asks[0]?.id === 'b2')).asks).toMatchObject([{ id: 'b2', from: 0, seats: [1], group: 'a1' }])
+    expect(players[1].log.some((m) => m.type === 'groups' && m.groups.length > 0)).toBe(false)
+    const mine = players[0].log.length
+    host.send({ type: 'groupAnswer', id: 'b2', ok: true })
+    expect((await players[1].waitFor('groups', (m) => m.groups.length === 1)).groups[0]).toMatchObject({ id: 'a1', name: '夜聊', seats: [0, 1, 2] })
+    await players[0].waitFor('groupAsks', (m) => m.asks.length === 0, mine)
+    // 说书人自己加了、群解散了：申请跟着没了
+    host.send({ type: 'group', id: 'a1', name: '夜聊', seats: [0, 2] })
+    players[2].send({ type: 'groupAsk', ask: { id: 'b3', name: '', seats: [1], group: 'a1' } })
+    await host.waitFor('groupAsks', (m) => m.asks[0]?.id === 'b3')
+    let from = host.log.length
+    host.send({ type: 'group', id: 'a1', name: '夜聊', seats: [0, 1, 2] })
+    await host.waitFor('groupAsks', (m) => m.asks.length === 0, from)
+    host.send({ type: 'group', id: 'a1', name: '夜聊', seats: [0, 2] })
+    players[2].send({ type: 'groupAsk', ask: { id: 'b4', name: '', seats: [1], group: 'a1' } })
+    await host.waitFor('groupAsks', (m) => m.asks[0]?.id === 'b4')
+    from = host.log.length
+    host.send({ type: 'groupDelete', id: 'a1' })
+    await host.waitFor('groupAsks', (m) => m.asks.length === 0, from)
+
     // 离开座位，申请也没了
     players[1].send({ type: 'groupAsk', ask: { id: 'a3', name: '', seats: [2] } })
     await host.waitFor('groupAsks', (m) => m.asks.length === 1)

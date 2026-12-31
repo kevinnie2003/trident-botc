@@ -291,7 +291,7 @@ export interface GroupInfo {
   messages: GroupMessage[]
 }
 
-/** 玩家申请拉的群：说书人同意后才建成群。只有说书人和申请的人看得到，每个座位同时只有一个申请 */
+/** 玩家申请拉群，或者往自己在的群里加人（group）：说书人同意后才建群、加进去。只有说书人和申请的人看得到，每个座位同时只有一个申请 */
 export interface GroupAsk {
   id: string
   /** 谁申请的（座位号，从 0 开始），建群时自动算在群里 */
@@ -299,6 +299,8 @@ export interface GroupAsk {
   name: string
   /** 想拉进群的其他座位 */
   seats: number[]
+  /** 往哪个群里加人；没有就是拉一个新群 */
+  group?: string
   at: number
   /** 说书人没同意：留着给申请的人看一眼，他点“知道了”才删；说书人那边不再显示 */
   declined?: boolean
@@ -1350,8 +1352,8 @@ export type ClientMessage =
   | { type: 'react'; to: string; emoji: string; group?: string; watch?: true }
   /** 旁观聊天室发一句（说书人或旁观的人） */
   | { type: 'watchSay'; id: string; text: string; img?: string }
-  /** 玩家申请拉群（seats 是要拉进来的其他座位）；再发一个就换掉原来的，null 是撤回或者看过了“没同意” */
-  | { type: 'groupAsk'; ask: { id: string; name: string; seats: number[] } | null }
+  /** 玩家申请拉群，或者往一个群里加人（seats 是要拉进来的其他座位）；再发一个就换掉原来的，null 是撤回或者看过了“没同意” */
+  | { type: 'groupAsk'; ask: { id: string; name: string; seats: number[]; group?: string } | null }
   /** 玩家开始、停止录私聊（说书人那边看得到谁在录） */
   | { type: 'talking'; on: boolean }
   // 说书人
@@ -1377,7 +1379,7 @@ export type ClientMessage =
   /** 拉群、改群（按 id，没有就新建）、解散 */
   | { type: 'group'; id: string; name: string; seats: number[] }
   | { type: 'groupDelete'; id: string }
-  /** 同意（建群）或不同意玩家的拉群申请 */
+  /** 同意（建群、加人）或不同意玩家的拉群申请 */
   | { type: 'groupAnswer'; id: string; ok: boolean }
   /** 允许旁观的人看魔典；允许时说书人把魔典、夜晚顺序、记录随时发过来（grimoireLive） */
   | { type: 'watchGrimoire'; allow: boolean }

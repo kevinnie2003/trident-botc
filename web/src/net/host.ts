@@ -353,7 +353,7 @@ function announceAsks(asks: GroupAsk[]) {
     if (!asksPrimed) continue
     showToast({
       id: `ask-${a.id}`,
-      title: t('{who} 想拉群', { who: who(a.from) }), role: seatName(a.from),
+      title: a.group ? t('{who} 申请加人', { who: who(a.from) }) : t('{who} 想拉群', { who: who(a.from) }), role: seatName(a.from),
       message: t('拉 {seats} 进群', { seats: a.seats.map((s) => t('{n}号', { n: s + 1 })).join(t('、')) }),
       onReply: openWhisperList,
       replyLabel: t('去看看'),
@@ -439,7 +439,7 @@ function settleSaid(type: Say['type'], arrived: (msg: Say) => boolean) {
   for (const x of lost) socket?.send(x.msg)
 }
 
-/** 同意（建群）或不同意玩家的拉群申请 */
+/** 同意（建群、加人）或不同意玩家的拉群申请 */
 export function answerGroupAsk(id: string, ok: boolean): boolean {
   return userSend({ type: 'groupAnswer', id, ok })
 }

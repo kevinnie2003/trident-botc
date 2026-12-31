@@ -582,9 +582,9 @@ export function voteCount(yes: boolean): boolean {
   return ok
 }
 
-/** 申请拉群（seats 是要拉进来的其他座位），说书人同意了才建；再申请一次就换掉原来的 */
-export function askGroup(name: string, seats: number[]): boolean {
-  return post({ type: 'groupAsk', ask: { id: uuid(), name, seats } })
+/** 申请拉群（seats 是要拉进来的其他座位），或者往 group 这个群里加人，说书人同意了才算；再申请一次就换掉原来的 */
+export function askGroup(name: string, seats: number[], group?: string): boolean {
+  return post({ type: 'groupAsk', ask: { id: uuid(), name, seats, ...(group ? { group } : {}) } })
 }
 
 /** 撤回拉群申请，或者看过了“说书人没同意” */

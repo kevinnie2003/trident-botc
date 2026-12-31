@@ -1695,6 +1695,18 @@ export class Room extends DurableObject<Env> {
     if (data.groupAsks?.some((a) => a.from === seat)) data.groupAsks = data.groupAsks.filter((a) => a.from !== seat)
   }
 
+  /** 群改了、解散了：加人的申请要是没用了（群没了、人已经在里面、申请的人不在群里了）就删掉 */
+  private pruneAsks(data: RoomData) {
+    const all = data.groupAsks ?? []
+    const left = all.filter((a) => {
+      const g = data.groups?.find((x) => x.id === a.group)
+      return !a.group || a.declined || (!!g && g.seats.includes(a.from) && a.seats.some((s) => !g.seats.includes(s)))
+    })
+    if (left.length === all.length) return
+    data.groupAsks = left
+    this.pushGroupAsks(data)
+  }
+
   private async loadLive() {
     if (this.liveData === undefined) this.liveData = (await this.ctx.storage.get<{ grimoire: GrimoireInfo; story: LiveStory | null }>('live')) ?? null
     return this.liveData
@@ -2852,6 +2864,7 @@ export class Room extends DurableObject<Env> {
         if (g) { g.name = name; g.seats = seats }
         else if (groups.length < MAX_GROUPS) groups.push({ id, name, seats, messages: [] })
         else return
+        this.pruneAsks(data)
         await this.save()
         this.pushGroups(data)
         return
@@ -2868,9 +2881,12 @@ export class Room extends DurableObject<Env> {
           const id = String(ask.id ?? '').slice(0, 64)
           const seats = [...new Set((Array.isArray(ask.seats) ? ask.seats : []).map((s) => Math.floor(Number(s))))]
             .filter((s) => s >= 0 && s < data.seats.length && s !== seat).sort((a, b) => a - b)
-          if (!id || seats.length === 0 || (data.groups ?? []).some((g) => g.id === id)) return
+          // 往群里加人：只能加自己在的群，已经在里面的不算
+          const into = ask.group ? data.groups?.find((g) => g.id === ask.group && g.seats.includes(seat)) : undefined
+          const add = into ? seats.filter((s) => !into.seats.includes(s)) : seats
+          if (!id || add.length === 0 || (ask.group && !into) || (data.groups ?? []).some((g) => g.id === id)) return
           const asks = data.groupAsks ?? (data.groupAsks = [])
-          asks.push({ id, from: seat, name: String(ask.name ?? '').trim().slice(0, 20), seats, at: Date.now() })
+          asks.push({ id, from: seat, name: into ? '' : String(ask.name ?? '').trim().slice(0, 20), seats: add, at: Date.now(), ...(into ? { group: into.id } : {}) })
           fresh = !had
         }
         await this.save()
@@ -2884,7 +2900,12 @@ export class Room extends DurableObject<Env> {
         const ask = (data.groupAsks ?? []).find((a) => a.id === msg.id && !a.declined)
         if (!ask) return
         const groups = data.groups ?? (data.groups = [])
-        if (msg.ok) {
+        if (msg.ok && ask.group) {
+          const into = groups.find((g) => g.id === ask.group)
+          if (into) into.seats = [...new Set([...into.seats, ...ask.seats])].filter((s) => s < data.seats.length).sort((a, b) => a - b)
+          data.groupAsks = (data.groupAsks ?? []).filter((a) => a !== ask)
+          this.pruneAsks(data)
+        } else if (msg.ok) {
           if (groups.length >= MAX_GROUPS) return
           groups.push({ id: ask.id, name: ask.name, seats: [ask.from, ...ask.seats].filter((s) => s < data.seats.length).sort((a, b) => a - b), messages: [] })
           data.groupAsks = (data.groupAsks ?? []).filter((a) => a !== ask)
@@ -2900,6 +2921,7 @@ export class Room extends DurableObject<Env> {
       case 'groupDelete': {
         if (who.role !== 'host') return
         data.groups = (data.groups ?? []).filter((g) => g.id !== msg.id)
+        this.pruneAsks(data)
         await this.save()
         this.pushGroups(data)
         return

@@ -82,23 +82,23 @@ export function GroupButton({ onClick, tab = false }: { onClick: () => void; /**
     </button>
   )
 }
-/** 拉群申请：选要拉进群的人（群名可以不写），发给说书人，同意了才建群，被拉的人才看得到 */
-export function GroupAskPage({ onClose, direct = false }: { onClose: () => void; /** 不用说书人同意，直接建（AI 说书的局） */ direct?: boolean }) {
+/** 拉群申请：选要拉进群的人（群名可以不写），发给说书人，同意了才建群，被拉的人才看得到。into：往这个群里加人 */
+export function GroupAskPage({ onClose, direct = false, into }: { onClose: () => void; into?: GroupInfo; /** 不用说书人同意，直接建（AI 说书的局） */ direct?: boolean }) {
   useBackLayer(true, onClose)
   const [name, setName] = useState('')
   const [picked, setPicked] = useState<number[]>([])
   const [flash, setFlash] = useState('')
-  const send = () => { if (askGroup(name.trim(), picked)) onClose(); else setFlash(t('网络异常，恢复连接后重试。')) }
+  const send = () => { if (askGroup(name.trim(), picked, into?.id)) onClose(); else setFlash(t('网络异常，恢复连接后重试。')) }
   return (
     <div style={{ ...page, zIndex: 41, gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <div style={{ ...rounded(22, 900), flex: 1 }}>{t('拉群##申请')}</div>
+        <div style={{ ...rounded(22, 900), flex: 1 }}>{into ? t('申请加人') : t('拉群##申请')}</div>
         <CloseButton onClick={onClose} />
       </div>
-      <div style={{ ...rounded(14, 700), lineHeight: 1.45, opacity: 0.65 }}>{direct ? t('群聊仅成员可见。') : t('选择成员并发起申请，经说书人批准后建群并对成员可见。')}</div>
-      <PlainTextArea singleLine value={name} onChange={setName} maxLength={20} placeholder={t('群名（选填）')} style={field} />
+      <div style={{ ...rounded(14, 700), lineHeight: 1.45, opacity: 0.65 }}>{into ? t('经说书人批准后加入“{name}”，新成员可查看此前的消息。', { name: groupTitle(into) }) : direct ? t('群聊仅成员可见。') : t('选择成员并发起申请，经说书人批准后建群并对成员可见。')}</div>
+      {into ? null : <PlainTextArea singleLine value={name} onChange={setName} maxLength={20} placeholder={t('群名（选填）')} style={field} />}
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-        <SeatPick picked={picked} onChange={setPicked} />
+        <SeatPick picked={picked} onChange={setPicked} skip={into?.seats} />
       </div>
       {flash ? <div style={{ ...rounded(14, 800), color: 'var(--warningRed)' }}>{flash}</div> : null}
       <button disabled={!picked.length} onClick={send} style={bigButton(true, !picked.length)}>
@@ -116,7 +116,7 @@ export function GroupAskStatus() {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)', flexShrink: 0 }}>
       <div style={{ ...rounded(14, 800), flex: 1, minWidth: 0, lineHeight: 1.4 }}>
-        {ask.declined ? t('说书人已拒绝拉群申请：{names}', { names }) : t('已提交拉群申请（{names}），等待说书人批准。', { names })}
+        {ask.group ? (ask.declined ? t('说书人已拒绝加人申请：{names}', { names }) : t('已提交加人申请（{names}），等待说书人批准。', { names })) : ask.declined ? t('说书人已拒绝拉群申请：{names}', { names }) : t('已提交拉群申请（{names}），等待说书人批准。', { names })}
       </div>
       <button onClick={() => { clearGroupAsk() }} style={{ ...rounded(14, 900), padding: '6px 12px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)', flexShrink: 0 }}>
         {ask.declined ? t('知道了') : t('撤回')}
@@ -159,6 +159,8 @@ export function GroupPage({ onClose, direct }: { onClose: () => void; direct?: b
   const seats = usePlayer((s) => s.room?.seats)
   const myName = usePlayer((s) => s.name)
   const [asking, setAsking] = useState(false)
+  // 往现在这个群里加人
+  const [adding, setAdding] = useState(false)
   const [current, setCurrent] = useState(groups[0]?.id ?? '')
   // 自己直接建的群：建好就切过去
   const [count, setCount] = useState(groups.length)
@@ -233,8 +235,16 @@ export function GroupPage({ onClose, direct }: { onClose: () => void; direct?: b
         </div>
       ) : null}
       <GroupAskStatus />
-      <div style={{ ...rounded(13, 700), opacity: 0.6 }}>
-        {t('成员：{names}', { names: g.seats.map((s) => who(s)).join(t('、')) || t('（没有人）') })}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ ...rounded(13, 700), flex: 1, minWidth: 0, opacity: 0.6 }}>
+          {t('成员：{names}', { names: g.seats.map((s) => who(s)).join(t('、')) || t('（没有人）') })}
+        </div>
+        {/* AI 说书的局不用批准，直接拉一个新群就行 */}
+        {!direct && seats?.some((_, i) => !g.seats.includes(i)) ? (
+          <button onClick={() => setAdding(true)} style={{ ...rounded(14, 900), height: 34, padding: '0 12px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+            <SFIcon name="plus" size={14} weight="bold" />{t('加人')}
+          </button>
+        ) : null}
       </div>
       <OffTableNote />
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -268,6 +278,7 @@ export function GroupPage({ onClose, direct }: { onClose: () => void; direct?: b
         <button disabled={!text.trim()} onClick={send} style={{ ...rounded(17, 900), padding: '0 16px', height: 48, borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)', opacity: text.trim() ? 1 : 0.35, flexShrink: 0 }}>{t('发送')}</button>
       </div>
       {asking ? <GroupAskPage direct={direct} onClose={() => setAsking(false)} /> : null}
+      {adding ? <GroupAskPage into={g} onClose={() => setAdding(false)} /> : null}
     </div>
   )
 }

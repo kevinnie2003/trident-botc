@@ -442,20 +442,25 @@ function WhisperList({ onClose, onNewGroup }: { onClose: () => void; onNewGroup:
       <ChatHeader title={t('私信')} onClose={onClose} />
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
         {/* 玩家的拉群申请：同意了才建群，群里的人才看得到 */}
-        {asks.map((a) => (
+        {asks.map((a) => {
+          const into = groups.find((g) => g.id === a.group), asker = seatLabel(a.from, roomSeats?.[a.from]?.name)
+          return (
           <div key={a.id} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px', margin: '4px 0 10px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)' }}>
             <div style={{ ...rounded(16, 900), lineHeight: 1.3 }}>
-              {a.name ? t('{who} 想拉群“{name}”', { who: seatLabel(a.from, roomSeats?.[a.from]?.name), name: a.name }) : t('{who} 想拉群', { who: seatLabel(a.from, roomSeats?.[a.from]?.name) })}
+              {into ? (into.name ? t('{who} 申请往“{name}”加人', { who: asker, name: into.name }) : t('{who} 申请加人', { who: asker }))
+                : a.name ? t('{who} 想拉群“{name}”', { who: asker, name: a.name }) : t('{who} 想拉群', { who: asker })}
             </div>
+            {into ? <div style={{ ...rounded(14, 800), lineHeight: 1.45 }}>{t('加入：{names}', { names: a.seats.map(member).join(t('、')) })}</div> : null}
             <div style={{ ...rounded(14, 700), lineHeight: 1.45, opacity: 0.75 }}>
-              {t('成员：{names}', { names: [a.from, ...a.seats].map(member).join(t('、')) })}
+              {t('成员：{names}', { names: (into?.seats ?? [a.from, ...a.seats]).map(member).join(t('、')) })}
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button onClick={() => answerGroupAsk(a.id, true)} style={{ ...rounded(15, 900), flex: 1, height: 38, borderRadius: 12, background: 'var(--ink)', color: 'var(--paper)' }}>{t('同意，建群')}</button>
+              <button onClick={() => answerGroupAsk(a.id, true)} style={{ ...rounded(15, 900), flex: 1, height: 38, borderRadius: 12, background: 'var(--ink)', color: 'var(--paper)' }}>{into ? t('同意') : t('同意，建群')}</button>
               <button onClick={() => answerGroupAsk(a.id, false)} style={{ ...rounded(15, 900), flex: 1, height: 38, borderRadius: 12, border: '1px solid var(--line)', color: 'var(--ink)' }}>{t('不同意')}</button>
             </div>
           </div>
-        ))}
+          )
+        })}
         {/* 旁观的人申请看魔典：权限是给所有旁观的人开的，先写清楚 */}
         {spectators.filter((x) => x.ask === 'wait').map((x) => (
           <div key={x.id} style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px', margin: '4px 0 10px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--paper)' }}>
