@@ -4,6 +4,7 @@ export default {
   '确定': 'OK',
   '好': 'OK',
   '完成': 'Done',
+  '已保存': 'Saved',
   '关闭': 'Close',
   '有新版本': 'New version available',
   '刷新': 'Reload',

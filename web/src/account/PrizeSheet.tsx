@@ -1,5 +1,6 @@
 // 抽卡页的第二层：怎么得抽卡券、全部奖品和概率、用碎片兑换。规则在 drawPool.ts
 import { useMemo, useState } from 'react'
+import { showAlert } from '../ui/Alert'
 import { Sheet } from '../ui/Sheet'
 import { SFIcon } from '../ui/SFIcon'
 import { useCompact } from '../ui/compact'
@@ -7,6 +8,7 @@ import { useBackLayer } from '../ui/backLayer'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
 import { BADGE_TICKETS, DAILY_TICKETS, type DrawState, GAME_TICKETS, MIN_MINUTES, MIN_PLAYERS, MVP_TICKETS, ODDS, POOL, PRICE, type Prize, prizeOf, SHARDS } from './drawPool'
+import { exchange } from './drawStore'
 import { encodeLook, INSPIRED, LOOK_ITEMS, type Look, type LookSlot } from './look'
 import { LookFigure } from './LookFigure'
 import { PartStage, PartThumb } from './FxParts'
@@ -17,6 +19,15 @@ export const Shard = ({ size = 17 }: { size?: number }) => <svg viewBox="0 0 24 
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 /** 换上这一份的样子；整套的连头像框一起，道具不穿在身上 */
 export const wearOf = (p: Prize): Partial<Look> => ({ ...Object.fromEntries(p.items.filter((x) => x.slot !== 'gift').map((x) => [x.slot, x.id])), ...(p.items.length > 1 ? { frame: p.id.slice(4) } : {}) })
+
+/** 问一句再用碎片兑换（抽卡页、装扮页都用） */
+export const askSwap = (p: Prize, setBusy: (busy: boolean) => void) => showAlert({
+  title: t('兑换“{name}”', { name: p.name() }), message: t('使用 {n} 片碎片。', { n: PRICE[p.rarity] }),
+  buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('兑换'), action: () => {
+    setBusy(true)
+    exchange(p.id).catch((e: Error) => showAlert({ title: t('兑换失败'), message: e.message, buttons: [{ label: t('好') }] })).finally(() => setBusy(false))
+  } }],
+})
 
 export function PrizeSheet({ base, state, busy, onSwap, onWear, onClose }: { base: Look; state: DrawState | null; busy: boolean; onSwap: (p: Prize) => void; onWear: (wear: Partial<Look>) => void; onClose: () => void }) {
   const compact = useCompact()

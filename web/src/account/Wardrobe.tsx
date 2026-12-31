@@ -11,7 +11,9 @@ import { useBackLayer } from '../ui/backLayer'
 import { AvatarZoom } from './AvatarZoom'
 import { DrawPage } from './DrawPage'
 import { LookCrop } from './LookCrop'
+import { type DrawState, PRICE, prizeOf } from './drawPool'
 import { loadDraw, useDrawState } from './drawStore'
+import { askSwap, Shard } from './PrizeSheet'
 import { rounded } from '../ui/kit'
 import { fetchHosted, fetchPlays, setAvatar, useAccount } from '../net/account'
 import { ROLES } from '../game/roleNames'
@@ -81,7 +83,7 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
   const [big, setBig] = useState(false)
   const [error, setError] = useState('')
   const [tries, setTries] = useState(0)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(false), [kept, setKept] = useState(false)
   useEffect(() => {
     let alive = true
     Promise.all([fetchPlays(), fetchHosted(), loadDraw()])
@@ -99,8 +101,9 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
   const ready = !busy && !same && !!record && !blocked.length
   const save = () => {
     setBusy(true)
-    setAvatar(encodeLook(look)).then(onClose)
-      .catch((e: Error) => { setBusy(false); showAlert({ title: t('保存失败'), message: e.message, buttons: [{ label: t('好') }] }) })
+    // 存完留在这一页，接着挑（用户 2026-12-31 要的）
+    setAvatar(encodeLook(look)).then(() => setKept(true))
+      .catch((e: Error) => showAlert({ title: t('保存失败'), message: e.message, buttons: [{ label: t('好') }] })).finally(() => setBusy(false))
   }
   const random = () => {
     const free = (s: LookPart) => partItems(s).filter((x) => isUnlocked(s, x.id, record))
@@ -236,7 +239,7 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
         })}
       </div>}
       {blocked.length > 1 ? <LockList look={look} slots={blocked} tab={part} onTab={setTab} onClear={() => setLook({ ...look, ...Object.fromEntries(blocked.map((s) => [s, saved?.[s] ?? partItems(s)[0].id])) })} /> : null}
-      {record && why ? <LockLine item={lookItem(why, chosenId(why))} rarity={rarityOf(why, chosenId(why))} record={record} onDraw={() => setDrawing(true)} /> : null}
+      {record && why ? <LockLine item={lookItem(why, chosenId(why))} rarity={rarityOf(why, chosenId(why))} record={record} drawn={drawn} busy={busy} setBusy={setBusy} /> : null}
     </div>
   )
 
@@ -245,8 +248,8 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: compact ? 14 : 20, padding: compact ? '12px 16px 10px' : '26px 30px 24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
           <div style={{ ...rounded(compact ? 22 : 30, 900), flex: 1, minWidth: 0 }}>{t('装扮')}</div>
-          <button data-close onClick={onClose} style={{ ...rounded(16, 800), height: 38, padding: '0 14px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)' }}>{t('取消')}</button>
-          <button disabled={!ready} onClick={save} style={{ ...rounded(16, 900), height: 38, padding: '0 18px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', opacity: ready ? 1 : 0.35 }}>{t('保存')}</button>
+          <button data-close onClick={onClose} style={{ ...rounded(16, 800), height: 38, padding: '0 14px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)' }}>{same ? t('完成') : t('取消')}</button>
+          <button disabled={!ready} onClick={save} style={{ ...rounded(16, 900), height: 38, padding: '0 18px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', opacity: ready ? 1 : 0.35 }}>{kept && same ? t('已保存') : t('保存')}</button>
         </div>
         <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: compact ? 'column' : 'row', gap: compact ? 14 : 30 }}>
           {stage}
@@ -283,18 +286,20 @@ function Bar({ pct }: { pct: number }) {
 }
 
 /** 正挑着的这一件怎么来的：没解锁的写差多少，解锁了的写是哪个成就（或抽卡）送的（用户 2026-12-30 要的） */
-function LockLine({ item, rarity, record, onDraw }: { item: LookItem; rarity: Rarity; record: LookRecord | null; onDraw: () => void }) {
+function LockLine({ item, rarity, record, drawn, busy, setBusy }: { item: LookItem; rarity: Rarity; record: LookRecord | null; drawn: DrawState | null; busy: boolean; setBusy: (busy: boolean) => void }) {
   if (!item.unlock) return null
   const p = unlockProgress(item.unlock, record)
+  // 要抽的直接在这里用碎片兑换，不用先进抽卡页（用户 2026-12-31 要的）
+  const prize = item.unlock.by === 'draw' && !p.done ? prizeOf(item.unlock.prize) : undefined, price = prize ? PRICE[prize.rarity] : 0, short = (drawn?.shards ?? 0) < price
   return (
     <div className="st-raised" style={{ flexShrink: 0, padding: '11px 14px', borderRadius: 16, background: 'var(--paper)', display: 'flex', alignItems: 'center', gap: 11 }}>
       <SFIcon name={p.done ? 'checkmark' : 'lock'} size={18} weight="bold" style={{ flexShrink: 0, color: dim(60) }} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, ...rounded(14.5, 900) }}><span style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>{p.done ? item.name() : t('{name}未解锁', { name: item.name() })}<RarityTag rarity={rarity} size={11.5} /></span><span style={{ color: dim(55) }}>{p.done || item.unlock.by === 'draw' ? null : `${p.have}/${p.need}`}</span></div>
-        <div style={{ ...rounded(13, 600), color: dim(65), lineHeight: 1.35 }}>{[unlockText(item.unlock), item.unlock.by === 'draw' && INSPIRED[item.unlock.prize] ? t('灵感来源：{name}', { name: INSPIRED[item.unlock.prize] }) : ''].filter(Boolean).join(' · ')}</div>
+        <div style={{ ...rounded(13, 600), color: dim(65), lineHeight: 1.35 }}>{[prize && drawn && prize.items.length === 1 ? '' : unlockText(item.unlock), prize && drawn ? t('碎片 {have}/{need}', { have: drawn.shards, need: price }) : '', item.unlock.by === 'draw' && INSPIRED[item.unlock.prize] ? t('灵感来源：{name}', { name: INSPIRED[item.unlock.prize] }) : ''].filter(Boolean).join(' · ')}</div>
         {p.need > 1 && !p.done ? <Bar pct={p.have / p.need} /> : null}
       </div>
-      {item.unlock.by === 'draw' && !p.done ? <button onClick={onDraw} style={{ ...rounded(14.5, 900), height: 36, padding: '0 15px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', whiteSpace: 'nowrap', flexShrink: 0 }}>{t('抽卡')}</button> : null}
+      {prize ? <button disabled={busy || short} onClick={() => askSwap(prize, setBusy)} style={{ ...rounded(14.5, 900), height: 36, padding: '0 15px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', whiteSpace: 'nowrap', flexShrink: 0, display: 'flex', alignItems: 'center', gap: 5, opacity: busy || short ? 0.35 : 1 }}>{t('兑换')}<Shard size={15} />{price}</button> : null}
     </div>
   )
 }

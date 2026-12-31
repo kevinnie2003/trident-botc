@@ -10,8 +10,8 @@ import { useBackLayer } from '../ui/backLayer'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
 import { type Drawn, EPIC_PITY, LEGEND_PITY, POOL, PRICE, type Prize, prizeOf, type DrawRarity } from './drawPool'
-import { PrizeSheet, Shard, wearOf } from './PrizeSheet'
-import { draw, exchange, loadDraw, useDrawState } from './drawStore'
+import { askSwap, PrizeSheet, Shard, wearOf } from './PrizeSheet'
+import { draw, loadDraw, useDrawState } from './drawStore'
 import { type DrawPrize, DrawStage } from './DrawStage'
 import { encodeLook, INSPIRED, type Look } from './look'
 import { LookFigure, LookScene } from './LookFigure'
@@ -77,10 +77,7 @@ export function DrawPage({ base, onWear, onClose }: { base: Look; onWear: (wear:
     const got = await draw(times)
     setStage((s) => ({ n: (s?.n ?? 0) + 1, times, prizes: got.flatMap(stagePrize) }))
   })
-  const swap = (p: Prize) => showAlert({
-    title: t('兑换“{name}”', { name: p.name() }), message: t('使用 {n} 片碎片。', { n: PRICE[p.rarity] }),
-    buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('兑换'), action: () => run(t('兑换失败'), () => exchange(p.id)) }],
-  })
+  const swap = (p: Prize) => askSwap(p, setBusy)
   const cur = SETS[at], code = (p: Prize) => encodeLook({ ...base, ...wearOf(p) }), has = owned.has(cur.id)
 
   const button = (times: 1 | 10) => (
