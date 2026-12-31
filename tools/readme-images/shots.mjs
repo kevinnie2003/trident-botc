@@ -321,7 +321,7 @@ await step('whispers', async () => {
   await st.waitForTimeout(500); await clear(); await snap(st, { path: D + 'phone-chat.png' })
   await st.getByText(T('展示'), { exact: true }).last().click(); await st.waitForTimeout(600)
   await snap(st, { path: D + 'phone-show.png' })
-  await st.getByText(T('点一下关闭'), { exact: true }).click(); await st.waitForTimeout(300)
+  await st.mouse.click(30, 30); await st.waitForTimeout(300)
   await st.evaluate(async () => { const h = await import('/src/net/host.ts'); h.closeWhisper(); h.closeWhisperList() })
   await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
 })

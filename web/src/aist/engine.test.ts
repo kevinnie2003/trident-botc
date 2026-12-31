@@ -9,6 +9,7 @@ import { noReply, type Event, type Game, type Mark } from './types'
 import type { Character } from '../game/types'
 import { saveOf } from './record'
 import { cannotOpen, lacking } from './unable'
+import { publicState } from './public'
 import { inboxOf, inputOf, roomInfo } from './ui/room'
 import { openLog, viewOf } from './view'
 
@@ -150,6 +151,29 @@ test('报丧女妖这类死后还能提名、投票的：不用死人票，一�
   expect(rightsOf(d.g, 7)).toEqual({ noms: 0, votes: 0, free: false })
   d.g.seats[7].marks = [rights({ role: '士兵' })]
   expect(rightsOf(d.g, 7).votes).toBe(0)
+})
+
+test('提名和投票结果写进房间信息，旁观页的小镇用；夜里没有', async () => {
+  const d = desk(table8, kills), pub = () => publicState(viewOf(d.g, -1))
+  await d.t.start()
+  expect(pub().block).toBeUndefined()
+  await d.toDay()
+  expect(pub()).toMatchObject({ block: null }); expect(pub().trial).toBeUndefined()
+  await d.open()
+  await d.go({ t: 'nominate', from: 0, to: 2 })
+  expect(pub().trial).toEqual({ from: 0, to: 2 })
+  await d.go({ t: 'spoken', seat: 0 }); await d.go({ t: 'spoken', seat: 2 })
+  expect(pub().trial).toEqual({ from: 0, to: 2 })
+  for (const seat of [0, 1, 3, 5]) await d.go({ t: 'hand', seat, up: true })
+  await d.wait(VOTE_LEAD + VOTE_STEP * 9)
+  expect(pub()).toMatchObject({ block: 2, trial: { from: 0, to: 2, votes: [3, 5, 0, 1], count: 4, need: 4, result: 'up' } })
+  await d.vote(1, 3, [0, 1])
+  expect(pub()).toMatchObject({ block: 2, trial: { to: 3, count: 2, result: 'low' } })
+  await d.vote(3, 4, [0, 1, 3, 5])
+  expect(pub()).toMatchObject({ block: null, trial: { to: 4, count: 4, result: 'tie' } })
+  await d.wait(NOMS_GAP)
+  expect(d.g.phase).toBe('night')
+  expect(pub().trial).toBeUndefined(); expect(pub().block).toBeUndefined()
 })
 
 test('投票：从被提名的人下一个开始，过了的改不了；死人票只有一张', async () => {

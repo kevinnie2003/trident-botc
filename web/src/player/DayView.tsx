@@ -54,11 +54,11 @@ export function TownNote({ title, sub }: { title: ReactNode; sub?: ReactNode }) 
 }
 
 /** 夜里没有信息要看时：上面写在等什么，下面是睡着的小镇 */
-export function NightView({ title = t('请看着手机'), sub = t('等待说书人发信息') }: { title?: ReactNode; sub?: ReactNode }) {
+export function NightView({ title = t('请看着手机'), sub = t('等待说书人发信息') }: { /** null 是不写字，旁观用 */ title?: ReactNode; sub?: ReactNode }) {
   const { people } = useTown(), living = useMemo(() => people.filter((p) => !p.dead), [people])
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
-      <TownNote title={title} sub={sub} />
+      {title === null ? null : <TownNote title={title} sub={sub} />}
       <LazyNightTown people={living} />
     </div>
   )
@@ -100,7 +100,11 @@ export function TownDay({ sky, hung = true, roles, extra, block }: { /** 处决�
   const [picked, setPicked] = useState(-1), [zoom, setZoom] = useState<CrowdPerson | null>(null)
   const all = useMemo(() => (roles?.some(Boolean) ? people.map((p) => ({ ...p, role: roles[p.seat] })) : people), [people, roles])
   const p = picked < 0 ? undefined : who(picked), mine = p?.seat === me, demo = isPlayerDemo()
-  const pick = (x: CrowdPerson) => { if (x.seat !== me || dressed(x.avatar)) setPicked(picked === x.seat ? -1 : x.seat) }
+  const pick = (x: CrowdPerson) => {
+    // 旁观的人不能扔道具，点了直接看装扮
+    if (me < 0) { if (dressed(x.avatar)) setZoom(x) }
+    else if (x.seat !== me || dressed(x.avatar)) setPicked(picked === x.seat ? -1 : x.seat)
+  }
   return (
     <>
       {hung ? <LazyHungTeller p={teller} picked={picked === HOST_SEAT} onPick={() => pick(teller)} /> : null}
@@ -129,8 +133,8 @@ function SkyCountdown({ left, total, running }: Countdown) {
 }
 
 export function DayView({ countdown }: { countdown: Countdown | null }) {
-  const trial = useTrial(), block = usePlayer((s) => s.room?.block)
-  if (!trial) return <TownDay block={block ?? undefined} sky={countdown ? <SkyCountdown {...countdown} /> : undefined} />
+  const trial = useTrial(), block = usePlayer((s) => s.room?.block), hung = usePlayer((s) => !s.room?.aist)
+  if (!trial) return <TownDay hung={hung} block={block ?? undefined} sky={countdown ? <SkyCountdown {...countdown} /> : undefined} />
   const names = { a: playerLabel(trial.from), b: playerLabel(trial.to) }
   return <TrialView block={trial.exile ? undefined : block} from={trial.from} to={trial.to} votes={trial.votes} up={trial.result === 'up' && !trial.exile} title={trial.exile ? t('{a} 提议流放 {b}', names) : t('{a} 提名 {b}', names)} sub={trial.votes ? verdict(trial) : t('等待投票')} />
 }

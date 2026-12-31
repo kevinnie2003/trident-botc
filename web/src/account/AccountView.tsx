@@ -11,6 +11,7 @@ import { accountAvailable, changeUsername, deleteAccount, logout, logoutAll, use
 import { Avatar } from './avatars'
 import { decodeLook, DEFAULT_LOOK, encodeLook, isLook, type Look } from './look'
 import { loadDraw, useDrawState } from './drawStore'
+import { useFreshLooks } from './freshLooks'
 import { Bag } from './DrawStage'
 import { LookFigure } from './LookFigure'
 import { Wardrobe } from './Wardrobe'
@@ -162,7 +163,7 @@ function DrawEntry({ onOpen }: { onOpen: () => void }) {
 }
 
 /** 装扮的入口：资料卡里整条的按钮。原来是和“修改用户名”并排的小按钮，用户说太小、注意不到（2026-12-30） */
-function LookEntry({ avatar, onOpen }: { avatar?: string; onOpen: () => void }) {
+function LookEntry({ avatar, fresh, onOpen }: { avatar?: string; /** 有解锁了还没看过的 */ fresh: boolean; onOpen: () => void }) {
   const mine = decodeLook(avatar), list = mine ? [{ ...mine, style: 'q' as const }, { ...mine, style: 'p' as const }] : SAMPLES
   return (
     <button onClick={onOpen} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 68, boxSizing: 'border-box', padding: '10px 14px 10px 12px', borderRadius: 16, background: 'var(--accent)', color: 'var(--accentInk)', textAlign: 'left' }}>
@@ -170,7 +171,7 @@ function LookEntry({ avatar, onOpen }: { avatar?: string; onOpen: () => void }) 
         {list.map((l, i) => <span key={i} style={{ marginLeft: i ? -14 : 0, borderRadius: '50%', boxShadow: '0 0 0 2.5px var(--accent)' }}><LookFigure code={encodeLook(l)} size={48} crop="round" /></span>)}
       </span>
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1, lineHeight: 1.3 }}>
-        <span style={rounded(18, 900)}>{t('装扮')}</span>
+        <span style={{ ...rounded(18, 900), display: 'flex', alignItems: 'center', gap: 7 }}>{t('装扮')}{fresh ? <span role="img" aria-label={t('有新解锁的装扮')} style={{ width: 9, height: 9, borderRadius: '50%', background: '#ff3b30' }} /> : null}</span>
         <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 72%, transparent)' }}>{t('对局越多，解锁越多')}</span>
       </span>
       <SFIcon name="chevron.right" size={16} weight="bold" />
@@ -180,7 +181,7 @@ function LookEntry({ avatar, onOpen }: { avatar?: string; onOpen: () => void }) 
 
 /** 头像（默认头像里挑的，没挑是用户名第一个字）、用户名、加入时间；换装扮、改用户名、退出登录。删除账号不放这里，在页面最下面（DeleteAccount） */
 export function Profile({ storyteller }: { storyteller: boolean }) {
-  const user = useAccount((s) => s.user)!
+  const user = useAccount((s) => s.user)!, fresh = useFreshLooks((s) => s.any && s.uid === user.id)
   const [renaming, setRenaming] = useState(false)
   // “装扮系统已上线”的推送点开的（relay/src/news.ts）：直接打开装扮
   const [picking, setPicking] = useState<false | 'look' | 'draw'>(() => (new URLSearchParams(location.search).has('looks') ? 'look' : false))
@@ -205,7 +206,7 @@ export function Profile({ storyteller }: { storyteller: boolean }) {
           {user.email ? <div style={{ ...rounded(13, 700), color: dim(60), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.email}</div> : null}
         </div>
       </div>
-      <LookEntry avatar={user.avatar} onOpen={() => setPicking('look')} />
+      <LookEntry avatar={user.avatar} fresh={fresh} onOpen={() => setPicking('look')} />
       <DrawEntry onOpen={() => setPicking('draw')} />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button style={pill} onClick={() => setRenaming(!renaming)}>{t('修改用户名')}</button>

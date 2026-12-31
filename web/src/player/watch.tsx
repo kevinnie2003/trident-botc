@@ -8,7 +8,7 @@ import { SFIcon } from '../ui/SFIcon'
 import { SpectatorOrder, SpectatorLog } from './lazyParts'
 import { ExitRoomButton, EndView } from './EndView'
 import { GrimoireGrid } from './messages'
-import { TimerBar } from './bars'
+import { TimerBar, useCountdown } from './bars'
 import { StatusDot } from './bars'
 import { NextRoomBar } from './bars'
 import { RecordingNotice } from './bars'
@@ -16,7 +16,9 @@ import { ScriptPage } from './pages'
 import { RulesButton } from './RoomRules'
 import { PlayersList } from './pages'
 import { PlayersPage } from './pages'
-import { page, headerButton, field } from './styles'
+import { page, headerButton, field, SETUP_PHASE } from './styles'
+import { DayView, NightView } from './DayView'
+import { TownBackdrop } from './TownBackdrop'
 import type { WatchMessage } from '../net/protocol'
 import { chatStamps, chatTimeText } from '../online/gameTime'
 import { ChatInput } from '../online/ChatInput'
@@ -45,11 +47,16 @@ export function WatchScreen() {
   // 录音的文字跟着“允许旁观的人看魔典”，没允许的中转不发，按钮也不放（2026-12-22）
   const hasTalk = usePlayer((s) => s.talk.length > 0 || ((!!s.room?.recording || publicRecorder(s.room) !== null) && !!s.room?.watchGrimoire))
   // 说书人允许后（AI 说书的房间开局就有）：魔典、夜晚顺序、记录（和说书人看到的一样）
-  const [tab, setTab] = useState<'grimoire' | 'order' | 'log'>('grimoire')
+  const [tab, setTab] = useState<'town' | 'grimoire' | 'order' | 'log'>('grimoire')
   const scroller = useRef<HTMLDivElement>(null)
   const ended = !!room?.ended
+  // 开局后和玩家看到的是同一座小镇：谁提名谁、谁举了手、谁在处决台上（用户 2026-12-31 要的）。看得到魔典时是其中一页
+  const started = !ended && !!room?.phase && room.phase !== SETUP_PHASE && room.seats.some((s) => s.taken)
+  const town = started && (!live || tab === 'town'), night = !!room?.night
   return (
     <div style={{ ...page, gap: 12 }}>
+      {town ? <TownBackdrop night={night} /> : null}
+      <div className={town ? 'on-town' : undefined} style={{ display: 'contents' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
         <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
           <div style={{ ...rounded(18, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name ? t('旁观中 · {name}', { name }) : t('旁观中')}</div>
@@ -62,8 +69,8 @@ export function WatchScreen() {
         {hasTalk ? <button onClick={() => setShowTalk(true)} style={{ ...rounded(14, 800), padding: '7px 12px', borderRadius: 999, background: 'var(--panel2)', flexShrink: 0 }}>{t('录音')}</button> : null}
         <WatchChatButton onClick={() => setShowChat(true)} />
         <RulesButton round />
-        {/* 没被允许看魔典时玩家列表就在页面上，不再放按钮 */}
-        {live || ended ? <button aria-label={t('玩家列表')} onClick={() => setShowPlayers(true)} style={headerButton}><SFIcon name="person.2" size={20} /></button> : null}
+        {/* 开局前玩家列表就在页面上，不再放按钮 */}
+        {live || ended || started ? <button aria-label={t('玩家列表')} onClick={() => setShowPlayers(true)} style={headerButton}><SFIcon name="person.2" size={20} /></button> : null}
         <button aria-label={t('全部角色')} onClick={() => setShowScript(true)} style={headerButton}><SFIcon name="doc.on.doc" size={20} /></button>
         {ended ? <ExitRoomButton /> : <button onClick={leaveWatch} style={{ ...rounded(14, 800), padding: '7px 12px', borderRadius: 999, border: '1px solid var(--line)', flexShrink: 0 }}>{t('退出')}</button>}
       </div>
@@ -74,28 +81,29 @@ export function WatchScreen() {
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {ended ? <EndView /> : live ? (
           <>
-            {story ? (
-              <div style={{ display: 'flex', gap: 8, flexShrink: 0, marginBottom: 10 }}>
-                {([['grimoire', t('魔典')], ['order', t('夜晚顺序')], ['log', t('记录')]] as const).map(([k, label]) => (
-                  <STChoice key={k} selected={tab === k} onClick={() => setTab(k)}><span style={rounded(15, 800)}>{label}</span></STChoice>
+            {story || started ? (
+              <div className="scroll-hidden" style={{ display: 'flex', gap: 8, flexShrink: 0, marginBottom: 10, overflowX: 'auto' }}>
+                {([['town', t('小镇')], ['grimoire', t('魔典')], ['order', t('夜晚顺序')], ['log', t('记录')]] as const).filter(([k]) => (k === 'town' ? started : k === 'grimoire' || story)).map(([k, label]) => (
+                  <STChoice key={k} selected={tab === k} onClick={() => setTab(k)}><span style={{ ...rounded(15, 800), whiteSpace: 'nowrap' }}>{label}</span></STChoice>
                 ))}
               </div>
             ) : null}
-            <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {town ? <WatchTown night={night} /> : <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
               {!story || tab === 'grimoire' ? <GrimoireGrid grimoire={live} /> : (
                 <Suspense fallback={null}>
                   {tab === 'order' ? <SpectatorOrder story={story} /> : <SpectatorLog story={story} scroller={scroller} />}
                 </Suspense>
               )}
-            </div>
+            </div>}
           </>
         ) : (
-          // 还看不到魔典：先看玩家列表（谁坐哪、谁死了、有没有死人票），和玩家看到的一样（2026-12-16 用户要的）
+          // 还看不到魔典：开局前是玩家列表，开局后是小镇
           <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <AskGrimoire />
-            <PlayersList />
+            {started && room?.aist ? null : <AskGrimoire slim={started} />}
+            {started ? <WatchTown night={night} /> : <PlayersList />}
           </div>
         )}
+      </div>
       </div>
       {showPlayers ? <PlayersPage onClose={() => setShowPlayers(false)} /> : null}
       {showScript ? <ScriptPage onClose={() => setShowScript(false)} /> : null}
@@ -105,19 +113,25 @@ export function WatchScreen() {
   )
 }
 
+/** 旁观的人看到的小镇。夜里只画睡着的人，不写给玩家的话 */
+function WatchTown({ night }: { night: boolean }) {
+  const countdown = useCountdown()
+  return night ? <NightView title={null} /> : <DayView countdown={countdown} />
+}
+
 /** 还看不到魔典时：申请，等说书人同意（2026-12-30 用户要的）。AI 说书的房间开局后直接看得到，不用申请 */
-function AskGrimoire() {
+function AskGrimoire({ slim }: { /** 下面是小镇：只占一行 */ slim?: boolean }) {
   const ai = usePlayer((s) => !!s.room?.aist)
   const ask = usePlayer((s) => s.room?.spectators?.find((x) => x.id === s.watchId)?.ask)
-  const pill = (filled: boolean): React.CSSProperties => ({ ...rounded(14, 800), padding: '8px 14px', borderRadius: 999, flexShrink: 0, ...(filled ? { background: 'var(--ink)', color: 'var(--paper)' } : { border: '1px solid var(--line)', color: 'var(--ink)' }) })
+  const pill = (filled: boolean): React.CSSProperties => ({ ...rounded(14, 800), padding: slim ? '6px 13px' : '8px 14px', borderRadius: 999, flexShrink: 0, ...(filled ? { background: 'var(--ink)', color: 'var(--paper)' } : { border: '1px solid var(--line)', color: 'var(--ink)' }) })
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 12px 12px 14px', borderRadius: 16, background: 'var(--paper)', flexShrink: 0 }}>
-      <SFIcon name="eye" size={24} style={{ flexShrink: 0 }} />
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: slim ? '6px 7px 6px 12px' : '12px 12px 12px 14px', borderRadius: slim ? 999 : 16, background: 'var(--paper)', flexShrink: 0, ...(slim ? { width: '100%', maxWidth: 480, boxSizing: 'border-box' } : null) }}>
+      <SFIcon name="eye" size={slim ? 19 : 24} style={{ flexShrink: 0 }} />
       <span style={{ flex: 1, minWidth: 0, ...rounded(14, 700), color: 'color-mix(in srgb, currentColor 70%, transparent)', lineHeight: 1.35 }}>
         {ai ? t('对局开始后，将在此显示魔典、夜晚顺序、记录与录音。')
-          : ask === 'wait' ? t('已申请查看魔典，等待说书人同意。')
+          : ask === 'wait' ? slim ? t('等待说书人同意') : t('已申请查看魔典，等待说书人同意。')
           : ask === 'no' ? t('说书人未同意查看魔典。')
-          : t('说书人同意后，可查看魔典、夜晚顺序、记录与录音。')}
+          : slim ? t('查看魔典需说书人同意') : t('说书人同意后，可查看魔典、夜晚顺序、记录与录音。')}
       </span>
       {ai ? null : ask === 'wait' ? <button onClick={() => askGrimoire(false)} style={pill(false)}>{t('撤回')}</button>
         : <button onClick={() => askGrimoire(true)} style={pill(true)}>{ask === 'no' ? t('再次申请') : t('申请查看')}</button>}

@@ -720,7 +720,6 @@ function ShowBigText({ text, onClose }: { text: string; onClose: () => void }) {
       padding: 'max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom))', animation: 'st-fade .15s ease-out',
     }}>
       <div className="scroll-hidden" style={{ ...rounded(size, 800), lineHeight: 1.25, textAlign: 'center', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: '85%', overflowY: 'auto' }}>{text}</div>
-      <div style={{ ...rounded(14, 700), opacity: 0.45, position: 'absolute', bottom: 'max(18px, env(safe-area-inset-bottom))' }}>{t('点一下关闭')}</div>
     </div>,
     document.body,
   )

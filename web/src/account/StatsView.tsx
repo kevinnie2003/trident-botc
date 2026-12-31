@@ -11,6 +11,7 @@ import { Wardrobe } from './Wardrobe'
 import { useEffect, useRef, useState } from 'react'
 import { Crown, Eye, EyeOff, Star, Users } from 'lucide-react'
 import type { AchievementNote, HostedGame, PlayRecord } from '../net/protocol'
+import { checkLooks } from './freshLooks'
 import { counted, fetchHosted, fetchPlays, setHideStats, setHostedHidden, useAccount } from '../net/account'
 import { showAlert } from '../ui/Alert'
 import { ShareStatsButton } from './ShareStats'
@@ -533,17 +534,17 @@ const TEAM_PAGES: { rank: number; title: () => string; color?: string }[] = [
 
 /** 主网站“我的”和首页里的摘要：几局、胜率、全场 MVP、带过几局，和几枚最好的成就。点开是全部战绩、全部成就。inCard：外面已经是一张卡片，标题也在里面 */
 export function StatsSummary({ onOpen, onAchievements, inCard = false }: { onOpen: () => void; onAchievements: (a: OpenAchievements) => void; inCard?: boolean }) {
-  const hidden = useAccount((s) => !!s.user?.hideStats)
+  const hidden = useAccount((s) => !!s.user?.hideStats), uid = useAccount((s) => s.user?.id)
   const [data, setData] = useState<{ plays: PlayRecord[]; hosted: HostedGame[] } | null>(null)
   const [error, setError] = useState('')
   useEffect(() => {
     if (hidden) return
     let alive = true
     Promise.all([fetchPlays(), fetchHosted().catch(() => [])])
-      .then(([plays, hosted]) => { if (alive) setData({ plays, hosted: counted(hosted) }) })
+      .then(([plays, hosted]) => { if (alive) { setData({ plays, hosted: counted(hosted) }); if (uid) checkLooks(uid, plays, hosted) } })
       .catch((e: Error) => { if (alive) setError(e.message) })
     return () => { alive = false }
-  }, [hidden])
+  }, [hidden, uid])
   const more = (
     <button onClick={onOpen} style={{ ...rounded(14, 700), display: 'flex', alignItems: 'center', gap: 3, color: 'var(--muted)', padding: '4px 0 4px 10px' }}>
       {t('全部战绩')}<SFIcon name="chevron.right" size={13} weight="bold" />

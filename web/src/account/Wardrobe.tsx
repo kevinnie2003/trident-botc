@@ -20,6 +20,7 @@ import { ROLES } from '../game/roleNames'
 import { isEnglish, t } from '../i18n'
 import { BADGES, type BadgeInfo } from './achievements'
 import { type AnyPart, COLORS, DEFAULT_LOOK, decodeLook, encodeLook, FX_SET_NAMES, HAIR_COLORS, INSPIRED, LOOK_ITEMS, LOOK_SLOTS, lookItem, EXTRA_PARTS, partItems, setFrame, SKINS, TINT, tinted, type Look, type LookItem, type LookPart, type Unlock } from './look'
+import { seeLooks } from './freshLooks'
 import { isUnlocked, lockedIn, lookRecord, unlockProgress, type LookRecord } from './lookUnlock'
 import { colorKind, MASKED } from './lookArt'
 import { LookFigure } from './LookFigure'
@@ -79,6 +80,9 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
   useEffect(() => { if (draw) setDrawing(true) }, [draw])
   const drawn = useDrawState()
   const record = useMemo(() => (mine && drawn ? lookRecord(mine[0], mine[1], drawn.owned) : null), [mine, drawn])
+  // 上次打开以后新解锁的：那一类和那一件上有红点，这次关掉就没了
+  const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set()), uid = user?.id
+  useEffect(() => { if (record && uid) { const got = seeLooks(uid, record); if (got.size) setFresh(got) } }, [record, uid])
   const [cropping, setCropping] = useState(false)
   const [big, setBig] = useState(false)
   const [error, setError] = useState('')
@@ -192,6 +196,7 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
             <PartThumb part={part} id={x.id} look={{ ...(on ? look : plain(look)), ...(bare ? { hat: 'none' } : {}) }} size={70} radius={14} />
           </span>
           <RarityGem rarity={rarityOf(part, x.id)} />
+          {fresh.has(`${part}.${x.id}`) ? <NewMark /> : null}
           {p.done ? null : <span style={{ position: 'absolute', right: 6, bottom: 6, width: 20, height: 20, borderRadius: '50%', background: 'rgba(0,0,0,.72)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><SFIcon name="lock" size={11} weight="bold" /></span>}
         </span>
         <span style={{ ...rounded(12, 700), color: dim(p.done ? 85 : 55), textAlign: 'center', lineHeight: 1.2, maxWidth: '100%' }}>{x.name()}</span>
@@ -204,7 +209,7 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
     <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div className="scroll-hidden" style={{ display: 'flex', gap: 6, overflowX: 'auto', flexShrink: 0, margin: compact ? '0 -16px' : 0, padding: compact ? '0 16px' : 0 }}>
         {TABS.map((s) => (
-          <button key={s} aria-pressed={tab === s} onClick={() => setTab(s)} style={{ ...rounded(14.5, 800), height: 34, padding: '0 13px', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap', background: tab === s ? 'var(--ink)' : 'var(--panel2)', color: tab === s ? 'var(--paper)' : 'var(--ink)' }}>{SLOT_NAMES[s]()}</button>
+          <button key={s} aria-pressed={tab === s} onClick={() => setTab(s)} style={{ ...rounded(14.5, 800), position: 'relative', height: 34, padding: '0 13px', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap', background: tab === s ? 'var(--ink)' : 'var(--panel2)', color: tab === s ? 'var(--paper)' : 'var(--ink)' }}>{SLOT_NAMES[s]()}{[...fresh].some((x) => x.startsWith(`${s}.`)) ? <NewMark /> : null}</button>
         ))}
       </div>
       {colors ? (
@@ -262,6 +267,9 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
     </Sheet>
   )
 }
+
+/** 新解锁的 */
+const NewMark = () => <span role="img" aria-label={t('新解锁')} style={{ position: 'absolute', right: 3, top: 3, width: 9, height: 9, borderRadius: '50%', background: '#ff3b30' }} />
 
 const sameOutfit = (mine: Look | null, his: Look | null): Look => {
   if (!his) return mine ?? DEFAULT_LOOK

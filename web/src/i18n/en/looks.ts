@@ -625,4 +625,6 @@ export default {
   '呜～##宠物': 'Boo~',
   '嘎！##宠物': 'Honk!',
   '灵感来源：{name}': 'Inspired by {name}',
+  '有新解锁的装扮': 'New outfit items unlocked',
+  '新解锁': 'Newly unlocked',
 } as Record<string, string>

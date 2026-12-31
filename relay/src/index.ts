@@ -1593,7 +1593,7 @@ export class Room extends DurableObject<Env> {
     const data = await this.load()
     if (!data?.aist) return
     const pub = viewOf(g, -1), next = publicState(pub)
-    const now = { phase: data.phase, night: data.night, alive: data.alive, deadVote: data.deadVote, deaths: data.deaths, timer: data.timer }
+    const now = { phase: data.phase, night: data.night, alive: data.alive, deadVote: data.deadVote, deaths: data.deaths, timer: data.timer, trial: data.trial, block: data.block }
     if (JSON.stringify(now) !== JSON.stringify(next)) {
       Object.assign(data, next)
       if (next.night) { delete data.talking; this.stopRecorder(data.aist) }

@@ -1,6 +1,6 @@
 // AI 说书的一局写成联机房间里大家都看得到的样子。中转和网页都用，不引用界面
 import type { Character } from '../game/types'
-import type { ClientMessage, RoomInfo, ScriptCharacter, ScriptInfo } from '../net/protocol'
+import type { ClientMessage, RoomInfo, ScriptCharacter, ScriptInfo, Trial } from '../net/protocol'
 import type { Input } from './engine'
 import { noReply, type Reply, type Script } from './types'
 import type { View } from './view'
@@ -8,14 +8,30 @@ import type { View } from './view'
 /** 联机的阶段名（game/phase.ts 的 phaseLabel），是数据，不翻译 */
 export const phaseOf = (at: string) => (at === 'N1' ? '第一夜' : `第${at.slice(1)}${at[0] === 'N' ? '夜' : '天'}`) // i18n-ignore 数据
 
-export type PublicState = Required<Pick<RoomInfo, 'phase' | 'night' | 'alive' | 'deadVote' | 'deaths' | 'timer'>>
+export type PublicState = Required<Pick<RoomInfo, 'phase' | 'night' | 'alive' | 'deadVote' | 'deaths' | 'timer'>> & Pick<RoomInfo, 'trial' | 'block'>
+
+/** 今天正在进行的提名、流放，或者刚投完的结果，写成联机房间的样子：旁观页的小镇用。闭眼投票的不写结果 */
+function trialNow(view: View, at: string): Trial | undefined {
+  const open = view.vote ?? view.speech
+  if (open) return { from: open.from, to: open.to }
+  if (view.exile) return { from: view.exile.from, to: view.exile.to, exile: true }
+  const today = view.log.filter((e) => e.at === at), last = today.findLast((e) => e.k === 'vote' || e.k === 'exiled')
+  if (last?.k === 'exiled') return { from: last.from, to: last.to, exile: true, votes: last.voters, count: last.voters.length, need: last.need, result: last.ok ? 'up' : 'low', at: last.time }
+  if (last?.k !== 'vote' || last.secret) return undefined
+  const top = Math.max(0, ...today.flatMap((e) => (e.k === 'vote' && e !== last && e.count >= e.need ? [e.count] : [])))
+  return {
+    from: last.from, to: last.to, votes: last.voters, count: last.count, need: last.need, at: last.time,
+    result: last.count < last.need ? 'low' : last.count > top ? 'up' : last.count === top ? 'tie' : 'less',
+  }
+}
 export function publicState(view: View): PublicState {
   const at = view.log.findLast((e) => e.k === 'phase')?.at ?? 'N1'
-  const night = at[0] === 'N'
+  const night = at[0] === 'N', trial = night || view.over ? undefined : trialNow(view, at)
   return {
     phase: phaseOf(at), night,
     alive: view.seats.map((s) => s.alive), deadVote: view.seats.map((s) => s.ghost), deaths: view.deaths,
     timer: { gameStart: view.began, phaseStart: view.since, night, timerAt: 0, timerElapsed: 0, running: false, countdown: 0 },
+    trial, block: night || view.over || view.block === 'secret' ? undefined : view.log.some((e) => e.at === at && e.k === 'executed') ? null : view.block?.seat ?? null,
   }
 }
 
