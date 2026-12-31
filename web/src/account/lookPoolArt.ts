@@ -1,4 +1,5 @@
 // 抽卡装扮的画：稀有（特别的配色，大图上有闪光）和史诗（有会动的部分）的单件。写法和工具同 lookFxArt.ts
+import { UPGRADE_ART } from './lookUpgradeArt'
 import { arms, at, blue, bolt, bubbles, butterfly, c, e, falling, flame, flower, fx, type FxArt, g, glint, GRIP, legs, lg, m, p, petal, px, pxFalling, pxRise, pxStar, r, rg, ring, rose, s, seeds, SET_ART, SET_FRAMES, type FxSet, shard, spark, star } from './lookFxArt'
 import { AURA_ART, AWARD_ART } from './lookAwardArt'
 import { MORE_FRAMES, MORE_SETS } from './lookSetArt'
@@ -168,6 +169,6 @@ function m5(x: string) { return x + `<g transform="matrix(-1 0 0 1 294 0)">${x}<
 function m6(x: string) { return x + `<g transform="matrix(-1 0 0 1 8 0)">${x}</g>` }
 
 /** 所有会动的装扮。art 是空的：静止的样子画在 lookArt.ts，这里只有特效 */
-export const FX_ART: Record<string, Partial<FxArt>> = { ...SET_ART, ...MORE_SETS, ...MORE_SETS2, ...MORE_SETS3, ...MORE_POOL, ...POOL3, ...RARE, ...EPIC, ...AWARD_ART, ...AURA_ART }
+export const FX_ART: Record<string, Partial<FxArt>> = { ...SET_ART, ...MORE_SETS, ...MORE_SETS2, ...MORE_SETS3, ...MORE_POOL, ...POOL3, ...RARE, ...EPIC, ...AWARD_ART, ...AURA_ART, ...UPGRADE_ART }
 /** 整套的头像框 */
 export const FRAMES: Record<FxSet, string> = { ...SET_FRAMES, ...MORE_FRAMES, ...MORE_FRAMES2, ...MORE_FRAMES3, summer: SUMMER_FRAME }

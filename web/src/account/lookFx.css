@@ -26,11 +26,13 @@
 .fx-on .fx-float { --n: fx-float; --e: linear; }
 .fx-on .fx-beat { --n: fx-beat; --w: alternate; }
 .fx-on .fx-sway { --n: fx-sway; --w: alternate; }
+.fx-on .fx-squash { --n: fx-squash; --w: alternate; }
+.fx-on .fx-rain { --n: fx-rain; --e: linear; }
 .fx-on .fx-beat2 { --n: fx-beat2; --w: alternate; }
 .fx-on .fx-wave { --n: fx-wave; --e: ease-out; }
 .fx-on .fx-bolt { --n: fx-bolt; --e: steps(1); }
 /* 只有动起来才看得到的：第二帧、火星、闪光、流星 */
-.fx-b, .fx-rise, .fx-drop, .fx-mote, .fx-twinkle, .fx-meteor, .fx-fall, .fx-float, .fx-bolt, .fx-wave, .fx-prise, .fx-pdrop, .fx-pfall, .fx-pfly, .fx-pmeteor, .fx-turn { opacity: 0; }
+.fx-b, .fx-rise, .fx-drop, .fx-mote, .fx-twinkle, .fx-meteor, .fx-fall, .fx-rain, .fx-float, .fx-bolt, .fx-wave, .fx-prise, .fx-pdrop, .fx-pfall, .fx-pfly, .fx-pmeteor, .fx-turn { opacity: 0; }
 /* 像素版：一格一格地走 */
 .fx-on .fx-prise { --n: fx-prise; --e: steps(60); opacity: 1; }
 .fx-on .fx-pdrop { --n: fx-prise; --e: steps(60); --w: reverse; opacity: 1; }
@@ -71,3 +73,5 @@
 /* 社区“装扮”的格子：小人跟着格子变宽 */
 .look-fill svg { width: 100%; height: 100%; }
 @keyframes fx-sway { from { transform: rotate(-2.5deg) } to { transform: rotate(3deg) } }
+@keyframes fx-squash { from { transform: scale(.97, 1.05) } to { transform: translateY(2.5px) scale(1.05, .92) } }
+@keyframes fx-rain { from { transform: none; opacity: .8 } to { transform: translate(-100px, 310px); opacity: .8 } }

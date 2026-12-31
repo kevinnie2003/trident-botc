@@ -6,7 +6,6 @@ const sky = (id: string, a: string, b: string, d: string, flat: string) => lg(id
 const glow = (id: string, f: string, x: number, y: number, R: number, sec = 2.4) => at(x, y, rg(id, [[0, f, 0.7], [1, f, 0]]) + fx('glow', `<circle r="${R}" fill="url(#$${id})"/>`, sec))
 const eye = (x: number, y: number, k = 2.4) => c(INK, x, y, k) + c('#fff', x - k * 0.3, y - k * 0.35, k * 0.35)
 
-const raven = p('#171322', 'M-16 2Q-8 -10 6 -8L16 -4 8 0Q4 10 -10 8L-22 12Z') + p('#2c2540', 'M-8 -2C-10 -20 4 -28 12 -30 10 -18 8 -8 2 0Z') + c('#ff5a4a', 7, -5, 1.6)
 const ghost = p('#e8ecff', 'M-14 16V-4C-14 -20 14 -20 14 -4V16l-5 -5 -4 6 -5-6-5 6-4-6Z') + c('#3a3560', -5, -4, 2.6) + c('#3a3560', 5, -4, 2.6) + e('#3a3560', 0, 4, 2.4, 3.4)
 const orbit = (n: number, R: number, x: string, off = 0, still = false, sec = 20) => ring(n, (_, d) => at(0, 0, at(0, -R, still ? at(0, 0, x, -(d + off)) : fx('back', at(0, 0, x, -(d + off)), sec)), d + off))
 const note = (f: string) => c(f, -4, 8, 4.6) + s(f, 2.6, 'M0 8V-9') + s(f, 4, 'M0 -9Q8 -7 8 0')
@@ -14,14 +13,11 @@ const wheel = (f: string) => ring(8, (_, d) => at(0, 0, s('#ffd9f0', 2.4, 'M0 0V
 const ribbon = (w: number) => s('#ff8ac0', 10, `M70 150C20 ${130 + w} 10 ${80 - w} 34 ${50 + w}S20 ${0 + w} 44 ${-14 + w}`) + s('#ffd2e6', 3, `M70 146C24 ${128 + w} 15 ${80 - w} 39 ${50 + w}`) + s('#8fdcff', 8, `M66 160C10 ${170 + w} -4 ${130 - w} 12 ${100 + w}`) + s('#e8fbff', 2.6, `M66 157C16 ${166 + w} 2 ${130 - w} 16 ${102 + w}`)
 const tails = (k: number) => [-104, -84, -64, -44, -24, -4, 16, 36, 56].map((d, i) => at(-6, 18, p('#7a52c0', 'M0 0C-12 -14 -13 -44 0 -60C13 -44 12 -14 0 0Z') + p('#c4a4f6', 'M0 0C-9 -14 -10 -42 0 -57C10 -42 9 -14 0 0Z') + p('#ffffff', 'M-7.500 -40C-6 -49 -3 -54 0 -57 3 -54 6 -49 7.500 -40Q0 -34 -7.500 -40Z'), (d + 24) * k - 24 + (i % 2 ? 1 : -1))).join('')
 const fox = p('#fbf7ff', 'M-13 32Q-19 8 2 4 22 6 19 32Z') + e('#d8c0f8', 3, 24, 8, 9) + p('#fbf7ff', 'M-14 -14L-14 -36 1 -25 9 -25 24 -36 24 -14Q22 9 5 9T-14 -14Z') + p('#b48cf0', 'M-11 -20L-11 -30 -3 -23ZM21 -20L21 -30 13 -23Z') + c('#3a2060', -4, -9, 3.2) + c('#3a2060', 14, -9, 3.2) + c('#fff', -5, -10, 1.1) + c('#fff', 13, -10, 1.1) + c('#e2607a', 5, -1, 2) + p('#e2405a', 'M5 -27l-3 5 3 6 3-6Z')
+/** 像素版：九条细尾巴缩小了糊成一团，画五条粗的 */
+const foxPx = (up: number) => [-88, -58, -28, 2, 30].map((d, i) => at(-6, 20, e(i % 2 ? '#c4a4f6' : '#9a6ce0', 0, -34, 11, 28) + e('#ffffff', 0, -56, 9, 11), d + (i % 2 ? up : -up))).join('') + p('#fbf7ff', 'M-14 34Q-18 8 4 6 24 8 20 34Z') + p('#fbf7ff', 'M-15-12L-15-34H-7L0-24H10L16-34H25V-12Q22 10 5 10T-15-12Z') + r('#b48cf0', -14, -30, 5, 9) + r('#b48cf0', 19, -30, 5, 9) + r('#3a2060', -8, -10, 5, 9) + r('#3a2060', 12, -10, 5, 9) + r('#e2405a', 2, -24, 5, 9) + r('#e2607a', 2, 1, 5, 5)
 const lava = (f: string) => s(f, 3, 'M100 150v16l-9 10 6 12M112 158l8 12-6 14M84 156l-6 12 8 10M78 210l8 10-4 14M120 208l-6 12 8 12M100 206v24')
 
 const EPIC2: Record<string, FxArt> = {
-  'bg.storm': {
-    art: sky('sm', '#0d1226', '#2a3558', '#56688e', '#25304f') + p('#1a2138', 'M-10 40Q10 0 50 18 70 -16 112 4 150 -18 178 14 214 14 212 48 160 62 100 52T-10 40Z') + p('#343f62', 'M-10 20Q20 -14 58 4 90 -24 128 -8 170 -26 212 8V-26H-10Z') + p('#0a0e1c', 'M0 224l30-16 26 10V180l12-20 12 20v36l50-14 30 12 40-14v56H0Z') + c('#ffd98a', 68, 184, 3.5),
-    behind: [[40, 0, 0], [152, 0, 2.6]].map(([x, , d]) => at(x, 48, fx('bolt', p('#fff6c0', 'M8 0L-14 52H0L-12 104 22 38H6L20 0Z') + p('#ffffff', 'M6 6L-8 48H4L-4 80 14 42H2L14 6Z'), 4.4, d))).join('') + seeds(22, 13).map(([x, a, b]) => at(x * 210, -40, fx('fall', s('#a8c0ea', 1.8, 'M0 0l-3 14'), 1.1 + a * 0.7, b * 2))).join(''),
-    front: seeds(8, 71).map(([x, a, b]) => at(x * 210, -40, fx('fall', s('#d8e6ff', 2, 'M0 0l-3 16'), 0.9 + a * 0.5, b * 2))).join(''), pxBehind: pxFalling(20, 13, ['#a8c0ea', '#7f97c4']), pxFront: pxFalling(6, 71, ['#d8e6ff']),
-  },
   'bg.funfair': {
     art: sky('fun', '#1c1244', '#5a2f8a', '#f08ab0', '#4a2a78') + p('#2a1a52', 'M88 226L100 82l12 144Z') + at(100, 82, wheel('#ff8ac0')) + p('#f4e8ff', 'M-4 232V188l26-24 26 24v44Z') + p('#e2607a', 'M-8 190l30-34 30 34Q22 200 -8 190Z') + p('#f4e8ff', 'M156 232v-34l22-20 22 20v34Z') + p('#3f8fd8', 'M152 200l26-30 26 30Q178 208 152 200Z') + p('#2a1a52', 'M0 226H200V260H0Z') + ring(9, (i) => c(['#ffe08a', '#ff8ac0', '#8fdcff'][i % 3], 8 + i * 23, 228 + (i % 2) * 5, 4)),
     behind: at(100, 82, fx('spin', wheel('#ff8ac0'), 24)) + twinkles('#fff', [22, 0], [180, 16], [30, 60, 7], [176, 80, 7]) + glow('fn', '#ffb0d8', 100, 82, 90, 3), front: seeds(9, 41).map(([x, a, b]) => at(6 + x * 188, 262, fx('rise', c(['#ff8ac0', '#ffe08a', '#8fdcff'][Math.floor(b * 3)], 0, 0, 2 + b * 2), 5 + a * 3, b * 8))).join(''),
@@ -37,7 +33,6 @@ const EPIC2: Record<string, FxArt> = {
     behind: seeds(20, 531).map(([x, a, b]) => at(6 + x * 188, 60 + a * 180, fx('mote', c('#f4ff9a', 0, 0, 2 + b * 2.2), 2.6 + a * 2.6, b * 6))).join(''), front: seeds(7, 97).map(([x, a, b]) => at(6 + x * 188, 130 + a * 110, fx('mote', c('#fbffc8', 0, 0, 2.4 + b * 2), 2.4 + a * 2, b * 6))).join(''),
     pxBehind: pxBlink(14, 531, ['#f4ff9a', '#d8f07a']), pxFront: pxBlink(5, 97, ['#fbffc8']),
   },
-  'back.ravens': { art: at(100, 92, fx('spin', orbit(5, 84, at(0, 0, raven, 0, 1.15)), 20)), art2: at(100, 92, orbit(5, 84, at(0, 0, raven, 0, 1.15), 14, true)), pxArt: at(100, 92, orbit(5, 84, at(0, 0, raven, 0, 1.25), 0, true)), behind: glow('rv', '#8a6ad0', 100, 92, 110, 3) + falling(7, 87, () => p('#2c2540', 'M0 -8Q5 0 0 8 -5 0 0 -8Z')), pxBehind: pxFalling(6, 87, ['#2c2540']) },
   'back.spirits': { art: at(100, 94, fx('spin', orbit(4, 82, ghost, 0, false, 26), 26)), art2: at(100, 94, orbit(4, 82, ghost, 18, true)), pxArt: at(100, 94, orbit(4, 82, ghost, 0, true)), behind: glow('sp', '#b8c8ff', 100, 94, 112, 3), front: twinkles('#e8ecff', [30, 150], [170, 40], [160, 170, 7]), pxFront: blink('#e8ecff', [5, 32], [34, 10]) },
   'back.balloons': {
     art: s('#d8d8e8', 1.6, 'M100 150L36 52M100 150L62 14M100 150L138 14M100 150L166 52M100 150L22 96M100 150L178 96') + ([[36, 40, '#ff8ac0'], [64, 2, '#ffe08a'], [138, 2, '#8fdcff'], [166, 40, '#a8f0a0'], [20, 86, '#c89aff'], [180, 86, '#ff9a6a']] as const).map(([x, y, f], i) => at(x, y, fx('bob', e(f, 0, 0, 17, 21) + p(f, 'M-4 25L0 19l4 6Z') + e('#ffffff" fill-opacity=".6', -6, -8, 4, 6), 1.8 + (i % 3) * 0.3, i * 0.4))).join(''),
@@ -66,7 +61,7 @@ const EPIC2: Record<string, FxArt> = {
     front: ([[76, 14, '#fff', 0], [124, 12, '#ffe9a8', 1.4]] as const).map(([x, y, f, d]) => at(x, y, fx('rise', at(0, 0, note(f), 0, 0.8), 2.8, d))).join(''), pxFront: blink('#fff', [13, 3], [27, 2]),
   },
   'pet.ninetails': {
-    art: at(48, 214, fx('sway', tails(1), 2.4) + fox), art2: at(48, 214, tails(0.9) + fox),
+    art: at(48, 214, fx('sway', tails(1), 2.4) + fox), pxArt: at(48, 214, foxPx(0)), art2: at(48, 214, foxPx(6)),
     front: glow('nt', '#c8a0ff', 44, 206, 46) + ([[18, 180, 0], [70, 176, 1.2]] as const).map(([x, y, d]) => at(x, y, fx('bob', flame(15, 6).replace('#e8402c', '#8a5ae0').replace('#ff9a3a', '#c8a0ff').replace('#ffe08a', '#fff'), 1.4, d))).join(''), pxFront: blink('#d8b8ff', [3, 36], [15, 35]),
   },
   'pet.skywhale': {

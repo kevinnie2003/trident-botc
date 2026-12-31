@@ -8,18 +8,24 @@ const cloud = (f: string, l: string) => p(f, 'M0 20q-14 0-14-11T0 0Q6-14 22-10 3
 const embers = (n: number, seed: number, a: string, b: string, y = 250) => seeds(n, seed).map(([x, k, q]) => at(6 + x * 188, y, fx('rise', c(q > 0.5 ? a : b, 0, 0, 1.4 + q * 2), 3 + k * 3, q * 6))).join('')
 const halo = (id: string, f: string, x: number, y: number, R: number, sec = 2.4) => at(x, y, rg(id, [[0, f, 0.65], [1, f, 0]]) + fx('glow', `<circle r="${R}" fill="url(#$${id})"/>`, sec))
 
-const phoenixWing = (up: number) => ([[-20, 74], [-37, 100], [-54, 118], [-71, 114], [-88, 96], [-106, 70], [-124, 48]] as const).map(([d, h]) => at(84, 152, feather(RED, GOLD, h, 11), d - up)).join('') + ([[-28, 50], [-48, 64], [-68, 64], [-90, 48]] as const).map(([d, h]) => at(84, 152, feather('#ff8a2a', PALE, h, 10), d - up)).join('')
-const tail = ([[-168, 96], [-184, 104], [168, 96]] as const).map(([d, h]) => at(100, 158, feather(RED, GOLD, h, 9) + c('#ffd25a', 0, -h + 16, 6) + c('#2456b8', 0, -h + 16, 3), d)).join('')
+const plume = (f: string, h: number, w: number) => p('#ffd25a', `M0 0C${-w} ${-h * 0.35} ${-w} ${-h * 0.85} 0 ${-h}C${w} ${-h * 0.85} ${w} ${-h * 0.35} 0 0Z`) + p(f, `M0 0C${-w * 0.7} ${-h * 0.34} ${-w * 0.62} ${-h * 0.72} 0 ${-h * 0.84}C${w * 0.62} ${-h * 0.72} ${w * 0.7} ${-h * 0.34} 0 0Z`) + s('#ffe9a8', 1.6, `M0 0V${-h * 0.8}`)
+/** 长尾羽：一条弯弯的羽轴，尾端一个眼斑 */
+const eyeTail = (d: string, x: number, y: number, deg: number, k = 1) => s('#ffd25a', 9 * k, d) + s('#e0322a', 5 * k, d) + at(x, y, p('#ffd25a', 'M0 14C-15 8-14-12 0-24 14-12 15 8 0 14Z') + p('#ff5a2a', 'M0 9C-10 5-9-8 0-16 9-8 10 5 0 9Z') + c('#1fa0a8', 0, 0, 5.5) + c('#16305c', 0, 0, 2.8), deg, k)
+// 凤凰套装：天色要深，红金的翅膀才看得清；尾羽要伸到衣服外面（用户 2026-12-31 说原来的看不出是凤凰）
+const phoenixWing = (up: number) => ([[-116, 66], [-100, 92], [-84, 112], [-68, 126], [-52, 136], [-37, 138], [-23, 126]] as const).map(([d, h], i) => at(82, 156, plume(i % 2 ? '#ff5a2a' : '#e0322a', h, 12), d - up)).join('') + ([[-104, 48], [-84, 66], [-64, 76], [-45, 78]] as const).map(([d, h]) => at(82, 156, plume('#ff8a2a', h, 11), d - up)).join('')
+const tail = m(eyeTail('M96 176Q56 184 30 206', 18, 214, -128) + eyeTail('M98 180Q66 200 46 228', 36, 240, -140, 0.9))
+/** 头上三根带金珠的冠羽 */
+const CREST = s('#ff5a2a', 3.4, 'M100-4Q88-8 80-2M102-6Q92-18 82-18M106-7Q102-20 96-24') + c('#ffd25a', 79, -1, 3.6) + c('#ffd25a', 80, -18, 3.6) + c('#ffd25a', 95, -23, 3)
 const PHOENIX: Record<string, FxArt> = {
   'bg.phoenixsky': {
-    art: lg('ps', [[0, '#6a1a3c'], [0.45, '#e2553a'], [1, '#ffd27a']]) + r(g('ps', '#d8583c'), 0, -26, 200, 286) + c('#ffb04a', 100, 78, 74) + c('#ffd98a', 100, 78, 64) + c('#fff4cf', 100, 78, 52) + ([[-6, 30, 0.8], [146, 8, 0.75], [140, 150, 1.15], [-24, 168, 1.25]] as const).map(([x, y, k]) => at(x, y, cloud('#ffe0a0', '#fff8e0'), 0, k)).join('') + p('#f7a85a', 'M0 226Q24 206 52 218 78 202 104 218 134 202 160 216 184 206 200 216V260H0Z') + p('#ffe0a0', 'M0 242Q30 226 60 238 92 224 122 238 156 226 200 238V260H0Z'),
-    behind: at(100, 78, fx('spin', ring(12, (i, d) => at(0, 0, p('#fff4cf', 'M-5 -78L0 -150 5 -78Z').replace('fill=', `fill-opacity="${i % 2 ? 0.4 : 0.7}" fill=`), d)), 40)) + ([[44, 26, 0], [190, 34, 12]] as const).map(([y, t, d]) => fx('drift', at(0, y, cloud('#fff0c8', '#ffffff'), 0, 0.7), t, d)).join(''),
-    front: seeds(8, 51).map(([x, a, b]) => at(x * 210 - 5, -40, fx('fall', feather(b > 0.5 ? RED : '#ff8a2a', PALE, 20, 5), 7 + a * 5, b * 11 + x * 3))).join(''),
-    pxBehind: pxBlink(8, 51, ['#fff4cf', '#ffffff']), pxFront: seeds(8, 53).map(([x, a, b]) => fx('pdrop', px(b > 0.5 ? RED : '#ff8a2a', Math.floor(x * 40), 52, 1, 2), 7 + a * 4, b * 10)).join(''),
+    art: lg('ps', [[0, '#1b1038'], [0.55, '#5a1a4c'], [1, '#d8523a']]) + r(g('ps', '#4a1846'), 0, -26, 200, 286) + c('#c8443a', 100, 78, 74) + c('#ff9a4a', 100, 78, 62) + c('#ffe0a0', 100, 78, 50) + ([[-16, 2, 0.8], [150, -14, 0.8]] as const).map(([x, y, k]) => at(x, y, cloud('#7a2f5c', '#e89a7a'), 0, k)).join('') + p('#a83a4a', 'M0 226Q24 206 52 218 78 202 104 218 134 202 160 216 184 206 200 216V260H0Z') + p('#f0a05a', 'M0 244Q30 228 60 240 92 226 122 240 156 228 200 240V260H0Z'),
+    behind: at(100, 78, fx('spin', ring(12, (i, d) => at(0, 0, p('#ffce8a', 'M-5 -78L0 -150 5 -78Z').replace('fill=', `fill-opacity="${i % 2 ? 0.2 : 0.4}" fill=`), d)), 40)) + fx('drift', at(0, 12, cloud('#8a3a62', '#f0a88a'), 0, 0.7), 44),
+    front: seeds(8, 51).map(([x, a, b]) => at(x * 210 - 5, -40, fx('fall', feather(b > 0.5 ? '#ff5a2a' : '#ffb04a', PALE, 20, 5), 7 + a * 5, b * 11 + x * 3))).join(''),
+    pxBehind: pxBlink(8, 51, ['#ffe0a0', '#ffce8a']), pxFront: seeds(8, 53).map(([x, a, b]) => fx('pdrop', px(b > 0.5 ? '#ff5a2a' : '#ffb04a', Math.floor(x * 40), 52, 1, 2), 7 + a * 4, b * 10)).join(''),
   },
   'back.phoenixwings': {
     art: tail + m(fx('flap', phoenixWing(0), 2.6)), art2: tail + m(phoenixWing(-7)),
-    behind: halo('pg', '#ffb04a', 100, 124, 112, 2) + embers(12, 61, '#ffe08a', '#ff8a2a', 210), pxBehind: pxRise(12, 61, ['#ffe08a', '#ff8a2a']),
+    behind: halo('pg', '#ff8a3a', 100, 110, 116, 2) + embers(12, 61, '#ffe08a', '#ff8a2a', 210), pxBehind: pxRise(12, 61, ['#ffe08a', '#ff8a2a']),
   },
   'wear.phoenixrobe': {
     art: p('#7d1420', 'M80 246q0-10 9-10h9v10ZM120 246q0-10-9-10h-9v10Z') + ring(9, (i) => at(100, 172, feather(i % 2 ? '#ff8a2a' : RED, GOLD, 70, 11), 180 + (i - 4) * 11)) + lg('pr', [[0, '#b01c28'], [1, '#e8502c']]) + p(g('pr', '#c42a2c'), 'M72 138q28-10 56 0L136 214q-36 12-72 0Z')
@@ -28,8 +34,9 @@ const PHOENIX: Record<string, FxArt> = {
     front: twinkles('#fff4cf', [100, 193, 12], [72, 226], [130, 230], [60, 196, 8]), pxFront: blink('#fff4cf', [20, 43], [14, 48], [26, 49]),
   },
   'hat.phoenixcrown': {
-    art: m([[-52, 40], [-32, 50], [-13, 58]].map(([d, h]) => at(94, 52, feather(RED, GOLD, h, 8), d)).join('')) + p(GOLD, 'M58 62L52 38l18 10 8-20 22 16 22-16 8 20 18-10-6 24q-42 14-84 0Z') + p(DARK, 'M58 58q42 14 84 0v8q-42 14-84 0Z') + p('#ff8a2a', 'M100 8c12 8 14 20 8 30l-8 8-8-8c-6-10-4-22 8-30Z') + p(PALE, 'M100 26l5 8-5 9-5-9Z') + m(c(INK, 95.500, 23, 1.600)) + c(RED, 100, 60, 5) + m(c('#8fdcff', 76, 61, 3)),
-    front: at(100, 6, fx('flick', flame(22, 9), 0.9)) + twinkles('#fff4cf', [52, 36], [148, 36], [100, 60, 11]), pxFront: blink('#fff4cf', [10, 12], [29, 12]),
+    art: m([[-60, 38], [-40, 48], [-22, 50]].map(([d, h]) => at(94, 52, plume(d === -40 ? '#ff5a2a' : '#e0322a', h, 8), d)).join('')) + p(GOLD, 'M58 62L54 42l18 8 10-12 18 8 18-8 10 12 18-8-4 20q-42 14-84 0Z') + p(DARK, 'M58 58q42 14 84 0v8q-42 14-84 0Z') + c(RED, 100, 62, 5) + m(c('#8fdcff', 76, 61, 3))
+      + CREST + p('#ffd25a', 'M84 52C80 30 100 26 94 8 92-6 114-10 118 4 121 18 108 24 114 38 116 46 112 52 108 54Z') + p('#ff5a2a', 'M89 50C88 34 105 28 99 9 98-2 112-4 114 6 116 16 103 24 108 38 110 45 108 49 105 51Z') + p('#ffe9a8', 'M116 0L133 7 116 11Z') + p(DARK, 'M118 6L133 7 116 11Z') + c('#ffffff', 108, 3, 4) + c(INK, 109, 3, 2.4),
+    front: twinkles('#fff4cf', [52, 36], [148, 36], [100, 62, 11], [80, -14, 8]), pxFront: blink('#fff4cf', [10, 12], [29, 12]),
   },
   'hand.phoenixstaff': {
     art: s(DARK, 7, 'M151 240L147 84') + s(PALE, 2.4, 'M149 236L146 86') + [-74, -46, 46, 74].map((d) => at(147, 82, feather(RED, GOLD, Math.abs(d) > 60 ? 34 : 42, 7), d)).join('') + c('#ff8a2a', 147, 60, 15) + c('#ffd25a', 147, 60, 11) + c('#fff8e0', 144, 56, 4) + p(GOLD, 'M137 82h20l-5 9h-10ZM141 200h17v5h-17Z') + GRIP,
@@ -41,8 +48,6 @@ const PHOENIX: Record<string, FxArt> = {
 const book = (f: string) => p(f, 'M0 12L-24 5V-16L0-9 24-16V5Z') + p('#fff8e4', 'M0 8L-21 2V-17Q-8-17 0-10ZM0 8L21 2V-17Q8-17 0-10Z') + s('#b9a67c', 1.6, 'M-17-10l12 4M-17-5l12 4M17-10l-12 4M17-5l-12 4')
 const books = (off: number, still: boolean) => ring(6, (i, d) => { const b = at(0, 0, book(['#a5242a', '#2f5a48', '#3a4a9c'][i % 3]), 0, 0.95); return at(0, 0, at(0, -82, at(0, 0, still ? b : fx('back', b, 24), -(d + off))), d + off) })
 const heart = (f: string, k: number) => p(f, `M0 ${8 * k}C${-14 * k} ${-2 * k} ${-8 * k} ${-12 * k} 0 ${-5 * k}C${8 * k} ${-12 * k} ${14 * k} ${-2 * k} 0 ${8 * k}Z`)
-const doveWing = p('#ffffff', 'M0 0C-6-22-22-36-42-36c4 8 4 12 0 18 8 2 10 6 8 12 8 0 12 4 12 10 8 2 16 2 22-4Z') + s('#b9c6dc', 1.8, 'M-34-28Q-16-22-4-4M-28-10Q-16-8-6 0')
-const dove = (two: boolean) => p('#dfe6f2', 'M-14 20l-22 14 26-2Z') + e('#ffffff', 0, 12, 22, 14) + c('#ffffff', 17, -2, 12) + p('#f0a04a', 'M28-3l11 3-11 4Z') + c(INK, 20, -4, 2) + (two ? at(-2, 8, doveWing, -40, 0.85) : at(-2, 8, fx('beat2', doveWing, 0.42)))
 const bellArt = p(DARK, 'M-3 -8h6v8h-6Z') + p(GOLD, 'M0 0C-16 4-16 22-24 34H24C16 22 16 4 0 0Z') + p('#ffe9a8', 'M-4 3C-12 8-12 22-17 32h7C-7 20-8 10-4 3Z') + p(DARK, 'M-25 33h50v6h-50Z') + c(DARK, 0, 42, 5) + star('#a5242a', 0, 21, 7)
 
 const SINGLE: Record<string, FxArt> = {
@@ -73,10 +78,6 @@ const SINGLE: Record<string, FxArt> = {
     art2: at(34, 114, m2(p('#ffe9a8', 'M10-2C16-6 24 0 30 10 24 10 18 10 12 8Z')) + c(DARK, 0, 0, 21) + c('#fffaf0', 0, 0, 18) + c('#6a4ad0', 0, 1, 11.500) + c('#b49cff', 0, 1, 8) + e(INK, 0, 1, 3.200, 7.500) + c('#fff', -4, -4, 2.600)),
     front: halo('ae', '#c9b0ff', 34, 116, 40, 2.2) + twinkles('#fff4cf', [12, 86, 8], [58, 92, 8], [30, 164, 7]), pxFront: blink('#fff4cf', [2, 18], [13, 19]),
   },
-  'pet.dove': {
-    art: at(36, 116, fx('bob', dove(false), 1.5)), art2: at(36, 116, dove(true)),
-    front: seeds(10, 27).map(([x, a, b]) => at(4 + x * 70, 90, fx('drop', r(['#ff8ac0', '#8fdcff', '#ffe08a'][Math.floor(b * 3)], -2, -3, 4, 6, 1), 2 + a * 1.4, b * 4))).join(''), pxFront: blink('#ffe08a', [3, 16], [14, 28]),
-  },
   'hand.chess': {
     art: s('#6a4ad0', 3, 'M128 158Q147 172 168 156') + at(147, 128, fx('bob', p('#241a3c', 'M-18 24h36v7h-36Z') + p('#3a2c5c', 'M-13 24C-6 10-8 0-11-12h22C8 0 6 10 13 24Z') + p('#c89aff', 'M-7 22C-3 10-4 0-6-10h4C-2 0-2 12-3 22Z') + p('#241a3c', 'M-15-18h30l-4 7h-22Z') + p('#3a2c5c', 'M-13-18L-17-36l9 7 8-12 8 12 9-7-4 18Z') + c(GOLD, 0, -43, 4) + p(GOLD, 'M-15-14h30v3h-30Z'), 2)) + GRIP,
     front: halo('ch', '#b48cff', 147, 124, 44) + ([[122, 122, 0], [174, 104, 1.1]] as const).map(([x, y, d]) => at(x, y, fx('bob', c('#fff8e4', 0, -8, 5) + p('#fff8e4', 'M-4-4h8l3 12h-14Z') + r('#d9c7a2', -8, 8, 16, 4, 1), 1.5, d))).join('') + twinkles('#e2d2ff', [130, 92, 8], [170, 146, 8]), pxFront: blink('#e2d2ff', [24, 20], [34, 16]),
@@ -88,16 +89,20 @@ const SINGLE: Record<string, FxArt> = {
 }
 function m2(x: string) { return x + `<g transform="scale(-1 1)">${x}</g>` }
 
+// 凤凰：侧身扬着翅膀，三根带眼斑的长尾羽垂到脚边（用户 2026-12-31 说原来的看不出是凤凰）
+const petTail = eyeTail('M30 156Q12 176 12 204', 11, 214, 184, 0.75) + eyeTail('M40 158Q50 176 47 200', 46, 210, 176, 0.75) + eyeTail('M34 158Q26 186 30 224', 30, 236, 178, 0.85)
+const petWing = (up: number) => ([[-46, 38], [-35, 50], [-23, 60], [-11, 64], [1, 57]] as const).map(([d, h], i) => at(36, 148, plume(i % 2 ? '#ff5a2a' : '#e0322a', h, 9), d - up)).join('') + ([[-44, 32], [-26, 37], [-8, 35]] as const).map(([d, h]) => at(36, 148, plume('#ff8a2a', h, 8), d - up)).join('')
+const PET_BODY = p('#ffd25a', 'M56 112C67 119 60 131 57 141 56 158 40 167 27 161 15 155 21 140 33 136 43 132 38 125 41 118 44 110 50 108 56 112Z') + p('#ff5a2a', 'M54 115C61 120 55 131 53 140 51 154 39 162 29 157 21 152 27 144 36 140 46 135 42 125 45 119 47 114 50 113 54 115Z') + s('#ff5a2a', 2.8, 'M47 112Q41 104 35 105M50 110Q47 99 41 95M54 110Q55 100 52 94') + c('#ffd25a', 34, 105, 3) + c('#ffd25a', 40, 94, 3) + c('#ffd25a', 52, 92, 2.8) + p('#8a4a14', 'M58 114L73 121 58 126Z') + p('#ffc02a', 'M59 116.500L69 120.600 59 123Z') + c('#ffffff', 53, 120, 3.6) + c(INK, 54, 120, 2.2)
+/** 像素版：整块的颜色，细羽毛缩小了看不清 */
+const petPx = (up: number) => s('#ffd25a', 6, 'M28 158V228M40 158Q48 180 46 206M20 156Q8 176 10 206') + [[10, 212], [28, 236], [46, 212]].map(([x, y]) => p('#ff5a2a', `M${x} ${y - 14}l9 14-9 12-9-12Z`) + r('#1fa0a8', x - 3, y - 4, 6, 7)).join('')
+  + at(36, 150, p('#e0322a', 'M0 0L-34-26-32-44-24-42-22-62-13-58-6-72 2-62 6-40Z') + p('#ffd25a', 'M-34-26L-32-44-24-42-26-34ZM-24-42L-22-62-13-58-16-44ZM-13-58L-6-72 2-62-4-48Z') + p('#ff8a2a', 'M0-2L-20-20-10-34 2-32Z'), -up) + p('#ff5a2a', 'M44 112h14v22l-4 20-14 8H26l-4-12 18-10Z') + p('#ffc02a', 'M58 117h11v6H58Z') + r('#ffd25a', 40, 100, 5, 10) + r('#ffd25a', 50, 96, 5, 14)
 const AURA: Record<string, Partial<FxArt>> = {
-  'wear.gold': { front: halo('a1', '#ffd86a', 100, 194, 66) + twinkles('#fffbe0', [76, 170], [124, 200], [90, 226], [116, 160, 8]), pxFront: blink('#fffbe0', [15, 40], [25, 46], [18, 50]) },
-  'wear.champion': { front: twinkles('#fffbe0', [80, 160], [122, 176], [100, 204, 12], [66, 210, 8]), pxFront: blink('#fffbe0', [16, 38], [24, 41], [20, 47]) },
   'bg.throne': { behind: twinkles('#ffe9a8', [30, 20, 12], [168, 30, 12], [100, -8, 14], [20, 120], [182, 128]) + embers(8, 11, '#ffe9a8', GOLD), pxBehind: pxBlink(9, 11, [PALE, '#ffffff']) },
-  'bg.hell': { behind: embers(20, 19, '#ffd27a', '#ff6a3a'), front: embers(7, 57, '#ffd27a', '#ff7a3a'), pxBehind: pxRise(16, 19, ['#ffd27a', '#ff6a3a']), pxFront: pxRise(5, 57, ['#ffd27a']) },
   'bg.aurora': { behind: at(100, -40, (['#7af0b0', '#8fdcff', '#c88af0'] as const).map((f, i) => lg(`ar${i}`, [[0, f, 0], [0.4, f, 0.55], [1, f, 0]]) + `<g transform="rotate(${(i - 1) * 26})">${fx('sweep', p(`url(#$ar${i})`, 'M-16 0H16L40 210H-40Z'), 5 + i, i * 1.7)}</g>`).join('')) + twinkles('#fff', [26, 10], [174, 24], [60, -10, 8], [140, 60, 8]), pxBehind: pxBlink(12, 43, ['#ffffff', '#7af0b0']) },
-  'back.flames': { behind: halo('a2', '#ff7a3a', 100, 120, 110, 1.4) + embers(14, 87, '#ffd27a', '#ff6a3a', 200), pxBehind: pxRise(14, 87, ['#ffd27a', '#ff6a3a']) },
-  'back.aura': { behind: at(100, 96, fx('spin', ring(16, (i, d) => at(0, 0, p(i % 2 ? '#ffe9a8' : '#ffd25a', 'M-6 -40L0 -150 6 -40Z').replace('fill=', 'fill-opacity=".45" fill='), d)), 30)), front: twinkles('#fffbe0', [28, 60, 12], [172, 70, 12], [44, 150], [160, 160]), pxFront: blink('#fffbe0', [5, 16], [34, 18], [8, 34]) },
-  'pet.phoenix': { behind: halo('a3', '#ff9a4a', 50, 130, 52, 1.6), front: twinkles('#fff4cf', [22, 110, 8], [78, 120, 8]), pxFront: blink('#ffe08a', [4, 24], [16, 26]) },
-  'pet.owl': { behind: halo('a4', '#ffe08a', 48, 216, 50), front: twinkles('#fff4cf', [20, 184], [76, 192, 8], [30, 246, 8]), pxFront: blink('#fff4cf', [3, 40], [16, 42]) },
+  'pet.phoenix': {
+    art: petTail + PET_BODY + fx('sway', petWing(0), 1.6), pxArt: petPx(0), art2: petPx(9),
+    behind: halo('a3', '#ff9a4a', 34, 146, 60, 1.6), front: twinkles('#fff4cf', [8, 84, 8], [64, 96, 8], [14, 238, 7]), pxFront: blink('#ffe08a', [2, 14], [14, 17]),
+  },
 }
 export const AWARD_ART: Record<string, FxArt> = { ...PHOENIX, ...SINGLE }
 export const AURA_ART = AURA
