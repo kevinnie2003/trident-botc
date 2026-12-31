@@ -17,8 +17,7 @@ import { fetchHosted, fetchPlays, setAvatar, useAccount } from '../net/account'
 import { ROLES } from '../game/roleNames'
 import { isEnglish, t } from '../i18n'
 import { BADGES, type BadgeInfo } from './achievements'
-import { Avatar, AvatarPicker } from './avatars'
-import { type AnyPart, COLORS, DEFAULT_LOOK, decodeLook, encodeLook, FX_SET_NAMES, HAIR_COLORS, isLook, LOOK_ITEMS, LOOK_SLOTS, lookItem, EXTRA_PARTS, partItems, setFrame, SKINS, TINT, tinted, type Look, type LookItem, type LookPart, type Unlock } from './look'
+import { type AnyPart, COLORS, DEFAULT_LOOK, decodeLook, encodeLook, FX_SET_NAMES, HAIR_COLORS, LOOK_ITEMS, LOOK_SLOTS, lookItem, EXTRA_PARTS, partItems, setFrame, SKINS, TINT, tinted, type Look, type LookItem, type LookPart, type Unlock } from './look'
 import { isUnlocked, lockedIn, lookRecord, unlockProgress, type LookRecord } from './lookUnlock'
 import { colorKind, MASKED } from './lookArt'
 import { LookFigure } from './LookFigure'
@@ -71,7 +70,6 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
   // 道具不穿在身上，只是看看
   const [gift, setGift] = useState(wear?.slot === 'gift' ? wear.id : 'egg')
   const [plays, setPlays] = useState(0)
-  const [icon, setIcon] = useState<string | null | undefined>(undefined)
   const [tab, setTab] = useState<Tab>(wear?.slot ?? (outfit ? 'wear' : 'hair'))
   const [mine, setMine] = useState<Parameters<typeof lookRecord> | null>(null)
   // 等这一层的返回记录先加上再打开，不然顺序反了，一打开就被关掉
@@ -92,17 +90,16 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
     return () => { alive = false }
   }, [tries])
 
-  const icons = icon !== undefined
   // 原来就穿着的不算没解锁
   const blocked = record ? lockedIn(look, record).filter((s) => saved?.[s] !== look[s]) : []
   // 下面写怎么解锁的那一件：正在看的部位优先
   const part: AnyPart = tab === 'outfit' ? 'wear' : tab, chosenId = (p: AnyPart) => (p === 'gift' ? gift : look[p])
   const why = tab === 'gift' ? 'gift' : blocked.find((x) => x === tab) ?? blocked[0] ?? (tab === 'outfit' ? undefined : tab)
-  const same = icons ? (icon ?? undefined) === user?.avatar : encodeLook(look) === user?.avatar
-  const ready = !busy && !same && (icons || (!!record && !blocked.length))
+  const same = encodeLook(look) === user?.avatar
+  const ready = !busy && !same && !!record && !blocked.length
   const save = () => {
     setBusy(true)
-    setAvatar(icons ? icon : encodeLook(look)).then(onClose)
+    setAvatar(encodeLook(look)).then(onClose)
       .catch((e: Error) => { setBusy(false); showAlert({ title: t('保存失败'), message: e.message, buttons: [{ label: t('好') }] }) })
   }
   const random = () => {
@@ -130,57 +127,46 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
 
   const stage = (
     <div style={{ display: 'flex', flexDirection: compact ? 'row' : 'column', gap: compact ? 16 : 18, alignItems: 'center', flexShrink: 0, width: compact ? undefined : 260 }}>
-      {icons ? (
-        <div style={{ width: compact ? 132 : 230, aspectRatio: compact ? '1 / 1.43' : '1', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 18, background: 'var(--panel2)', flexShrink: 0 }}>
-          <Avatar avatar={icon} name={user?.username ?? ''} size={compact ? 92 : 150} filled />
-        </div>
-      ) : (
-        <button aria-label={t('全屏查看')} onClick={() => setBig(true)} style={{ position: 'relative', padding: 0, borderRadius: 18, flexShrink: 0, cursor: 'zoom-in' }}>
-          {isStaged(tab) ? <PartStage key={`${tab} ${chosenId(tab)} ${look.style} ${plays}`} part={tab} id={chosenId(tab)} look={look} width={compact ? 132 : 230} /> : tab === 'frame' ? (
-            <span style={{ width: compact ? 132 : 230, aspectRatio: '1 / 1.43', display: 'grid', placeItems: 'center', borderRadius: 18, background: 'var(--panel2)' }}><LookFigure live code={encodeLook(look)} size={compact ? 86 : 150} crop="round" /></span>
-          ) : <LookFigure live code={encodeLook(look)} size={compact ? 132 : 230} radius={18} />}
-          <span style={{ position: 'absolute', right: 8, bottom: 8, width: 28, height: 28, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'rgba(0,0,0,.45)', color: '#fff' }}><Maximize2 size={14} strokeWidth={2.6} /></span>
-        </button>
-      )}
+      <button aria-label={t('全屏查看')} onClick={() => setBig(true)} style={{ position: 'relative', padding: 0, borderRadius: 18, flexShrink: 0, cursor: 'zoom-in' }}>
+        {isStaged(tab) ? <PartStage key={`${tab} ${chosenId(tab)} ${look.style} ${plays}`} part={tab} id={chosenId(tab)} look={look} width={compact ? 132 : 230} /> : tab === 'frame' ? (
+          <span style={{ width: compact ? 132 : 230, aspectRatio: '1 / 1.43', display: 'grid', placeItems: 'center', borderRadius: 18, background: 'var(--panel2)' }}><LookFigure live code={encodeLook(look)} size={compact ? 86 : 150} crop="round" /></span>
+        ) : <LookFigure live code={encodeLook(look)} size={compact ? 132 : 230} radius={18} />}
+        <span style={{ position: 'absolute', right: 8, bottom: 8, width: 28, height: 28, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'rgba(0,0,0,.45)', color: '#fff' }}><Maximize2 size={14} strokeWidth={2.6} /></span>
+      </button>
       <div style={{ flex: compact ? 1 : undefined, width: compact ? undefined : '100%', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', padding: 3, borderRadius: 999, background: 'var(--panel2)' }}>
-          {seg(!icons && look.style === 'q', t('Q 版'), () => { setIcon(undefined); setLook({ ...look, style: 'q' }) })}
-          {seg(!icons && look.style === 'p', t('像素'), () => { setIcon(undefined); setLook({ ...look, style: 'p' }) })}
-          {seg(icons, t('图标'), () => { if (!icons) setIcon(isLook(user?.avatar) ? null : user?.avatar ?? null) })}
+          {seg(look.style === 'q', t('Q 版'), () => setLook({ ...look, style: 'q' }))}
+          {seg(look.style === 'p', t('像素'), () => setLook({ ...look, style: 'p' }))}
         </div>
-        {icons ? null : (
-          <>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <button aria-label={t('头像范围')} onClick={() => setCropping(true)} style={{ position: 'relative', padding: 0, borderRadius: '50%', flexShrink: 0, margin: look.frame === 'none' ? 0 : '5px 7px' }}>
-                <LookFigure code={encodeLook(look)} size={look.frame === 'none' ? 56 : 46} crop="round" />
-                <span style={{ position: 'absolute', right: -4, bottom: -4, width: 22, height: 22, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'var(--accent)', color: 'var(--accentInk)', boxShadow: '0 0 0 2px var(--mainbg)' }}><SFIcon name="pencil" size={11} weight="bold" /></span>
-              </button>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', ...rounded(13, 800), color: dim(65) }}><span>{t('已解锁')}</span><span>{record ? `${opened}/${locked.length}` : '…'}</span></div>
-                <Bar pct={record ? opened / locked.length : 0} />
-              </div>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, whiteSpace: 'nowrap' }}>
-              {([1, 2, 3] as Rarity[]).map((k) => {
-                const all = byRarity[k]
-                return (
-                  <span key={k} aria-label={RARITY_NAME[k]()} style={{ display: 'flex', alignItems: 'center', gap: 5, ...rounded(12.5, 800) }}>
-                    <span style={{ width: 9, height: 9, borderRadius: 2.5, transform: 'rotate(45deg)', background: RARITY_COLOR[k], flexShrink: 0 }} />{compact ? null : RARITY_NAME[k]()}
-                    <span style={{ color: dim(55) }}>{record ? all.filter((x) => unlockProgress(x.unlock, record).done).length : 0}/{all.length}</span>
-                  </span>
-                )
-              })}
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={() => setDrawing(true)} style={{ ...rounded(14.5, 900), flex: 1, height: 38, borderRadius: 999, background: 'var(--accent)', color: 'var(--accentInk)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, whiteSpace: 'nowrap' }}>
-              {t('抽卡')}{drawn?.tickets ? <span style={{ minWidth: 20, height: 20, padding: '0 6px', boxSizing: 'border-box', borderRadius: 999, background: 'var(--accentInk)', color: 'var(--accent)', ...rounded(12.5, 900), lineHeight: '20px', textAlign: 'center' }}>{drawn.tickets}</span> : null}
-            </button>
-            <button aria-label={t('随机搭配')} disabled={!record} onClick={random} style={{ ...rounded(14.5, 800), flex: compact ? '0 0 46px' : 1, height: 38, whiteSpace: 'nowrap', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: record ? 1 : 0.5 }}>
-              <SFIcon name="shuffle" size={15} weight="bold" />{compact ? null : t('随机搭配')}
-            </button>
-            </div>
-          </>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <button aria-label={t('头像范围')} onClick={() => setCropping(true)} style={{ position: 'relative', padding: 0, borderRadius: '50%', flexShrink: 0, margin: look.frame === 'none' ? 0 : '5px 7px' }}>
+            <LookFigure code={encodeLook(look)} size={look.frame === 'none' ? 56 : 46} crop="round" />
+            <span style={{ position: 'absolute', right: -4, bottom: -4, width: 22, height: 22, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'var(--accent)', color: 'var(--accentInk)', boxShadow: '0 0 0 2px var(--mainbg)' }}><SFIcon name="pencil" size={11} weight="bold" /></span>
+          </button>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', ...rounded(13, 800), color: dim(65) }}><span>{t('已解锁')}</span><span>{record ? `${opened}/${locked.length}` : '…'}</span></div>
+            <Bar pct={record ? opened / locked.length : 0} />
+          </div>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, whiteSpace: 'nowrap' }}>
+          {([1, 2, 3] as Rarity[]).map((k) => {
+            const all = byRarity[k]
+            return (
+              <span key={k} aria-label={RARITY_NAME[k]()} style={{ display: 'flex', alignItems: 'center', gap: 5, ...rounded(12.5, 800) }}>
+                <span style={{ width: 9, height: 9, borderRadius: 2.5, transform: 'rotate(45deg)', background: RARITY_COLOR[k], flexShrink: 0 }} />{compact ? null : RARITY_NAME[k]()}
+                <span style={{ color: dim(55) }}>{record ? all.filter((x) => unlockProgress(x.unlock, record).done).length : 0}/{all.length}</span>
+              </span>
+            )
+          })}
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+        <button onClick={() => setDrawing(true)} style={{ ...rounded(14.5, 900), flex: 1, height: 38, borderRadius: 999, background: 'var(--accent)', color: 'var(--accentInk)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, whiteSpace: 'nowrap' }}>
+          {t('抽卡')}{drawn?.tickets ? <span style={{ minWidth: 20, height: 20, padding: '0 6px', boxSizing: 'border-box', borderRadius: 999, background: 'var(--accentInk)', color: 'var(--accent)', ...rounded(12.5, 900), lineHeight: '20px', textAlign: 'center' }}>{drawn.tickets}</span> : null}
+        </button>
+        <button aria-label={t('随机搭配')} disabled={!record} onClick={random} style={{ ...rounded(14.5, 800), flex: compact ? '0 0 46px' : 1, height: 38, whiteSpace: 'nowrap', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, opacity: record ? 1 : 0.5 }}>
+          <SFIcon name="shuffle" size={15} weight="bold" />{compact ? null : t('随机搭配')}
+        </button>
+        </div>
       </div>
     </div>
   )
@@ -211,11 +197,7 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
     )
   }
 
-  const chooser = icons ? (
-    <div className="scroll-y scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-      <AvatarPicker value={icon ?? undefined} name={user?.username ?? ''} onPick={setIcon} busy={busy} />
-    </div>
-  ) : (
+  const chooser = (
     <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div className="scroll-hidden" style={{ display: 'flex', gap: 6, overflowX: 'auto', flexShrink: 0, margin: compact ? '0 -16px' : 0, padding: compact ? '0 16px' : 0 }}>
         {TABS.map((s) => (
@@ -273,7 +255,7 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
       </div>
       {cropping ? <LookCrop look={look} onClose={() => setCropping(false)} onDone={(crop) => { setLook({ ...look, crop }); setCropping(false) }} /> : null}
       {big ? <AvatarZoom avatar={encodeLook(look)} name={user?.username ?? ''} onClose={() => setBig(false)} /> : null}
-      {drawing ? <DrawPage base={look} onClose={() => setDrawing(false)} onWear={(w) => { setIcon(undefined); setLook({ ...look, wearColor: look.wearColor % TINT, hatColor: look.hatColor % TINT, ...w }); setTab((Object.keys(w) as Tab[]).includes(tab) ? tab : Object.keys(w)[0] as Tab); setDrawing(false) }} /> : null}
+      {drawing ? <DrawPage base={look} onClose={() => setDrawing(false)} onWear={(w) => { setLook({ ...look, wearColor: look.wearColor % TINT, hatColor: look.hatColor % TINT, ...w }); setTab((Object.keys(w) as Tab[]).includes(tab) ? tab : Object.keys(w)[0] as Tab); setDrawing(false) }} /> : null}
     </Sheet>
   )
 }

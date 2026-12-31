@@ -1,9 +1,8 @@
-// 默认头像：一批血染夜里的小插画，玩家在账号页挑一个。每个都和血染有关：多数暗示一个角色（水晶球是占卜师、乌鸦是守鸦人、
+// 图标头像：一批血染夜里的小插画。2026-12-31 起不再给挑（装扮只有 Q 版和像素），以前挑过的人照样显示，画不能删。每个都和血染有关：多数暗示一个角色（水晶球是占卜师、乌鸦是守鸦人、
 // 晾衣绳是洗衣妇、酒杯是酒鬼、礼帽是男爵、草叉是小恶魔……），但不照着官方角色图标画、不画人；
-// 以前的里头只留了暗示角色的（狼是半兽人、蜘蛛是寡妇、钟面是钟表匠）。以前有几个和血染关系不大的（hidden），不再给挑。
 // 画风特意和成就徽章（黑底、单色剪影）分开：渐变的天空、有颜色的小物件、亮着的灯。
 // 全是这里手写的 SVG，没用外面的图。
-// 中转只存编号（users.avatar），这里的编号不要改，改了别人挑过的头像就认不出了；要加就往后加
+// 中转只存编号（users.avatar），这里的编号不要改，改了别人挑过的头像就认不出了
 import { useId } from 'react'
 import { rounded } from '../ui/kit'
 import { isLook } from './look'
@@ -106,8 +105,7 @@ const TICKS = Array.from({ length: 12 }, (_, i) => {
 }).join(' ')
 
 type Draw = (p: Sky) => React.ReactNode
-/** hidden：以前有、和血染关系不大的，不再给挑，挑过的人照样显示 */
-export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?: boolean }[] = [
+const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw }[] = [
   // ——— 血染里的东西：暗示某个角色或者游戏里的事，但不照着官方角色图标画 ———
   // 占卜师
   { id: 'crystalball', sky: 'violet', draw: (p) => (
@@ -633,7 +631,7 @@ export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?
   ) },
   // ——— 钟楼小镇和夜里 ———
   // ——— 小镇 ———
-  { id: 'tower', hidden: true, sky: 'midnight', draw: (p) => (
+  { id: 'tower', sky: 'midnight', draw: (p) => (
     <>
       <Stars /><Crescent p={p} x={78} y={22} r={9} />
       <g fill={p.sil}>
@@ -647,7 +645,7 @@ export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?
       </g>
     </>
   ) },
-  { id: 'church', hidden: true, sky: 'violet', draw: (p) => (
+  { id: 'church', sky: 'violet', draw: (p) => (
     <>
       <Stars /><Crescent p={p} x={78} y={24} r={9} />
       <g fill={p.sil}>
@@ -661,7 +659,7 @@ export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?
       </g>
     </>
   ) },
-  { id: 'graveyard', hidden: true, sky: 'fog', draw: (p) => (
+  { id: 'graveyard', sky: 'fog', draw: (p) => (
     <>
       <Moon p={p} x={72} y={28} r={11} />
       <g fill={p.sil}>
@@ -675,7 +673,7 @@ export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?
       <Lamp p={p} x={24} y={80} r={1.6} />
     </>
   ) },
-  { id: 'windmill', hidden: true, sky: 'dusk', draw: (p) => (
+  { id: 'windmill', sky: 'dusk', draw: (p) => (
     <>
       <Moon p={p} x={18} y={20} r={8} />
       <g fill={p.sil}>
@@ -696,7 +694,7 @@ export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?
     </>
   ) },
   // ——— 动物 ———
-  { id: 'cat', hidden: true, sky: 'dawn', draw: (p) => (
+  { id: 'cat', sky: 'dawn', draw: (p) => (
     <>
       <Moon p={p} x={56} y={42} r={24} />
       <g fill={p.sil}>
@@ -711,7 +709,7 @@ export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?
       </g>
     </>
   ) },
-  { id: 'owl', hidden: true, sky: 'violet', draw: (p) => (
+  { id: 'owl', sky: 'violet', draw: (p) => (
     <>
       <Stars list={[[14, 22, 1], [84, 20, 1.1], [24, 10, 0.8], [76, 36, 0.8]]} />
       <path d="M0 80 Q50 74 100 82" fill="none" stroke={p.sil} strokeWidth={5} strokeLinecap="round" />
@@ -727,7 +725,7 @@ export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?
       <path d="M42 66 Q50 70 58 66 M44 71 Q50 74 56 71" fill="none" stroke={p.moon} strokeWidth={1} opacity={0.35} />
     </>
   ) },
-  { id: 'bat', hidden: true, sky: 'blood', draw: (p) => (
+  { id: 'bat', sky: 'blood', draw: (p) => (
     <>
       <Moon p={p} x={50} y={48} r={28} />
       <g fill={p.sil}>
@@ -753,7 +751,7 @@ export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?
       </g>
     </>
   ) },
-  { id: 'moth', hidden: true, sky: 'dusk', draw: (p) => (
+  { id: 'moth', sky: 'dusk', draw: (p) => (
     <>
       <circle cx={50} cy={50} r={40} fill={p.glow} opacity={0.12} />
       <g fill={p.moon} opacity={0.95}>
@@ -785,7 +783,7 @@ export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?
     </>
   ) },
   // ——— 小物件 ———
-  { id: 'candle', hidden: true, sky: 'midnight', draw: (p) => (
+  { id: 'candle', sky: 'midnight', draw: (p) => (
     <>
       <circle cx={50} cy={40} r={26} fill={p.glow} opacity={0.16} />
       <rect x={0} y={86} width={100} height={14} fill={p.sil} />
@@ -797,7 +795,7 @@ export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?
       <path d="M50 35 Q53.5 41 50 45 Q46.5 41 50 35Z" fill="#fff6d8" />
     </>
   ) },
-  { id: 'lantern', hidden: true, sky: 'ember', draw: (p) => (
+  { id: 'lantern', sky: 'ember', draw: (p) => (
     <>
       <circle cx={50} cy={52} r={30} fill={p.glow} opacity={0.2} />
       <circle cx={50} cy={19} r={5} fill="none" stroke={p.sil} strokeWidth={2.5} />
@@ -818,7 +816,7 @@ export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?
       <circle cx={50} cy={50} r={2.6} fill={BRONZE} />
     </>
   ) },
-  { id: 'hourglass', hidden: true, sky: 'dawn', draw: (p) => (
+  { id: 'hourglass', sky: 'dawn', draw: (p) => (
     <>
       <path d="M38 23 H62 Q62 38 52.5 48 Q62 58 62 77 H38 Q38 58 47.5 48 Q38 38 38 23Z" fill="#fff" opacity={0.28} stroke={p.moon} strokeWidth={1} />
       <path d="M42 31 H58 Q56 40 50 46 Q44 40 42 31Z" fill={GOLD} />
@@ -830,7 +828,7 @@ export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?
       <rect x={63.5} y={23} width={3.5} height={54} fill={WOOD} />
     </>
   ) },
-  { id: 'bell', hidden: true, sky: 'storm', draw: (p) => (
+  { id: 'bell', sky: 'storm', draw: (p) => (
     <>
       <path d="M15 46 Q10 56 15 66 M85 46 Q90 56 85 66 M22 50 Q19 56 22 62 M78 50 Q81 56 78 62" fill="none" stroke={p.moon} strokeWidth={2} strokeLinecap="round" opacity={0.6} />
       <rect x={45} y={13} width={10} height={9} rx={2.5} fill="#a8742c" />
@@ -840,7 +838,7 @@ export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?
       <circle cx={50} cy={79} r={5} fill="#6b4a1c" />
     </>
   ) },
-  { id: 'key', hidden: true, sky: 'violet', draw: () => (
+  { id: 'key', sky: 'violet', draw: () => (
     <>
       <Stars list={[[22, 20, 1.2], [80, 24, 1], [74, 80, 1.1], [18, 74, 0.8]]} />
       <g transform="rotate(-35 50 50)">
@@ -852,7 +850,7 @@ export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?
       </g>
     </>
   ) },
-  { id: 'quill', hidden: true, sky: 'dawn', draw: (p) => (
+  { id: 'quill', sky: 'dawn', draw: (p) => (
     <>
       <path d="M53 60 Q60 30 86 10 Q80 36 57 60Z" fill="#fff" />
       <path d="M53 62 Q66 34 86 10" fill="none" stroke={p.sil} strokeWidth={1} opacity={0.6} />
@@ -863,7 +861,7 @@ export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?
       <rect x={0} y={86} width={100} height={14} fill={WOOD} />
     </>
   ) },
-  { id: 'pumpkin', hidden: true, sky: 'ember', draw: (p) => (
+  { id: 'pumpkin', sky: 'ember', draw: (p) => (
     <>
       <rect x={0} y={84} width={100} height={16} fill={p.sil} />
       <rect x={47} y={30} width={6} height={10} rx={2} fill="#4a6a2a" />
@@ -875,7 +873,7 @@ export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?
       <path d="M35 66 L41 70 L45 66 L50 71 L55 66 L59 70 L65 66 Q59 79 50 79 Q41 79 35 66Z" fill={p.glow} />
     </>
   ) },
-  { id: 'mushrooms', hidden: true, sky: 'fog', draw: (p) => (
+  { id: 'mushrooms', sky: 'fog', draw: (p) => (
     <>
       <rect x={0} y={84} width={100} height={16} fill={p.sil} />
       <path d="M44 85 Q46 68 46 58 H56 Q56 68 58 85Z" fill={WAX} />
@@ -894,7 +892,7 @@ export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?
       <Lamp p={p} x={88} y={52} r={1} />
     </>
   ) },
-  { id: 'ghost', hidden: true, sky: 'blood', draw: (p) => (
+  { id: 'ghost', sky: 'blood', draw: (p) => (
     <>
       <Crescent p={p} x={78} y={22} r={8} />
       <circle cx={50} cy={52} r={30} fill="#fff" opacity={0.08} />
@@ -905,13 +903,13 @@ export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?
     </>
   ) },
   // ——— 天象 ———
-  { id: 'crescent', hidden: true, sky: 'midnight', draw: (p) => (
+  { id: 'crescent', sky: 'midnight', draw: (p) => (
     <>
       <Stars list={[...STARS, [74, 70, 1], [84, 58, 1.2], [62, 84, 0.8], [30, 80, 0.9], [88, 80, 0.7]]} />
       <Crescent p={p} x={46} y={50} r={28} />
     </>
   ) },
-  { id: 'eclipse', hidden: true, sky: 'blood', draw: (p) => (
+  { id: 'eclipse', sky: 'blood', draw: (p) => (
     <>
       <Stars list={[[16, 20, 1], [84, 18, 1.1], [80, 82, 0.9], [20, 80, 0.8]]} />
       <circle cx={50} cy={50} r={31} fill={p.glow} opacity={0.14} />
@@ -920,7 +918,7 @@ export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?
       <circle cx={50} cy={50} r={20.5} fill={p.sil} />
     </>
   ) },
-  { id: 'comet', hidden: true, sky: 'dusk', draw: (p) => (
+  { id: 'comet', sky: 'dusk', draw: (p) => (
     <>
       <Stars />
       <path d="M14 22 L52 44 M40 14 L70 32 M10 46 L32 58" stroke={p.moon} strokeWidth={2} strokeLinecap="round" opacity={0.55} />
@@ -930,7 +928,7 @@ export const AVATARS: { id: string; sky: keyof typeof SKIES; draw: Draw; hidden?
       <path d="M0 100 V78 L18 64 L32 76 L50 58 L66 74 L80 62 L100 78 V100Z" fill={p.sil} />
     </>
   ) },
-  { id: 'boat', hidden: true, sky: 'midnight', draw: (p) => (
+  { id: 'boat', sky: 'midnight', draw: (p) => (
     <>
       <Stars />
       <Moon p={p} x={50} y={34} r={13} />
@@ -980,24 +978,5 @@ export function Avatar({ avatar, name, size = 38, filled = false }: { avatar?: s
       ...(filled ? { background: 'var(--ink)', color: 'var(--paper)' } : { background: 'var(--panel2)', color: 'var(--ink)' }),
       ...rounded(size * 0.45, 900),
     }}>{[...name][0]?.toUpperCase() ?? '?'}</span>
-  )
-}
-
-/** 挑头像：第一个是“用名字第一个字”，后面是全部默认头像（不再给挑的不列，除非他现在用的就是） */
-export function AvatarPicker({ value, name, onPick, busy }: { value?: string; name: string; onPick: (id: string | null) => void; busy?: boolean }) {
-  const cell = (id: string | null, node: React.ReactNode) => {
-    const on = (value ?? null) === id
-    return (
-      <button key={id ?? 'none'} disabled={busy} onClick={() => onPick(id)} style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 3, borderRadius: '50%', aspectRatio: '1',
-        border: `3px solid ${on ? 'var(--ink)' : 'transparent'}`,
-      }}>{node}</button>
-    )
-  }
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(60px, 1fr))', gap: 4 }}>
-      {cell(null, <Avatar name={name} size={52} filled />)}
-      {AVATARS.filter((a) => !a.hidden || a.id === value).map((a) => cell(a.id, <Avatar avatar={a.id} name={name} size={52} />))}
-    </div>
   )
 }

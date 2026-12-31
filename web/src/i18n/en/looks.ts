@@ -30,7 +30,6 @@ export default {
   '保存失败': 'Save failed',
   'Q 版': 'Chibi',
   '像素': 'Pixel',
-  '图标': 'Icon',
   '已解锁': 'Unlocked',
   '随机搭配': 'Shuffle',
   '颜色 {n}': 'Color {n}',
