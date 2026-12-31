@@ -186,9 +186,9 @@ const PET: LookItem[] = [
   it('lemonade', () => t('柠檬汽水'), draw(1, 'pet.lemonade')), it('hedgehog', () => t('秋叶刺猬'), draw(1, 'pet.hedgehog')), it('pearl', () => t('珠珠'), draw(1, 'pet.pearl')), it('snail', () => t('旅行蜗牛'), draw(1, 'pet.snail')),
   it('gostones', () => t('围棋子'), draw(1, 'pet.gostones')), it('bao', () => t('小笼包'), draw(1, 'pet.bao')), it('swissroll', () => t('瑞士卷'), draw(1, 'pet.swissroll')), it('toycar', () => t('玩具车'), draw(1, 'pet.toycar')),
   it('peach', () => t('水蜜桃'), draw(1, 'pet.peach')), it('trex', () => t('霸王龙'), draw(2, 'pet.trex')),
-  // 《果宝特攻》六位主角，免费的（用户 2026-12-30 定的）
-  it('chengliuxiang', () => t('橙留香')), it('boluochuixue', () => t('菠萝吹雪')), it('luxiaoguo', () => t('陆小果')),
-  it('shangguanziyi', () => t('上官子怡')), it('lihuashi', () => t('梨花诗')), it('huaruyi', () => t('花如意')),
+  // 六个水果，免费的（用户 2026-12-30 定的）
+  it('orangeblade', () => t('香橙剑客')), it('pineblade', () => t('菠萝剑客')), it('appleblade', () => t('苹果剑客')),
+  it('berryfist', () => t('草莓拳师')), it('peachfist', () => t('蜜桃拳师')), it('grapefist', () => t('葡萄拳师')),
 ]
 const BG: LookItem[] = [
   it('night', () => t('夜空')), it('dusk', () => t('黄昏')), it('fog', () => t('晨雾')), it('violet', () => t('紫夜')), it('snow', () => t('雪夜')), it('plain', () => t('素色')),
@@ -231,16 +231,19 @@ export type LookSlot = keyof typeof LOOK_ITEMS
 export const LOOK_SLOTS = Object.keys(LOOK_ITEMS) as LookSlot[]
 /** 头像框：有哪套传说就能戴哪个，穿什么都行（用户 2026-12-31 定的）。跟着套装送，不算进解锁了几件，所以不在 LOOK_ITEMS 里。顺序也是存下来的编号，只能往后加 */
 export const FRAME_ITEMS: LookItem[] = [none, ...['fiend', 'seer', 'lord', 'abyss', 'frost', 'forest', 'phoenix', 'seraph', 'reaper', 'neon', 'immortal', 'thunder', 'summer', 'patcher', 'ronin'].map((id) => it(id, FX_SET_NAMES[`set.${id}`], draw(3, `set.${id}`)))]
-// 动作、死亡特效、登场特效（道具在 giftItems.ts）：用户 2026-12-31 定的，大多免费，少数按战绩解锁，每样只有一件要抽卡。顺序是存下来的编号，只能往后加。动作怎么动在 lookMoves.ts，特效画在 lookEffects.tsx
+// 动作、死亡特效、登场特效（道具在 giftItems.ts）：用户 2026-12-31 定的：前面的大多免费，后来加的都要抽（免费的够多了）。顺序是存下来的编号，只能往后加。动作怎么动在 lookMoves.ts，特效画在 lookEffects.tsx
 export const MOVE_ITEMS: LookItem[] = [
   it('none', () => t('站着##动作')), it('wave', () => t('挥手')), it('bow', () => t('鞠躬')), it('jump', () => t('蹦跳')), it('cheer', () => t('欢呼')), it('cry', () => t('大哭')), it('rage', () => t('气炸'), team('demon', 1)),
   it('doze', () => t('打瞌睡')), it('dance', () => t('跳舞')), it('spin', () => t('转圈'), count('games', 5)), it('heart', () => t('比心')), it('swing', () => t('挥舞'), team('minion', 1)), it('float', () => t('悬浮'), draw(2, 'move.float')), it('dead', () => t('装死'), role('僵怖')), // i18n-ignore
+  it('flip', () => t('空翻'), draw(1, 'move.flip')), it('kiss', () => t('飞吻'), draw(1, 'move.kiss')), it('aura', () => t('气场全开'), draw(2, 'move.aura')), it('clones', () => t('分身术'), draw(2, 'move.clones')),
 ]
 export const DEATH_ITEMS: LookItem[] = [
   it('none', () => t('普通幽灵')), it('bats', () => t('蝙蝠##特效')), it('pumpkin', () => t('南瓜灯')), it('petals', () => t('落花')), it('ice', () => t('冰封'), count('games', 10)), it('angel', () => t('升天'), role('圣徒')), it('stars', () => t('星尘'), draw(2, 'death.stars')), // i18n-ignore
+  it('ash', () => t('化为灰烬'), draw(1, 'death.ash')), it('portrait', () => t('挂上遗像'), draw(1, 'death.portrait')), it('reaper', () => t('死神收割'), draw(2, 'death.reaper')), it('blackhole', () => t('黑洞吞噬'), draw(2, 'death.blackhole')),
 ]
 export const ENTER_ITEMS: LookItem[] = [
   it('none', () => t('直接登场')), it('drop', () => t('从天而降')), it('smoke', () => t('烟雾弹')), it('portal', () => t('传送门'), count('scripts', 3)), it('swarm', () => t('蝙蝠聚拢'), role('小恶魔')), it('bolt', () => t('雷霆降临'), draw(2, 'enter.bolt')), // i18n-ignore
+  it('coffin', () => t('棺中苏醒'), draw(1, 'enter.coffin')), it('blossom', () => t('花瓣旋风'), draw(1, 'enter.blossom')), it('meteor', () => t('陨石坠落'), draw(2, 'enter.meteor')), it('rebirth', () => t('凤凰降临'), draw(2, 'enter.rebirth')),
 ]
 /** 不算穿在身上的几样：头像框、动作、死亡特效、登场特效 */
 export const EXTRA_PARTS = ['frame', 'move', 'death', 'enter'] as const

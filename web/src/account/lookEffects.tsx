@@ -1,18 +1,10 @@
 // 死亡特效、登场特效：玩家自己选的，盖在小人上面的一层画。死亡特效接在公开死因的动画后面，换的是变成幽灵那一步，
 // 大家还是先看到处决、死亡、流放，特效跟死因、角色都没关系。有哪些、怎么解锁在 look.ts
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { TALL } from './crowd'
+import { Bat, many, Petal, Puff, spread, Star4, v } from './lookEffectKit'
+import { MORE_BACK, MORE_FRONT } from './lookEffectsMore'
 import './lookEffects.css'
-
-const many = (n: number, f: (i: number) => ReactNode) => Array.from({ length: n }, (_, i) => f(i))
-const v = (o: Record<string, string | number>) => o as CSSProperties
-/** 一圈里的第 i 个，方向和远近错开 */
-const spread = (i: number, n: number, r: number) => { const a = (i / n) * Math.PI * 2 + (i % 3) * 0.3, k = r * (0.72 + (i % 4) * 0.12); return { '--x': `${Math.round(Math.cos(a) * k)}px`, '--y': `${Math.round(Math.sin(a) * k)}px`, '--i': i } }
-
-const Bat = ({ f = '#2a1d3a' }: { f?: string }) => <g className="ef-flap"><path d="M0 2C-5-7-15-12-25-9-21-5-21 0-22 5-17 1-13 2-11 6-8 3-4 4 0 9 4 4 8 3 11 6 13 2 17 1 22 5 21 0 21-5 25-9 15-12 5-7 0 2Z" fill={f} /><path d="M-5-3-4-10 0-6 4-10 5-3Z" fill={f} /><circle cx="-2" cy="-2" r="1.2" fill="#ffd45e" /><circle cx="2" cy="-2" r="1.2" fill="#ffd45e" /></g>
-const Star4 = ({ r = 8, f = '#fff' }: { r?: number; f?: string }) => <path d={`M0 ${-r}Q${r * 0.18} ${-r * 0.18} ${r} 0Q${r * 0.18} ${r * 0.18} 0 ${r}Q${-r * 0.18} ${r * 0.18} ${-r} 0Q${-r * 0.18} ${-r * 0.18} 0 ${-r}Z`} fill={f} />
-const Petal = ({ f }: { f: string }) => <path d="M0-9C7-6 7 5 0 9-7 5-7-6 0-9Z" fill={f} />
-const Puff = ({ r, f = '#ece7f2' }: { r: number; f?: string }) => <g fill={f}><circle r={r} /><circle cx={r * 0.8} cy={r * 0.3} r={r * 0.7} /><circle cx={-r * 0.8} cy={r * 0.25} r={r * 0.72} /><circle cy={-r * 0.6} r={r * 0.7} /></g>
 
 /** 画在人后面 */
 export function EffectBack({ id, size }: { id: string; size: number }) {
@@ -22,6 +14,7 @@ export function EffectBack({ id, size }: { id: string; size: number }) {
       {id === 'stars' ? <g className="ef-fade"><circle cx="100" cy="120" r="96" fill="#5b6bd8" opacity=".28" /><circle cx="100" cy="120" r="66" fill="#8f9cff" opacity=".26" /></g> : null}
       {id === 'portal' ? <g className="ef-portal"><ellipse cx="100" cy="240" rx="82" ry="20" fill="#7a3df0" /><ellipse cx="100" cy="240" rx="66" ry="15" fill="#b98aff" /><ellipse cx="100" cy="240" rx="46" ry="9.5" fill="#f2e6ff" /></g> : null}
       {id === 'bolt' ? <path className="ef-bolt" d="M126-60 74 92 108 86 66 244 152 58 112 66 160-60Z" fill="#fff3a8" stroke="#ffd23a" strokeWidth="5" strokeLinejoin="round" /> : null}
+      {MORE_BACK[id]}
     </Layer>
   )
 }
@@ -47,6 +40,7 @@ export function EffectFront({ id, size }: { id: string; size: number }) {
       {id === 'portal' ? many(9, (i) => <g key={i} transform={`translate(${30 + i * 17} 238)`}><g className="ef-spark" style={v({ '--i': i })}><Star4 r={8} f={i % 2 ? '#e6d0ff' : '#b98aff'} /></g></g>) : null}
       {id === 'swarm' ? many(18, (i) => <g key={i} transform="translate(100 120)"><g className="ef-in" style={v(spread(i, 18, 210))}><g transform={`scale(${1 + (i % 3) * 0.35})`}><Bat f={i % 2 ? '#2a1d3a' : '#4a2f66'} /></g></g></g>) : null}
       {id === 'bolt' ? <><radialGradient id="ef-flash"><stop offset="0" stopColor="#fff" /><stop offset=".45" stopColor="#fff" stopOpacity=".6" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></radialGradient><circle className="ef-flash" cx="100" cy="120" r="230" fill="url(#ef-flash)" />{many(10, (i) => <g key={i} transform="translate(100 226)"><g className="ef-out ef-soon" style={v(spread(i, 10, 120))}><Star4 r={10} f="#ffe06a" /></g></g>)}</> : null}
+      {MORE_FRONT[id]}
     </Layer>
   )
 }

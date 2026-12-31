@@ -1134,7 +1134,7 @@ export interface RoomInfo {
 }
 
 /** 玩家互相扔着玩的道具。哪几样要解锁在 account/look.ts 的 GIFT_ITEMS，中转收到时核对 */
-export const GIFTS = ['egg', 'tomato', 'flower', 'snow', 'pie', 'water', 'confetti', 'pillow', 'coin', 'bucket'] as const
+export const GIFTS = ['egg', 'tomato', 'flower', 'snow', 'pie', 'water', 'confetti', 'pillow', 'coin', 'bucket', 'melon', 'banana', 'fish', 'bomb', 'crown'] as const
 export type GiftKind = (typeof GIFTS)[number]
 /** 存下来的一套搭配：look 是装扮那串字 */
 export interface Outfit { name: string; look: string }

@@ -64,9 +64,80 @@
 @keyframes ef-bolt { 0% { opacity: 0 } 8%, 26% { opacity: 1 } 34% { opacity: .1 } 44%, 58% { opacity: 1 } 100% { opacity: 0 } }
 .ef-flash { opacity: 0; animation: ef-flash .5s .2s both; }
 @keyframes ef-flash { 0% { opacity: 0 } 10% { opacity: .75 } 100% { opacity: 0 } }
+/* 要抽的几样（lookEffectsMore.tsx） */
+.ef :is(.ef-suck, .ef-mist, .ef-mist2, .ef-orx, .ef-ory) { transform-box: fill-box; transform-origin: center; }
+.ef .ef-flick { transform-box: fill-box; transform-origin: 50% 100%; animation: ef-flick .34s calc(var(--i, 0) * -.13s) ease-in-out infinite alternate; }
+@keyframes ef-flick { from { transform: scale(1, .86) skewX(-4deg) } to { transform: scale(.92, 1.12) skewX(5deg) } }
+.ef-loom { transform-origin: 100px 250px; animation: ef-loom .9s calc(var(--w, 0s) + .05s) cubic-bezier(.2, .8, .3, 1) both; }
+@keyframes ef-loom { from { opacity: 0; transform: translateY(60px) scale(.8) } to { opacity: 1; transform: none } }
+.ef-reap { transform-origin: 164px 200px; animation: ef-reap 1.1s calc(var(--w, 0s) + .35s) both; }
+@keyframes ef-reap { 0% { opacity: 0; transform: rotate(64deg) } 25% { opacity: 1; transform: rotate(58deg) } 55% { transform: rotate(-30deg) } 100% { opacity: 1; transform: none } }
+.ef-mist { animation: ef-mist 2.4s calc(var(--i) * -.4s) ease-in-out infinite alternate; }
+@keyframes ef-mist { from { transform: translateX(-9px) scale(.92) } to { transform: translateX(9px) scale(1.1) } }
+.ef .ef-turn { transform-box: fill-box; transform-origin: center; animation: ef-turn 5s linear infinite; }
+.ef .ef-turn2 { animation-duration: 3.2s; }
+@keyframes ef-turn { to { transform: rotate(360deg) } }
+.ef-suck { opacity: 0; animation: ef-suck 2s calc(var(--w, 0s) + var(--i) * .13s) cubic-bezier(.5, 0, .9, .6) infinite; }
+@keyframes ef-suck { 0% { opacity: 0; transform: translate(var(--x), var(--y)) } 18% { opacity: 1 } 85% { opacity: 1 } 100% { opacity: 0; transform: rotate(200deg) scale(.15) } }
+.gx-ash .gx-body { filter: grayscale(1) sepia(.5) hue-rotate(-14deg) saturate(1.3) brightness(.72) contrast(1.15) !important; }
+.gx-portrait .gx-body { filter: grayscale(1) brightness(1.12) !important; mask-image: none !important; -webkit-mask-image: none !important; clip-path: inset(7% 17% 21.7% 17%); }
+.gx-reaper .gx-body { filter: grayscale(1) sepia(1) hue-rotate(215deg) saturate(1.3) brightness(1.2) !important; }
+.gx-reaper .gx-body > *, .gx-blackhole .gx-body > * { scale: .74; transform-origin: 50% 96%; }
+.gx-blackhole .gx-body { filter: grayscale(1) sepia(1) hue-rotate(230deg) saturate(1.9) brightness(1.25) !important; }
+.gx-blackhole .gx-body > * { scale: .7; transform-origin: 50% 52%; animation: gx-hole 3s ease-in-out infinite alternate; }
+@keyframes gx-hole { from { rotate: -9deg } to { rotate: 9deg } }
+
+.ef-coffin { transform-origin: 100px 252px; animation: ef-coffin 2.3s both; }
+@keyframes ef-coffin { 0% { opacity: 0; transform: translateY(40px) scale(.7) } 16% { opacity: 1; transform: translateY(-8px) scale(1.04) } 24%, 74% { opacity: 1; transform: none } 100% { opacity: 0; transform: scale(.94) } }
+.ef-lid { transform-origin: 24px 120px; animation: ef-lid 2.3s both; }
+@keyframes ef-lid { 0% { opacity: 0; transform: translateY(40px) scale(.7) } 16% { opacity: 1; transform: translateY(-8px) scale(1.04) } 24% { transform: none } 28%, 36% { transform: rotate(-1.5deg) } 32%, 40% { transform: rotate(1.5deg) } 44% { transform: none } 60% { opacity: 1; transform: scaleX(.02) skewY(-10deg) } 72% { opacity: 1; transform: scaleX(-.34) skewY(9deg) } 100% { opacity: 0; transform: scaleX(-.34) skewY(9deg) } }
+.en-coffin .en-body { transform-origin: 50% 96%; animation: en-coffin 2.3s both; }
+@keyframes en-coffin { 0%, 24% { opacity: 0; transform: scale(.78) } 25%, 62% { opacity: 1; transform: scale(.78); filter: brightness(.55) } 82% { transform: scale(1.07); filter: none } 100% { opacity: 1; transform: none } }
+.ef-mist2 { opacity: 0; animation: ef-mist2 1.7s calc(.75s + var(--i) * .03s) ease-out both; }
+@keyframes ef-mist2 { 0% { opacity: 0; transform: scale(.3) } 25% { opacity: .95 } 100% { opacity: 0; transform: translate(var(--x), -34px) scale(1.7) } }
+
+.ef-gust { animation: ef-gust 1.9s both; }
+@keyframes ef-gust { 0%, 100% { opacity: 0 } 15%, 65% { opacity: 1 } }
+.ef-ribbon { animation: ef-ribbon .7s calc(var(--i) * -.2s) linear infinite; }
+@keyframes ef-ribbon { to { stroke-dashoffset: -480 } }
+.ef-orx { opacity: 0; animation: ef-gust 1.7s calc(var(--i) * .008s) both, ef-orx .42s calc(var(--i) * -.17s) ease-in-out infinite alternate; }
+@keyframes ef-orx { from { transform: translateX(calc(var(--r) * -1)) } to { transform: translateX(var(--r)) } }
+.ef-ory { animation: ef-ory 1.7s ease-in both; }
+@keyframes ef-ory { from { transform: translateY(46px) } to { transform: translateY(-60px) rotate(300deg) } }
+.en-blossom .en-body { transform-origin: 50% 96%; animation: en-blossom 1.5s both; }
+@keyframes en-blossom { 0%, 34% { opacity: 0; transform: scale(.7) scaleX(-1) } 50% { opacity: .7; transform: translateY(-6%) scale(.9) scaleX(.1) } 62% { opacity: 1; transform: translateY(-7%) scaleX(-1) } 74% { transform: translateY(-5%) scaleX(.1) } 88%, 100% { opacity: 1; transform: none } }
+
+.ef-meteor { opacity: 0; animation: ef-meteor .55s .05s cubic-bezier(.6, .1, .9, .6) both; }
+@keyframes ef-meteor { 0% { opacity: 1; transform: translate(230px, -380px) } 92% { opacity: 1; transform: none } 100% { opacity: 0; transform: none } }
+.ef-blast { transform-origin: 100px 200px; opacity: 0; animation: ef-blast .8s .54s ease-out both; }
+@keyframes ef-blast { 0% { opacity: 0; transform: scale(.2) } 12% { opacity: 1; transform: scale(.9) } 30% { opacity: .95 } 100% { opacity: 0; transform: scale(1.15) } }
+.ef-wave { transform-origin: 100px 246px; opacity: 0; animation: ef-wave .9s calc(.56s + var(--i, 0) * .16s) ease-out both; }
+@keyframes ef-wave { 0% { opacity: 0; transform: scale(.2) } 10% { opacity: 1 } 100% { opacity: 0; transform: scale(2.3) } }
+.ef-crater { animation: ef-crater 2.4s .55s both; }
+@keyframes ef-crater { 0% { opacity: 0 } 6%, 60% { opacity: 1 } 100% { opacity: 0 } }
+.en-meteor .en-body { transform-origin: 50% 96%; animation: en-meteor 1.3s .62s both; }
+@keyframes en-meteor { 0% { opacity: 0 } 1% { opacity: 1; transform: scale(1.06, .86); filter: brightness(0) sepia(1) } 30% { transform: none; filter: brightness(.3) sepia(1) saturate(3) } 60% { filter: brightness(1.5) sepia(.6) } 100% { opacity: 1; filter: none } }
+
+.ef .ef-px-wing { transform-origin: 0 0; transform-box: view-box; animation: ef-px-wing .36s ease-in-out infinite alternate; }
+@keyframes ef-px-wing { from { transform: rotate(-9deg) scaleX(1.02) } to { transform: rotate(13deg) scaleX(.86) } }
+.ef :is(.ef-px-dive, .ef-px-stay) { transform-origin: 0 0; transform-box: view-box; }
+.ef-px-dive { opacity: 0; animation: ef-px-dive 1.05s both; }
+@keyframes ef-px-dive { 0% { opacity: 0; transform: translateY(-300px) scale(.45) } 20% { opacity: 1 } 78% { opacity: 1; transform: translateY(6px) scale(1.06) } 88% { opacity: 1; transform: scale(1.02); filter: brightness(1.6) } 100% { opacity: 0; transform: scale(1.2) } }
+.ef-px-stay { opacity: 0; animation: ef-px-stay 1.9s .92s both; }
+@keyframes ef-px-stay { 0% { opacity: 0; transform: scale(.7) } 14%, 55% { opacity: 1; transform: scale(1.04) } 100% { opacity: 0; transform: translateY(-46px) scale(1.24) } }
+.ef .ef-pillar { transform-box: fill-box; transform-origin: 50% 100%; opacity: 0; animation: ef-pillar .95s calc(.72s + var(--i) * .02s) ease-out both; }
+@keyframes ef-pillar { 0% { opacity: 0; transform: scale(.6, .05) } 25% { opacity: 1; transform: scale(1, 1.35) } 55% { opacity: .95; transform: scale(1, 1.1) } 100% { opacity: 0; transform: scale(.8, .2) } }
+.en-rebirth .en-body { animation: en-rebirth 1s .95s both; }
+@keyframes en-rebirth { 0% { opacity: 0; transform: scale(.86); filter: brightness(3) sepia(1) } 30% { opacity: 1; filter: brightness(2.2) sepia(1) } 100% { opacity: 1; transform: none; filter: none } }
 @media (prefers-reduced-motion: reduce) { .ef *, .en-body { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important } }
 /* 小图：停在中间那一下 */
 .ef-still { --w: -.6s; }
 .ef-still .ef * { animation-play-state: paused !important; }
 .ef-still .ef :is(.ef-fade, .ef-pump, .ef-ice, .ef-halo) { animation: none !important; }
 .ef-late .ef * { animation-delay: -.5s !important; }
+.ef-still .ef :is(.ef-loom, .ef-reap) { animation: none !important; }
+.ef-late .ef :is(.ef-coffin, .ef-lid, .ef-mist2) { animation-delay: -1.55s !important; }
+.ef-late .ef .ef-orx { animation-delay: -.8s, calc(var(--i) * -.17s) !important; }
+.ef-late .ef .ef-ribbon { animation-delay: calc(var(--i) * -.2s) !important; }
+.ef-late .ef :is(.ef-px-stay, .ef-crater) { animation-delay: -.6s !important; }
+.ef-late .ef :is(.ef-px-dive, .ef-pillar, .ef-meteor, .ef-blast) { animation: none !important; opacity: 0; }

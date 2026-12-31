@@ -9,6 +9,7 @@ import { pixelSvg } from './lookPixel'
 export const MOVES: Record<string, { s: number; face?: string }> = {
   none: { s: 1 }, wave: { s: 2.6, face: 'smile' }, bow: { s: 3, face: 'calm' }, jump: { s: 1.5, face: 'smile' }, cheer: { s: 2, face: 'smile' }, cry: { s: 1.6, face: 'cry' }, rage: { s: 1.8, face: 'angry' }, doze: { s: 4, face: 'sleepy' },
   dance: { s: 1.8, face: 'wink' }, spin: { s: 2.4, face: 'smile' }, heart: { s: 2.6, face: 'love' }, swing: { s: 1.8, face: 'sly' }, float: { s: 3.6, face: 'calm' }, dead: { s: 4.6, face: 'dizzy' },
+  flip: { s: 2.4, face: 'smile' }, kiss: { s: 2.8, face: 'wink' }, aura: { s: 1.6, face: 'angry' }, clones: { s: 3.2, face: 'sly' },
   // 只在提名、投票、表情包里用，不能选
   raise: { s: 1.8, face: 'smile' }, point: { s: 1.6, face: 'angry' }, gasp: { s: 1.2, face: 'shock' }, vow: { s: 2.6, face: 'smile' }, eye: { s: 2.4, face: 'sly' },
 }
@@ -44,8 +45,19 @@ function extra(id: string, px: boolean): string {
     case 'dead': return at(100, 60, g('mv-x-ring', many(3, 'mv-x-hold', (i) => [[-46, -8], [-8, -20], [30, -8]][i] as [number, number], starlet(px), 0)))
     case 'float': return many(6, 'mv-x-mote', (i) => [36 + i * 24, 232 - (i % 3) * 14], spark(px), 0.55)
     case 'swing': return `<path class="mv-x-slash" d="M60 74Q132 30 186 108Q196 134 190 158Q178 96 130 78Q96 66 60 74Z" fill="#fff" opacity="0"${px ? ' shape-rendering="crispEdges"' : ''}/>`
+    case 'flip': return many(2, 'mv-x-dust', (i) => [i ? 122 : 60, 236], puff(px), 0) + `<path class="mv-x-arc" d="M34 214C-6 96 40-6 100-12 160-6 206 96 166 214" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-dasharray="90 700"${px ? ' shape-rendering="crispEdges"' : ''}/>`
+    case 'kiss': return many(4, 'mv-x-kiss', () => [66, 96], `<g transform="scale(1.7)">${heart(px)}</g>`, 0.3) + many(5, 'mv-x-pop', (i) => [[8, 40], [-14, 84], [30, 16], [14, 120], [-24, 52]][i] as [number, number], starlet(px, '#ff9ab8'), 0.14)
+    case 'aura': return many(8, 'mv-x-mote', (i) => [22 + i * 21, 236 - (i % 3) * 22], spark(px), 0.2) + many(3, 'mv-x-zap', (i) => [[18, 70], [158, 44], [150, 150]][i] as [number, number], px ? dots('..##/.##./####/..#./.#..', '#fff4b0', 5) : p('#fff4b0', 'M14 0 2 18H11L6 36 24 13H14L20 0Z'), 0.42)
+    case 'clones': return many(2, 'mv-x-dust', (i) => [i ? 176 : 2, 210], puff(px), 0) + many(4, 'mv-x-poof', (i) => [[-8, 60], [178, 60], [-14, 140], [184, 140]][i] as [number, number], `<g transform="scale(1.8)">${puff(px)}</g>`, 0.05)
     default: return ''
   }
+}
+const FLAME = 'M100 252C40 252 6 214 10 160 12 128 30 112 28 82 44 92 46 104 46 112 54 84 46 58 62 30 68 48 76 54 80 62 86 34 84 8 104-22 108 10 122 26 124 58 132 50 136 40 136 26 154 52 148 82 156 108 160 98 162 88 172 80 172 112 188 130 190 160 194 214 160 252 100 252Z'
+/** 画在人后面的：气场、分身 */
+function under(id: string, px: boolean, copy: (n: number) => string): string {
+  if (id === 'aura') return `<g${px ? ' shape-rendering="crispEdges"' : ''}><ellipse class="mv-x-wave" cx="100" cy="246" rx="74" ry="15" fill="none" stroke="#ffe07a" stroke-width="6"/><ellipse class="mv-x-wave mv-x-late" cx="100" cy="246" rx="74" ry="15" fill="none" stroke="#fff4b0" stroke-width="4"/><g class="mv-x-fire"><path d="${FLAME}" fill="#ffb02e" opacity=".55"/><path d="${FLAME}" fill="#ffd45e" opacity=".75" transform="translate(15 37) scale(.85)"/><path d="${FLAME}" fill="#fff6c8" opacity=".85" transform="translate(31 75) scale(.69)"/></g></g>`
+  if (id === 'clones') return g('mv-x-c1', copy(1)) + g('mv-x-c2', copy(2)) + g('mv-x-c3', copy(3)) + g('mv-x-c4', copy(4))
+  return ''
 }
 
 /** 会做动作的小人，不带背景。pet：点了宠物，它单独动 */
@@ -59,7 +71,9 @@ export function moveSvg(code: string, move: string, uid: string): string {
   const cut = (side: 'l' | 'r' | 'mid') => pixelSvg(l, ['body'], false, (x, y) => { const s = y < 34 || y > 44 ? 'mid' : x <= 13 ? 'l' : x >= 27 ? 'r' : 'mid'; return s === side })
   const b = (x: string) => g('mv-b', x), h = (x: string) => g('mv-h', x)
   const body = px ? cut('mid') + g('mv-l', cut('l')) + g('mv-r', cut('r')) : arms(draw('body'))
-  return `<ellipse class="mv-s" cx="100" cy="244" rx="46" ry="7" fill="#000" opacity=".28"/>`
+  // 分身不带特效，远的两个画在后面
+  const copy = (n: number) => px ? pixelSvg(l, LAYERS.filter((x) => x !== 'bg' && x !== 'pet')) : dollSvg(l, `${uid}c${n}`, LAYERS.filter((x) => x !== 'bg' && x !== 'pet')).replace(/^<ellipse[^>]*\/>/, '')
+  return under(move, px, copy) + `<ellipse class="mv-s" cx="100" cy="244" rx="46" ry="7" fill="#000" opacity=".28"/>`
     + b(draw('back') + (px ? glow('pxBehind') : fxLayer(l, 'behind').replaceAll('$', uid)) + h(draw('hairBack')) + body) + g('mv-p', draw('pet'))
     + b(h(px ? draw('head', 'hair', 'hat') : LAYERS.filter((x) => x === 'head' || x === 'hair' || x === 'hat').map((x) => draw(x)).join('')) + g('mv-r', g('mv-i', draw('hand'))) + (px ? glow('pxFront') : fxLayer(l, 'front').replaceAll('$', `${uid}f`)))
     + g('mv-x', extra(move, px))

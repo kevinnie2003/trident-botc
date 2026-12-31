@@ -132,8 +132,8 @@ export function GiftTarget({ avatar, what, size, n, ms }: { avatar: string; what
   if (!look) return null
   const flower = what === 'flower', code = flower ? encodeLook({ ...look, hand: 'none' }) : avatar
   // 手在画面的 (150, 170)；脸和胸口在 (100, 90) 到 (100, 180)
-  // 水桶扣在头上
-  const at = flower ? { x: 0.75, y: 0.66 } : what === 'bucket' ? { x: 0.5, y: 0.35 } : { x: 0.36 + (n % 29) / 100, y: 0.36 + (n % 23) / 100 }
+  // 水桶扣在头上，王冠戴在头顶
+  const at = flower ? { x: 0.75, y: 0.66 } : what === 'bucket' ? { x: 0.5, y: 0.35 } : what === 'crown' ? { x: 0.5, y: 0.2 } : { x: 0.36 + (n % 29) / 100, y: 0.36 + (n % 23) / 100 }
   const s = size * (flower ? 0.46 : 0.62), icon = Math.max(30, size * 0.34)
   const place = (k: number): CSSProperties => ({ position: 'absolute', left: size * at.x - k / 2, top: size * TALL * at.y - k / 2, width: k, height: k })
   return (

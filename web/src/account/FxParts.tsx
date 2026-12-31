@@ -23,7 +23,7 @@ export function PartThumb({ part, id, look, size, radius, bare }: { part: AnyPar
       {gift ? (isGift(id) ? <GiftIcon what={id} size={size * (bare ? 0.5 : 0.62)} /> : null) : part === 'move' ? <MoveFigure code={code} move={id} size={s} /> : (
         <span className={part === 'death' ? `ef-still gx-${id}` : 'ef-still ef-late'} style={{ position: 'relative', display: 'block', width: s, height: s * TALL }}>
           <EffectBack id={id} size={s} />
-          <span className={part === 'death' ? 'gx-body' : undefined} style={{ display: 'block', ...(part === 'death' ? { filter: 'grayscale(1) brightness(1.22)', opacity: 0.9 } : {}) }}><LookFigure bare code={code} size={s} radius={0} /></span>
+          <span className={part === 'death' ? 'gx-body' : undefined} style={{ position: 'relative', display: 'block', ...(part === 'death' ? { filter: 'grayscale(1) brightness(1.22)', opacity: 0.9 } : {}) }}><LookFigure bare code={code} size={s} radius={0} /></span>
           <EffectFront id={id} size={s} />
         </span>
       )}

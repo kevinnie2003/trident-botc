@@ -12,10 +12,11 @@ import { GIFT_CSS } from './giftCss'
 import { dressed, HOST_SEAT } from '../account/crowd'
 import { LazyGiftTarget } from '../account/LazyAvatar'
 
-const giftSaid: Record<GiftKind, string> = { bucket: t('水桶##句中'), egg: t('鸡蛋##句中'), tomato: t('番茄##句中'), flower: t('鲜花##句中'), snow: t('雪球##句中'), pie: t('奶油派##句中'), water: t('水球##句中'), confetti: t('彩带##句中'), pillow: t('枕头##句中'), coin: t('金币##句中') }
+const giftSaid: Record<GiftKind, string> = { bucket: t('水桶##句中'), egg: t('鸡蛋##句中'), tomato: t('番茄##句中'), flower: t('鲜花##句中'), snow: t('雪球##句中'), pie: t('奶油派##句中'), water: t('水球##句中'), confetti: t('彩带##句中'), pillow: t('枕头##句中'), coin: t('金币##句中'),
+  melon: t('西瓜##句中'), banana: t('香蕉皮##句中'), fish: t('咸鱼##句中'), bomb: t('炸弹##句中'), crown: t('王冠##句中') }
 function lineText(g: Gift, me: number, nameOf: Names): string {
   const a = nameOf(g.from), b = nameOf(g.to), what = giftSaid[g.what]
-  if (g.what === 'flower') return g.to === me ? t('{a} 向你送上{what}', { a, what }) : t('{a} 向 {b} 送上{what}', { a, b, what })
+  if (g.what === 'flower' || g.what === 'crown') return g.to === me ? t('{a} 向你送上{what}', { a, what }) : t('{a} 向 {b} 送上{what}', { a, b, what })
   return g.to === me ? t('{a} 向你扔出{what}', { a, what }) : t('{a} 向 {b} 扔出{what}', { a, b, what })
 }
 

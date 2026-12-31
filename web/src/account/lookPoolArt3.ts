@@ -1,6 +1,6 @@
 // 抽卡装扮：按大家的昵称做的宠物，和“夏日泳装”传说套装、头像框（用户 2026-12-30 要的）。写法和工具同 lookFxArt.ts
 // 宠物的眼睛放在像素格子的正中间（x 是 5 的倍数加 2.5，y 是 5 的倍数加 1.5），缩成像素版才看得见
-import { GUOBAO } from './lookPoolArt4'
+import { FRUITS } from './lookPoolArt4'
 import { at, band, blink, butterfly, c, e, flower, fx, type FxArt, g, glint, GRIP, lg, m, p, petal, pxBlink, pxRise, r, rg, ring, s, seeds, star, twinkles } from './lookFxArt'
 
 const GOLD = '#f0c558', PALE = '#ffe9a8', INK = '#1f1a24', LEAF = '#5fa04a'
@@ -172,5 +172,5 @@ const SUMMER: Record<string, FxArt> = {
   },
 }
 
-export const POOL3: Record<string, FxArt> = { ...EPIC3, ...RARE3, ...SUMMER, ...GUOBAO }
+export const POOL3: Record<string, FxArt> = { ...EPIC3, ...RARE3, ...SUMMER, ...FRUITS }
 export const SUMMER_FRAME = rg('rsm', [[0.7, AQUA, 0], [0.8, AQUA, 0.75], [1, AQUA, 0]]) + fx('glow', '<circle r="60" fill="url(#$rsm)"/>', 2.4) + band('#1573a8', 9) + band(AQUA, 3.4) + ring(8, (i, d) => at(0, 0, at(0, -47, i % 2 ? star('#ff8a5a', 0, 0, 7) : i === 0 ? hibiscus('#ff5a80', '#ffc4d4', 0.62) : at(0, 0, shell(i % 4 ? '#ffb4c8' : PALE, '#e07a98'), 0, 0.66)), d))

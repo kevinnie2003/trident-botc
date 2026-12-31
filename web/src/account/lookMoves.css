@@ -89,6 +89,42 @@
 @keyframes mv-dead-x { 0%, 28% { opacity: 0; transform: translate(26px, 116px) } 34%, 76% { opacity: 1; transform: translate(26px, 116px) } 80%, 100% { opacity: 0; transform: translate(26px, 116px) } }
 @keyframes mv-ring { from { transform: translateX(-12px) } to { transform: translateX(14px) } }
 
+/* 要抽的四个 */
+.mv :is(.mv-x-dust, .mv-x-poof, .mv-x-kiss, .mv-x-zap) { transform-box: fill-box; transform-origin: center; opacity: 0; animation: var(--n) var(--s) calc(var(--i) * var(--g)) linear infinite; }
+.mv-flip .mv-b { --n: mv-flip-b !important; } .mv-flip .mv-l { --n: mv-flip-l !important; } .mv-flip .mv-r { --n: mv-flip-r !important; } .mv-flip .mv-s { --n: mv-flip-s !important; } .mv-flip .mv-x-dust { --n: mv-flip-d; } .mv-flip .mv-x-arc { opacity: 0; animation: mv-arc var(--s) linear infinite; }
+@keyframes mv-flip-b { 0%, 8%, 88%, 100% { transform: none } 18% { transform: scale(1.09, .84) } 28% { transform: translateY(-34px) scale(.96, 1.05) } 30% { transform: translateY(-44px) translateY(-104px) rotate(0deg) translateY(104px) } 46% { transform: translateY(-66px) translateY(-104px) rotate(-180deg) translateY(104px) } 62% { transform: translateY(-34px) translateY(-104px) rotate(-360deg) translateY(104px) } 70% { transform: translateY(0) translateY(-104px) rotate(-360deg) translateY(104px) } 74% { transform: scale(1.12, .82) } 81% { transform: scale(.98, 1.03) } }
+@keyframes mv-flip-l { 0%, 10%, 86%, 100% { transform: none } 18% { transform: rotate(-24deg) } 30%, 60% { transform: rotate(64deg) } 74% { transform: rotate(96deg) } }
+@keyframes mv-flip-r { 0%, 10%, 86%, 100% { transform: none } 18% { transform: rotate(16deg) } 30%, 60% { transform: rotate(-20deg) } 74% { transform: rotate(-44deg) } }
+@keyframes mv-flip-s { 0%, 18%, 74%, 100% { transform: none } 46% { transform: scale(.5) } }
+@keyframes mv-flip-d { 0%, 70% { opacity: 0; transform: scale(.4) } 75% { opacity: 1 } 95%, 100% { opacity: 0; transform: translateY(-14px) scale(1.7) } }
+@keyframes mv-arc { 0%, 28% { opacity: 0; stroke-dashoffset: -520 } 32% { opacity: .75 } 58% { opacity: .6 } 66%, 100% { opacity: 0; stroke-dashoffset: 60 } }
+
+.mv-kiss .mv-l { --n: mv-kiss-l !important; } .mv-kiss .mv-h { --n: mv-kiss-h !important; } .mv-kiss .mv-b { --n: mv-kiss-b !important; } .mv-kiss .mv-x-kiss { --n: mv-kiss-x; } .mv-kiss .mv-x-pop { --n: mv-kiss-p; }
+@keyframes mv-kiss-l { 0%, 6%, 92%, 100% { transform: none } 20%, 32% { transform: rotate(-128deg) } 44%, 78% { transform: rotate(62deg) } 60% { transform: rotate(72deg) } }
+@keyframes mv-kiss-h { 0%, 6%, 92%, 100% { transform: none } 20%, 32% { transform: translateY(4px) rotate(7deg) } 44%, 78% { transform: rotate(-8deg) } }
+@keyframes mv-kiss-b { 0%, 34%, 92%, 100% { transform: none } 44%, 78% { transform: translateX(-4px) rotate(-3deg) } }
+@keyframes mv-kiss-x { 0%, 34% { opacity: 0; transform: scale(.2) } 42% { opacity: 1; transform: translate(-26px, 6px) scale(.8) } 62% { opacity: 1; transform: translate(-64px, -26px) scale(1.15) rotate(-14deg) } 78%, 100% { opacity: 0; transform: translate(-96px, -70px) scale(1.5) rotate(10deg) } }
+@keyframes mv-kiss-p { 0%, 48% { opacity: 0; transform: scale(0) } 58% { opacity: 1; transform: scale(1.1) } 72% { opacity: 1; transform: rotate(40deg) } 84%, 100% { opacity: 0; transform: scale(.3) rotate(80deg) } }
+
+.mv-aura .mv-b { --n: mv-aura-b !important; } .mv-aura .mv-l { --n: mv-aura-l !important; } .mv-aura .mv-r { --n: mv-aura-r !important; } .mv-aura .mv-x-mote { --n: mv-mote; } .mv-aura .mv-x-zap { --n: mv-zap; }
+@keyframes mv-aura-b { 0%, 24%, 48%, 72%, 100% { transform: translate(-1.5px, -5px) } 12%, 36%, 60%, 84% { transform: translate(1.5px, -8px) } }
+@keyframes mv-aura-l { 0%, 100% { transform: rotate(30deg) } 50% { transform: rotate(36deg) } }
+@keyframes mv-aura-r { 0%, 100% { transform: rotate(-18deg) } 50% { transform: rotate(-23deg) } }
+@keyframes mv-zap { 0%, 20%, 34%, 100% { opacity: 0 } 6%, 14%, 26% { opacity: 1 } }
+.mv .mv-x-fire { transform-origin: 100px 250px; animation: mv-fire .3s ease-in-out infinite alternate; }
+@keyframes mv-fire { from { transform: scale(1, .97) skewX(-1.5deg) } to { transform: scale(.96, 1.06) skewX(1.5deg) } }
+.mv .mv-x-wave { transform-origin: 100px 246px; animation: mv-wave-x var(--s) ease-out infinite; } .mv .mv-x-late { animation-delay: calc(var(--s) * -.5); }
+@keyframes mv-wave-x { 0% { opacity: 0; transform: scale(.5) } 15% { opacity: 1 } 100% { opacity: 0; transform: scale(1.55) } }
+
+.mv-clones .mv-l { --n: mv-clones-l !important; } .mv-clones .mv-b { --n: mv-clones-b !important; } .mv-clones .mv-x-dust { --n: mv-flip-d; } .mv-clones .mv-x-poof { --n: mv-poof; }
+.mv :is(.mv-x-c1, .mv-x-c2, .mv-x-c3, .mv-x-c4) { transform-origin: 100px 244px; opacity: 0; animation: mv-clone var(--s) ease-out infinite; }
+.mv .mv-x-c1 { --cx: -92px; --ck: .7; } .mv .mv-x-c2 { --cx: 92px; --ck: .7; } .mv .mv-x-c3 { --cx: -52px; --ck: .84; } .mv .mv-x-c4 { --cx: 52px; --ck: .84; }
+@keyframes mv-clone { 0%, 22% { opacity: 0; transform: none } 34% { opacity: .95; transform: translateX(var(--cx)) scale(var(--ck)) } 44%, 60%, 76% { opacity: .95; transform: translateX(var(--cx)) scale(var(--ck)) } 52%, 68% { opacity: .95; transform: translate(var(--cx), -8px) scale(var(--ck)) } 86% { opacity: .95; transform: translateX(var(--cx)) scale(var(--ck)) } 92%, 100% { opacity: 0; transform: translateX(var(--cx)) scale(var(--ck)) } }
+@keyframes mv-clones-l { 0%, 8%, 30%, 100% { transform: none } 14%, 24% { transform: rotate(-70deg) } }
+@keyframes mv-clones-b { 0%, 8%, 30%, 100% { transform: none } 14%, 24% { transform: scale(1.03, .95) } }
+@keyframes mv-poof { 0%, 24% { opacity: 0; transform: scale(.3) } 30% { opacity: 1 } 48%, 86% { opacity: 0; transform: scale(1.4) } 87% { opacity: 0; transform: scale(.4) } 91% { opacity: 1; transform: scale(1) } 100% { opacity: 0; transform: scale(1.4) } }
+.mv-flip .mv-i { --n: mv-spin-i !important; } .mv-aura .mv-i { --n: mv-float-i !important; }
+
 /* 手里的东西 */
 .mv-jump .mv-i { --n: mv-jump-i !important; }
 @keyframes mv-jump-i { 0%, 20%, 80%, 100% { transform: none } 46% { transform: rotate(48deg) } }
@@ -146,6 +182,13 @@
 @keyframes mp-float-b { 0%, 100% { transform: translateY(-15px) } 16%, 84% { transform: translateY(-20px) } 33%, 67% { transform: translateY(-25px) } 50% { transform: translateY(-30px) } }
 .mv-px.mv-dead .mv-b { --n: mp-dead-b !important; } .mv-px.mv-dead .mv-l { --n: none !important; }
 @keyframes mp-dead-b { 0% { transform: none } 12% { transform: translate(-20px, -10px) rotate(90deg) scale(.86) } 20% { transform: translate(-68px, -8px) rotate(90deg) scale(.86) } 80% { transform: translateY(-25px) } 90%, 100% { transform: none } }
+.mv-px.mv-flip .mv-b { --n: mp-flip-b !important; } .mv-px.mv-flip :is(.mv-l, .mv-r) { --n: none !important; }
+@keyframes mp-flip-b { 0%, 80%, 100% { transform: none } 18% { transform: translateY(-30px) } 28% { transform: translateY(-60px) translateY(-105px) rotate(-90deg) translateY(105px) } 38% { transform: translateY(-70px) translateY(-105px) rotate(-180deg) translateY(105px) } 48% { transform: translateY(-60px) translateY(-105px) rotate(-270deg) translateY(105px) } 58% { transform: translateY(-30px) } 68% { transform: none } }
+.mv-px.mv-kiss .mv-l { --n: mp-kiss-l !important; } .mv-px.mv-kiss :is(.mv-b, .mv-h) { --n: none !important; }
+@keyframes mp-kiss-l { 0%, 90%, 100% { transform: none } 14% { transform: translate(25px, -5px) scaleY(-1) } 36%, 78% { transform: translate(-15px, -5px) scaleY(-1) } }
+.mv-px.mv-aura .mv-b { --n: mp-aura-b !important; } .mv-px.mv-aura :is(.mv-l, .mv-r) { --n: none !important; } .mv-px .mv-x-fire { animation-timing-function: steps(2) !important; }
+@keyframes mp-aura-b { 0%, 50%, 100% { transform: translateY(-5px) } 25%, 75% { transform: translateY(-10px) } }
+.mv-px.mv-clones :is(.mv-l, .mv-b) { --n: none !important; }
 
 /* 点宠物 */
 .mv.pt-hop .mv-p { animation: pt-hop .7s ease-out 1 !important; } .mv.pt-roll .mv-p { transform-origin: 48px 214px; animation: pt-roll .8s ease-in-out 1 !important; } .mv.pt-shake .mv-p { animation: pt-shake .7s linear 1 !important; }

@@ -402,8 +402,8 @@ await step('player day locked', async () => {
   await pA.waitForTimeout(1500); await snap(pA, { path: D + 'p-day-locked.png' })
 })
 await step('player notes', async () => {
-  // 圆盘：几个座位标了报的身份、像善良还是邪恶（存在手机上，按房间号存）
-  await pB.evaluate(async ([code, circle]) => {
+  // 笔记里的魔典：几个座位标了报的身份、像善良还是邪恶，放了一个标记和两个恶魔伪装（存在手机上，按房间号存）
+  await pB.evaluate(async ([code, circle, mark, bluffs]) => {
     const { usePlayer } = await import('/src/net/player.ts')
     const chars = usePlayer.getState().script?.characters ?? []
     const seats = {}
@@ -411,9 +411,11 @@ await step('player notes', async () => {
       const c = chars.find((x) => x.name === role)
       seats[seat] = { ...(c ? { role: c.name, icon: c.imageURL, team: c.team } : {}), side, note }
     }
-    localStorage.setItem('RoomSeatNotes', JSON.stringify({ code, seats }))
-    localStorage.setItem('RoomNotesTab', 'circle')
-  }, [code, L.circle])
+    const from = chars.find((x) => x.name === mark[1])
+    if (from) seats[mark[0]] = { ...seats[mark[0]], tags: [{ from: from.name, effect: mark[2], team: ['townsfolk', 'outsider', 'minion', 'demon'].indexOf(from.team), isGlobal: false, playerId: -1, isReversed: false }] }
+    localStorage.setItem('RoomSeatNotes', JSON.stringify({ code, seats, bluffs }))
+    localStorage.setItem('RoomNotesTab', 'grimoire')
+  }, [code, L.circle, L.marks[2], L.bluffs.slice(0, 2)])
   await pB.getByRole('button', { name: T('笔记'), exact: true }).click(); await pB.waitForTimeout(800)
   await snap(pB, { path: D + 'p-notes-circle.png' })
   await pB.getByText(T('文字'), { exact: true }).click(); await pB.waitForTimeout(300)
@@ -429,6 +431,7 @@ await step('player script', async () => {
 await step('nominate', async () => {
   await st.evaluate(async () => { (await import('/src/game/store.ts')).useGame.getState().set({ voteDraft: { ...(await import('/src/game/store.ts')).useGame.getState().voteDraft, from: 2, to: 7 } }) })
   await pA.waitForTimeout(2500); await snap(pA, { path: D + 'p-trial.png' })
+  if (process.env.UNTIL === 'nominate') { await browser.close(); process.exit() } // 只重拍首夜到提名
   await st.evaluate(async () => { (await import('/src/game/store.ts')).useGame.getState().set({ voteDraft: { ...(await import('/src/game/store.ts')).useGame.getState().voteDraft, from: -1, to: -1 } }) })
   await st.waitForTimeout(500)
 })
