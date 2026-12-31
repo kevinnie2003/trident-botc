@@ -6,13 +6,14 @@ import { useCompact } from '../ui/compact'
 import { useBackLayer } from '../ui/backLayer'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
-import { BADGE_TICKETS, DAILY_TICKETS, type DrawState, GAME_TICKETS, MIN_MINUTES, MIN_PLAYERS, MVP_TICKETS, ODDS, POOL, PRICE, type Prize, prizeOf } from './drawPool'
+import { BADGE_TICKETS, DAILY_TICKETS, type DrawState, GAME_TICKETS, MIN_MINUTES, MIN_PLAYERS, MVP_TICKETS, ODDS, POOL, PRICE, type Prize, prizeOf, SHARDS } from './drawPool'
 import { encodeLook, INSPIRED, LOOK_ITEMS, type Look, type LookSlot } from './look'
 import { LookFigure } from './LookFigure'
 import { PartStage, PartThumb } from './FxParts'
 import { RARITY_COLOR, RARITY_NAME } from './lookRarity'
 import { RarityTag } from './RarityTag'
 
+export const Shard = ({ size = 17 }: { size?: number }) => <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden><path d="M12 2l6.500 7L12 22 5.500 9Z" fill="#8fd8ff" /><path d="M12 2l6.500 7H12Z" fill="#d8f3ff" /><path d="M12 9v13L5.500 9Z" fill="#5fb0e8" /></svg>
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 /** 换上这一份的样子；整套的连头像框一起，道具不穿在身上 */
 export const wearOf = (p: Prize): Partial<Look> => ({ ...Object.fromEntries(p.items.filter((x) => x.slot !== 'gift').map((x) => [x.slot, x.id])), ...(p.items.length > 1 ? { frame: p.id.slice(4) } : {}) })
@@ -30,6 +31,7 @@ export function PrizeSheet({ base, state, busy, onSwap, onWear, onClose }: { bas
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 14, padding: compact ? '12px 16px 10px' : '26px 30px 24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           <div style={{ ...rounded(compact ? 22 : 30, 900), flex: 1, minWidth: 0 }}>{t('卡池')}</div>
+          {state ? <span aria-label={t('碎片')} style={{ ...rounded(16, 900), display: 'flex', alignItems: 'center', gap: 5, marginRight: 4 }}><Shard />{state.shards}</span> : null}
           <button data-close onClick={onClose} style={{ ...rounded(16, 800), height: 38, padding: '0 16px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)' }}>{t('完成')}</button>
         </div>
         <div className="scroll-y scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 22, padding: '0 7px', margin: '0 -7px' }}>
@@ -40,6 +42,17 @@ export function PrizeSheet({ base, state, busy, onSwap, onWear, onClose }: { bas
             {line(t('达成成就'), `+${BADGE_TICKETS[0]}`)}
             {line(t('达成稀有成就'), `+${BADGE_TICKETS[1]}`)}
             <div style={{ ...rounded(12.5, 600), color: dim(55), lineHeight: 1.5, marginTop: 2 }}>{t('限 {p} 人以上、{m} 分钟以上的对局，每天最多 {n} 张', { p: MIN_PLAYERS, m: MIN_MINUTES, n: DAILY_TICKETS })}</div>
+          </div>
+          <div style={{ padding: '14px 16px', borderRadius: 18, background: 'var(--panel2)', display: 'flex', flexDirection: 'column', gap: 7, flexShrink: 0, marginTop: -8 }}>
+            <div style={{ ...rounded(16, 900), marginBottom: 2 }}>{t('碎片兑换')}</div>
+            <div style={{ ...rounded(14.5, 700), color: dim(75), lineHeight: 1.5 }}>{t('抽到已拥有的装扮会转为碎片，碎片可兑换卡池中的任意一件。')}</div>
+            {([3, 2, 1] as const).map((k) => (
+              <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 6, ...rounded(14.5, 700) }}>
+                <span style={{ flex: 1, minWidth: 0, color: dim(75) }}>{RARITY_NAME[k]()}</span>
+                <span style={{ color: dim(60) }}>{t('重复得 {n}', { n: SHARDS[k] })}</span>
+                <span style={{ ...rounded(15, 900), minWidth: 62, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 4 }}><Shard size={15} />{PRICE[k]}</span>
+              </div>
+            ))}
           </div>
           {([3, 2, 1] as const).map((k) => {
             const list = POOL.filter((p) => p.rarity === k)
@@ -63,6 +76,7 @@ export function PrizeSheet({ base, state, busy, onSwap, onWear, onClose }: { bas
                           {has ? <span className="dp-has"><SFIcon name="checkmark" size={12} weight="bold" /></span> : null}
                         </span>
                         <span style={{ ...rounded(k === 3 ? 13.5 : 12, 800), textAlign: 'center', lineHeight: 1.2 }}>{p.name()}</span>
+                        {has ? null : <span style={{ ...rounded(12.5, 900), display: 'flex', alignItems: 'center', gap: 3, marginTop: -2, opacity: (state?.shards ?? 0) >= PRICE[k] ? 1 : 0.5 }}><Shard size={13} />{PRICE[k]}</span>}
                       </button>
                     )
                   })}
@@ -70,7 +84,7 @@ export function PrizeSheet({ base, state, busy, onSwap, onWear, onClose }: { bas
               </div>
             )
           })}
-          <div style={{ ...rounded(12.5, 600), color: dim(55), lineHeight: 1.5, paddingBottom: 14 }}>{t('抽到已拥有的装扮会转为碎片。集齐全部传说之前，传说不会重复。')}</div>
+          <div style={{ ...rounded(12.5, 600), color: dim(55), lineHeight: 1.5, paddingBottom: 14 }}>{t('集齐全部传说之前，传说不会重复。')}</div>
         </div>
         {picked ? (
           <div className="st-raised" style={{ flexShrink: 0, padding: 12, borderRadius: 18, background: 'var(--paper)', display: 'flex', alignItems: 'center', gap: 13 }}>

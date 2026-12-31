@@ -22,7 +22,6 @@ export default {
   '{time} 已同步': 'Synced at {time}',
   '未同步': 'Not synced',
   '存档同步': 'Save sync',
-  '立即同步': 'Sync now',
   '另一个账号的对局': 'Games from another account',
   '本机有 {n} 局对局未同步到此账号': '{n:game|games} on this device not synced to this account',
   '同步到此账号': 'Sync to this account',

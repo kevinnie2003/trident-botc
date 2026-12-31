@@ -46,7 +46,7 @@ export function unlockText(u: Unlock): string {
   if (u.by === 'badge') { const b = badgeOf(u); return t('达成成就“{name}”：{desc}', { name: b.name(), desc: b.desc() }) }
   if (u.by === 'role') { const name = isEnglish ? ROLES[u.role]?.[1] ?? u.role : u.role; return u.n > 1 ? t('当过 {n} 次{role}', { n: u.n, role: name }) : t('当过一次{role}', { role: name }) }
   if (u.by === 'team') return TEAM_TEXT[u.team](u.n)
-  if (u.by === 'draw') return FX_SET_NAMES[u.prize] ? t('抽卡获得，属于传说套装“{name}”', { name: FX_SET_NAMES[u.prize]() }) : t('抽卡获得')
+  if (u.by === 'draw') return FX_SET_NAMES[u.prize] ? t('抽卡或碎片兑换获得，属于传说套装“{name}”', { name: FX_SET_NAMES[u.prize]() }) : t('抽卡或碎片兑换获得')
   if (u.by === 'games') return t('玩过 {n} 局', { n: u.n })
   if (u.by === 'scripts') return t('玩过 {n} 个剧本', { n: u.n })
   return t('和 {n} 个人同过局', { n: u.n })

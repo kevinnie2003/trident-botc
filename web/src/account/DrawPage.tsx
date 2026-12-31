@@ -10,7 +10,7 @@ import { useBackLayer } from '../ui/backLayer'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
 import { type Drawn, EPIC_PITY, LEGEND_PITY, POOL, PRICE, type Prize, prizeOf, type DrawRarity } from './drawPool'
-import { PrizeSheet, wearOf } from './PrizeSheet'
+import { PrizeSheet, Shard, wearOf } from './PrizeSheet'
 import { draw, exchange, loadDraw, useDrawState } from './drawStore'
 import { type DrawPrize, DrawStage } from './DrawStage'
 import { encodeLook, INSPIRED, type Look } from './look'
@@ -26,7 +26,6 @@ const stagePrize = (g: Drawn): DrawPrize[] => {
   return [{ name: p.name(), rarity: p.rarity, wear: wearOf(p), shards: g.shards, ...(p.items.length > 1 ? { set: p.id.slice(4) as FxSet } : { slot: p.items[0].slot, id: p.items[0].id }) }]
 }
 const Ticket = () => <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden><path d="M3 6.500h18v3.600a2 2 0 0 0 0 3.800v3.600H3v-3.600a2 2 0 0 0 0-3.800Z" fill="#ffd46a" /><path d="M14.500 8.500v7" stroke="#6b4a10" strokeWidth="1.700" strokeDasharray="1.700 1.500" /></svg>
-const Shard = () => <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden><path d="M12 2l6.500 7L12 22 5.500 9Z" fill="#8fd8ff" /><path d="M12 2l6.500 7H12Z" fill="#d8f3ff" /><path d="M12 9v13L5.500 9Z" fill="#5fb0e8" /></svg>
 
 export function DrawPage({ base, onWear, onClose }: { base: Look; onWear: (wear: Partial<Look>) => void; onClose: () => void }) {
   const state = useDrawState()
@@ -45,17 +44,30 @@ export function DrawPage({ base, onWear, onClose }: { base: Look; onWear: (wear:
     loadDraw().then(() => { if (alive) setError('') }).catch((e: Error) => { if (alive) setError(e.message) })
     return () => { alive = false }
   }, [tries])
+  // 点按钮换套时画面还在往那边滑，going 是要去的那一套：滑到之前标题、选中的跟着它，不跟着滑动的位置，不然会先变回旧的再变过来
+  const going = useRef(-1), [here, setHere] = useState(at)
+  const wide = (el: HTMLElement) => el.scrollWidth / SETS.length
   const show = (i: number, smooth = false) => {
     const el = slides.current, to = (i + SETS.length) % SETS.length
+    going.current = to
     setAt(to)
-    el?.scrollTo({ left: to * el.clientWidth, behavior: smooth && Math.abs(to - at) === 1 ? 'smooth' : 'instant' })
+    el?.scrollTo({ left: to * wide(el), behavior: smooth && Math.abs(to - at) === 1 ? 'smooth' : 'instant' })
   }
   const first = useRef(at)
-  useLayoutEffect(() => { const el = slides.current; el?.scrollTo({ left: first.current * el.clientWidth, behavior: 'instant' }) }, [])
+  useLayoutEffect(() => { const el = slides.current; el?.scrollTo({ left: first.current * wide(el), behavior: 'instant' }) }, [])
   useEffect(() => {
     const el = strip.current, on = el?.children[at] as HTMLElement | undefined
     if (el && on) el.scrollTo({ left: on.offsetLeft - (el.clientWidth - on.clientWidth) / 2, behavior: 'smooth' })
   }, [at])
+
+  const [under, setUnder] = useState(at)
+  /** 手指碰到画面，就跟着手走 */
+  const free = () => { going.current = -1 }
+  const onScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const pos = e.currentTarget.scrollLeft / wide(e.currentTarget), i = Math.round(pos)
+    setHere(i)
+    if (going.current >= 0) { if (Math.abs(pos - going.current) < 0.02) free() } else if (i !== at && SETS[i]) setAt(i)
+  }
 
   const run = (title: string, job: () => Promise<unknown>) => {
     setBusy(true)
@@ -86,11 +98,12 @@ export function DrawPage({ base, onWear, onClose }: { base: Look; onWear: (wear:
 
   return createPortal(
     <div className="dp" role="dialog" aria-label={t('抽卡')}>
-      <div key={cur.id} className="dp-ambient"><LookScene stretch code={code(cur)} part="bg" /></div>
-      <div ref={slides} className="dp-slides scroll-hidden" onScroll={(e) => { const el = e.currentTarget, i = Math.round(el.scrollLeft / el.clientWidth); if (i !== at && SETS[i]) setAt(i) }}>
+      {/* 新的盖着旧的淡入，中间不黑一下 */}
+      {(under === at ? [at] : [under, at]).map((i) => <div key={SETS[i].id} className="dp-ambient" onAnimationEnd={(e) => { if (e.target === e.currentTarget) setUnder(i) }}><LookScene stretch code={code(SETS[i])} part="bg" /></div>)}
+      <div ref={slides} className="dp-slides scroll-hidden" onScroll={onScroll} onPointerDown={free} onTouchStart={free} onWheel={free}>
         {SETS.map((p, i) => (
           <div key={p.id} className="dp-slide">
-            {Math.abs(i - at) <= 1 ? <><div className="dp-bg"><LookScene code={code(p)} part="bg" /></div><div className="dp-man"><LookScene code={code(p)} part="man" /></div></> : null}
+            {Math.abs(i - at) <= 1 || Math.abs(i - here) <= 1 ? <><div className="dp-bg"><LookScene code={code(p)} part="bg" /></div><div className="dp-man"><LookScene code={code(p)} part="man" /></div></> : null}
           </div>
         ))}
       </div>
@@ -98,7 +111,7 @@ export function DrawPage({ base, onWear, onClose }: { base: Look; onWear: (wear:
         <button data-close aria-label={t('关闭')} className="dp-round" onClick={onClose}><SFIcon name="xmark" size={15} weight="bold" /></button>
         <span style={{ flex: 1 }} />
         <span className="dp-pill" aria-label={t('抽卡券')} style={rounded(16, 900)}><Ticket />{state?.tickets ?? '…'}</span>
-        <span className="dp-pill" aria-label={t('碎片')} style={rounded(16, 900)}><Shard />{state?.shards ?? '…'}</span>
+        <button className="dp-pill dp-swap" aria-label={t('碎片兑换')} style={rounded(16, 900)} onClick={() => setPool(true)}><Shard />{state?.shards ?? '…'}<span style={rounded(13.5, 900)}>{t('兑换')}</span></button>
       </div>
       <button className="dp-round dp-arrow dp-prev" aria-label={t('上一套')} onClick={() => show(at - 1, true)}><SFIcon name="chevron.left" size={20} weight="bold" /></button>
       <button className="dp-round dp-arrow dp-next" aria-label={t('下一套')} onClick={() => show(at + 1, true)}><SFIcon name="chevron.right" size={20} weight="bold" /></button>
@@ -110,7 +123,8 @@ export function DrawPage({ base, onWear, onClose }: { base: Look; onWear: (wear:
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
             <RarityTag rarity={3} size={13} />
-            {has ? <button className="dp-small" style={rounded(13, 900)} onClick={() => onWear(wearOf(cur))}>{t('换上##装扮')}</button> : null}
+            {has ? <button className="dp-small" style={rounded(13, 900)} onClick={() => onWear(wearOf(cur))}>{t('换上##装扮')}</button>
+              : state ? <button className="dp-small dp-price" disabled={busy || state.shards < PRICE[3]} style={rounded(13, 900)} onClick={() => swap(cur)}>{t('兑换')}<Shard size={15} />{PRICE[3]}</button> : null}
           </div>
         </div>
         <div ref={strip} className="dp-strip scroll-hidden">

@@ -286,9 +286,12 @@ function SyncRow() {
   return (
     <>
       <STRow title={t('存档同步')} hint={hint}>
-        <div style={{ display: 'flex' }}>
-          <STChoice selected={false} disabled={syncing} onClick={() => { void syncNow() }}><span style={rounded(16, 800)}>{t('立即同步')}</span></STChoice>
-        </div>
+        {/* 平时自动同步，没成功才给按钮（用户 2026-12-31 定的） */}
+        {error || skipped ? (
+          <div style={{ display: 'flex' }}>
+            <STChoice selected={false} disabled={syncing} onClick={() => { void syncNow() }}><span style={rounded(16, 800)}>{t('重试')}</span></STChoice>
+          </div>
+        ) : null}
       </STRow>
       {held ? (
         <STRow title={t('另一个账号的对局')} hint={t('本机有 {n} 局对局未同步到此账号', { n: held })}>
