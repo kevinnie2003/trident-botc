@@ -2,7 +2,7 @@
 import { isRoleName } from '../game/roleNames'
 import type { HostedGame, PlayRecord } from '../net/protocol'
 import { achievements, type Achievement, BADGES } from './achievements'
-import { decodeLook, LOOK_ITEMS, LOOK_SLOTS, lookItem, type Look, type LookItem, type LookSlot, type Unlock } from './look'
+import { decodeLook, LOOK_ITEMS, LOOK_SLOTS, lookItem, type Look, type LookItem, type LookPart, type LookSlot, type Unlock } from './look'
 import { hostedStats, playStats, type PlayStats } from './stats'
 
 /** 算解锁要用的：他的战绩和带过的局（不计入的去掉） */
@@ -28,9 +28,9 @@ export function unlockProgress(u: Unlock | undefined, r: LookRecord | null): { h
   if (u.by === 'team') return of(r.stats.byTeam[u.team].games, u.n)
   return of(u.by === 'games' ? r.stats.games : u.by === 'scripts' ? r.stats.scripts : r.stats.mates.length, u.n)
 }
-export const isUnlocked = (slot: LookSlot, id: string, r: LookRecord | null): boolean => unlockProgress(lookItem(slot, id).unlock, r).done
+export const isUnlocked = (slot: LookPart, id: string, r: LookRecord | null): boolean => unlockProgress(lookItem(slot, id).unlock, r).done
 /** 穿在身上、还没解锁的 */
-export const lockedIn = (l: Look, r: LookRecord | null): LookSlot[] => LOOK_SLOTS.filter((s) => !isUnlocked(s, l[s], r))
+export const lockedIn = (l: Look, r: LookRecord | null): LookPart[] => [...LOOK_SLOTS, 'frame' as const].filter((s) => !isUnlocked(s, l[s], r))
 
 /** 这一局打完新解锁的东西（结算页用）：去掉这一局算一遍，再加上算一遍 */
 export function newLooks(plays: PlayRecord[], hosted: HostedGame[], gameId: string): { slot: LookSlot; item: LookItem }[] {

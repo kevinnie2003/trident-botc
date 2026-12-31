@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import type { PlayRecord } from '../net/protocol'
 import { ROLES } from '../game/roleNames'
 import { BADGES } from './achievements'
-import { clampCrop, COLORS, DEFAULT_LOOK, decodeLook, encodeLook, HAIR_COLORS, isLook, LOOK_ITEMS, LOOK_SLOTS, SKINS, TINT } from './look'
+import { FX_SETS } from './lookFxArt'
+import { clampCrop, COLORS, DEFAULT_LOOK, decodeLook, encodeLook, FRAME_ITEMS, HAIR_COLORS, isLook, LOOK_ITEMS, LOOK_SLOTS, setFrame, SKINS, TINT } from './look'
 import { artOf, colorKind, dollSvg, hasArt } from './lookArt'
 import { TINT_MAIN } from './lookTint'
 import { pixelSvg } from './lookPixel'
@@ -18,6 +19,7 @@ gameId: `g${i}`, roomCode: '', playName: '暗流涌动', seat: 0, playerCount: 7
 describe('装扮', () => {
   it('存下来的编号不能变：只能往后加', () => {
     expect(Object.fromEntries(LOOK_SLOTS.map((s) => [s, LOOK_ITEMS[s].map((x) => x.id).join(' ')]))).toMatchSnapshot()
+    expect(FRAME_ITEMS.map((x) => x.id).join(' ')).toBe('none fiend seer lord abyss frost forest phoenix seraph reaper neon immortal thunder summer')
     expect([SKINS.length, HAIR_COLORS.length, COLORS.length]).toEqual([6, 12, 14])
     expect(encodeLook(DEFAULT_LOOK)).toBe('look-q000101000000000100010000')
   })
@@ -79,7 +81,7 @@ describe('装扮', () => {
       expect(encodeLook(look).startsWith(plain)).toBe(true)
       expect(decodeLook(encodeLook(look), true)).toEqual(look)
     }
-    for (const bad of ['zzzzzz', '000001', '5k0060', '00']) {
+    for (const bad of ['zzzzzz', '000001', '5k0060', 'zz', '0000']) {
       expect(decodeLook(plain + bad, true)).toBeNull()
       expect(decodeLook(plain + bad)).toEqual(DEFAULT_LOOK)
     }
@@ -105,6 +107,23 @@ describe('装扮', () => {
     expect(canWear(crown, undefined, [play(1)], [])).toBe(false)
     expect(canWear(chef, 'owl', [play(1)], [])).toBe(true)
     expect(canWear(encodeLook({ ...DEFAULT_LOOK, hat: 'crown', wear: 'coat' }), crown, [], [])).toBe(true)
+  })
+  it('头像框：没选过的穿齐一套才有，存的字和以前一样；选过的穿什么都戴着，也能不戴', () => {
+    for (const [id, set] of Object.entries(FX_SETS)) {
+      const full = { ...DEFAULT_LOOK, ...set, frame: id }, old = encodeLook(full)
+      expect(old).toHaveLength(encodeLook(DEFAULT_LOOK).length)
+      expect(decodeLook(old, true)).toEqual(full)
+      expect(setFrame({ ...full, hat: 'none' })).toBe('none')
+      for (const l of [{ ...full, hat: 'none' }, { ...full, frame: 'none' }, { ...DEFAULT_LOOK, frame: id, crop: clampCrop({ x: 34, y: 14, s: 132 }) }]) expect(decodeLook(encodeLook(l), true)).toEqual(l)
+    }
+    expect(Object.keys(FX_SETS).sort()).toEqual(FRAME_ITEMS.slice(1).map((x) => x.id).sort())
+  })
+  it('头像框要有那一套才能戴，已经戴着的留着', () => {
+    const l = encodeLook({ ...DEFAULT_LOOK, frame: 'neon' })
+    expect(canWear(l, undefined, [], [])).toBe(false)
+    expect(canWear(l, undefined, [], [], ['set.seer'])).toBe(false)
+    expect(canWear(l, undefined, [], [], ['set.neon'])).toBe(true)
+    expect(canWear(encodeLook({ ...DEFAULT_LOOK, frame: 'neon', hat: 'none' }), l, [], [])).toBe(true)
   })
   it('这一局新解锁的：以前就有的不算', () => {
     const got = newLooks([play(1), play(2, { role: '士兵' })], [], 'g2').map((x) => `${x.slot}.${x.item.id}`)

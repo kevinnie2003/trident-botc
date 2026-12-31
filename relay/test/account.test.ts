@@ -2119,6 +2119,11 @@ describe('2026-12-22 检查出来的', () => {
     const crop = { x: 10, y: 20, s: 100 }
     expect((await save({ ...look, crop })).status).toBe(200)
     expect((await call<{ avatar: string }>('/me', { token })).body.avatar).toBe(encodeLook({ ...look, crop }))
+    // 头像框：有那一套才能戴，穿什么都行
+    expect((await save({ ...look, crop, frame: 'neon' })).status).toBe(400)
+    expect((await gift(user.id, 'set.neon')).body).toEqual({ given: true })
+    expect((await save({ ...look, crop, frame: 'neon' })).status).toBe(200)
+    expect((await save({ ...look, frame: 'seer' })).status).toBe(400)
   })
 
 })

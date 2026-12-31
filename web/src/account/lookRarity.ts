@@ -1,6 +1,6 @@
 // 装扮的稀有度（用户 2026-12-31 定的）：普通是一开始就有的，其余按解锁的难度分。中转也用，不能引用 React 和界面
 import { t } from '../i18n/core'
-import { lookItem, type LookSlot, type Unlock } from './look'
+import { lookItem, type LookPart, type Unlock } from './look'
 
 /** 0 普通、1 稀有、2 史诗、3 传说 */
 export type Rarity = 0 | 1 | 2 | 3
@@ -19,4 +19,4 @@ const byUnlock = (u: Unlock | undefined): Rarity => {
   if (u.by === 'badge') return HARDER[`${u.id} ${u.level}`] ?? (u.level >= 4 ? 3 : u.level === 3 || EPIC.has(u.id) ? 2 : 1)
   return u.n >= 10 ? 2 : 1
 }
-export const rarityOf = (slot: LookSlot, id: string): Rarity => byUnlock(lookItem(slot, id).unlock)
+export const rarityOf = (slot: LookPart, id: string): Rarity => byUnlock(lookItem(slot, id).unlock)

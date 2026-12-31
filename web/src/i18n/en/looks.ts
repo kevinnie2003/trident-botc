@@ -12,6 +12,7 @@ export default {
   '手持': 'Hand',
   '宠物': 'Pet',
   '背景##装扮': 'Scene',
+  '头像框': 'Frame',
   '当过 {n} 次镇民': 'Play a Townsfolk {n:time|times}',
   '当过 {n} 次外来者': 'Play an Outsider {n:time|times}',
   '当过 {n} 次爪牙': 'Play a Minion {n:time|times}',

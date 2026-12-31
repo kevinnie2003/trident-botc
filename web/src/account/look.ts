@@ -178,8 +178,8 @@ const PET: LookItem[] = [
   it('blossom', () => t('小花朵'), draw(1, 'pet.blossom')), it('scholarbin', () => t('学术垃圾桶'), draw(1, 'pet.scholarbin')), it('pony', () => t('小骏马'), draw(1, 'pet.pony')), it('sheep', () => t('小绵羊'), draw(1, 'pet.sheep')),
   it('lemonade', () => t('柠檬汽水'), draw(1, 'pet.lemonade')), it('hedgehog', () => t('秋叶刺猬'), draw(1, 'pet.hedgehog')), it('pearl', () => t('珍珠贝'), draw(1, 'pet.pearl')), it('snail', () => t('旅行蜗牛'), draw(1, 'pet.snail')),
   it('gostones', () => t('围棋子'), draw(1, 'pet.gostones')), it('bao', () => t('小笼包'), draw(1, 'pet.bao')), it('swissroll', () => t('瑞士卷'), draw(1, 'pet.swissroll')), it('toycar', () => t('玩具车'), draw(1, 'pet.toycar')),
-  it('peach', () => t('水蜜桃'), draw(1, 'pet.peach')), it('trex', () => t('霸王龙')),
-  // 《果宝特攻》六位主角，和霸王龙一样是免费的（用户 2026-12-30 定的）
+  it('peach', () => t('水蜜桃'), draw(1, 'pet.peach')), it('trex', () => t('霸王龙'), draw(2, 'pet.trex')),
+  // 《果宝特攻》六位主角，免费的（用户 2026-12-30 定的）
   it('chengliuxiang', () => t('橙留香')), it('boluochuixue', () => t('菠萝吹雪')), it('luxiaoguo', () => t('陆小果')),
   it('shangguanziyi', () => t('上官子怡')), it('lihuashi', () => t('梨花诗')), it('huaruyi', () => t('花如意')),
 ]
@@ -213,12 +213,17 @@ export const FX_SET_NAMES: Record<string, () => string> = { 'set.fiend': () => t
 export const LOOK_ITEMS = { hair: HAIR, face: FACE, wear: WEAR, hat: HAT, back: BACK, hand: HAND, pet: PET, bg: BG }
 export type LookSlot = keyof typeof LOOK_ITEMS
 export const LOOK_SLOTS = Object.keys(LOOK_ITEMS) as LookSlot[]
+/** 头像框：有哪套传说就能戴哪个，穿什么都行（用户 2026-12-31 定的）。跟着套装送，不算进解锁了几件，所以不在 LOOK_ITEMS 里。顺序也是存下来的编号，只能往后加 */
+export const FRAME_ITEMS: LookItem[] = [none, ...['fiend', 'seer', 'lord', 'abyss', 'frost', 'forest', 'phoenix', 'seraph', 'reaper', 'neon', 'immortal', 'thunder', 'summer'].map((id) => it(id, FX_SET_NAMES[`set.${id}`], draw(3, `set.${id}`)))]
+/** 装扮页上能挑的：各个部位，加上头像框 */
+export type LookPart = LookSlot | 'frame'
+export const partItems = (p: LookPart): LookItem[] => (p === 'frame' ? FRAME_ITEMS : LOOK_ITEMS[p])
 
 /** 一个人的样子。style：q 是 Q 版，p 是像素；颜色是上面三个颜色表里的第几个 */
 /** 头像取哪一块：左上角和边长，按全身图的格子算（宽 0 到 200，高 -26 到 260） */
 export interface Crop { x: number; y: number; s: number }
-export interface Look extends Record<LookSlot, string> { style: 'q' | 'p'; skin: number; hairColor: number; wearColor: number; hatColor: number; /** 自己选的头像范围，没选过就照着头 */ crop?: Crop }
-export const DEFAULT_LOOK: Look = { style: 'q', skin: 0, hair: 'short', hairColor: 1, face: 'calm', wear: 'shirt', wearColor: 0, hat: 'none', hatColor: 1, back: 'none', hand: 'lantern', pet: 'none', bg: 'night' }
+export interface Look extends Record<LookPart, string> { style: 'q' | 'p'; skin: number; hairColor: number; wearColor: number; hatColor: number; /** 自己选的头像范围，没选过就照着头 */ crop?: Crop }
+export const DEFAULT_LOOK: Look = { style: 'q', skin: 0, hair: 'short', hairColor: 1, face: 'calm', wear: 'shirt', wearColor: 0, hat: 'none', hatColor: 1, back: 'none', hand: 'lantern', pet: 'none', bg: 'night', frame: 'none' }
 
 // 存的顺序，只能往后加
 const ORDER: (LookSlot | 'skin' | 'hairColor' | 'wearColor' | 'hatColor')[] = ['skin', 'hair', 'hairColor', 'face', 'wear', 'wearColor', 'hat', 'hatColor', 'back', 'hand', 'pet', 'bg']
@@ -239,16 +244,19 @@ const LOOK_RE = /^look-([qp])((?:[0-9a-z]{2})+)$/
 
 export const isLook = (avatar?: string | null): boolean => !!avatar && LOOK_RE.test(avatar)
 const two = (n: number) => n.toString(36).padStart(2, '0')
-/** 存成一串字：look- 加画风，后面每个部位两位，最后是头像范围（选过才有）。以后加部位要接在范围后面 */
+const SETS = FRAME_ITEMS.slice(1).map((f) => ({ id: f.id, wear: LOOK_SLOTS.flatMap((s) => LOOK_ITEMS[s].filter((x) => x.unlock?.by === 'draw' && x.unlock.prize === `set.${f.id}`).map((x) => [s, x.id] as const)) }))
+/** 没单独选过头像框的：穿齐一套就是那一套的，不然没有（以前只有这一种，存的字里没写） */
+export const setFrame = (l: Record<LookSlot, string>): string => SETS.find((x) => x.wear.every(([s, id]) => l[s] === id))?.id ?? 'none'
+/** 存成一串字：look- 加画风，后面每个部位两位，再是头像范围（选过才有，六位）、头像框（和 setFrame 不一样才有，两位）。以后加部位要接在后面 */
 export const encodeLook = (l: Look): string => `look-${l.style}${ORDER.map((k) => {
   const i = isColor(k) ? l[k] : LOOK_ITEMS[k].findIndex((x) => x.id === l[k])
   return two(Math.max(0, i))
-}).join('')}${l.crop ? [Math.max(0, l.crop.x), l.crop.y - TOP, l.crop.s].map(two).join('') : ''}`
+}).join('')}${l.crop ? [Math.max(0, l.crop.x), l.crop.y - TOP, l.crop.s].map(two).join('') : ''}${l.frame === setFrame(l) ? '' : two(Math.max(0, FRAME_ITEMS.findIndex((x) => x.id === l.frame)))}`
 /** 读出来；有认不出的编号（新版才有的东西）就用默认的。strict：有认不出的就返回 null，存的时候用 */
 export function decodeLook(avatar?: string | null, strict = false): Look | null {
   const m = LOOK_RE.exec(avatar ?? '')
   const len = ORDER.length * 2
-  if (!m || (strict && m[2].length !== len && m[2].length !== len + 6)) return null
+  if (!m || (strict && ![0, 2, 6, 8].includes(m[2].length - len))) return null
   const out = { ...DEFAULT_LOOK, style: m[1] as Look['style'] }
   for (const [i, k] of ORDER.entries()) {
     const code = m[2].slice(i * 2, i * 2 + 2)
@@ -264,6 +272,13 @@ export function decodeLook(avatar?: string | null, strict = false): Look | null 
     if (crop.s === size && Math.max(0, crop.x) === x && crop.y - TOP === y) out.crop = crop
     else if (strict) return null
   }
+  out.frame = setFrame(out)
+  const rest = m[2].length - len
+  if (rest === 2 || rest === 8) {
+    const f = FRAME_ITEMS[parseInt(m[2].slice(-2), 36)]
+    if (f) out.frame = f.id
+    else if (strict) return null
+  }
   return out
 }
-export const lookItem = (slot: LookSlot, id: string): LookItem => LOOK_ITEMS[slot].find((x) => x.id === id) ?? LOOK_ITEMS[slot][0]
+export const lookItem = (part: LookPart, id: string): LookItem => partItems(part).find((x) => x.id === id) ?? partItems(part)[0]

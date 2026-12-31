@@ -13,7 +13,8 @@ import { RARITY_COLOR, RARITY_NAME } from './lookRarity'
 import { RarityTag } from './RarityTag'
 
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
-export const wearOf = (p: Prize): Partial<Look> => Object.fromEntries(p.items.map((x) => [x.slot, x.id]))
+/** 换上这一份的样子；整套的连头像框一起 */
+export const wearOf = (p: Prize): Partial<Look> => ({ ...Object.fromEntries(p.items.map((x) => [x.slot, x.id])), ...(p.items.length > 1 ? { frame: p.id.slice(4) } : {}) })
 
 export function PrizeSheet({ base, state, busy, onSwap, onWear, onClose }: { base: Look; state: DrawState | null; busy: boolean; onSwap: (p: Prize) => void; onWear: (wear: Partial<Look>) => void; onClose: () => void }) {
   const compact = useCompact()

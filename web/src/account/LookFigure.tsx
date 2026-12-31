@@ -2,8 +2,9 @@
 import { memo, useId } from 'react'
 import { decodeLook, DEFAULT_LOOK, type Crop, type Look, type LookSlot } from './look'
 import './lookFx.css'
-import { dollSvg, fxLayer, fxSet, hasFx, LAYERS, type Layer } from './lookArt'
+import { dollSvg, fxLayer, hasFx, LAYERS, type Layer } from './lookArt'
 import { FRAMES } from './lookPoolArt'
+import type { FxSet } from './lookFxArt'
 import { pixelSvg } from './lookPixel'
 
 const HEAD_LAYERS = LAYERS.filter((x) => x !== 'hand' && x !== 'pet')
@@ -43,7 +44,7 @@ export const LookFigure = memo(function LookFigure({ code, size, crop = 'full', 
   const paint = (part: Layer[]) => (look.style === 'p' ? (moves ? livePixel(look, part) : pixelSvg(look, part)) : dollSvg(look, uid, part, moves))
   const wide = own && own.s > 200 && !bare
   const html = wide ? wideBg(paint(['bg']), own) + paint(layers.filter((x) => x !== 'bg')) : paint(layers)
-  const set = crop === 'round' ? fxSet(look) : undefined
+  const frame = crop === 'round' ? FRAMES[look.frame as FxSet] : undefined
   const figure = (
     <svg
       ref={moves ? playInView : undefined}
@@ -52,12 +53,12 @@ export const LookFigure = memo(function LookFigure({ code, size, crop = 'full', 
       dangerouslySetInnerHTML={{ __html: html }}
     />
   )
-  if (!set) return figure
-  // 穿齐一套传说的头像框，画在圆头像外面，不占位置
+  if (!frame) return figure
+  // 头像框，画在圆头像外面，不占位置
   return (
     <span style={{ position: 'relative', display: 'block', flexShrink: 0, width: size, height: size }}>
       {figure}
-      <svg ref={live ? playInView : undefined} viewBox="-60 -60 120 120" aria-hidden style={{ position: 'absolute', left: -size * 0.215, top: -size * 0.215, width: size * 1.43, height: size * 1.43, pointerEvents: 'none' }} dangerouslySetInnerHTML={{ __html: FRAMES[set].replaceAll('$', `${uid}f`) }} />
+      <svg ref={live ? playInView : undefined} viewBox="-60 -60 120 120" aria-hidden style={{ position: 'absolute', left: -size * 0.215, top: -size * 0.215, width: size * 1.43, height: size * 1.43, pointerEvents: 'none' }} dangerouslySetInnerHTML={{ __html: frame.replaceAll('$', `${uid}f`) }} />
     </span>
   )
 })

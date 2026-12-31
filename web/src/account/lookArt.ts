@@ -3,7 +3,6 @@
 // 颜色写成记号，画的时候再换：@c 自己挑的颜色、@d 深一点、@l 浅一点、@s 肤色、@k 深一点的肤色、@h 发色、@H 深一点的发色。
 // 全是手写的，没用外面的图，也不照着官方的角色图标画。
 import { COLORS, HAIR_COLORS, SKINS, TINT, tinted, type Look, type LookSlot } from './look'
-import { FX_SETS, type FxSet } from './lookFxArt'
 import { FX_ART } from './lookPoolArt'
 import { TINT_MAIN, tinter } from './lookTint'
 
@@ -389,8 +388,6 @@ export function layerSvg(l: Look, layer: Layer): string {
 const FX_ORDER: LookSlot[] = ['bg', 'back', 'wear', 'pet', 'hat', 'hand']
 export const hasFx = (l: Look) => FX_ORDER.some((s) => `${s}.${l[s]}` in FX_ART)
 export const fxLayer = (l: Look, where: 'behind' | 'front' | 'pxBehind' | 'pxFront') => FX_ORDER.map((s) => FX_ART[`${s}.${l[s]}`]?.[where] ?? '').join('')
-/** 穿齐了哪一套传说 */
-export const fxSet = (l: Look) => (Object.keys(FX_SETS) as FxSet[]).find((k) => Object.entries(FX_SETS[k]).every(([s, id]) => l[s as LookSlot] === id))
 /** Q 版的整个人。uid：一页上有好几个，渐变的编号要各不相同 */
 export const dollSvg = (l: Look, uid: string, layers: Layer[] = LAYERS, fx = false): string =>
   (layers.map((x) => (x === 'back' && layers.includes('body') ? '<ellipse cx="100" cy="244" rx="46" ry="7" fill="#000" opacity=".28"/>' : '') + layerSvg(l, x) + (fx && x === 'bg' ? fxLayer(l, 'behind') : '')).join('') + (fx ? fxLayer(l, 'front') : '')).replaceAll('$', uid)
