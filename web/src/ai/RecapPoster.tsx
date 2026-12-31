@@ -259,7 +259,7 @@ function imageAsDataURL(url: string): Promise<string | null> {
 export const posterRatio = (width: number, height: number) => Math.min(2, Math.sqrt(16_000_000 / (width * height)), 16_000 / height)
 
 /** 把海报画成 PNG */
-export async function renderRecapPoster(game: GameSaveData, recap: RecapData, names?: string[]): Promise<Blob | null> {
+export async function renderRecapPoster(game: GameSaveData, recap: RecapData, names?: string[], /** 按座位的头像，穿了装扮的画出全身 */ looks?: string[]): Promise<Blob | null> {
   const host = document.createElement('div')
   const width = isStory(recap) ? STORY_WIDTH : 900
   host.style.cssText = `position:fixed;left:-10000px;top:0;width:${width}px;pointer-events:none;`
@@ -269,7 +269,7 @@ export async function renderRecapPoster(game: GameSaveData, recap: RecapData, na
     const urls = recapIconURLs(game)
     // 不用 flushSync：玩家页是在 useEffect 里调用的，那时 React 不让同步渲染，会画出空白。渲染完等节点出来再截
     const props = { game, recap, icons: cachedIcons(urls), names }
-    root.render(isStory(recap) ? <RecapStory {...props} /> : <OldPoster {...props} />)
+    root.render(isStory(recap) ? <RecapStory {...props} looks={looks} /> : <OldPoster {...props} />)
     for (let i = 0; i < 100 && !host.firstElementChild; i++) await new Promise((r) => setTimeout(r, 20))
     const node = host.firstElementChild as HTMLElement | null
     if (!node) return null

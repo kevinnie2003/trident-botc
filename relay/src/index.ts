@@ -8,6 +8,7 @@ import {
   HostRoom, TakenRoom, type TalkLine, type TalkChunk, type TalkDone, type TalkSetup, type TalkStat, type TalkErrorCode, type RoomError, type RoomErrorCode
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
+import { GIFT_ITEMS } from '../../web/src/account/giftItems'
 import { Aist, MAX_PLAYERS, MIN_PLAYERS, type AistHost, type AistRoom } from './aist'
 import { publicState, scriptInfo } from '../../web/src/aist/public'
 import type { Refused } from '../../web/src/aist/engine'
@@ -1773,6 +1774,17 @@ export class Room extends DurableObject<Env> {
 
   /** 每个座位口令上次扔道具的时刻、这一局扔了几个（只记在内存里，休眠了从头算） */
   private gifts = new Map<string, { at: number; n: number }>()
+  /** 登录的玩家能扔哪些道具：问一次账号记十分钟，不用每扔一次都问 */
+  private throwable = new Map<string, { at: number; list: string[] }>()
+  private async canThrow(userId: string | undefined, what: string): Promise<boolean> {
+    if (!userId) return false
+    let mine = this.throwable.get(userId)
+    if (!mine || Date.now() - mine.at > 600_000) {
+      mine = { at: Date.now(), list: await this.env.USERDATA.get(this.env.USERDATA.idFromName(userId)).gifts() }
+      this.throwable.set(userId, mine)
+    }
+    return mine.list.includes(what)
+  }
   /** 每个人上次发图片的时刻 */
   private imageAt = new Map<string, number>()
 
@@ -2955,6 +2967,7 @@ export class Room extends DurableObject<Env> {
         const last = this.gifts.get(key), now = Date.now()
         if (last && (now - last.at < GIFT_GAP_MS - 200 || last.n >= GIFT_MAX)) return
         this.gifts.set(key, { at: now, n: (last?.n ?? 0) + 1 })
+        if (GIFT_ITEMS.find((x) => x.id === msg.what)?.unlock && !(await this.canThrow(peopleOf(data.seats[who.seat]).find((p) => p.token === who.token)?.userId, msg.what))) return
         const gift: Gift = { id: crypto.randomUUID(), from: who.seat, to, what: msg.what }
         for (const s of this.sockets()) if (this.who(s).role !== 'guest') this.send(s, { type: 'gift', gift })
         return

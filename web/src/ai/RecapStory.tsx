@@ -13,6 +13,9 @@ import { t } from '../i18n'
 import { recapWinnerIsGood, type RecapChat, type RecapData, type RecapDuel, type RecapPhase } from './recapData'
 import { recapSeats, type SeatCard } from './recapSeats'
 import { nightsOf, votesByDay, type RecapVote } from './recapVotes'
+import { publicDeaths } from '../game/deaths'
+import { dressed } from '../account/crowd'
+import { Bust, DuelStage, Figure, NightDeaths, Stage, type Actor } from './RecapFigures'
 
 export const STORY_WIDTH = 750
 const SIDE = 40
@@ -28,12 +31,24 @@ const txt = (size: number, weight: number | string, lineHeight: number): React.C
 const bare = (x: string) => x.replace(/[。，,.]$/, '')
 
 /** cards：各座位当时的角色（中途换过的，前面几夜是旧的） */
-interface Table { cards: SeatCard[]; icons: Record<string, string | null>; names?: string[] }
+interface Table { cards: SeatCard[]; icons: Record<string, string | null>; names?: string[]; /** 各座位的头像，有人穿了装扮才给 */ looks?: string[] }
 
 const seatName = (n: number) => t('{n}号', { n })
 
-/** 圆头像：角色图标，一圈阵营色 */
+/** 圆头像：角色图标，一圈阵营色。穿了装扮的画本人的脸，角色图标放在角上 */
 function Face({ table, seat, size, dark = false }: { table: Table; seat: number; size: number; dark?: boolean }) {
+  const look = table.looks?.[seat - 1], c = table.cards[seat - 1]
+  if (!c || !dressed(look)) return <Icon table={table} seat={seat} size={size} dark={dark} />
+  const ring = TEAM[c.team]?.[dark ? 1 : 0] ?? '#b0701a', w = size > 50 ? 3 : 2.5, icon = Math.round(size * 0.5)
+  return (
+    <span style={{ position: 'relative', width: size, height: size, flexShrink: 0, display: 'block' }}>
+      <span style={{ display: 'block', width: size, height: size, boxSizing: 'border-box', borderRadius: '50%', overflow: 'hidden', border: `${w}px solid ${ring}` }}><Bust avatar={look!} size={size - w * 2} /></span>
+      <span style={{ position: 'absolute', right: -icon * 0.3, bottom: -icon * 0.18, display: 'flex' }}><Icon table={table} seat={seat} size={icon} dark={dark} /></span>
+    </span>
+  )
+}
+
+function Icon({ table, seat, size, dark = false }: { table: Table; seat: number; size: number; dark?: boolean }) {
   const c = table.cards[seat - 1]
   const src = c ? table.icons[c.imageURL] : null
   const ring = c ? TEAM[c.team]?.[dark ? 1 : 0] ?? '#b0701a' : '#8d7d7a'
@@ -138,6 +153,7 @@ function Duel({ table, vote, duel, legend }: { table: Table; vote: RecapVote; du
     vote.extra ? t('另有 {n} 张额外票', { n: vote.extra }) : '',
     legend ? t('实心圆点表示已投票（蓝＝善良，红＝邪恶）') : '', ghost ? t('虚线是死人票') : '',
   ].filter(Boolean)
+  const stage = table.looks && vote.from <= seats.length && vote.to <= seats.length
   return (
     <div style={{ background: PAPER, borderRadius: 24, padding: '22px 24px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
@@ -151,6 +167,7 @@ function Duel({ table, vote, duel, legend }: { table: Table; vote: RecapVote; du
         )}
         <span style={{ ...rounded(18, 800), padding: '6px 15px', borderRadius: 99, whiteSpace: 'nowrap', flexShrink: 0, background: gone ? INK : '#e7dddb', color: gone ? PAPER : '#5d4e4c' }}>{speech ? t('仅发言，{n} 票', { n: vote.votes }) : voteEnd(vote)}</span>
       </div>
+      {stage ? <DuelStage from={actor(table, vote.from)} to={actor(table, vote.to)} end={vote.virgin || vote.instant ? 'executed' : vote.end === 'executed' || vote.end === 'exiled' ? vote.end : null} who={vote.virgin ? vote.from : vote.to} /> : null}
       {duel.attack ? <Bubble table={table} seat={vote.from} words={duel.attack} /> : null}
       {duel.defense ? <Bubble table={table} seat={vote.to} words={duel.defense} right /> : null}
       {speech || vote.virgin || vote.instant ? null : <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -173,7 +190,7 @@ function Duel({ table, vote, duel, legend }: { table: Table; vote: RecapVote; du
   )
 }
 
-function Night({ table, phase, first }: { table: Table; phase: RecapPhase; first: boolean }) {
+function Night({ table, phase, first, dead }: { table: Table; phase: RecapPhase; first: boolean; /** 这一夜死的座位 */ dead: number[] }) {
   return (
     <Section dark when={phaseText(`第${phase.n}夜`)} title={phase.title} orb={ // i18n-ignore 阶段名是数据，phaseText 翻
       <div style={{ position: 'absolute', right: SIDE, top: first ? 32 : -70 }}><Moon size={first ? 124 : 164} /></div>
@@ -188,6 +205,7 @@ function Night({ table, phase, first }: { table: Table; phase: RecapPhase; first
           </div>
         </div>
       ))}
+      {table.looks && dead.length ? <NightDeaths who={dead.map((n) => actor(table, n, true))} /> : null}
       <Chats table={table} chats={phase.chats} dark />
     </Section>
   )
@@ -221,13 +239,17 @@ function splitVotes(votes: RecapVote[], duels: RecapDuel[]) {
 
 const H = ({ children }: { children: React.ReactNode }) => <div style={{ ...rounded(31, 900), marginBottom: 18 }}>{children}</div>
 
+/** 画在场景里的一个人 */
+const actor = (table: Table, seat: number, dark = false): Actor => ({ seat, name: table.names?.[seat - 1], avatar: table.looks?.[seat - 1], badge: <Icon table={table} seat={seat} size={46} dark={dark} /> })
+
 function Mvp({ table, title, player, reason, dark = false }: { table: Table; title: string; player: string; reason: string; dark?: boolean }) {
   const seat = seatInText(player), c = table.cards[seat - 1]
   return (
     <div style={{ flex: 1, minWidth: 0, borderRadius: 24, padding: '22px 24px 26px', background: dark ? INK : DAY, color: dark ? PAPER : INK, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div style={{ ...rounded(18, 800), color: dark ? '#c9bab6' : '#6d5d5b' }}>{title}</div>
+      {c && table.looks ? <Stage bg={dark ? 'stage' : 'dusk'} height={252} radius={18} style={{ justifyContent: 'center' }}><Figure avatar={table.looks[seat - 1]} size={158} /></Stage> : null}
       <div style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
-        {c ? <Face table={table} seat={seat} size={56} dark={dark} /> : null}
+        {c ? <Icon table={table} seat={seat} size={56} dark={dark} /> : null}
         <div style={{ minWidth: 0 }}>
           <div style={txt(24, 900, 1.2)}>{c ? t('{seat}号 {character}', { seat, character: c.name }) : player}</div>
           {table.names?.[seat - 1] ? <div style={{ ...rounded(16, 700), color: dark ? '#a3938f' : '#8d7d7a', marginTop: 2 }}>{table.names[seat - 1]}</div> : null}
@@ -248,16 +270,18 @@ function Side({ good, text }: { good: boolean; text: string }) {
 }
 
 /** names：联机时各座位的昵称，不开房间的局没有 */
-export function RecapStory({ game, recap, icons, names }: Omit<Table, 'cards'> & { game: GameSaveData; recap: RecapData }) {
+export function RecapStory({ game, recap, icons, names, looks: all }: Omit<Table, 'cards'> & { game: GameSaveData; recap: RecapData }) {
   const then = recapSeats(game)
-  const table: Table = { cards: then.last, icons, names }
+  const looks = all?.some((a) => dressed(a)) ? all : undefined
+  const table: Table = { cards: then.last, icons, names, looks }
   const seats = then.last
   const good = recapWinnerIsGood(recap.winner)
   // 整理过的记录和死活：最后一天没点死亡的处决也算上，和座位、时间线一致
   const { logs, alive = game.playersIsAlive } = tidyGame(game)
   const aliveCount = seats.filter((_, i) => alive[i] !== false).length
   const days = votesByDay(logs, aliveCount, seats.length)
-  const columns = seats.length <= 9 ? Math.max(seats.length, 1) : Math.ceil(seats.length / 2)
+  const died = looks ? publicDeaths(logs, alive) : []
+  const columns = looks ? (seats.length <= 5 ? seats.length : Math.min(5, Math.ceil(seats.length / 2))) : seats.length <= 9 ? Math.max(seats.length, 1) : Math.ceil(seats.length / 2)
   const firstDay = days.findIndex((votes, i) => splitVotes(votes, recap.duels.filter((d) => d.day === i + 1)).cards.length > 0)
   // AI 漏写了的夜晚、白天：有提名的白天照样画，别的跳过
   const phases = [...recap.phases]
@@ -283,7 +307,8 @@ export function RecapStory({ game, recap, icons, names }: Omit<Table, 'cards'> &
           {seats.map((c, i) => {
             return (
               <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, minWidth: 0 }}>
-                <span style={{ position: 'relative', display: 'flex', opacity: alive[i] !== false ? 1 : 0.5 }}><Face table={table} seat={i + 1} size={60} dark /></span>
+                {looks ? <Figure avatar={looks[i]} size={112} dead={alive[i] === false} badge={<Icon table={table} seat={i + 1} size={44} dark />} />
+                  : <span style={{ position: 'relative', display: 'flex', opacity: alive[i] !== false ? 1 : 0.5 }}><Face table={table} seat={i + 1} size={60} dark /></span>}
                 <span style={{ ...txt(c.name.length > 5 ? 13.5 : 16, 800, 1.2), color: TEAM[c.team]?.[1] ?? '#ffa648', maxWidth: '100%', textAlign: 'center' }}>{c.name}</span>
                 <span style={{ ...rounded(14, 700), color: '#a3938f', maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: -3 }}>{seatName(i + 1)}{names?.[i] ? ` ${names[i]}` : ''}</span>
               </div>
@@ -294,7 +319,7 @@ export function RecapStory({ game, recap, icons, names }: Omit<Table, 'cards'> &
 
       {shown.map((p, i) => {
         const now = { ...table, cards: then.at(p.night, p.n) }
-        if (p.night) return <Night key={i} table={now} phase={p} first={i === 0} />
+        if (p.night) return <Night key={i} table={now} phase={p} first={i === 0} dead={died.filter((d) => d.night && d.n === p.n).map((d) => d.seat + 1)} />
         const { cards, rest } = splitVotes(days[p.n - 1] ?? [], recap.duels.filter((d) => d.day === p.n))
         return (
           <Section key={i} when={phaseText(`第${p.n}天`)} title={p.title} orb={ // i18n-ignore 阶段名是数据，phaseText 翻

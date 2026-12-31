@@ -694,4 +694,10 @@ export default {
   '{a} 向你送上{what}': '{a} sent you {what}',
   '{a} 向 {b} 送上{what}': '{a} sent {b} {what}',
   '点击玩家可扔道具，所有人可见': 'Tap a player to throw an item. Everyone can see it.',
+  '雪球##句中': 'a snowball',
+  '奶油派##句中': 'a cream pie',
+  '水球##句中': 'a water balloon',
+  '彩带##句中': 'confetti',
+  '枕头##句中': 'a pillow',
+  '金币##句中': 'coins',
 } satisfies Record<string, string>

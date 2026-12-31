@@ -44,13 +44,13 @@ export function FinalReview({ final, noRecap = t('说书人生成 AI 复盘后�
     let cancelled = false
     setTab('recap')
     ;(async () => {
-      const first = await renderRecapPoster(game, recap, final.names)
+      const first = await renderRecapPoster(game, recap, final.names, final.avatars)
       if (cancelled) return
       setPoster(first)
       const missing = recapIconURLs(game).filter((u) => !iconIsCached(u))
       if (!missing.length) return
       await fetchIcons(missing, 8000)
-      const again = await renderRecapPoster(game, recap, final.names)
+      const again = await renderRecapPoster(game, recap, final.names, final.avatars)
       if (!cancelled && again) setPoster(again)
     })()
     return () => { cancelled = true }

@@ -4,7 +4,7 @@ import { create } from 'zustand'
 import { relayURL } from './relay'
 import { playerPushEndpoint } from './push'
 import { lang, t } from '../i18n'
-import type { AccountUser, AchievementNote, AchievementRates, AuthResult, PlayRecord, FinalInfo, FriendInfo, FriendRequest, FriendStats, HostedGame, RoomError } from './protocol'
+import type { AccountUser, AchievementNote, AchievementRates, AuthResult, PlayRecord, FinalInfo, FriendInfo, FriendRequest, FriendStats, HostedGame, Outfit, RoomError } from './protocol'
 import type { Drawn, DrawState } from '../account/drawPool'
 import { HOME } from '../site'
 
@@ -164,6 +164,10 @@ export async function setAvatar(avatar: string | null) {
 const tz = () => new Date().getTimezoneOffset()
 export const fetchDraw = () => accountAPI<DrawState>(`/me/draw?tz=${tz()}`)
 export const drawPrizes = (times: 1 | 10) => accountAPI<{ got: Drawn[]; state: DrawState }>('/me/draw', { body: { times, tz: tz() } })
+/** 能扔的道具。没登录就只有免费的，不用问 */
+export const fetchGifts = () => accountAPI<string[]>('/me/gifts')
+export const fetchOutfits = () => accountAPI<Outfit[]>('/me/outfits')
+export const saveOutfits = (list: Outfit[]) => accountAPI<Outfit[]>('/me/outfits', { body: { list } })
 export const exchangePrize = (prize: string) => accountAPI<DrawState>('/me/draw/exchange', { body: { prize } })
 
 /** 好友：一起玩过一局的自动互相加上（说书人和登录了的玩家），也能打开别人的好友链接加 */

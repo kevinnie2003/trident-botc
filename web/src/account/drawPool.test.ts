@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { HostedGame, PlayRecord } from '../net/protocol'
 import { DAILY_TICKETS, DRAW_SINCE, drawOne, EPIC_PITY, LEGEND_PITY, ODDS, OLD_TICKETS, POOL, PRICE, SHARDS, ticketsDue, type TicketRow, WELCOME_TICKETS } from './drawPool'
 import { achievements, gameAchievements, isRare } from './achievements'
-import { LOOK_ITEMS, LOOK_SLOTS } from './look'
+import { ALL_PARTS, partItems } from './look'
 import { playStats } from './stats'
 
 const HOUR = 3_600_000
@@ -16,7 +16,7 @@ const old = Array.from({ length: 3 }, (_, i) => play(`o${i}`, DRAW_SINCE - (i + 
 describe('抽卡', () => {
   it('卡池：十三套传说各五件，都有价，成就解锁的不在里面', () => {
     expect(POOL.filter((p) => p.rarity === 3).map((p) => p.items.length)).toEqual(Array(13).fill(5))
-    expect(POOL.reduce((s, p) => s + p.items.length, 0)).toBe(LOOK_SLOTS.flatMap((s) => LOOK_ITEMS[s]).filter((x) => x.unlock?.by === 'draw').length)
+    expect(POOL.reduce((s, p) => s + p.items.length, 0)).toBe(ALL_PARTS.filter((s) => s !== 'frame').flatMap((s) => partItems(s)).filter((x) => x.unlock?.by === 'draw').length)
     expect(ODDS[1] + ODDS[2] + ODDS[3]).toBe(100)
     for (const k of [1, 2, 3] as const) { expect(POOL.some((p) => p.rarity === k)).toBe(true); expect(PRICE[k]).toBeGreaterThan(SHARDS[k]) }
   })

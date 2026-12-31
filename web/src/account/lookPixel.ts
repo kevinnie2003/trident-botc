@@ -34,7 +34,7 @@ const keysOf = (l: Look): Record<Layer, string[]> => {
 }
 
 /** 像素版的 SVG，画布和 Q 版一样大（200×286，y 从 -26 开始） */
-export function pixelSvg(l: Look, layers: Layer[] = LAYERS, two = false): string {
+export function pixelSvg(l: Look, layers: Layer[] = LAYERS, two = false, /** 只画这些格子（做动作时把手臂单独拿出来） */ keep?: (x: number, y: number) => boolean): string {
   const keys = keysOf(l), bg: Grid = Array(W * H).fill(null), g: Grid = Array(W * H).fill(null)
   for (const layer of layers) {
     const pal = palette(l, layer === 'hat' || layer === 'hand' ? hatColor(l) : wearColor(l)), dye = layer === 'body' ? tintFor(l, 'wear') : layer === 'hat' ? tintFor(l, 'hat') : null, one: Grid = Array(W * H).fill(null)
@@ -42,7 +42,7 @@ export function pixelSvg(l: Look, layers: Layer[] = LAYERS, two = false): string
       const sp = sprite(two && PIXELS[`${key}~2`] ? `${key}~2` : key), top = (layer === 'hair' || layer === 'hairBack') && COVER.has(l.hat) ? HAIR_ROW : 0
       sp.cells.forEach((k, i) => {
         const x = sp.x + (i % sp.w), y = sp.y + Math.floor(i / sp.w)
-        if (k && y >= top && x < W && y < H) one[y * W + x] = pal[k] ?? dye?.(k) ?? k
+        if (k && y >= top && x < W && y < H && (!keep || keep(x, y))) one[y * W + x] = pal[k] ?? dye?.(k) ?? k
       })
     }
     if (layer === 'bg') { one.forEach((k, i) => { bg[i] = k }); continue }

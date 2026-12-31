@@ -1,0 +1,157 @@
+/* 装扮的动作（lookMoves.ts）。mv-b 身子，mv-h 头，mv-l 空着的手，mv-r 拿东西的手（mv-i 手里的东西，举起来时往外转，不挡脸），mv-p 宠物，mv-s 影子，mv-x 带出来的东西。--s 是一遍多久 */
+.mv g, .mv path, .mv ellipse { transform-box: view-box; }
+.mv .mv-b { transform-origin: 100px 244px; } .mv .mv-h { transform-origin: 100px 134px; } .mv .mv-l { transform-origin: 76px 146px; } .mv .mv-r { transform-origin: 124px 146px; } .mv .mv-i { transform-origin: 147px 178px; } .mv .mv-p { transform-origin: 48px 244px; } .mv .mv-s { transform-origin: 100px 244px; }
+.mv :is(.mv-b, .mv-h, .mv-l, .mv-r, .mv-i, .mv-p, .mv-s) { animation: var(--n, none) var(--s) ease-in-out infinite; --n: none; }
+.mv :is(.mv-x-up, .mv-x-z, .mv-x-tl, .mv-x-tr, .mv-x-sl, .mv-x-sr, .mv-x-pop, .mv-x-mote) { transform-box: fill-box; transform-origin: center; opacity: 0; animation: var(--n) var(--s) calc(var(--i) * var(--g)) linear infinite; }
+
+.mv-wave .mv-l { --n: mv-wave-l !important; } .mv-wave .mv-h { --n: mv-wave-h !important; } .mv-wave .mv-b { --n: mv-wave-b !important; }
+@keyframes mv-wave-l { 0%, 8%, 92%, 100% { transform: none } 22%, 46%, 70% { transform: rotate(114deg) } 34%, 58%, 80% { transform: rotate(84deg) } }
+@keyframes mv-wave-h { 0%, 8%, 92%, 100% { transform: none } 24%, 78% { transform: rotate(5deg) } }
+@keyframes mv-wave-b { 0%, 100%, 50% { transform: none } 25%, 75% { transform: rotate(-1.5deg) } }
+
+.mv-bow .mv-h { --n: mv-bow-h !important; } .mv-bow .mv-b { --n: mv-bow-b !important; } .mv-bow .mv-l { --n: mv-bow-l !important; } .mv-bow .mv-r { --n: mv-bow-r !important; }
+@keyframes mv-bow-h { 0%, 12%, 84%, 100% { transform: none } 34%, 62% { transform: translateY(24px) scale(1.04, .9) } }
+@keyframes mv-bow-b { 0%, 12%, 84%, 100% { transform: none } 34%, 62% { transform: scale(1.02, .95) } }
+@keyframes mv-bow-l { 0%, 12%, 84%, 100% { transform: none } 34%, 62% { transform: rotate(-52deg) } }
+@keyframes mv-bow-r { 0%, 12%, 84%, 100% { transform: none } 34%, 62% { transform: rotate(-22deg) } }
+
+.mv-jump .mv-b { --n: mv-jump-b !important; } .mv-jump .mv-l { --n: mv-jump-l !important; } .mv-jump .mv-r { --n: mv-jump-r !important; } .mv-jump .mv-p { --n: mv-jump-p !important; } .mv-jump .mv-s { --n: mv-jump-s !important; }
+@keyframes mv-jump-b { 0%, 100% { transform: none } 16% { transform: scale(1.07, .9) } 44% { transform: translateY(-40px) scale(.97, 1.04) } 72% { transform: scale(1.07, .91) } 86% { transform: none } }
+@keyframes mv-jump-l { 0%, 20%, 80%, 100% { transform: none } 46% { transform: rotate(74deg) } }
+@keyframes mv-jump-r { 0%, 20%, 80%, 100% { transform: none } 46% { transform: rotate(-30deg) } }
+@keyframes mv-jump-p { 0%, 40%, 100% { transform: none } 66% { transform: translateY(-20px) } 84% { transform: scale(1.08, .88) } }
+@keyframes mv-jump-s { 0%, 16%, 72%, 100% { transform: none } 44% { transform: scale(.6) } }
+
+.mv-cheer .mv-b { --n: mv-cheer-b !important; } .mv-cheer .mv-l { --n: mv-cheer-l !important; } .mv-cheer .mv-r { --n: mv-cheer-r !important; } .mv-cheer .mv-p { --n: mv-cheer-b !important; } .mv-cheer .mv-x-pop { --n: mv-pop; }
+@keyframes mv-cheer-b { 0%, 25%, 50%, 75%, 100% { transform: none } 12%, 37%, 62%, 87% { transform: translateY(-12px) } }
+@keyframes mv-cheer-l { 0%, 50%, 100% { transform: rotate(122deg) } 25%, 75% { transform: rotate(100deg) } }
+@keyframes mv-cheer-r { 0%, 50%, 100% { transform: rotate(-52deg) } 25%, 75% { transform: rotate(-36deg) } }
+@keyframes mv-pop { 0% { opacity: 0; transform: scale(0) } 18% { opacity: 1; transform: scale(1.2) } 45% { opacity: 1; transform: scale(1) rotate(40deg) } 65%, 100% { opacity: 0; transform: translateY(20px) scale(.6) rotate(80deg) } }
+
+.mv-cry .mv-h { --n: mv-cry-h !important; } .mv-cry .mv-b { --n: mv-cry-b !important; } .mv-cry .mv-l { --n: mv-cry-l !important; } .mv-cry .mv-x-tl { --n: mv-tl; } .mv-cry .mv-x-tr { --n: mv-tr; }
+@keyframes mv-cry-h { 0%, 50%, 100% { transform: translateY(5px) rotate(-2.5deg) } 25%, 75% { transform: translateY(8px) rotate(2.5deg) } }
+@keyframes mv-cry-b { 0%, 50%, 100% { transform: none } 25%, 75% { transform: scale(1.01, .98) } }
+@keyframes mv-cry-l { 0%, 50%, 100% { transform: rotate(130deg) } 25%, 75% { transform: rotate(124deg) } }
+@keyframes mv-tl { 0% { opacity: 0; transform: scale(.4) } 10% { opacity: 1 } 45% { opacity: 1; transform: translate(-40px, -18px) rotate(40deg) } 90% { opacity: 1 } 100% { opacity: 0; transform: translate(-66px, 110px) } }
+@keyframes mv-tr { 0% { opacity: 0; transform: scale(.4) } 10% { opacity: 1 } 45% { opacity: 1; transform: translate(40px, -18px) rotate(-40deg) } 90% { opacity: 1 } 100% { opacity: 0; transform: translate(66px, 110px) } }
+
+.mv-rage .mv-b { --n: mv-rage-b !important; } .mv-rage .mv-l { --n: mv-rage-l !important; } .mv-rage .mv-r { --n: mv-rage-r !important; } .mv-rage .mv-x-sl { --n: mv-sl; } .mv-rage .mv-x-sr { --n: mv-sr; } .mv-rage .mv-p { --n: mv-rage-p !important; }
+@keyframes mv-rage-b { 0%, 100% { transform: none } 10%, 30%, 50%, 70%, 90% { transform: translateX(-3px) rotate(-1.5deg) } 20%, 40%, 60%, 80% { transform: translateX(3px) rotate(1.5deg) } }
+@keyframes mv-rage-l { 0%, 50%, 100% { transform: rotate(30deg) } 25%, 75% { transform: rotate(58deg) } }
+@keyframes mv-rage-r { 0%, 50%, 100% { transform: rotate(-30deg) } 25%, 75% { transform: rotate(-12deg) } }
+@keyframes mv-rage-p { 0%, 100% { transform: translateX(-8px) scale(.94) } 50% { transform: translateX(-10px) scale(.94) } }
+@keyframes mv-sl { 0% { opacity: 0; transform: scale(.4) } 20% { opacity: 1 } 80%, 100% { opacity: 0; transform: translate(-44px, -34px) scale(1.5) } }
+@keyframes mv-sr { 0% { opacity: 0; transform: scale(.4) } 20% { opacity: 1 } 80%, 100% { opacity: 0; transform: translate(44px, -34px) scale(1.5) } }
+
+.mv-doze .mv-h { --n: mv-doze-h !important; } .mv-doze .mv-b { --n: mv-doze-b !important; } .mv-doze .mv-p { --n: mv-doze-b !important; } .mv-doze .mv-x-z { --n: mv-z; }
+@keyframes mv-doze-h { 0% { transform: none } 60% { transform: translateY(9px) rotate(13deg) } 68% { transform: translateY(11px) rotate(16deg) } 74% { transform: rotate(-4deg) } 82%, 100% { transform: none } }
+@keyframes mv-doze-b { 0%, 40%, 100% { transform: none } 20%, 60% { transform: scale(1.015, 1.02) } }
+@keyframes mv-z { 0% { opacity: 0; transform: scale(.4) } 15% { opacity: 1 } 55% { opacity: 1 } 75%, 100% { opacity: 0; transform: translate(22px, -56px) scale(1.25) rotate(14deg) } }
+
+.mv-dance .mv-b { --n: mv-dance-b !important; } .mv-dance .mv-h { --n: mv-dance-h !important; } .mv-dance .mv-l { --n: mv-dance-l !important; } .mv-dance .mv-r { --n: mv-dance-r !important; } .mv-dance .mv-p { --n: mv-dance-p !important; }
+@keyframes mv-dance-b { 0%, 100% { transform: translateX(-9px) rotate(-6deg) } 25%, 75% { transform: translateY(-9px) } 50% { transform: translateX(9px) rotate(6deg) } }
+@keyframes mv-dance-h { 0%, 100% { transform: rotate(9deg) } 50% { transform: rotate(-9deg) } }
+@keyframes mv-dance-l { 0%, 100% { transform: rotate(112deg) } 50% { transform: rotate(8deg) } }
+@keyframes mv-dance-r { 0%, 100% { transform: rotate(4deg) } 50% { transform: rotate(-54deg) } }
+@keyframes mv-dance-p { 0%, 50%, 100% { transform: none } 25% { transform: translateY(-10px) rotate(-8deg) } 75% { transform: translateY(-10px) rotate(8deg) } }
+
+.mv-spin .mv-b { --n: mv-spin-b !important; } .mv-spin .mv-l { --n: mv-spin-l !important; } .mv-spin .mv-r { --n: mv-spin-r !important; }
+@keyframes mv-spin-b { 0%, 8% { transform: none } 14% { transform: scale(1.05, .92) } 26% { transform: translateY(-14px) scaleX(0) } 34% { transform: translateY(-20px) scaleX(-1) } 42% { transform: translateY(-20px) scaleX(0) } 50% { transform: translateY(-20px) scaleX(1) } 58% { transform: translateY(-16px) scaleX(0) } 65% { transform: translateY(-8px) scaleX(-1) } 71% { transform: scaleX(0) } 78% { transform: scale(1.06, .92) } 86%, 100% { transform: none } }
+@keyframes mv-spin-l { 0%, 10%, 84%, 100% { transform: none } 28%, 72% { transform: rotate(56deg) } }
+@keyframes mv-spin-r { 0%, 10%, 84%, 100% { transform: none } 28%, 72% { transform: rotate(-26deg) } }
+
+.mv-heart .mv-l { --n: mv-heart-l !important; } .mv-heart .mv-h { --n: mv-heart-h !important; } .mv-heart .mv-b { --n: mv-heart-b !important; } .mv-heart .mv-x-up { --n: mv-up; }
+@keyframes mv-heart-l { 0%, 100% { transform: rotate(-58deg) } 50% { transform: rotate(-66deg) } }
+@keyframes mv-heart-h { 0%, 100% { transform: rotate(-6deg) } 50% { transform: rotate(6deg) } }
+@keyframes mv-heart-b { 0%, 50%, 100% { transform: none } 25%, 75% { transform: translateY(-5px) } }
+@keyframes mv-up { 0% { opacity: 0; transform: scale(.2) } 15% { opacity: 1; transform: scale(1.1) } 60% { opacity: 1; transform: translate(6px, -80px) rotate(10deg) } 85%, 100% { opacity: 0; transform: translate(-4px, -124px) scale(1.2) rotate(-10deg) } }
+
+.mv-swing .mv-r { --n: mv-swing-r !important; } .mv-swing .mv-b { --n: mv-swing-b !important; } .mv-swing .mv-l { --n: mv-swing-l !important; } .mv-swing .mv-x-slash { animation: mv-slash var(--s) infinite; }
+@keyframes mv-swing-r { 0%, 100% { transform: none } 30% { transform: rotate(-62deg) } 44% { transform: rotate(38deg) } 64% { transform: rotate(34deg) } 82% { transform: none } }
+@keyframes mv-swing-b { 0%, 100% { transform: none } 30% { transform: rotate(-5deg) } 44%, 62% { transform: translateX(6px) rotate(5deg) } 82% { transform: none } }
+@keyframes mv-swing-l { 0%, 82%, 100% { transform: none } 30% { transform: rotate(-20deg) } 44%, 62% { transform: rotate(46deg) } }
+@keyframes mv-slash { 0%, 33% { opacity: 0 } 40% { opacity: .85 } 58%, 100% { opacity: 0 } }
+
+.mv-float .mv-b { --n: mv-float-b !important; } .mv-float .mv-l { --n: mv-float-l !important; } .mv-float .mv-r { --n: mv-float-r !important; } .mv-float .mv-s { --n: mv-float-s !important; } .mv-float .mv-x-mote { --n: mv-mote; }
+@keyframes mv-float-b { 0%, 100% { transform: translateY(-14px) } 50% { transform: translateY(-30px) } }
+@keyframes mv-float-l { 0%, 100% { transform: rotate(26deg) } 50% { transform: rotate(40deg) } }
+@keyframes mv-float-r { 0%, 100% { transform: rotate(-10deg) } 50% { transform: rotate(-20deg) } }
+@keyframes mv-float-s { 0%, 100% { transform: scale(.72) } 50% { transform: scale(.5) } }
+@keyframes mv-mote { 0% { opacity: 0 } 20% { opacity: 1 } 80%, 100% { opacity: 0; transform: translateY(-120px) scale(.5) } }
+
+.mv-dead .mv-b { --n: mv-dead-b !important; } .mv-dead .mv-l { --n: mv-dead-l !important; } .mv-dead .mv-p { --n: mv-dead-p !important; } .mv-dead .mv-s { --n: mv-dead-s !important; } .mv-dead .mv-x { animation: mv-dead-x var(--s) infinite; }
+.mv-dead .mv-x-ring { transform-origin: 0 0; animation: mv-ring 1.2s ease-in-out infinite alternate; }
+.mv-dead .mv-x { transform-origin: 0 0; }
+@keyframes mv-dead-b { 0%, 8% { transform: none } 20% { transform: translate(-6px, 0) rotate(96deg) scale(.86) } 24% { transform: translate(-60px, -10px) rotate(84deg) scale(.86) } 28%, 78% { transform: translate(-68px, -8px) rotate(90deg) scale(.86) } 86% { transform: translateY(-26px) } 92% { transform: scale(1.07, .9) } 97%, 100% { transform: none } }
+@keyframes mv-dead-l { 0%, 10%, 84%, 100% { transform: none } 24%, 78% { transform: rotate(60deg) } }
+@keyframes mv-dead-p { 0%, 24%, 88%, 100% { transform: none } 34%, 50%, 66% { transform: translate(-6px, -10px) } 42%, 58%, 76% { transform: translate(-6px, 0) } }
+@keyframes mv-dead-s { 0%, 8%, 92%, 100% { transform: none } 28%, 78% { transform: scaleX(1.7) } }
+@keyframes mv-dead-x { 0%, 28% { opacity: 0; transform: translate(26px, 116px) } 34%, 76% { opacity: 1; transform: translate(26px, 116px) } 80%, 100% { opacity: 0; transform: translate(26px, 116px) } }
+@keyframes mv-ring { from { transform: translateX(-12px) } to { transform: translateX(14px) } }
+
+/* 手里的东西 */
+.mv-jump .mv-i { --n: mv-jump-i !important; }
+@keyframes mv-jump-i { 0%, 20%, 80%, 100% { transform: none } 46% { transform: rotate(48deg) } }
+.mv-cheer .mv-i { --n: mv-cheer-i !important; }
+@keyframes mv-cheer-i { 0%, 50%, 100% { transform: rotate(74deg) } 25%, 75% { transform: rotate(56deg) } }
+.mv-rage .mv-i { --n: mv-rage-i !important; }
+@keyframes mv-rage-i { 0%, 50%, 100% { transform: rotate(46deg) } 25%, 75% { transform: rotate(26deg) } }
+.mv-dance .mv-i { --n: mv-dance-i !important; }
+@keyframes mv-dance-i { 0%, 100% { transform: none } 50% { transform: rotate(78deg) } }
+.mv-spin .mv-i { --n: mv-spin-i !important; }
+@keyframes mv-spin-i { 0%, 10%, 84%, 100% { transform: none } 28%, 72% { transform: rotate(40deg) } }
+.mv-bow .mv-i { --n: mv-bow-i !important; }
+@keyframes mv-bow-i { 0%, 12%, 84%, 100% { transform: none } 34%, 62% { transform: rotate(34deg) } }
+.mv-float .mv-i { --n: mv-float-i !important; }
+@keyframes mv-float-i { 0%, 100% { transform: rotate(18deg) } 50% { transform: rotate(32deg) } }
+.mv-swing .mv-i { --n: mv-swing-i !important; }
+@keyframes mv-swing-i { 0%, 100% { transform: none } 30% { transform: rotate(30deg) } 44%, 62% { transform: rotate(16deg) } 82% { transform: none } }
+.mv-px .mv-i { animation: none !important; }
+
+/* 像素版：一格 5 个单位，不转小角度，手举起来是上下翻过去 */
+.mv-px :is(.mv-b, .mv-h, .mv-l, .mv-r, .mv-p, .mv-s) { animation-timing-function: steps(1) !important; }
+.mv-px.mv-wave .mv-l { --n: mp-wave-l !important; } .mv-px.mv-wave :is(.mv-h, .mv-b) { --n: none !important; }
+@keyframes mp-wave-l { 0%, 90%, 100% { transform: none } 12%, 36%, 60% { transform: translate(-10px, -5px) scaleY(-1) } 24%, 48%, 72% { transform: translate(-20px, 0) scaleY(-1) } }
+.mv-px.mv-bow .mv-b { --n: none !important; } .mv-px.mv-bow .mv-l { --n: none !important; } .mv-px.mv-bow .mv-r { --n: none !important; } .mv-px.mv-bow .mv-h { --n: mp-bow-h !important; }
+@keyframes mp-bow-h { 0%, 84%, 100% { transform: none } 14%, 74% { transform: translateY(10px) } 24%, 64% { transform: translateY(20px) } 34% { transform: translateY(25px) } }
+.mv-px.mv-jump .mv-b { --n: mp-jump-b !important; } .mv-px.mv-jump .mv-l { --n: mp-jump-l !important; } .mv-px.mv-jump .mv-r { --n: mp-jump-r !important; } .mv-px.mv-jump .mv-p { --n: mp-jump-p !important; }
+@keyframes mp-jump-b { 0%, 80%, 100% { transform: none } 20%, 68% { transform: translateY(-20px) } 30%, 56% { transform: translateY(-35px) } 42% { transform: translateY(-40px) } }
+@keyframes mp-jump-l { 0%, 72%, 100% { transform: none } 24% { transform: translate(-10px, -5px) scaleY(-1) } }
+@keyframes mp-jump-r { 0%, 72%, 100% { transform: none } 24% { transform: translate(5px, -15px) } }
+@keyframes mp-jump-p { 0%, 88%, 100% { transform: none } 50% { transform: translateY(-15px) } 66% { transform: translateY(-20px) } }
+.mv-px.mv-cheer :is(.mv-b, .mv-p) { --n: mp-cheer-b !important; } .mv-px.mv-cheer .mv-l { --n: mp-cheer-l !important; } .mv-px.mv-cheer .mv-r { --n: mp-cheer-r !important; }
+@keyframes mp-cheer-b { 0%, 25%, 50%, 75%, 100% { transform: none } 12.5%, 37.5%, 62.5%, 87.5% { transform: translateY(-10px) } }
+@keyframes mp-cheer-l { 0%, 50%, 100% { transform: translate(-10px, -5px) scaleY(-1) } 25%, 75% { transform: translate(-15px, -5px) scaleY(-1) } }
+@keyframes mp-cheer-r { 0%, 50%, 100% { transform: translate(5px, -20px) } 25%, 75% { transform: translate(5px, -10px) } }
+.mv-px.mv-cry .mv-b { --n: none !important; } .mv-px.mv-cry .mv-h { --n: mp-cry-h !important; } .mv-px.mv-cry .mv-l { --n: none !important; }
+@keyframes mp-cry-h { 0%, 50%, 100% { transform: translateY(5px) } 25%, 75% { transform: translateY(10px) } }
+.mv-px.mv-rage .mv-b { --n: mp-rage-b !important; } .mv-px.mv-rage .mv-l { --n: mp-cheer-l !important; } .mv-px.mv-rage .mv-r { --n: mp-cheer-r !important; } .mv-px.mv-rage .mv-p { --n: none !important; }
+@keyframes mp-rage-b { 0%, 25%, 50%, 75%, 100% { transform: translateX(-5px) } 12.5%, 37.5%, 62.5%, 87.5% { transform: translateX(5px) } }
+.mv-px.mv-doze .mv-h { --n: mp-doze-h !important; } .mv-px.mv-doze :is(.mv-b, .mv-p) { --n: none !important; }
+@keyframes mp-doze-h { 0%, 78%, 100% { transform: none } 20% { transform: translate(5px, 5px) } 44% { transform: translate(5px, 10px) } 66% { transform: translate(10px, 15px) } 72% { transform: translateY(-5px) } }
+.mv-px.mv-dance .mv-b { --n: mp-dance-b !important; } .mv-px.mv-dance .mv-h { --n: mp-dance-h !important; } .mv-px.mv-dance .mv-l { --n: mp-dance-l !important; } .mv-px.mv-dance .mv-r { --n: mp-dance-r !important; } .mv-px.mv-dance .mv-p { --n: mp-cheer-b !important; }
+@keyframes mp-dance-b { 0%, 100% { transform: translateX(-10px) } 25%, 75% { transform: translateY(-10px) } 50% { transform: translateX(10px) } }
+@keyframes mp-dance-h { 0%, 100% { transform: translateX(5px) } 25%, 75% { transform: none } 50% { transform: translateX(-5px) } }
+@keyframes mp-dance-l { 0%, 100% { transform: translate(-10px, -5px) scaleY(-1) } 25% { transform: none } }
+@keyframes mp-dance-r { 0%, 75%, 100% { transform: none } 50% { transform: translate(5px, -20px) } }
+.mv-px.mv-spin .mv-b { --n: mp-spin-b !important; } .mv-px.mv-spin :is(.mv-l, .mv-r) { --n: none !important; }
+@keyframes mp-spin-b { 0%, 84%, 100% { transform: none } 16% { transform: translateY(-10px) } 24% { transform: translateY(-15px) scaleX(-1) } 38% { transform: translateY(-20px) } 52% { transform: translateY(-15px) scaleX(-1) } 66% { transform: translateY(-10px) } }
+.mv-px.mv-heart .mv-l { --n: none !important; } .mv-px.mv-heart .mv-h { --n: mp-heart-h !important; } .mv-px.mv-heart .mv-b { --n: mp-heart-b !important; }
+@keyframes mp-heart-h { 0%, 100% { transform: translateX(-5px) } 50% { transform: translateX(5px) } }
+@keyframes mp-heart-b { 0%, 50%, 100% { transform: none } 25%, 75% { transform: translateY(-5px) } }
+.mv-px.mv-swing .mv-r { --n: mp-swing-r !important; } .mv-px.mv-swing .mv-b { --n: mp-swing-b !important; } .mv-px.mv-swing .mv-l { --n: none !important; }
+@keyframes mp-swing-r { 0%, 74%, 100% { transform: none } 14% { transform: translate(5px, -20px) } 38% { transform: translate(-10px, 5px) rotate(-90deg) } 44% { transform: translate(10px, 5px) } }
+@keyframes mp-swing-b { 0%, 74%, 100% { transform: none } 38% { transform: translateX(10px) } }
+.mv-px.mv-float .mv-b { --n: mp-float-b !important; } .mv-px.mv-float :is(.mv-l, .mv-r) { --n: none !important; }
+@keyframes mp-float-b { 0%, 100% { transform: translateY(-15px) } 16%, 84% { transform: translateY(-20px) } 33%, 67% { transform: translateY(-25px) } 50% { transform: translateY(-30px) } }
+.mv-px.mv-dead .mv-b { --n: mp-dead-b !important; } .mv-px.mv-dead .mv-l { --n: none !important; }
+@keyframes mp-dead-b { 0% { transform: none } 12% { transform: translate(-20px, -10px) rotate(90deg) scale(.86) } 20% { transform: translate(-68px, -8px) rotate(90deg) scale(.86) } 80% { transform: translateY(-25px) } 90%, 100% { transform: none } }
+
+/* 点宠物 */
+.mv.pt-hop .mv-p { animation: pt-hop .7s ease-out 1 !important; } .mv.pt-roll .mv-p { transform-origin: 48px 214px; animation: pt-roll .8s ease-in-out 1 !important; } .mv.pt-shake .mv-p { animation: pt-shake .7s linear 1 !important; }
+@keyframes pt-hop { 0%, 100% { transform: none } 15% { transform: scale(1.15, .8) } 42% { transform: translateY(-46px) scale(.94, 1.08) } 70% { transform: scale(1.12, .84) } 84% { transform: translateY(-8px) } }
+@keyframes pt-roll { 0%, 100% { transform: none } 50% { transform: translateY(-34px) rotate(200deg) } 85% { transform: rotate(360deg) } }
+@keyframes pt-shake { 0%, 100% { transform: none } 15%, 45%, 75% { transform: rotate(-13deg) } 30%, 60%, 90% { transform: rotate(13deg) } }
+.pt-say { position: absolute; animation: pt-say 1.2s ease-out both; }
+@keyframes pt-say { 0% { opacity: 0; transform: translate(-50%, 8px) scale(.5) } 14%, 76% { opacity: 1; transform: translate(-50%, 0) scale(1) } 100% { opacity: 0; transform: translate(-50%, -10px) } }
+@media (prefers-reduced-motion: reduce) { .mv *, .pt-say { animation: none !important } }

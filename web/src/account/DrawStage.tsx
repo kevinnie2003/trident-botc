@@ -4,13 +4,14 @@ import { useEffect, useMemo, useState } from 'react'
 import './draw.css'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
-import { encodeLook, type Look, type LookSlot } from './look'
+import { type AnyPart, encodeLook, type Look } from './look'
+import { PartThumb } from './FxParts'
 import { LookFigure } from './LookFigure'
 import type { FxSet } from './lookFxArt'
 import { FRAMES } from './lookPoolArt'
 import { RARITY_COLOR, RARITY_NAME, type Rarity } from './lookRarity'
 
-export interface DrawPrize { name: string; rarity: Rarity; /** 换上它的样子 */ wear: Partial<Look>; /** 单件的小图照哪个部位；整套没有 */ slot?: LookSlot; set?: FxSet; /** 已经有了，换成几片碎片 */ shards?: number }
+export interface DrawPrize { name: string; rarity: Rarity; /** 换上它的样子 */ wear: Partial<Look>; /** 单件的是哪个部位的哪一件；整套没有 */ slot?: AnyPart; id?: string; set?: FxSet; /** 已经有了，换成几片碎片 */ shards?: number }
 type Step = 'idle' | 'bag' | 'fly' | 'cards' | 'grand' | 'done'
 
 const Rays = ({ color }: { color: string }) => (
@@ -85,7 +86,7 @@ export function DrawStage({ prizes, base, started = false, onClose, onAgain }: {
                 <div className="dw-token">
                   {up && p.rarity >= 2 ? <Rays color={RARITY_COLOR[p.rarity]} /> : null}
                   <div className="dw-flip"><div className="dw-face"><TokenBack /></div>
-                    <div className="dw-face dw-front"><LookFigure code={look(p)} size={one ? 190 : p.set ? 73 : 84} slot={p.slot} crop={p.slot ? 'full' : 'head'} radius={999} /></div></div>
+                    <div className="dw-face dw-front">{p.slot && p.id ? <PartThumb part={p.slot} id={p.id} look={{ ...base, ...p.wear }} size={one ? 190 : 84} radius={999} /> : <LookFigure code={look(p)} size={one ? 190 : 73} crop="head" radius={999} />}</div></div>
                   {up && p.set ? <svg className="dw-frame fx-on" viewBox="-60 -60 120 120" aria-hidden dangerouslySetInnerHTML={{ __html: FRAMES[p.set].replaceAll('$', `dw${i}`) }} /> : null}
                 </div>
                 <div className="dw-name" style={rounded(one ? 22 : 12.5, 900)}>{p.name}</div>

@@ -18,18 +18,25 @@ import { ROLES } from '../game/roleNames'
 import { isEnglish, t } from '../i18n'
 import { BADGES, type BadgeInfo } from './achievements'
 import { Avatar, AvatarPicker } from './avatars'
-import { COLORS, DEFAULT_LOOK, decodeLook, encodeLook, FX_SET_NAMES, HAIR_COLORS, isLook, LOOK_ITEMS, LOOK_SLOTS, lookItem, partItems, setFrame, SKINS, TINT, tinted, type Look, type LookItem, type LookPart, type LookSlot, type Unlock } from './look'
+import { type AnyPart, COLORS, DEFAULT_LOOK, decodeLook, encodeLook, FX_SET_NAMES, HAIR_COLORS, isLook, LOOK_ITEMS, LOOK_SLOTS, lookItem, EXTRA_PARTS, partItems, setFrame, SKINS, TINT, tinted, type Look, type LookItem, type LookPart, type Unlock } from './look'
 import { isUnlocked, lockedIn, lookRecord, unlockProgress, type LookRecord } from './lookUnlock'
 import { colorKind, MASKED } from './lookArt'
 import { LookFigure } from './LookFigure'
+import { PartStage, PartThumb } from './FxParts'
+import { Outfits } from './Outfits'
 import { rarityOf, RARITY_COLOR, RARITY_NAME, type Rarity } from './lookRarity'
 import { RarityGem, RarityTag } from './RarityTag'
 
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
-const SLOT_NAMES: Record<LookPart, () => string> = {
+type Tab = AnyPart | 'outfit'
+const SLOT_NAMES: Record<Tab, () => string> = {
+  outfit: () => t('搭配'), move: () => t('动作'), death: () => t('死亡特效'), enter: () => t('登场特效'), gift: () => t('道具'),
   hair: () => t('发型'), face: () => t('表情##装扮'), wear: () => t('衣服'), hat: () => t('帽子'), back: () => t('背饰'), hand: () => t('手持'), pet: () => t('宠物'), bg: () => t('背景##装扮'), frame: () => t('头像框'),
 }
-const TABS: LookPart[] = ['hair', 'face', 'wear', 'hat', 'hand', 'back', 'pet', 'bg', 'frame']
+const TABS: Tab[] = ['outfit', 'hair', 'face', 'wear', 'hat', 'hand', 'back', 'pet', 'bg', 'frame', 'move', 'enter', 'death', 'gift']
+/** 上面的大图要演一遍的 */
+const STAGED = ['move', 'death', 'enter', 'gift'] as const
+const isStaged = (x: Tab): x is (typeof STAGED)[number] => (STAGED as readonly string[]).includes(x)
 const TEAM_TEXT = {
   townsfolk: (n: number) => t('当过 {n} 次镇民', { n }), outsider: (n: number) => t('当过 {n} 次外来者', { n }), minion: (n: number) => t('当过 {n} 次爪牙', { n }),
   demon: (n: number) => t('当过 {n} 次恶魔', { n }), traveler: (n: number) => t('当过 {n} 次旅行者', { n }),
@@ -55,14 +62,17 @@ const GROUPS: { title: () => string; has: (x: LookItem) => boolean }[] = [
 const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list.length)]
 
 /** wear：先换上这一件；outfit：穿同款，除了脸和头发都换成这一套；draw：直接打开抽卡 */
-export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () => void; draw?: boolean; wear?: { slot: LookSlot; id: string }; outfit?: string }) {
+export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () => void; draw?: boolean; wear?: { slot: AnyPart; id: string }; outfit?: string }) {
   const user = useAccount((s) => s.user)
   const compact = useCompact()
   useBackLayer(true, onClose)
   const saved = useMemo(() => decodeLook(user?.avatar), [user?.avatar])
-  const [look, setLook] = useState<Look>(() => ({ ...sameOutfit(saved, decodeLook(outfit)), ...(wear ? { [wear.slot]: wear.id } : {}) }))
+  const [look, setLook] = useState<Look>(() => ({ ...sameOutfit(saved, decodeLook(outfit)), ...(wear && wear.slot !== 'gift' ? { [wear.slot]: wear.id } : {}) }))
+  // 道具不穿在身上，只是看看
+  const [gift, setGift] = useState(wear?.slot === 'gift' ? wear.id : 'egg')
+  const [plays, setPlays] = useState(0)
   const [icon, setIcon] = useState<string | null | undefined>(undefined)
-  const [tab, setTab] = useState<LookPart>(wear?.slot ?? (outfit ? 'wear' : 'hair'))
+  const [tab, setTab] = useState<Tab>(wear?.slot ?? (outfit ? 'wear' : 'hair'))
   const [mine, setMine] = useState<Parameters<typeof lookRecord> | null>(null)
   // 等这一层的返回记录先加上再打开，不然顺序反了，一打开就被关掉
   const [drawing, setDrawing] = useState(false)
@@ -86,7 +96,8 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
   // 原来就穿着的不算没解锁
   const blocked = record ? lockedIn(look, record).filter((s) => saved?.[s] !== look[s]) : []
   // 下面写怎么解锁的那一件：正在看的部位优先
-  const why = blocked.includes(tab) ? tab : blocked[0]
+  const part: AnyPart = tab === 'outfit' ? 'wear' : tab, chosenId = (p: AnyPart) => (p === 'gift' ? gift : look[p])
+  const why = tab === 'gift' ? 'gift' : blocked.find((x) => x === tab) ?? blocked[0] ?? (tab === 'outfit' ? undefined : tab)
   const same = icons ? (icon ?? undefined) === user?.avatar : encodeLook(look) === user?.avatar
   const ready = !busy && !same && (icons || (!!record && !blocked.length))
   const save = () => {
@@ -97,14 +108,14 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
   const random = () => {
     const free = (s: LookPart) => partItems(s).filter((x) => isUnlocked(s, x.id, record))
     const next = { ...look, skin: Math.floor(Math.random() * 5), hairColor: Math.floor(Math.random() * HAIR_COLORS.length), wearColor: Math.floor(Math.random() * COLORS.length), hatColor: Math.floor(Math.random() * COLORS.length) }
-    for (const s of TABS) next[s] = pick(free(s)).id
+    for (const s of [...LOOK_SLOTS, 'frame'] as const) next[s] = pick(free(s)).id
     setLook(next)
   }
   const locked = useMemo(() => LOOK_SLOTS.flatMap((s) => LOOK_ITEMS[s]).filter((x) => x.unlock), [])
   const byRarity = useMemo(() => [0, 1, 2, 3].map((k) => LOOK_SLOTS.flatMap((s) => LOOK_ITEMS[s].filter((x) => x.unlock && rarityOf(s, x.id) === k))), [])
   const opened = locked.filter((x) => unlockProgress(x.unlock, record).done).length
 
-  const kind = tab === 'frame' ? null : colorKind(tab, look[tab])
+  const slot = LOOK_SLOTS.find((s) => s === tab), kind = slot ? colorKind(slot, look[slot]) : null
   /** 换一件衣服、帽子时回到原色 */
   const plain = (l: Look): Look => ({ ...l, ...(tab === 'wear' ? { wearColor: l.wearColor % TINT } : tab === 'hat' ? { hatColor: l.hatColor % TINT } : {}) })
 
@@ -125,7 +136,7 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
         </div>
       ) : (
         <button aria-label={t('全屏查看')} onClick={() => setBig(true)} style={{ position: 'relative', padding: 0, borderRadius: 18, flexShrink: 0, cursor: 'zoom-in' }}>
-          {tab === 'frame' ? (
+          {isStaged(tab) ? <PartStage key={`${tab} ${chosenId(tab)} ${look.style} ${plays}`} part={tab} id={chosenId(tab)} look={look} width={compact ? 132 : 230} /> : tab === 'frame' ? (
             <span style={{ width: compact ? 132 : 230, aspectRatio: '1 / 1.43', display: 'grid', placeItems: 'center', borderRadius: 18, background: 'var(--panel2)' }}><LookFigure live code={encodeLook(look)} size={compact ? 86 : 150} crop="round" /></span>
           ) : <LookFigure live code={encodeLook(look)} size={compact ? 132 : 230} radius={18} />}
           <span style={{ position: 'absolute', right: 8, bottom: 8, width: 28, height: 28, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'rgba(0,0,0,.45)', color: '#fff' }}><Maximize2 size={14} strokeWidth={2.6} /></span>
@@ -178,19 +189,20 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
   const bare = tab === 'hair' || (tab === 'face' && MASKED.has(look.hat))
   /** 换上这一件；凑齐一套传说就顺带戴上那一套的头像框 */
   const put = (id: string) => {
-    const next = { ...plain(look), [tab]: id }, full = setFrame(next)
+    setPlays((n) => n + 1)
+    if (part === 'gift') { setGift(id); return }
+    const next = { ...plain(look), [part]: id }, full = setFrame(next)
     setLook(tab !== 'frame' && full !== 'none' && full !== setFrame(look) ? { ...next, frame: full } : next)
   }
   const cell = (x: LookItem) => {
-    const on = look[tab] === x.id, p = unlockProgress(x.unlock, record)
+    const on = chosenId(part) === x.id, p = unlockProgress(x.unlock, record)
     return (
-      <button key={x.id} onClick={() => { if (!on) put(x.id) }} aria-pressed={on} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 0, color: 'var(--ink)', padding: 0 }}>
+      <button key={x.id} onClick={() => { if (!on || isStaged(tab)) put(x.id) }} aria-pressed={on} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, minWidth: 0, color: 'var(--ink)', padding: 0 }}>
         <span style={{ position: 'relative', borderRadius: 17, padding: 3, boxShadow: on ? '0 0 0 2.5px var(--ink)' : 'none' }}>
           <span style={{ display: 'block', filter: p.done ? undefined : 'grayscale(1)', opacity: p.done ? 1 : 0.5 }}>
-            {tab === 'frame' ? <span style={{ display: 'grid', placeItems: 'center', width: 70, height: 70 }}><LookFigure code={encodeLook({ ...look, frame: x.id })} size={48} crop="round" /></span>
-              : <LookFigure code={encodeLook({ ...(on ? look : plain(look)), ...(bare ? { hat: 'none' } : {}), [tab]: x.id })} slot={tab} size={70} radius={14} />}
+            <PartThumb part={part} id={x.id} look={{ ...(on ? look : plain(look)), ...(bare ? { hat: 'none' } : {}) }} size={70} radius={14} />
           </span>
-          <RarityGem rarity={rarityOf(tab, x.id)} />
+          <RarityGem rarity={rarityOf(part, x.id)} />
           {p.done ? null : <span style={{ position: 'absolute', right: 6, bottom: 6, width: 20, height: 20, borderRadius: '50%', background: 'rgba(0,0,0,.72)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><SFIcon name="lock" size={11} weight="bold" /></span>}
         </span>
         <span style={{ ...rounded(12, 700), color: dim(p.done ? 85 : 55), textAlign: 'center', lineHeight: 1.2, maxWidth: '100%' }}>{x.name()}</span>
@@ -207,7 +219,7 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
     <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div className="scroll-hidden" style={{ display: 'flex', gap: 6, overflowX: 'auto', flexShrink: 0, margin: compact ? '0 -16px' : 0, padding: compact ? '0 16px' : 0 }}>
         {TABS.map((s) => (
-          <button key={s} onClick={() => setTab(s)} style={{ ...rounded(14.5, 800), height: 34, padding: '0 13px', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap', background: tab === s ? 'var(--ink)' : 'var(--panel2)', color: tab === s ? 'var(--paper)' : 'var(--ink)' }}>{SLOT_NAMES[s]()}</button>
+          <button key={s} aria-pressed={tab === s} onClick={() => setTab(s)} style={{ ...rounded(14.5, 800), height: 34, padding: '0 13px', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap', background: tab === s ? 'var(--ink)' : 'var(--panel2)', color: tab === s ? 'var(--paper)' : 'var(--ink)' }}>{SLOT_NAMES[s]()}</button>
         ))}
       </div>
       {colors ? (
@@ -223,12 +235,12 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
         </div>
       ) : null}
       {error && !record ? <LoadState compact error={error} onRetry={() => { setError(''); setTries((n) => n + 1) }} style={{ flexShrink: 0 }} /> : null}
-      <div key={tab} className="scroll-y scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 18, padding: '3px 0 20px' }}>
+      {tab === 'outfit' ? <Outfits look={look} full={!blocked.length && !!record} onWear={setLook} /> : <div key={tab} className="scroll-y scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 18, padding: '3px 0 20px' }}>
         {GROUPS.map((g, i) => {
-          const list = partItems(tab).filter(g.has)
+          const list = partItems(part).filter(g.has)
           if (!list.length) return null
           // 解锁了的排前面，再按稀有度从高到低（用户 2026-12-31 要的），一样的差得少的在前
-          const rank = (x: LookItem) => { const p = unlockProgress(x.unlock, record); return (p.done ? 100 : 0) + rarityOf(tab, x.id) * 10 + p.have / p.need }
+          const rank = (x: LookItem) => { const p = unlockProgress(x.unlock, record); return (p.done ? 100 : 0) + rarityOf(part, x.id) * 10 + p.have / p.need }
           const order = i ? [...list].sort((a, b) => rank(b) - rank(a)) : list
           return (
             <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -240,9 +252,9 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
             </div>
           )
         })}
-      </div>
-      {blocked.length > 1 ? <LockList look={look} slots={blocked} tab={tab} onTab={setTab} onClear={() => setLook({ ...look, ...Object.fromEntries(blocked.map((s) => [s, saved?.[s] ?? partItems(s)[0].id])) })} /> : null}
-      {record ? <LockLine item={lookItem(why ?? tab, look[why ?? tab])} rarity={rarityOf(why ?? tab, look[why ?? tab])} record={record} onDraw={() => setDrawing(true)} /> : null}
+      </div>}
+      {blocked.length > 1 ? <LockList look={look} slots={blocked} tab={part} onTab={setTab} onClear={() => setLook({ ...look, ...Object.fromEntries(blocked.map((s) => [s, saved?.[s] ?? partItems(s)[0].id])) })} /> : null}
+      {record && why ? <LockLine item={lookItem(why, chosenId(why))} rarity={rarityOf(why, chosenId(why))} record={record} onDraw={() => setDrawing(true)} /> : null}
     </div>
   )
 
@@ -261,23 +273,23 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
       </div>
       {cropping ? <LookCrop look={look} onClose={() => setCropping(false)} onDone={(crop) => { setLook({ ...look, crop }); setCropping(false) }} /> : null}
       {big ? <AvatarZoom avatar={encodeLook(look)} name={user?.username ?? ''} onClose={() => setBig(false)} /> : null}
-      {drawing ? <DrawPage base={look} onClose={() => setDrawing(false)} onWear={(w) => { setIcon(undefined); setLook({ ...look, wearColor: look.wearColor % TINT, hatColor: look.hatColor % TINT, ...w }); setTab((Object.keys(w) as LookPart[]).includes(tab) ? tab : Object.keys(w)[0] as LookPart); setDrawing(false) }} /> : null}
+      {drawing ? <DrawPage base={look} onClose={() => setDrawing(false)} onWear={(w) => { setIcon(undefined); setLook({ ...look, wearColor: look.wearColor % TINT, hatColor: look.hatColor % TINT, ...w }); setTab((Object.keys(w) as Tab[]).includes(tab) ? tab : Object.keys(w)[0] as Tab); setDrawing(false) }} /> : null}
     </Sheet>
   )
 }
 
 const sameOutfit = (mine: Look | null, his: Look | null): Look => {
   if (!his) return mine ?? DEFAULT_LOOK
-  return mine ? { ...his, style: mine.style, hair: mine.hair, face: mine.face, skin: mine.skin, hairColor: mine.hairColor, crop: mine.crop } : { ...his, crop: undefined }
+  return mine ? { ...his, ...Object.fromEntries(EXTRA_PARTS.filter((x) => x !== 'frame').map((x) => [x, mine[x]])), style: mine.style, hair: mine.hair, face: mine.face, skin: mine.skin, hairColor: mine.hairColor, crop: mine.crop } : { ...his, crop: undefined }
 }
 
 /** 身上好几件没解锁（穿同款）：列出来，点一件看它怎么解锁；也能一次都换下来 */
-function LockList({ look, slots, tab, onTab, onClear }: { look: Look; slots: LookPart[]; tab: LookPart; onTab: (s: LookPart) => void; onClear: () => void }) {
+function LockList({ look, slots, tab, onTab, onClear }: { look: Look; slots: LookPart[]; tab: AnyPart; onTab: (s: LookPart) => void; onClear: () => void }) {
   return (
     <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 10 }}>
       <span style={{ ...rounded(14, 900), whiteSpace: 'nowrap' }}>{t('{n} 件未解锁', { n: slots.length })}</span>
       <div className="scroll-hidden" style={{ flex: 1, minWidth: 0, display: 'flex', gap: 8, overflowX: 'auto', padding: 3 }}>
-        {slots.map((s) => <button key={s} aria-label={lookItem(s, look[s]).name()} aria-pressed={tab === s} onClick={() => onTab(s)} style={{ padding: 0, borderRadius: 11, flexShrink: 0, boxShadow: tab === s ? '0 0 0 2.5px var(--ink)' : 'none' }}>{s === 'frame' ? <span style={{ display: 'grid', placeItems: 'center', width: 40, height: 40 }}><LookFigure code={encodeLook(look)} size={27} crop="round" /></span> : <LookFigure code={encodeLook(look)} slot={s} size={40} radius={11} />}</button>)}
+        {slots.map((s) => <button key={s} aria-label={lookItem(s, look[s]).name()} aria-pressed={tab === s} onClick={() => onTab(s)} style={{ padding: 0, borderRadius: 11, flexShrink: 0, boxShadow: tab === s ? '0 0 0 2.5px var(--ink)' : 'none' }}><PartThumb part={s} id={look[s]} look={look} size={40} radius={11} /></button>)}
       </div>
       <button onClick={onClear} style={{ ...rounded(14, 800), height: 34, padding: '0 13px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', whiteSpace: 'nowrap', flexShrink: 0 }}>{t('全部移除')}</button>
     </div>

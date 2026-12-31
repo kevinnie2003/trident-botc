@@ -1,6 +1,6 @@
 // 账号（Google 登录）、说书人存档同步、玩家战绩：在本机模拟的 Workers 里调接口、连房间（npm test）
 import { DEFAULT_LOOK, encodeLook, type Look } from '../../web/src/account/look'
-import { POOL, prizeOf } from '../../web/src/account/drawPool'
+import { POOL, PRICE, prizeOf } from '../../web/src/account/drawPool'
 import { env, exports } from 'cloudflare:workers'
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -2116,6 +2116,35 @@ describe('2026-12-22 检查出来的', () => {
     expect(await wear(state.owned[0])).toBe(200)
     expect(await wear(lacking.id)).toBe(400)
     expect((await call('/me/draw')).status).toBe(401)
+  })
+
+  it('搭配：整份存、整份换，格式不对的不收；道具只列能扔的', async () => {
+    const { token, user } = await register(), look = encodeLook(DEFAULT_LOOK)
+    const save = (list: unknown) => call<{ name: string; look: string }[]>('/me/outfits', { token, body: { list } })
+    expect((await call('/me/outfits', { token })).body).toEqual([])
+    const two = [{ name: '武将', look }, { name: ' 海边 ', look: encodeLook({ ...DEFAULT_LOOK, move: 'wave' }) }]
+    expect((await save(two)).body).toEqual([two[0], { ...two[1], name: '海边' }])
+    for (const bad of [null, 'x', [{ name: '', look }], [{ name: '一'.repeat(11), look }], [{ name: '一', look: 'look:zz' }], Array(13).fill(two[0]), [null]]) expect((await save(bad)).status).toBe(400)
+    expect((await call<unknown[]>('/me/outfits', { token })).body).toHaveLength(2)
+    expect((await save([])).body).toEqual([])
+    expect((await call('/me/outfits')).status).toBe(401)
+    expect((await call<string[]>('/me/gifts', { token })).body).toEqual(['egg', 'tomato', 'flower', 'snow', 'pie', 'confetti'])
+    await call(`/admin/users/${user.id}/gift`, { token: 'test-admin', body: { prize: 'gift.coin' } })
+    expect((await call<string[]>('/me/gifts', { token })).body).toContain('coin')
+  })
+
+  it('兑换调低以后：以前多花的碎片自动补回来，只补一次，抽到重复得的碎片不动', async () => {
+    const { token, user } = await register(), of = (r: number) => POOL.filter((p) => p.rarity === r)
+    const [legend, epic, rare] = [of(3)[0], of(2)[0], of(1)[0]]
+    await runInDurableObject(env.USERDATA.get(env.USERDATA.idFromName(user.id)), (_, state) => {
+      for (const [prize, shards] of [[rare.id, 500], [legend.id, -400], [epic.id, -80], [rare.id, -PRICE[1]]] as const) state.storage.sql.exec('INSERT INTO draws (at, prize, paid, shards) VALUES (1, ?, 0, ?)', prize, shards)
+    })
+    const have = async () => (await call<{ shards: number }>('/me/draw', { token })).body.shards, right = 500 - PRICE[3] - PRICE[2] - PRICE[1]
+    expect(await have()).toBe(right)
+    expect(await have()).toBe(right)
+    // 补回来的能接着换
+    expect((await call<{ shards: number }>('/me/draw/exchange', { token, body: { prize: of(3)[1].id } })).body.shards).toBe(right - PRICE[3])
+    expect(await have()).toBe(right - PRICE[3])
   })
 
   it('送装扮：不花券、不动保底，送了就能穿，再送一次不变；头像范围跟着存', async () => {

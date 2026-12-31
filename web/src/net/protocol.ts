@@ -1125,9 +1125,14 @@ export interface RoomInfo {
   aist?: AistInfo
 }
 
-/** 玩家互相扔着玩的道具。名单中转也用 */
-export const GIFTS = ['egg', 'tomato', 'flower'] as const
+/** 玩家互相扔着玩的道具。哪几样要解锁在 account/look.ts 的 GIFT_ITEMS，中转收到时核对 */
+export const GIFTS = ['egg', 'tomato', 'flower', 'snow', 'pie', 'water', 'confetti', 'pillow', 'coin'] as const
 export type GiftKind = (typeof GIFTS)[number]
+/** 存下来的一套搭配：look 是装扮那串字 */
+export interface Outfit { name: string; look: string }
+/** 最多存几套、名字最长几个字 */
+export const OUTFIT_MAX = 12
+export const OUTFIT_NAME = 10
 export interface Gift { id: string; from: number; to: number; what: GiftKind }
 /** 同一个人隔多久才能再扔、一局最多扔几个 */
 export const GIFT_GAP_MS = 2_000

@@ -8,14 +8,15 @@ import type { LendRow } from './lend'
 import { yearPushMessage } from './yearPush'
 import { NEWS, newsMessage } from './news'
 import { planSync } from '../../web/src/net/accountSync'
-import type { AccountUser, AchievementNote, AILend, AILendState, AuthResult, FinalInfo, FriendInfo, FriendRequest, HostedGame, PlayRecord, PushSub, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
+import type { AccountUser, AchievementNote, AILend, AILendState, AuthResult, FinalInfo, FriendInfo, FriendRequest, HostedGame, Outfit, PlayRecord, PushSub, SyncPlan, SyncRequest } from '../../web/src/net/protocol'
 import { HOSTED_VERSION, PERF_VERSION, hostedSummary, mvpOf, realRoles, seatPerf } from '../../web/src/net/playMetrics'
 import { mvpWinners } from '../../web/src/net/mvpVotes'
 import { playIcon } from '../../web/src/net/playDetail'
 import { hostedStats, playStats } from '../../web/src/account/stats'
 import { achievements, gameAchievements, toNotes, withTimezone } from '../../web/src/account/achievements'
 import { decodeLook, isLook } from '../../web/src/account/look'
-import { canWear } from '../../web/src/account/lookUnlock'
+import { OUTFIT_MAX, OUTFIT_NAME } from '../../web/src/net/protocol'
+import { canWear, lookRecord, myGifts } from '../../web/src/account/lookUnlock'
 import { type DrawState, type Drawn, drawOne, PRICE, prizeOf, SHARDS, ticketsDue } from '../../web/src/account/drawPool'
 
 /** 登录口令多久没用就失效（每次用都会续上） */
@@ -865,7 +866,7 @@ function summaryEnded(json: string | null): { ended?: boolean } {
 /** 存档的旧版本每局留几份、留几天（见 UserData 的 game_versions） */
 const GAME_VERSIONS = 3
 const VERSION_DAYS = 7
-const USER_TABLES = ['games', 'recaps', 'plays', 'play_details', 'game_summaries', 'hidden_games', 'favorites', 'tickets', 'draws']
+const USER_TABLES = ['games', 'recaps', 'plays', 'play_details', 'game_summaries', 'hidden_games', 'favorites', 'tickets', 'draws', 'outfits']
 
 export class UserData extends DurableObject<object> {
   constructor(ctx: DurableObjectState, env: object) {
@@ -887,6 +888,8 @@ export class UserData extends DurableObject<object> {
     // 抽卡（web/src/account/drawPool.ts）：tickets 是每一局给过几张券；draws 是抽过、兑换过的，paid 是用掉几张券，shards 是换来（正）或花掉（负）的碎片。还剩多少都从这两张表算
     sql.exec(`CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, at INTEGER NOT NULL, n INTEGER NOT NULL)`)
     sql.exec(`CREATE TABLE IF NOT EXISTS draws (n INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, prize TEXT NOT NULL, paid INTEGER NOT NULL, shards INTEGER NOT NULL)`)
+    // 存下来的搭配，按 n 的顺序排
+    sql.exec(`CREATE TABLE IF NOT EXISTS outfits (n INTEGER PRIMARY KEY, name TEXT NOT NULL, look TEXT NOT NULL)`)
     // 剧本库里收藏的剧本（library.ts 的编号），n 大的是新收藏的
     sql.exec(`CREATE TABLE IF NOT EXISTS favorites (n INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE)`)
     // 存档被换掉之前的旧版本（2026-12-12：冰与火之歌被旧页面盖掉，只能靠战绩拼回来）：每局最多留 GAME_VERSIONS 份、留 VERSION_DAYS 天，
@@ -1151,6 +1154,26 @@ export class UserData extends DurableObject<object> {
     return withTimezone(await this.ctx.storage.get<number>('tz') ?? tz, () => canWear(avatar, old, plays, hosted, this.drawState().owned))
   }
 
+  /** 能扔的道具（web/src/account/look.ts 的 GIFT_ITEMS） */
+  async gifts(): Promise<string[]> {
+    const plays = await this.plays(), hosted = await this.hosted()
+    return withTimezone(await this.ctx.storage.get<number>('tz') ?? null, () => myGifts(lookRecord(plays, hosted, this.drawState().owned)))
+  }
+  /** 存下来的搭配 */
+  outfits(): Outfit[] {
+    return this.sql.exec<{ name: string; look: string }>('SELECT name, look FROM outfits ORDER BY n').toArray().map((r) => ({ name: r.name, look: r.look }))
+  }
+  /** 整份换掉。里面有没有解锁的不管，穿的时候再核对 */
+  setOutfits(list: unknown): Result<Outfit[]> {
+    const ok = Array.isArray(list) && list.length <= OUTFIT_MAX && list.every((x) => typeof x?.name === 'string' && x.name.trim() && x.name.length <= OUTFIT_NAME && typeof x.look === 'string' && isLook(x.look) && decodeLook(x.look, true))
+    if (!ok) return { error: '格式不正确' }
+    this.ctx.storage.transactionSync(() => {
+      this.sql.exec('DELETE FROM outfits')
+      for (const [i, x] of (list as Outfit[]).entries()) this.sql.exec('INSERT INTO outfits (n, name, look) VALUES (?, ?, ?)', i, x.name.trim(), x.look)
+    })
+    return this.outfits()
+  }
+
   /** 抽卡：先把还没给的券补上，再返回现在的情况 */
   async draws(tz: number | null, now = Date.now()): Promise<DrawState> {
     const plays = await this.plays(), hosted = await this.hosted(), zone = await this.ctx.storage.get<number>('tz') ?? tz
@@ -1158,7 +1181,15 @@ export class UserData extends DurableObject<object> {
     for (const r of withTimezone(zone, () => ticketsDue(plays, hosted, have, now))) {
       this.sql.exec('INSERT INTO tickets (id, at, n) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET n = MAX(n, excluded.n)', r.id, r.at, r.n)
     }
+    this.refundPrice()
     return this.drawState()
+  }
+  /** 兑换调低以后，以前多花的碎片补回来：把那一笔改成现在的价，再调一次也只补差的那部分 */
+  private refundPrice() {
+    for (const r of this.sql.exec<{ n: number; prize: string; shards: number }>('SELECT n, prize, shards FROM draws WHERE shards < 0').toArray()) {
+      const p = prizeOf(r.prize)
+      if (p && -r.shards > PRICE[p.rarity]) this.sql.exec('UPDATE draws SET shards = ? WHERE n = ?', -PRICE[p.rarity], r.n)
+    }
   }
   private drawState(): DrawState {
     const got = this.sql.exec<{ n: number }>('SELECT COALESCE(SUM(n), 0) AS n FROM tickets').one().n
@@ -1200,6 +1231,7 @@ export class UserData extends DurableObject<object> {
     const p = prizeOf(id)
     if (!p) return { error: '格式不正确' }
     return this.ctx.storage.transactionSync(() => {
+      this.refundPrice()
       const s = this.drawState()
       if (s.owned.includes(id)) return { error: '已拥有该装扮' }
       if (s.shards < PRICE[p.rarity]) return { error: '碎片不足' }

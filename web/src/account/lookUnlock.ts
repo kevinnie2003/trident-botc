@@ -2,7 +2,8 @@
 import { isRoleName } from '../game/roleNames'
 import type { HostedGame, PlayRecord } from '../net/protocol'
 import { achievements, type Achievement, BADGES } from './achievements'
-import { decodeLook, LOOK_ITEMS, LOOK_SLOTS, lookItem, type Look, type LookItem, type LookPart, type LookSlot, type Unlock } from './look'
+import { ALL_PARTS, type AnyPart, decodeLook, EXTRA_PARTS, LOOK_SLOTS, lookItem, partItems, type Look, type LookItem, type LookPart, type Unlock } from './look'
+import { GIFT_ITEMS } from './giftItems'
 import { hostedStats, playStats, type PlayStats } from './stats'
 
 /** 算解锁要用的：他的战绩和带过的局（不计入的去掉） */
@@ -28,15 +29,18 @@ export function unlockProgress(u: Unlock | undefined, r: LookRecord | null): { h
   if (u.by === 'team') return of(r.stats.byTeam[u.team].games, u.n)
   return of(u.by === 'games' ? r.stats.games : u.by === 'scripts' ? r.stats.scripts : r.stats.mates.length, u.n)
 }
-export const isUnlocked = (slot: LookPart, id: string, r: LookRecord | null): boolean => unlockProgress(lookItem(slot, id).unlock, r).done
+export const isUnlocked = (slot: AnyPart, id: string, r: LookRecord | null): boolean => unlockProgress(lookItem(slot, id).unlock, r).done
 /** 穿在身上、还没解锁的 */
-export const lockedIn = (l: Look, r: LookRecord | null): LookPart[] => [...LOOK_SLOTS, 'frame' as const].filter((s) => !isUnlocked(s, l[s], r))
+export const lockedIn = (l: Look, r: LookRecord | null): LookPart[] => [...LOOK_SLOTS, ...EXTRA_PARTS].filter((s) => !isUnlocked(s, l[s], r))
 
 /** 这一局打完新解锁的东西（结算页用）：去掉这一局算一遍，再加上算一遍 */
-export function newLooks(plays: PlayRecord[], hosted: HostedGame[], gameId: string): { slot: LookSlot; item: LookItem }[] {
+export function newLooks(plays: PlayRecord[], hosted: HostedGame[], gameId: string): { slot: AnyPart; item: LookItem }[] {
   const before = lookRecord(plays.filter((p) => p.gameId !== gameId), hosted.filter((g) => g.id !== gameId)), after = lookRecord(plays, hosted)
-  return LOOK_SLOTS.flatMap((slot) => LOOK_ITEMS[slot].filter((x) => x.unlock && unlockProgress(x.unlock, after).done && !unlockProgress(x.unlock, before).done).map((item) => ({ slot, item })))
+  return ALL_PARTS.flatMap((slot) => partItems(slot).filter((x) => x.unlock && unlockProgress(x.unlock, after).done && !unlockProgress(x.unlock, before).done).map((item) => ({ slot, item })))
 }
+
+/** 能扔的道具有哪些 */
+export const myGifts = (r: LookRecord): string[] => GIFT_ITEMS.filter((x) => unlockProgress(x.unlock, r).done).map((x) => x.id)
 
 /** 中转存之前核对：新换上的东西都解锁了没有（原来就穿着的不查，局被删了也不扒下来） */
 export function canWear(avatar: string, old: string | undefined, plays: PlayRecord[], hosted: HostedGame[], prizes: string[] = []): boolean {

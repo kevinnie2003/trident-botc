@@ -5,18 +5,41 @@ import type { PlayRecord } from '../net/protocol'
 import { ROLES } from '../game/roleNames'
 import { BADGES } from './achievements'
 import { FX_SETS } from './lookFxArt'
-import { clampCrop, COLORS, DEFAULT_LOOK, decodeLook, encodeLook, FRAME_ITEMS, HAIR_COLORS, isLook, LOOK_ITEMS, LOOK_SLOTS, setFrame, SKINS, TINT } from './look'
+import { GIFTS } from '../net/protocol'
+import { ALL_PARTS, clampCrop, COLORS, DEFAULT_LOOK, decodeLook, encodeLook, FRAME_ITEMS, HAIR_COLORS, isLook, LOOK_ITEMS, LOOK_SLOTS, partItems, setFrame, SKINS, TINT } from './look'
 import { artOf, colorKind, dollSvg, hasArt } from './lookArt'
 import { TINT_MAIN } from './lookTint'
 import { pixelSvg } from './lookPixel'
 import { PIXELS } from './lookPixels'
-import { canWear, lookRecord, newLooks, unlockProgress } from './lookUnlock'
+import { canWear, lookRecord, newLooks, unlockProgress, myGifts } from './lookUnlock'
 
 const play = (i: number, o: Partial<PlayRecord> = {}): PlayRecord => ({
 gameId: `g${i}`, roomCode: '', playName: '暗流涌动', seat: 0, playerCount: 7, nickname: '', role: '厨师', team: 'townsfolk', evil: false, win: true, winner: 'good', endedAt: 1_700_000_000_000 + i * 86_400_000, ...o,
 })
 
 describe('装扮', () => {
+  it('动作、特效的编号不能改，只能往后加；道具和联机协议里的一样多', () => {
+    const ids = (p: Parameters<typeof partItems>[0]) => partItems(p).map((x) => x.id).join(' ')
+    expect(ids('move')).toBe('none wave bow jump cheer cry rage doze dance spin heart swing float dead')
+    expect(ids('death')).toBe('none bats pumpkin petals ice angel stars')
+    expect(ids('enter')).toBe('none drop smoke portal swarm bolt')
+    expect(partItems('gift').map((x) => x.id).sort()).toEqual([...GIFTS].sort())
+  })
+  it('没选动作、特效时那串字和以前一样长；选了的存得下、读得回', () => {
+    const plain = encodeLook(DEFAULT_LOOK), crop = { x: 10, y: 20, s: 100 }
+    for (const l of [{ ...DEFAULT_LOOK, move: 'wave' }, { ...DEFAULT_LOOK, death: 'ice', enter: 'bolt', frame: 'neon' }, { ...DEFAULT_LOOK, crop, enter: 'drop' }]) {
+      const code = encodeLook(l)
+      expect(code.length).toBe(plain.length + 14)
+      expect(isLook(code)).toBe(true)
+      expect(decodeLook(code, true)).toEqual(l)
+    }
+    expect(decodeLook(`${plain}zzzzzz000099`, true)).toBeNull()
+  })
+  it('道具：免费的都能扔，其余看战绩和抽卡', () => {
+    const none = { plays: [], hosted: [], owned: [] as string[] }
+    expect(myGifts(lookRecord(none.plays, none.hosted, none.owned))).toEqual(['egg', 'tomato', 'flower', 'snow', 'pie', 'confetti'])
+    expect(myGifts(lookRecord(none.plays, none.hosted, ['gift.coin']))).toContain('coin')
+  })
   it('存下来的编号不能变：只能往后加', () => {
     expect(Object.fromEntries(LOOK_SLOTS.map((s) => [s, LOOK_ITEMS[s].map((x) => x.id).join(' ')]))).toMatchSnapshot()
     expect(FRAME_ITEMS.map((x) => x.id).join(' ')).toBe('none fiend seer lord abyss frost forest phoenix seraph reaper neon immortal thunder summer')
@@ -66,7 +89,7 @@ describe('装扮', () => {
   })
   it('稀有度：免费的是普通，要解锁的至少稀有；四档都有', () => {
     const seen = new Set<number>()
-    for (const s of LOOK_SLOTS) for (const { id, unlock } of LOOK_ITEMS[s]) {
+    for (const s of ALL_PARTS) for (const { id, unlock } of partItems(s)) {
       const r = rarityOf(s, id)
       seen.add(r)
       expect(r > 0, `${s}.${id}`).toBe(!!unlock)
@@ -87,7 +110,7 @@ describe('装扮', () => {
     }
   })
   it('解锁条件里的成就、级数、角色都是有的', () => {
-    for (const s of LOOK_SLOTS) for (const { id, unlock: u } of LOOK_ITEMS[s]) {
+    for (const s of ALL_PARTS) for (const { id, unlock: u } of partItems(s)) {
       if (u?.by === 'badge') { const b = BADGES[u.id]; expect(!!b && u.level <= (Array.isArray(b) ? b.length : 1), `${s}.${id} ${u.id} ${u.level}`).toBe(true) }
       if (u?.by === 'role') expect(ROLES[u.role], `${s}.${id} ${u.role}`).toBeTruthy()
     }

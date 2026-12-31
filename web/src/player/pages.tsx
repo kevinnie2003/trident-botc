@@ -15,9 +15,10 @@ import { PhaseDivider } from '../online/PhaseDivider'
 import { chatStamps, chatTimeText } from '../online/gameTime'
 import { usePlayer, ackMessage, react, sendWhisper, throwGift, useCanSendImage } from '../net/player'
 import { isPlayerDemo } from '../net/playerDemo'
-import { GIFT_GAP_MS, GIFTS } from '../net/protocol'
+import { GIFT_GAP_MS } from '../net/protocol'
+import { fetchGifts, useAccount } from '../net/account'
+import { GIFT_ITEMS } from '../account/giftItems'
 import { GiftIcon } from '../ui/GiftArt'
-import { giftName } from '../ui/GiftLayer'
 import { isTextChoose, chooseWhat, chooseResult } from '../net/choose'
 import { SFIcon } from '../ui/SFIcon'
 import { LazyAvatar, LazyZoom } from '../account/LazyAvatar'
@@ -177,8 +178,18 @@ export function SpectatorList() {
     </div>
   )
 }
-/** 三样道具，扔出去后隔两秒才能再扔 */
+/** 账号能扔的道具，打开网页后只问一次 */
+const myGifts = new Map<string, string[]>()
+/** 解锁了的道具，扔出去后隔两秒才能再扔 */
 function GiftRow({ to }: { to: number }) {
+  const uid = useAccount((s) => s.user?.id)
+  const [mine, setMine] = useState(() => myGifts.get(uid ?? ''))
+  useEffect(() => {
+    if (!uid || myGifts.has(uid)) return
+    let alive = true
+    fetchGifts().then((list) => { myGifts.set(uid, list); if (alive) setMine(list) }).catch(() => { /* 读不到就只有免费的 */ })
+    return () => { alive = false }
+  }, [uid])
   const [wait, setWait] = useState(false)
   useEffect(() => {
     if (!wait) return
@@ -186,11 +197,11 @@ function GiftRow({ to }: { to: number }) {
     return () => window.clearTimeout(timer)
   }, [wait])
   return (
-    <div style={{ display: 'flex', gap: 8, padding: '2px 12px 10px' }}>
-      {GIFTS.map((what) => (
-        <button key={what} disabled={wait} onClick={() => { if (throwGift(to, what)) setWait(true) }} style={{
-          ...rounded(14, 800), flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, height: 42, borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)', opacity: wait ? 0.45 : 1,
-        }}><GiftIcon what={what} size={24} />{giftName[what]}</button>
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(${isEnglish ? 2 : 3}, minmax(0, 1fr))`, gap: 8, padding: '2px 12px 10px' }}>
+      {GIFT_ITEMS.filter((x) => !x.unlock || mine?.includes(x.id)).map((x) => (
+        <button key={x.id} disabled={wait} onClick={() => { if (throwGift(to, x.id)) setWait(true) }} style={{
+          ...rounded(14, 800), minWidth: 0, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, height: 42, borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)', opacity: wait ? 0.45 : 1,
+        }}><GiftIcon what={x.id} size={24} />{x.name()}</button>
       ))}
     </div>
   )
@@ -205,7 +216,7 @@ export function PlayersList() {
   // 场上活着几个（说书人还没同步死活时 alive 是空的，算全活）
   const alive = seats.filter((_, i) => room?.alive?.[i] !== false).length
   const setup = defaultSetup(seats.length - travelers)
-  // 点一个人，下面展开三样道具；夜里手机不能亮，不给扔
+  // 点一个人，下面展开道具；夜里手机不能亮，不给扔
   const night = usePlayer((s) => !!s.room?.night && !s.room.ended)
   const canGift = mySeat >= 0 && !night && !isPlayerDemo() && seats.some((s, i) => s.taken && i !== mySeat)
   const [giftTo, setGiftTo] = useState(-1)

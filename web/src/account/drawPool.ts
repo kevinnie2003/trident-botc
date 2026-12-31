@@ -3,15 +3,16 @@
 import type { HostedGame, PlayRecord } from '../net/protocol'
 import { achievements, gameAchievements, hostGameAchievements, isRare } from './achievements'
 import { hostedStats, playStats } from './stats'
-import { FX_SET_NAMES, LOOK_ITEMS, LOOK_SLOTS, type LookSlot } from './look'
+import { type AnyPart, FX_SET_NAMES, LOOK_SLOTS, partItems } from './look'
 
 export type DrawRarity = 1 | 2 | 3
 /** 一份奖品：稀有、史诗是一件，传说是一整套。id 是存下来的编号，不能改 */
-export interface Prize { id: string; rarity: DrawRarity; items: { slot: LookSlot; id: string }[]; name: () => string }
+export interface Prize { id: string; rarity: DrawRarity; items: { slot: AnyPart; id: string }[]; name: () => string }
 
 export const POOL: Prize[] = (() => {
   const out = new Map<string, Prize>()
-  for (const slot of LOOK_SLOTS) for (const x of LOOK_ITEMS[slot]) {
+  // 头像框跟着整套送，不单独算
+  for (const slot of [...LOOK_SLOTS, 'move', 'death', 'enter', 'gift'] as const) for (const x of partItems(slot)) {
     if (x.unlock?.by !== 'draw') continue
     const { prize: id, rarity } = x.unlock, old = out.get(id)
     if (old) old.items.push({ slot, id: x.id })
@@ -28,7 +29,7 @@ export const EPIC_PITY = 10
 export const LEGEND_PITY = 50
 /** 抽到已经有的换几片碎片、兑换一份要几片 */
 export const SHARDS: Record<DrawRarity, number> = { 1: 5, 2: 20, 3: 100 }
-export const PRICE: Record<DrawRarity, number> = { 1: 20, 2: 80, 3: 400 }
+export const PRICE: Record<DrawRarity, number> = { 1: 10, 2: 40, 3: 200 }
 
 /** 抽一次。rand 返回 0 到 1；sinceEpic、sinceLegend 是连着几抽没出史诗以上、没出传说。传说没集齐之前不重复 */
 export function drawOne(rand: () => number, sinceEpic: number, sinceLegend: number, owned: ReadonlySet<string>): Prize {

@@ -23,7 +23,7 @@ const SETS = POOL.filter((p) => p.rarity === 3)
 const stagePrize = (g: Drawn): DrawPrize[] => {
   const p = prizeOf(g.prize)
   if (!p) return []
-  return [{ name: p.name(), rarity: p.rarity, wear: wearOf(p), shards: g.shards, ...(p.items.length > 1 ? { set: p.id.slice(4) as FxSet } : { slot: p.items[0].slot }) }]
+  return [{ name: p.name(), rarity: p.rarity, wear: wearOf(p), shards: g.shards, ...(p.items.length > 1 ? { set: p.id.slice(4) as FxSet } : { slot: p.items[0].slot, id: p.items[0].id }) }]
 }
 const Ticket = () => <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden><path d="M3 6.500h18v3.600a2 2 0 0 0 0 3.800v3.600H3v-3.600a2 2 0 0 0 0-3.800Z" fill="#ffd46a" /><path d="M14.500 8.500v7" stroke="#6b4a10" strokeWidth="1.700" strokeDasharray="1.700 1.500" /></svg>
 const Shard = () => <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden><path d="M12 2l6.500 7L12 22 5.500 9Z" fill="#8fd8ff" /><path d="M12 2l6.500 7H12Z" fill="#d8f3ff" /><path d="M12 9v13L5.500 9Z" fill="#5fb0e8" /></svg>

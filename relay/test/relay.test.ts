@@ -1820,6 +1820,8 @@ describe('聊天图片、房间规则、道具', () => {
     players[0].send({ type: 'gift', to: 0, what: 'egg' })
     players[0].send({ type: 'gift', to: 3, what: 'egg' })
     players[0].send({ type: 'gift', to: 1, what: 'bomb' as never })
+    // 要解锁的，没登录的扔不了
+    players[2].send({ type: 'gift', to: 1, what: 'water' })
     players[0].send({ type: 'gift', to: 1, what: 'tomato' })
     players[0].send({ type: 'gift', to: 2, what: 'egg' })
     await players[2].waitFor('gift')

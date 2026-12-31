@@ -7,20 +7,21 @@ import { useBackLayer } from '../ui/backLayer'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
 import { BADGE_TICKETS, DAILY_TICKETS, type DrawState, GAME_TICKETS, MIN_MINUTES, MIN_PLAYERS, MVP_TICKETS, ODDS, POOL, PRICE, type Prize, prizeOf } from './drawPool'
-import { encodeLook, type Look } from './look'
+import { encodeLook, LOOK_ITEMS, type Look, type LookSlot } from './look'
 import { LookFigure } from './LookFigure'
+import { PartStage, PartThumb } from './FxParts'
 import { RARITY_COLOR, RARITY_NAME } from './lookRarity'
 import { RarityTag } from './RarityTag'
 
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
-/** 换上这一份的样子；整套的连头像框一起 */
-export const wearOf = (p: Prize): Partial<Look> => ({ ...Object.fromEntries(p.items.map((x) => [x.slot, x.id])), ...(p.items.length > 1 ? { frame: p.id.slice(4) } : {}) })
+/** 换上这一份的样子；整套的连头像框一起，道具不穿在身上 */
+export const wearOf = (p: Prize): Partial<Look> => ({ ...Object.fromEntries(p.items.filter((x) => x.slot !== 'gift').map((x) => [x.slot, x.id])), ...(p.items.length > 1 ? { frame: p.id.slice(4) } : {}) })
 
 export function PrizeSheet({ base, state, busy, onSwap, onWear, onClose }: { base: Look; state: DrawState | null; busy: boolean; onSwap: (p: Prize) => void; onWear: (wear: Partial<Look>) => void; onClose: () => void }) {
   const compact = useCompact()
   const [sel, setSel] = useState<string | null>(null)
   useBackLayer(true, onClose)
-  const owned = useMemo(() => new Set(state?.owned), [state]), picked = sel ? prizeOf(sel) : undefined
+  const owned = useMemo(() => new Set(state?.owned), [state]), picked = sel ? prizeOf(sel) : undefined, first = picked?.items[0]
   const line = (label: string, n: string) => (
     <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, ...rounded(14.5, 700) }}><span style={{ flex: 1, minWidth: 0, color: dim(75) }}>{label}</span><span style={rounded(15, 900)}>{n}</span></div>
   )
@@ -53,11 +54,12 @@ export function PrizeSheet({ base, state, busy, onSwap, onWear, onClose }: { bas
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: `repeat(${k === 3 ? (compact ? 3 : 6) : compact ? 4 : 8}, minmax(0, 1fr))`, gap: compact ? '14px 10px' : '16px 12px' }}>
                   {list.map((p) => {
-                    const has = owned.has(p.id), { slot } = p.items[0], bg = slot === 'bg'
+                    const has = owned.has(p.id), { slot, id } = p.items[0], bg = slot === 'bg', worn = slot in LOOK_ITEMS
                     return (
                       <button key={p.id} className="dp-item" aria-pressed={sel === p.id} onClick={() => setSel(p.id)} style={{ '--c': RARITY_COLOR[k] } as React.CSSProperties}>
                         <span className={k === 3 ? 'dp-tile dp-tall' : 'dp-tile'}>
-                          <LookFigure code={encodeLook({ ...base, ...(slot === 'hair' || slot === 'face' ? { hat: 'none' } : {}), ...wearOf(p) })} {...(k === 3 ? {} : { slot, bare: !bg })} size={100} radius={0} />
+                          {worn ? <LookFigure code={encodeLook({ ...base, ...(slot === 'hair' || slot === 'face' ? { hat: 'none' } : {}), ...wearOf(p) })} {...(k === 3 ? {} : { slot: slot as LookSlot, bare: !bg })} size={100} radius={0} />
+                            : <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', borderRadius: 17, overflow: 'hidden' }}><PartThumb part={slot} id={id} look={base} size={100} radius={0} bare /></span>}
                           {has ? <span className="dp-has"><SFIcon name="checkmark" size={12} weight="bold" /></span> : null}
                         </span>
                         <span style={{ ...rounded(k === 3 ? 13.5 : 12, 800), textAlign: 'center', lineHeight: 1.2 }}>{p.name()}</span>
@@ -72,14 +74,14 @@ export function PrizeSheet({ base, state, busy, onSwap, onWear, onClose }: { bas
         </div>
         {picked ? (
           <div className="st-raised" style={{ flexShrink: 0, padding: 12, borderRadius: 18, background: 'var(--paper)', display: 'flex', alignItems: 'center', gap: 13 }}>
-            <LookFigure key={picked.id} live code={encodeLook({ ...base, ...wearOf(picked) })} size={74} radius={12} />
+            {first && first.slot !== 'frame' && !(first.slot in LOOK_ITEMS) ? <PartStage key={picked.id} part={first.slot as 'move'} id={first.id} look={base} width={74} /> : <LookFigure key={picked.id} live code={encodeLook({ ...base, ...wearOf(picked) })} size={74} radius={12} />}
             <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 5 }}>
               <div style={rounded(16, 900)}>{picked.name()}</div>
               <RarityTag rarity={picked.rarity} size={11.5} />
               <div style={{ ...rounded(13, 700), color: dim(60) }}>{owned.has(picked.id) ? t('已拥有') : t('碎片 {have}/{need}', { have: state?.shards ?? 0, need: PRICE[picked.rarity] })}</div>
             </div>
             {owned.has(picked.id)
-              ? <button onClick={() => onWear(wearOf(picked))} style={{ ...rounded(15.5, 900), height: 42, padding: '0 18px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', whiteSpace: 'nowrap' }}>{t('换上##装扮')}</button>
+              ? first?.slot === 'gift' ? null : <button onClick={() => onWear(wearOf(picked))} style={{ ...rounded(15.5, 900), height: 42, padding: '0 18px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', whiteSpace: 'nowrap' }}>{t('换上##装扮')}</button>
               : <button disabled={busy || (state?.shards ?? 0) < PRICE[picked.rarity]} onClick={() => onSwap(picked)} style={{ ...rounded(15.5, 900), height: 42, padding: '0 18px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', whiteSpace: 'nowrap', opacity: busy || (state?.shards ?? 0) < PRICE[picked.rarity] ? 0.35 : 1 }}>{t('兑换')}</button>}
           </div>
         ) : null}

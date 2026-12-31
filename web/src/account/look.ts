@@ -2,6 +2,7 @@
 // 每个列表的顺序就是存下来的编号，只能往后加，不能插队、不能删（测试里锁着）。页面上按“免费、成就、战绩和角色”分组显示，不看这里的顺序。
 // 一个人的样子存在账号的头像里（users.avatar），显示头像的地方自动就有；以前的图标头像还能用。
 import { t } from '../i18n/core'
+import { GIFT_ITEMS } from './giftItems'
 import type { TEAMS } from './stats'
 
 /** 怎么解锁：成就（分级的写要到第几级）、当过某个角色、当过某类角色几次、玩过或带过多少；draw 是抽卡抽到的，prize 是抽到的那一份（一件，或者一整套传说） */
@@ -215,15 +216,32 @@ export type LookSlot = keyof typeof LOOK_ITEMS
 export const LOOK_SLOTS = Object.keys(LOOK_ITEMS) as LookSlot[]
 /** 头像框：有哪套传说就能戴哪个，穿什么都行（用户 2026-12-31 定的）。跟着套装送，不算进解锁了几件，所以不在 LOOK_ITEMS 里。顺序也是存下来的编号，只能往后加 */
 export const FRAME_ITEMS: LookItem[] = [none, ...['fiend', 'seer', 'lord', 'abyss', 'frost', 'forest', 'phoenix', 'seraph', 'reaper', 'neon', 'immortal', 'thunder', 'summer'].map((id) => it(id, FX_SET_NAMES[`set.${id}`], draw(3, `set.${id}`)))]
-/** 装扮页上能挑的：各个部位，加上头像框 */
-export type LookPart = LookSlot | 'frame'
-export const partItems = (p: LookPart): LookItem[] => (p === 'frame' ? FRAME_ITEMS : LOOK_ITEMS[p])
+// 动作、死亡特效、登场特效（道具在 giftItems.ts）：用户 2026-12-31 定的，大多免费，少数按战绩解锁，每样只有一件要抽卡。顺序是存下来的编号，只能往后加。动作怎么动在 lookMoves.ts，特效画在 lookEffects.tsx
+export const MOVE_ITEMS: LookItem[] = [
+  it('none', () => t('站着##动作')), it('wave', () => t('挥手')), it('bow', () => t('鞠躬')), it('jump', () => t('蹦跳')), it('cheer', () => t('欢呼')), it('cry', () => t('大哭')), it('rage', () => t('气炸'), team('demon', 1)),
+  it('doze', () => t('打瞌睡')), it('dance', () => t('跳舞')), it('spin', () => t('转圈'), count('games', 5)), it('heart', () => t('比心')), it('swing', () => t('挥舞'), team('minion', 1)), it('float', () => t('悬浮'), draw(2, 'move.float')), it('dead', () => t('装死'), role('僵怖')), // i18n-ignore
+]
+export const DEATH_ITEMS: LookItem[] = [
+  it('none', () => t('普通幽灵')), it('bats', () => t('蝙蝠##特效')), it('pumpkin', () => t('南瓜灯')), it('petals', () => t('落花')), it('ice', () => t('冰封'), count('games', 10)), it('angel', () => t('升天'), role('圣徒')), it('stars', () => t('星尘'), draw(2, 'death.stars')), // i18n-ignore
+]
+export const ENTER_ITEMS: LookItem[] = [
+  it('none', () => t('直接登场')), it('drop', () => t('从天而降')), it('smoke', () => t('烟雾弹')), it('portal', () => t('传送门'), count('scripts', 3)), it('swarm', () => t('蝙蝠聚拢'), role('小恶魔')), it('bolt', () => t('雷霆降临'), draw(2, 'enter.bolt')), // i18n-ignore
+]
+/** 不算穿在身上的几样：头像框、动作、死亡特效、登场特效 */
+export const EXTRA_PARTS = ['frame', 'move', 'death', 'enter'] as const
+/** 装扮页上能挑的：各个部位，加上不算穿在身上的 */
+export type LookPart = LookSlot | (typeof EXTRA_PARTS)[number]
+/** 能解锁的，再加上道具 */
+export type AnyPart = LookPart | 'gift'
+const EXTRAS = { frame: FRAME_ITEMS, move: MOVE_ITEMS, death: DEATH_ITEMS, enter: ENTER_ITEMS, gift: GIFT_ITEMS as LookItem[] }
+export const ALL_PARTS: AnyPart[] = [...LOOK_SLOTS, ...EXTRA_PARTS, 'gift']
+export const partItems = (p: AnyPart): LookItem[] => (p in EXTRAS ? EXTRAS[p as keyof typeof EXTRAS] : LOOK_ITEMS[p as LookSlot])
 
 /** 一个人的样子。style：q 是 Q 版，p 是像素；颜色是上面三个颜色表里的第几个 */
 /** 头像取哪一块：左上角和边长，按全身图的格子算（宽 0 到 200，高 -26 到 260） */
 export interface Crop { x: number; y: number; s: number }
 export interface Look extends Record<LookPart, string> { style: 'q' | 'p'; skin: number; hairColor: number; wearColor: number; hatColor: number; /** 自己选的头像范围，没选过就照着头 */ crop?: Crop }
-export const DEFAULT_LOOK: Look = { style: 'q', skin: 0, hair: 'short', hairColor: 1, face: 'calm', wear: 'shirt', wearColor: 0, hat: 'none', hatColor: 1, back: 'none', hand: 'lantern', pet: 'none', bg: 'night', frame: 'none' }
+export const DEFAULT_LOOK: Look = { style: 'q', skin: 0, hair: 'short', hairColor: 1, face: 'calm', wear: 'shirt', wearColor: 0, hat: 'none', hatColor: 1, back: 'none', hand: 'lantern', pet: 'none', bg: 'night', frame: 'none', move: 'none', death: 'none', enter: 'none' }
 
 // 存的顺序，只能往后加
 const ORDER: (LookSlot | 'skin' | 'hairColor' | 'wearColor' | 'hatColor')[] = ['skin', 'hair', 'hairColor', 'face', 'wear', 'wearColor', 'hat', 'hatColor', 'back', 'hand', 'pet', 'bg']
@@ -247,16 +265,24 @@ const two = (n: number) => n.toString(36).padStart(2, '0')
 const SETS = FRAME_ITEMS.slice(1).map((f) => ({ id: f.id, wear: LOOK_SLOTS.flatMap((s) => LOOK_ITEMS[s].filter((x) => x.unlock?.by === 'draw' && x.unlock.prize === `set.${f.id}`).map((x) => [s, x.id] as const)) }))
 /** 没单独选过头像框的：穿齐一套就是那一套的，不然没有（以前只有这一种，存的字里没写） */
 export const setFrame = (l: Record<LookSlot, string>): string => SETS.find((x) => x.wear.every(([s, id]) => l[s] === id))?.id ?? 'none'
-/** 存成一串字：look- 加画风，后面每个部位两位，再是头像范围（选过才有，六位）、头像框（和 setFrame 不一样才有，两位）。以后加部位要接在后面 */
+const TAIL = ['move', 'death', 'enter'] as const
+const NO_CROP = 'zzzzzz'
+const indexIn = (list: LookItem[], id: string) => two(Math.max(0, list.findIndex((x) => x.id === id)))
+/** 头像范围后面那一截。三样特效都没选：头像范围选过才有（六位），头像框和 setFrame 不一样才有（两位）；选了就都写上：头像范围（没选过写 NO_CROP）、头像框、三样特效。以后加部位接在最后 */
+const tail = (l: Look): string => {
+  const crop = l.crop ? [Math.max(0, l.crop.x), l.crop.y - TOP, l.crop.s].map(two).join('') : '', frame = indexIn(FRAME_ITEMS, l.frame), more = TAIL.map((k) => indexIn(EXTRAS[k], l[k])).join('')
+  return Number.parseInt(more, 36) ? (crop || NO_CROP) + frame + more : crop + (l.frame === setFrame(l) ? '' : frame)
+}
+/** 存成一串字：look- 加画风，后面每个部位两位，再是 tail */
 export const encodeLook = (l: Look): string => `look-${l.style}${ORDER.map((k) => {
   const i = isColor(k) ? l[k] : LOOK_ITEMS[k].findIndex((x) => x.id === l[k])
   return two(Math.max(0, i))
-}).join('')}${l.crop ? [Math.max(0, l.crop.x), l.crop.y - TOP, l.crop.s].map(two).join('') : ''}${l.frame === setFrame(l) ? '' : two(Math.max(0, FRAME_ITEMS.findIndex((x) => x.id === l.frame)))}`
+}).join('')}${tail(l)}`
 /** 读出来；有认不出的编号（新版才有的东西）就用默认的。strict：有认不出的就返回 null，存的时候用 */
 export function decodeLook(avatar?: string | null, strict = false): Look | null {
   const m = LOOK_RE.exec(avatar ?? '')
   const len = ORDER.length * 2
-  if (!m || (strict && ![0, 2, 6, 8].includes(m[2].length - len))) return null
+  if (!m || (strict && ![0, 2, 6, 8, 14].includes(m[2].length - len))) return null
   const out = { ...DEFAULT_LOOK, style: m[1] as Look['style'] }
   for (const [i, k] of ORDER.entries()) {
     const code = m[2].slice(i * 2, i * 2 + 2)
@@ -267,18 +293,20 @@ export function decodeLook(avatar?: string | null, strict = false): Look | null 
     if (isColor(k)) out[k] = n
     else out[k] = LOOK_ITEMS[k][n].id
   }
-  if (m[2].length >= len + 6) {
+  const rest = m[2].length - len, full = rest >= 14
+  if (rest >= 6 && !(full && m[2].slice(len, len + 6) === NO_CROP)) {
     const [x, y, size] = [0, 2, 4].map((i) => parseInt(m[2].slice(len + i, len + i + 2), 36)), crop = clampCrop({ x, y: y + TOP, s: size })
     if (crop.s === size && Math.max(0, crop.x) === x && crop.y - TOP === y) out.crop = crop
     else if (strict) return null
   }
   out.frame = setFrame(out)
-  const rest = m[2].length - len
-  if (rest === 2 || rest === 8) {
-    const f = FRAME_ITEMS[parseInt(m[2].slice(-2), 36)]
-    if (f) out.frame = f.id
-    else if (strict) return null
+  const read = (k: 'frame' | (typeof TAIL)[number], from: number) => {
+    const x = EXTRAS[k][parseInt(m[2].slice(len + from, len + from + 2), 36)]
+    if (x) out[k] = x.id
+    return !!x
   }
+  if ((rest === 2 || rest === 8 || full) && !read('frame', rest === 2 ? 0 : 6) && strict) return null
+  if (full && !TAIL.map((k, i) => read(k, 8 + i * 2)).every(Boolean) && strict) return null
   return out
 }
-export const lookItem = (part: LookPart, id: string): LookItem => partItems(part).find((x) => x.id === id) ?? partItems(part)[0]
+export const lookItem = (part: AnyPart, id: string): LookItem => partItems(part).find((x) => x.id === id) ?? partItems(part)[0]

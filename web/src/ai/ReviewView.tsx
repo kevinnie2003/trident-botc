@@ -46,6 +46,11 @@ function seatNames(g: GameSaveData): string[] | undefined {
   const names = g.endSummary?.names ?? (now.gameID === g.gameID ? now.endSummary?.names : undefined)
   return names?.some((n) => n) ? names : undefined
 }
+/** 结束那一刻各座位的头像 */
+function looksOf(g: GameSaveData): string[] | undefined {
+  const now = useGame.getState()
+  return g.endSummary?.avatars ?? (now.gameID === g.gameID ? now.endSummary?.avatars : undefined)
+}
 
 interface ReviewProps {
   onClose: () => void
@@ -118,7 +123,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary: o
     if (!g || !r) { setPoster(null); return }
     g = withTrueRoles(g)
     const missing = recapIconURLs(g).filter((u) => !iconIsCached(u))
-    const first = await renderRecapPoster(g, r, seatNames(g))
+    const first = await renderRecapPoster(g, r, seatNames(g), looksOf(g))
     if (token !== renderToken.current || !alive.current) return
     setPoster(first)
     if (missing.length === 0) {
@@ -128,7 +133,7 @@ function ReviewBody({ onClose, gameID, autoGenerate = false, onRecap, summary: o
     // 有的图标站很慢、连不上或者不允许跨域，最多等 8 秒
     await fetchIcons(missing, 8000)
     if (token !== renderToken.current) return
-    const image = await renderRecapPoster(g, r, seatNames(g))
+    const image = await renderRecapPoster(g, r, seatNames(g), looksOf(g))
     if (token !== renderToken.current) return
     if (alive.current) setPoster(image)
     // 图标都齐了才存，缺图标的下次打开再补画（文字内容来自存好的复盘，不会变）

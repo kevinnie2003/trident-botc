@@ -8,26 +8,17 @@ import type { Gift, GiftKind } from '../net/protocol'
 import { t } from '../i18n'
 import { rounded } from './kit'
 import { GiftIcon, GiftSplat } from './GiftArt'
+import { GIFT_CSS } from './giftCss'
 import { dressed } from '../account/crowd'
 import { LazyGiftTarget } from '../account/LazyAvatar'
 
-export const giftName: Record<GiftKind, string> = { egg: t('鸡蛋'), tomato: t('番茄'), flower: t('鲜花') }
-
-const giftSaid: Record<GiftKind, string> = { egg: t('鸡蛋##句中'), tomato: t('番茄##句中'), flower: t('鲜花##句中') }
+const giftSaid: Record<GiftKind, string> = { egg: t('鸡蛋##句中'), tomato: t('番茄##句中'), flower: t('鲜花##句中'), snow: t('雪球##句中'), pie: t('奶油派##句中'), water: t('水球##句中'), confetti: t('彩带##句中'), pillow: t('枕头##句中'), coin: t('金币##句中') }
 function lineText(g: Gift, me: number, nameOf: Names): string {
   const a = nameOf(g.from), b = nameOf(g.to), what = giftSaid[g.what]
   if (g.what === 'flower') return g.to === me ? t('{a} 向你送上{what}', { a, what }) : t('{a} 向 {b} 送上{what}', { a, b, what })
   return g.to === me ? t('{a} 向你扔出{what}', { a, what }) : t('{a} 向 {b} 扔出{what}', { a, b, what })
 }
 
-const css = `
-@keyframes gift-fly { from { translate: var(--dx) var(--dy); rotate: -260deg; scale: .7 } to { translate: 0 0; rotate: 0deg; scale: 1 } }
-@keyframes gift-hide { to { visibility: hidden } }
-@keyframes gift-land { 0% { opacity: 0; scale: .3 } 12% { opacity: 1; scale: 1.12 } 20% { scale: 1 } 75% { opacity: 1; translate: 0 0 } 100% { opacity: 0; translate: 0 10px } }
-@keyframes gift-stick { from { opacity: 0; scale: .3 } to { opacity: 1; scale: 1 } }
-@keyframes gift-who { 0% { opacity: 0; scale: .7 } 9%, 86% { opacity: 1; scale: 1 } 100% { opacity: 0; scale: .96 } }
-@keyframes gift-line { 0% { opacity: 0; translate: 0 -8px } 8%, 80% { opacity: 1; translate: 0 0 } 100% { opacity: 0 } }
-`
 const FLY = 620
 
 type Names = (seat: number) => string
@@ -89,7 +80,7 @@ export function GiftLayer({ me, nameOf, avatarOf }: { me: number; nameOf: Names;
   if (!list.length) return null
   return createPortal(
     <div aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 2850, pointerEvents: 'none', overflow: 'hidden' }}>
-      <style>{css}</style>
+      <style>{GIFT_CSS}</style>
       {list.map((g) => <Flying key={g.id} gift={g} me={me} avatar={avatarOf?.(g.to)} />)}
       <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(env(safe-area-inset-top) + 10px)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
         {list.slice(-3).map((g) => (

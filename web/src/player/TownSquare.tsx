@@ -3,15 +3,28 @@ import { usePlayer } from '../net/player'
 import { LazyCrowd, LazyZoom } from '../account/LazyAvatar'
 import { dressed, type CrowdPerson } from '../account/crowd'
 
-/** 开局前的小镇广场：入座的人穿着装扮站在一起，陆续到齐。发了角色就收起；没人穿装扮时不显示 */
+// 每个座位上的人是什么时候看到的：刚来的演一遍登场特效，翻到别的页再回来不重演
+const seen = new Map<string, number>()
+const ARRIVE_MS = 4000
+function arrivals(code: string, people: CrowdPerson[], me: number): Set<number> {
+  const now = Date.now(), first = !seen.has(code)
+  if (first) { seen.clear(); seen.set(code, now) }
+  const key = (p: CrowdPerson) => `${code} ${p.seat} ${p.name}`
+  // 我进来时已经坐着的人不演，只演我自己
+  for (const p of people) if (!seen.has(key(p))) seen.set(key(p), first && p.seat !== me ? 0 : now)
+  return new Set(people.filter((p) => now - seen.get(key(p))! < ARRIVE_MS).map((p) => p.seat))
+}
+
+/** 开局前的小镇广场：入座的人穿着装扮站在一起，陆续到齐，点宠物会动。发了角色就收起；没人穿装扮时不显示 */
 export function TownSquare({ fill, style }: { fill?: boolean; style?: CSSProperties }) {
-  const seats = usePlayer((s) => s.room?.seats)
+  const seats = usePlayer((s) => s.room?.seats), code = usePlayer((s) => s.code), me = usePlayer((s) => s.seat)
   const [zoom, setZoom] = useState<CrowdPerson | null>(null)
   const people = useMemo(() => (seats ?? []).flatMap((s, seat) => (s.taken ? [{ seat, name: s.name, avatar: s.avatar }] : [])), [seats])
+  const arrived = useMemo(() => arrivals(code ?? '', people, me), [code, people, me])
   if (!people.some((p) => dressed(p.avatar))) return null
   return (
     <>
-      <LazyCrowd people={people} bg="dusk" fill={fill} max={118} live onPick={setZoom} style={style} />
+      <LazyCrowd people={people} arrived={arrived} bg="dusk" fill={fill} max={118} live onPick={setZoom} style={style} />
       {zoom ? <LazyZoom avatar={zoom.avatar} name={zoom.name} onClose={() => setZoom(null)} /> : null}
     </>
   )

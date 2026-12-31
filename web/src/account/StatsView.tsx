@@ -1,10 +1,10 @@
 // 账号页里的战绩：总览（胜率圈、连胜、最近十局）、阵营和角色类型、成就、我的表现（提名投票、怎么死的、MVP）、
 // 常玩的角色、常一起玩的人、剧本、说书人战绩、对局列表（存了复盘的能点开）。统计在 stats.ts
-import { DEFAULT_LOOK, decodeLook, encodeLook, type LookSlot } from './look'
+import { type AnyPart, DEFAULT_LOOK, decodeLook } from './look'
+import { PartThumb } from './FxParts'
 import { newLooks } from './lookUnlock'
 import { loadDraw, useDrawState } from './drawStore'
 import { Bag } from './DrawStage'
-import { LookFigure } from './LookFigure'
 import { rarityOf } from './lookRarity'
 import { RarityTag } from './RarityTag'
 import { Wardrobe } from './Wardrobe'
@@ -924,7 +924,7 @@ function GotTickets({ id, ready }: { id: string; ready: number }) {
 /** “新解锁的装扮”（结算页）：点一件打开装扮页，已经穿上了 */
 function NewLooks({ list }: { list: ReturnType<typeof newLooks> }) {
   const avatar = useAccount((s) => s.user?.avatar)
-  const [wear, setWear] = useState<{ slot: LookSlot; id: string } | null>(null)
+  const [wear, setWear] = useState<{ slot: AnyPart; id: string } | null>(null)
   if (!list.length) return null
   const base = decodeLook(avatar) ?? DEFAULT_LOOK
   return (
@@ -933,7 +933,7 @@ function NewLooks({ list }: { list: ReturnType<typeof newLooks> }) {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: '12px 8px' }}>
         {[...list].sort((a, b) => rarityOf(b.slot, b.item.id) - rarityOf(a.slot, a.item.id)).map(({ slot, item }) => (
           <button key={slot + item.id} onClick={() => setWear({ slot, id: item.id })} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 5, minWidth: 0, color: 'var(--ink)' }}>
-            <LookFigure code={encodeLook({ ...base, [slot]: item.id })} slot={slot} size={66} radius={14} />
+            <PartThumb part={slot} id={item.id} look={base} size={66} radius={14} />
             <RarityTag rarity={rarityOf(slot, item.id)} size={11} />
             <span style={{ ...rounded(12.5, 800), textAlign: 'center', lineHeight: 1.2 }}>{item.name()}</span>
           </button>
