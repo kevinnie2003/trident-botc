@@ -719,6 +719,23 @@ describe('AI 说书：计不计入战绩', () => {
     await api('/admin/owners', 'test-admin', { id: boss.user.id, on: false })
   }, 30_000)
 
+  it('剧本库的“开过 N 局”：计入的加一次，之后公布 MVP、生成复盘不再加；投了不计入的不加', async () => {
+    await exports.default.fetch(`${BASE}/admin/library`, { method: 'POST', headers: { Authorization: 'Bearer test-admin' }, body: JSON.stringify({ scripts: [{ name: script.name, author: '', items: script.characters }] }) })
+    const times = () => runInDurableObject(env.LIBRARY.get(env.LIBRARY.idFromName('global')), (_, state) => state.storage.sql.exec<{ n: number }>('SELECT plays.n AS n FROM plays JOIN scripts ON scripts.id = plays.id WHERE scripts.name = ?', script.name).toArray()[0]?.n ?? 0)
+    const before = await times(), g = await ended()
+    expect(await times()).toBe(before)
+    for (const i of [0, 1, 2]) await g.vote(i, true)
+    await vi.waitFor(async () => expect(await times()).toBe(before + 1))
+    for (const p of g.phones) p.send({ type: 'mvpVote', seat: 1 })
+    await g.phones[0].until(() => g.phones[0].room.ended!.mvp?.winners, '公布 MVP')
+    await vi.waitFor(async () => expect((await g.plays(1))[0].peerMvp).toBe(true))
+    expect(await times()).toBe(before + 1)
+    const no = await ended()
+    for (const i of [0, 1, 2]) await no.vote(i, false)
+    await no.phones[0].until(() => no.count().result === false, '定下来')
+    expect(await times()).toBe(before + 1)
+  }, 60_000)
+
   it('没定以前不记，能改；过半投了计入就马上记下', async () => {
     const g = await ended()
     expect(g.count()).toEqual({ voted: 0, total: 5 })

@@ -25,7 +25,7 @@ import { runDaily } from './daily'
 import { yearPushIfDue } from './yearPush'
 import { handleAdmin } from './admin'
 import { Community, handleCommunity } from './community'
-import { handleLibrary, Library, noteScriptPlayed } from './library'
+import { handleLibrary, Library, noteScriptEnded, noteScriptPlayed } from './library'
 import { handleErrors } from './errors'
 import { handleTranscribe, gptTranscribe, whisperTranscribe } from './transcribe'
 import { applyFixes, cleanTranscript, dropEcho, editLine, talkContext } from '../../web/src/game/transcript'
@@ -448,7 +448,7 @@ interface RoomData {
   /** 公布那一刻的赞踩数：之后有人离座、被移出也不变（2026-12-21 以前按还坐着的人现数，走一个少一个） */
   ratingResult?: { up: number; down: number }
   /** AI 说书的局计不计入战绩：座位口令 → 计入还是不计入，定下来以后存结果和票数。没定、定了不计入时不记战绩（recordPlays） */
-  count?: { votes: Record<string, boolean>; result?: boolean; yes?: number; no?: number }
+  count?: { votes: Record<string, boolean>; result?: boolean; yes?: number; no?: number; /** 剧本库的“开过 N 局”已经加过 */ listed?: true }
   /** 到这个时刻 MVP 和赞踩还没公布就自动公布（游戏结束后 1 小时，2026-12-18 用户要的） */
   revealAt?: number
   /** 说书人为下一局开的新房间：还停在这个房间的人点一下就过去 */
@@ -1053,6 +1053,12 @@ export class Room extends DurableObject<Env> {
     }
     if (data.hostUserId && only === undefined) {
       try { await this.accounts.notePlayHost({ playId: gameId, gameId: String(game.gameID ?? '').slice(0, 64) || gameId, userId: data.hostUserId, room: data.code }) } catch (e) { console.log('play host failed', String(e)) }
+    }
+    // 剧本库的“开过 N 局”：平时由说书人的网页报（net/library.ts 的 reportPlay），AI 说书没有说书人，在这里加。和战绩一样投了不计入的不加，一局只加一次
+    if (data.aist && data.count?.result && !data.count.listed) {
+      data.count.listed = true
+      await this.save(false)
+      try { await noteScriptEnded(this.env, final.game) } catch (e) { console.log('count script failed', String(e)) }
     }
     // 玩完了这份剧本：说书人和登录了的玩家能在剧本库给它打分
     try { await noteScriptPlayed(this.env, final.game, [...new Set([...users.map((u) => u.userId), ...(data.hostUserId ? [data.hostUserId] : [])])]) } catch (e) { console.log('note script failed', String(e)) }

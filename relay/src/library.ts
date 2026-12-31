@@ -65,6 +65,12 @@ export async function noteScriptPlayed(env: { LIBRARY: DurableObjectNamespace<Li
   if (id) await lib.playedBy(id, users)
 }
 
+/** 用这份剧本玩完了一局，次数加一；库里没有的不记。目录有缓存，最多晚五分钟看到 */
+export async function noteScriptEnded(env: { LIBRARY: DurableObjectNamespace<Library> }, game: unknown): Promise<void> {
+  const key = await keyOfGame(game)
+  if (key) await libraryOf(env).played(key)
+}
+
 /** 去掉做不到的角色以后，AI 说书配不出一局的剧本 */
 const unableOf = (items: unknown[]) => cannotOpen(items.flatMap((x) => {
   const r = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>
