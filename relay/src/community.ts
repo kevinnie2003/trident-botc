@@ -7,7 +7,7 @@
 //   POST   /me/community/<id>/comments {text, re?}     回复，re 是回哪一条（楼中楼，都收在最外面那一条下面）
 //   DELETE /me/community/<id>/comments/<n>        删掉我的回复（发帖的人能删自己帖子下面所有的回复）
 //   POST   /me/community/<id>/join {on}    组局报名、取消报名
-//   POST   /me/community/<id>/like {on}    给晒装扮的帖子点赞、取消
+//   POST   /me/community/<id>/like {v, n?}  赞 1、踩 -1、取消 0，n 是给哪条回复
 //   POST   /me/community/<id>/report {kind, text, n?}  举报帖子，n 是举报哪条回复。3 个人举报了先藏起来，等管理员看
 //   POST   /me/community/<id>/friend {n?}  加发帖的人（n 是加哪条回复的人）为好友：发申请，对方同意才加上（accounts.ts 的 requestFriend）
 //   GET    /me/community/admin             社区管理员的“待处理”：被举报的、封了的人、最近的管理记录（game/community.ts 的 ModView）
@@ -18,7 +18,7 @@
 //   GET    /admin/owners                   站长；POST {id, on} 设、撤站长（站长后台 owner.ts 也看这个）
 // 返回里一律不带账号编号：知道编号就能加好友、看到人在哪个房间
 import { DurableObject } from 'cloudflare:workers'
-import { cleanLine, cleanPost, cleanText, COMMUNITY_ROLES, MAX_COMMENT, MAX_PINS, MAX_REASON, MAX_REPORT, MOD_ACTIONS, POST_KINDS, REPORT_KINDS, type CommunityRole, type ModAction, type ModView, type PostAuthor, type PostComment, type PostDetail, type PostDraft, type PostSummary } from '../../web/src/game/community'
+import { cleanLine, cleanPost, cleanText, COMMUNITY_ROLES, MAX_COMMENT, MAX_PINS, MAX_REASON, MAX_REPORT, MOD_ACTIONS, POST_KINDS, REPORT_KINDS, type CommunityRole, type ModAction, type ModView, type PostAuthor, type PostComment, type PostDetail, type PostDraft, type PostSummary, type Vote, type Votes } from '../../web/src/game/community'
 import { isLook } from '../../web/src/account/look'
 import type { AccountUser } from '../../web/src/net/protocol'
 import type { Env } from './index'
@@ -43,12 +43,12 @@ const PREVIEW = 160
 /** 同一个帖子隔多久才再推送一次 */
 const PUSH_GAP = 5 * 60 * 1000
 
-type Row = { id: string; user_id: string; kind: string; title: string; text: string; data: string; contact: string; when_at: number | null; at: number; hidden: number; comments: number; joined: number; pinned: number; likes: number }
+type Row = { id: string; user_id: string; kind: string; title: string; text: string; data: string; contact: string; when_at: number | null; at: number; hidden: number; comments: number; joined: number; pinned: number; likes: number; dislikes: number }
 /** 还没换成名字的：author 先放账号编号 */
 type Raw<T> = Omit<T, 'author'> & { user: string }
 type RawComment = Omit<Raw<PostComment>, 'to'> & { toUser?: string }
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 12)
-const COLS = 'p.id, p.user_id, p.kind, p.title, p.text, p.data, p.contact, p.when_at, p.at, p.hidden, (SELECT COUNT(*) FROM comments c WHERE c.post = p.id AND c.hidden = 0) AS comments, (SELECT COUNT(*) FROM joins j WHERE j.post = p.id) AS joined, (SELECT COUNT(*) FROM likes k WHERE k.post = p.id) AS likes, (SELECT COUNT(*) FROM pins WHERE pins.post = p.id) AS pinned'
+const COLS = 'p.id, p.user_id, p.kind, p.title, p.text, p.data, p.contact, p.when_at, p.at, p.hidden, (SELECT COUNT(*) FROM comments c WHERE c.post = p.id AND c.hidden = 0) AS comments, (SELECT COUNT(*) FROM joins j WHERE j.post = p.id) AS joined, (SELECT COUNT(*) FROM likes k WHERE k.post = p.id AND k.v = 1) AS likes, (SELECT COUNT(*) FROM likes k WHERE k.post = p.id AND k.v = -1) AS dislikes, (SELECT COUNT(*) FROM pins WHERE pins.post = p.id) AS pinned'
 /** 管理记录留多少条 */
 const MOD_LOG = 500
 /** 管理口令（tools/community/review.mjs）做的，记录里的管理员 */
@@ -56,6 +56,7 @@ const BACKSTAGE = 'admin'
 type RawView = { reported: Raw<ModView['reported'][number]>[]; bans: Raw<ModView['bans'][number]>[]; admins: Raw<ModView['admins'][number]>[]; owner?: true; log: (Omit<ModView['log'][number], 'admin' | 'author'> & { adminId: string; user: string })[] }
 /** 删了谁的什么：推送告诉他 */
 export type Removed = { user: string; title: string; comment: boolean; reason: string }
+const votesOf = (likes: number, dislikes: number, mine: number): Votes => ({ ...(likes ? { likes } : {}), ...(dislikes ? { dislikes } : {}), ...(mine === 1 || mine === -1 ? { vote: mine } : {}) })
 const GONE = { error: '该帖子已删除' }
 
 export class Community extends DurableObject<object> {
@@ -67,6 +68,8 @@ export class Community extends DurableObject<object> {
     sql.exec('CREATE TABLE IF NOT EXISTS comments (n INTEGER PRIMARY KEY AUTOINCREMENT, post TEXT NOT NULL, user_id TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, hidden INTEGER NOT NULL DEFAULT 0, checked INTEGER NOT NULL DEFAULT 0, root INTEGER NOT NULL DEFAULT 0, re_user TEXT NOT NULL DEFAULT \'\')')
     sql.exec('CREATE TABLE IF NOT EXISTS joins (post TEXT NOT NULL, user_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (post, user_id))')
     sql.exec('CREATE TABLE IF NOT EXISTS likes (post TEXT NOT NULL, user_id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (post, user_id))')
+    // 赞和踩：post 是帖子编号，或者 编号#第几条回复；v 是 1 赞、-1 踩
+    if (!sql.exec<{ name: string }>('PRAGMA table_info(likes)').toArray().some((c) => c.name === 'v')) sql.exec('ALTER TABLE likes ADD COLUMN v INTEGER NOT NULL DEFAULT 1')
     // root：楼中楼收在哪一条下面，0 是直接回帖子；re_user：回的是楼里的谁（账号编号），直接回那一层的空着
     // target：帖子是编号，回复是 编号#第几条
     sql.exec('CREATE TABLE IF NOT EXISTS reports (target TEXT NOT NULL, user_id TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (target, user_id))')
@@ -126,10 +129,11 @@ export class Community extends DurableObject<object> {
   private visible(id: string, userId?: string): Row | undefined { const r = this.row(id); return r && (!r.hidden || r.user_id === userId || this.isAdmin(userId)) ? r : undefined }
   private banned(userId: string) { return this.count('bans WHERE user_id = ?', userId) > 0 }
 
+  private voteOf(target: string, userId: string): number { return this.sql.exec<{ v: number }>('SELECT v FROM likes WHERE post = ? AND user_id = ?', target, userId).toArray()[0]?.v ?? 0 }
+
   private summary(r: Row, full = false, viewer?: string): Raw<PostSummary> {
     const more = JSON.parse(r.data) as Pick<PostDraft, 'meet' | 'game' | 'script' | 'year' | 'look'>
-    const liked = !!more.look && !!viewer && this.count('likes WHERE post = ? AND user_id = ?', r.id, viewer) > 0
-    return { id: r.id, kind: r.kind as PostDraft['kind'], title: r.title, text: full || r.text.length <= PREVIEW ? r.text : `${r.text.slice(0, PREVIEW)}…`, ...more, at: r.at, user: r.user_id, comments: r.comments, joined: r.joined, ...(more.look ? { likes: r.likes, ...(liked ? { liked: true as const } : {}) } : {}), ...(r.pinned ? { pinned: true as const } : {}), ...(r.hidden ? { hidden: true as const } : {}) }
+    return { id: r.id, kind: r.kind as PostDraft['kind'], title: r.title, text: full || r.text.length <= PREVIEW ? r.text : `${r.text.slice(0, PREVIEW)}…`, ...more, at: r.at, user: r.user_id, comments: r.comments, joined: r.joined, ...votesOf(r.likes, r.dislikes, viewer ? this.voteOf(r.id, viewer) : 0), ...(r.pinned ? { pinned: true as const } : {}), ...(r.hidden ? { hidden: true as const } : {}) }
   }
 
   async list(kind: string, before: number, viewer?: string, now = Date.now()): Promise<{ list: Raw<PostSummary>[]; more: boolean; admin?: true; owner?: true }> {
@@ -154,6 +158,9 @@ export class Community extends DurableObject<object> {
     const admin = this.isAdmin(userId)
     const thread = this.sql.exec<{ n: number; user_id: string; text: string; at: number; root: number; re_user: string; hidden: number }>('SELECT n, user_id, text, at, root, re_user, hidden FROM comments WHERE post = ? AND (hidden = 0 OR user_id = ? OR ?) ORDER BY n LIMIT ?', id, userId ?? '', admin ? 1 : 0, MAX_COMMENTS_PER_POST).toArray()
       .map((c): RawComment => ({ n: c.n, text: c.text, at: c.at, user: c.user_id, ...(c.user_id === userId ? { mine: true as const } : {}), ...(c.user_id === r.user_id ? { op: true as const } : {}), ...(c.root ? { root: c.root } : {}), ...(c.re_user ? { toUser: c.re_user } : {}), ...(c.hidden ? { hidden: true as const } : {}) }))
+    // “#”后面一位是“$”，这样只扫这个帖子的回复
+    const votes = new Map(this.sql.exec<{ post: string; up: number; down: number; mine: number }>('SELECT post, SUM(v = 1) AS up, SUM(v = -1) AS down, SUM(CASE WHEN user_id = ? THEN v ELSE 0 END) AS mine FROM likes WHERE post > ? AND post < ? GROUP BY post', userId ?? '', `${id}#`, `${id}$`).toArray().map((x) => [x.post, x]))
+    for (const c of thread) { const x = votes.get(`${id}#${c.n}`); if (x) Object.assign(c, votesOf(x.up, x.down, x.mine)) }
     const mine = !!userId && r.user_id === userId
     const joined = !!userId && this.count('joins WHERE post = ? AND user_id = ?', id, userId) > 0
     return {
@@ -177,12 +184,13 @@ export class Community extends DurableObject<object> {
     this.sql.exec('DELETE FROM reports WHERE target = ? OR target LIKE ?', id, `${id}#%`)
     this.sql.exec('DELETE FROM comments WHERE post = ?', id)
     this.sql.exec('DELETE FROM joins WHERE post = ?', id)
-    this.sql.exec('DELETE FROM likes WHERE post = ?', id)
+    this.sql.exec('DELETE FROM likes WHERE post = ? OR (post > ? AND post < ?)', id, `${id}#`, `${id}$`)
     this.sql.exec('DELETE FROM pins WHERE post = ?', id)
     this.sql.exec('DELETE FROM posts WHERE id = ?', id)
   }
   private dropComment(post: string, n: number) {
     this.sql.exec('DELETE FROM reports WHERE target = ?', `${post}#${n}`)
+    this.sql.exec('DELETE FROM likes WHERE post = ?', `${post}#${n}`)
     this.sql.exec('DELETE FROM comments WHERE post = ? AND n = ?', post, n)
   }
 
@@ -246,13 +254,14 @@ export class Community extends DurableObject<object> {
     return { ok: true, ...(notify ? { notify } : {}) }
   }
 
-  /** 点赞、取消。不推送 */
-  async like(id: string, userId: string, on: boolean, now = Date.now()): Promise<Result<{ likes: number }>> {
-    const r = this.visible(id, userId)
-    if (!r || r.kind !== 'look') return GONE
-    if (on) this.sql.exec('INSERT OR IGNORE INTO likes (post, user_id, at) VALUES (?, ?, ?)', id, userId, now)
-    else this.sql.exec('DELETE FROM likes WHERE post = ? AND user_id = ?', id, userId)
-    return { likes: this.count('likes WHERE post = ?', id) }
+  /** 赞、踩、取消，一人一票，后点的算。不推送，也不告诉别人是谁点的 */
+  async vote(id: string, n: number | null, userId: string, v: Vote | 0, now = Date.now()): Promise<Result<Votes>> {
+    if (!this.visible(id, userId)) return GONE
+    if (n !== null && !this.count('comments WHERE post = ? AND n = ? AND (hidden = 0 OR user_id = ?)', id, n, userId)) return { error: '该回复已删除' }
+    const target = n === null ? id : `${id}#${n}`
+    if (v) this.sql.exec('INSERT INTO likes (post, user_id, at, v) VALUES (?, ?, ?, ?) ON CONFLICT (post, user_id) DO UPDATE SET v = excluded.v, at = excluded.at', target, userId, now, v)
+    else this.sql.exec('DELETE FROM likes WHERE post = ? AND user_id = ?', target, userId)
+    return votesOf(this.count('likes WHERE post = ? AND v = 1', target), this.count('likes WHERE post = ? AND v = -1', target), v)
   }
 
   async report(id: string, n: number | null, userId: string, kind: string, text: string, now = Date.now()): Promise<Result<{ ok: true }>> {
@@ -509,7 +518,12 @@ export async function handleMyCommunity(request: Request, env: Env, parts: strin
   if (parts[3] === 'comments' && parts.length === 5 && method === 'DELETE') return reply(await db.removeComment(id, Number(parts[4]) || 0, user.id))
   if (parts.length !== 4 || method !== 'POST') return json({ error: 'not found' }, 404)
   const b = (await body()) ?? {}
-  if (parts[3] === 'like') return reply(await db.like(id, user.id, b.on === true))
+  if (parts[3] === 'like') {
+    // 更新前打开的网页发的是 {on}
+    const v = b.v ?? (b.on === true ? 1 : 0), n = b.n === undefined ? null : Number(b.n)
+    if ((v !== 1 && v !== -1 && v !== 0) || (n !== null && !Number.isInteger(n))) return json({ error: '格式不正确' }, 400)
+    return reply(await db.vote(id, n, user.id, v))
+  }
   if (parts[3] === 'comments') {
     const text = cleanText(b.text, MAX_COMMENT)
     if (!text) return json({ error: '请输入内容' }, 400)

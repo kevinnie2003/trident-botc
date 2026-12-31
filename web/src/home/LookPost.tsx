@@ -1,4 +1,4 @@
-// 社区里和装扮有关的：晒装扮的格子、点赞、穿同款，点头像看全身
+// 社区里和装扮有关的：晒装扮的格子、穿同款，点头像看全身
 import { Maximize2 } from 'lucide-react'
 import { useState } from 'react'
 import { LazyLook, LazyZoom } from '../account/LazyAvatar'
@@ -10,6 +10,7 @@ import { lazyPart } from '../ui/lazyPart'
 import { SFIcon } from '../ui/SFIcon'
 import { t } from '../i18n'
 import { oneLine, RoleBadge } from './PostParts'
+import { VoteCounts } from './Votes'
 
 /** 装扮页带着成就表，用到才下载 */
 export const LazyWardrobe = lazyPart<{ onClose: () => void; outfit?: string }>(() => import('../account/Wardrobe').then((m) => m.Wardrobe))
@@ -24,19 +25,11 @@ export function LookGrid({ posts, onOpen }: { posts: PostSummary[]; onOpen: (id:
           <span style={{ ...rounded(15, 900), ...oneLine, width: '100%', padding: '0 3px', boxSizing: 'border-box' }}>{p.title}</span>
           <span style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '0 3px 3px', boxSizing: 'border-box', ...rounded(13, 700), color: 'var(--muted)' }}>
             <span style={{ ...oneLine, flex: 1, minWidth: 0 }}>{p.author.name}</span>
-            <SFIcon name={p.liked ? 'heart.fill' : 'heart'} size={14} weight="bold" color={p.liked ? 'var(--warningRed)' : undefined} />{p.likes ?? 0}
+            <VoteCounts of={p} />
           </span>
         </button>
       ))}
     </div>
-  )
-}
-
-export function LikeButton({ n, on, onClick }: { n: number; on: boolean; onClick: () => void }) {
-  return (
-    <button aria-label={on ? t('取消点赞') : t('点赞')} aria-pressed={on} onClick={onClick} style={{ ...rounded(16, 900), flex: 1, height: 46, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: 'var(--panel2)', color: 'var(--ink)' }}>
-      <SFIcon name={on ? 'heart.fill' : 'heart'} size={19} weight="bold" color={on ? 'var(--warningRed)' : undefined} />{n || t('点赞')}
-    </button>
   )
 }
 

@@ -2,8 +2,8 @@
 // ?post=<编号> 直接看这个帖子；?new=script|game|hosted|year&id=<编号> 打开就写帖子（net/community.ts 的 composePath）
 import { useEffect, useRef, useState } from 'react'
 import { useAccount } from '../net/account'
-import { communityPath, deleteComment, deletePost, fetchPost, fetchPosts, joinMeet, likePost, reportPost, sendComment, type PostFilter } from '../net/community'
-import { MAX_COMMENT, REPORT_KINDS, type PostAuthor, type PostComment, type PostDetail, type PostSummary } from '../game/community'
+import { communityPath, deleteComment, deletePost, fetchPost, fetchPosts, joinMeet, reportPost, sendComment, votePost, type PostFilter } from '../net/community'
+import { MAX_COMMENT, REPORT_KINDS, voted, type PostAuthor, type PostComment, type PostDetail, type PostSummary, type Vote, type Votes } from '../game/community'
 import { LazyAvatar, LazyLook } from '../account/LazyAvatar'
 import { isLook } from '../account/look'
 import { reviewOpen } from '../account/yearReviewOpen'
@@ -23,7 +23,8 @@ import { Byline, GameBlock, GreyTag, KindTag, KINDS, MeetBlock, oneLine, openKin
 import { friendSheet, modSheet } from './communityActions'
 import { ModPage } from './ModPage'
 import { YearBlock } from './YearBlock'
-import { LikeButton, LookGrid, LookPeek, TryOn } from './LookPost'
+import { LookGrid, LookPeek, TryOn } from './LookPost'
+import { VoteButtons, VoteCounts } from './Votes'
 
 const filters = (): [PostFilter, string][] => [['', t('全部')], ...openKinds().map((k): [PostFilter, string] => [k, KINDS[k].name])]
 const column: React.CSSProperties = { width: '100%', maxWidth: 680, margin: '0 auto', boxSizing: 'border-box' }
@@ -136,9 +137,9 @@ function PostCard({ post: p, admin, onOpen, onPeek }: { post: PostSummary; admin
       <span style={{ ...rounded(17.5, 900), lineHeight: 1.35, overflowWrap: 'anywhere' }}>{p.title}</span>
       {p.text ? <span style={{ ...rounded(15, 500), lineHeight: 1.55, color: 'var(--muted)', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>{p.text}</span> : null}
       <Blocks post={p} />
-      {p.comments || p.likes ? (
+      {p.comments || p.likes || p.dislikes ? (
         <span style={{ ...rounded(13, 700), color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 14 }}>
-          {p.likes ? <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><SFIcon name={p.liked ? 'heart.fill' : 'heart'} size={14} weight="bold" color={p.liked ? 'var(--warningRed)' : undefined} />{p.likes}</span> : null}
+          <VoteCounts of={p} />
           {p.comments ? <span>{t('{n} 条回复', { n: p.comments })}</span> : null}
         </span>
       ) : null}
@@ -212,11 +213,13 @@ function PostPage({ id, onBack, onScript, askLogin }: { id: string; onBack: () =
   const ask = (a: PostAuthor, n: number | undefined, anchor?: HTMLElement | null) => { if (!user) { askLogin(); return } friendSheet(a.name, id, n, anchor, { owner: post?.owner, role: a.role, changed: () => void load() }) }
   const [peek, setPeek] = useState<{ a: PostAuthor; n?: number; mine?: boolean } | null>(null)
   const befriend = (a: PostAuthor, n?: number) => (e: React.MouseEvent<HTMLElement>) => { if (isLook(a.avatar)) setPeek({ a, n }); else ask(a, n, e.currentTarget) }
-  const like = () => {
+  /** 先显示点了的样子，没成再改回来；n 是哪条回复 */
+  const vote = (now: Votes, n?: number) => (v: Vote) => {
     if (!user) { askLogin(); return }
-    const on = !post?.liked, old = post
-    setPost((p) => p && { ...p, likes: Math.max(0, (p.likes ?? 0) + (on ? 1 : -1)), liked: on || undefined })
-    likePost(id, on).then(({ likes }) => setPost((p) => p && { ...p, likes }), (e: Error) => { setPost((p) => p && { ...p, likes: old?.likes, liked: old?.liked }); fail(t('操作失败'))(e) })
+    const put = ({ likes, dislikes, vote }: Votes) => setPost((p) => p && (n === undefined ? { ...p, likes, dislikes, vote } : { ...p, thread: p.thread.map((c) => (c.n === n ? { ...c, likes, dislikes, vote } : c)) }))
+    const next = voted(now, v)
+    put(next)
+    votePost(id, next.vote ?? 0, n).then(put, (e: Error) => { put(now); fail(t('操作失败'))(e) })
   }
   const manage = (target: string, o: { post: boolean; hidden?: boolean; pinned?: boolean; mine?: boolean; role?: PostAuthor['role'] }) => (e: React.MouseEvent<HTMLElement>) => modSheet({
     ...o, owner: post?.owner, target, anchor: e.currentTarget,
@@ -236,6 +239,7 @@ function PostPage({ id, onBack, onScript, askLogin }: { id: string; onBack: () =
   const full = !!post?.meet && post.joined >= post.meet.need
   const small: React.CSSProperties = { ...rounded(13, 700), color: 'var(--muted)', padding: '4px 0' }
   const tools = (c: PostComment) => (<>
+    <VoteButtons small of={c} onVote={vote(c, c.n)} />
     <button onClick={() => answer(c)} style={small}>{t('回复')}</button>
     {c.mine || post?.mine ? <button onClick={() => remove(t('删除这条回复？'), () => deleteComment(id, c.n), () => { if (re?.n === c.n) setRe(null); void load() })} style={small}>{t('删除')}</button> : null}
     {c.mine ? null : <button onClick={() => report(c.n)} style={small}>{t('举报')}</button>}
@@ -260,8 +264,7 @@ function PostPage({ id, onBack, onScript, askLogin }: { id: string; onBack: () =
               <div className="selectable-text" style={{ ...rounded(21, 900), lineHeight: 1.35, overflowWrap: 'anywhere' }}>{post.title}</div>
               {post.text ? <div className="selectable-text" style={{ ...rounded(16, 500), lineHeight: 1.65, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{post.text}</div> : null}
               <Blocks post={post} full onScript={onScript} />
-              {post.look ? <div style={{ display: 'flex', gap: 10 }}><LikeButton n={post.likes ?? 0} on={!!post.liked} onClick={like} />{post.mine ? null : <TryOn code={post.look} askLogin={user ? undefined : askLogin} />}</div> : null}
-              {post.contact ? <div className="selectable-text" style={{ ...rounded(15, 800), overflowWrap: 'anywhere' }}>{t('联系方式：{contact}', { contact: post.contact })}</div> : null}
+                            {post.contact ? <div className="selectable-text" style={{ ...rounded(15, 800), overflowWrap: 'anywhere' }}>{t('联系方式：{contact}', { contact: post.contact })}</div> : null}
               {post.people?.length ? (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 14px', alignItems: 'center' }}>
                   <span style={muted}>{t('已报名')}</span>
@@ -272,6 +275,7 @@ function PostPage({ id, onBack, onScript, askLogin }: { id: string; onBack: () =
                 post.in ? <button disabled={busy} onClick={() => join(false)} style={{ ...rounded(16, 800), height: 46, borderRadius: 13, background: 'var(--panel2)', color: 'var(--ink)' }}>{t('取消报名')}</button>
                   : <AccentButton disabled={busy || full} onClick={() => join(true)} style={{ height: 46 }}>{full ? t('名额已满') : t('报名')}</AccentButton>
               ) : null}
+              <div style={{ display: 'flex', gap: 10 }}><VoteButtons of={post} onVote={vote(post)} />{post.look && !post.mine ? <TryOn code={post.look} askLogin={user ? undefined : askLogin} /> : null}</div>
               <div style={{ display: 'flex', gap: 18 }}>
                 {post.mine ? <button onClick={() => remove(t('删除这个帖子？'), () => deletePost(id), onBack)} style={{ ...small, color: 'var(--warningRed)' }}>{t('删除')}</button> : <button onClick={() => report()} style={small}>{t('举报')}</button>}
                 {post.mine ? null : <button onClick={(e) => ask(post.author, undefined, e.currentTarget)} style={small}>{t('加好友')}</button>}

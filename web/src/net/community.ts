@@ -1,7 +1,7 @@
 // 社区（relay/src/community.ts）：帖子的格式在 game/community.ts
 import { accountAPI } from './account'
 import { HOME } from '../site'
-import type { ModAction, ModView, PostDetail, PostDraft, PostKind, PostSummary } from '../game/community'
+import type { ModAction, ModView, PostDetail, PostDraft, PostKind, PostSummary, Vote, Votes } from '../game/community'
 
 /** admin：我是社区管理员（带着登录口令取的才有） */
 export interface PostPage { list: PostSummary[]; more: boolean; admin?: true }
@@ -18,7 +18,8 @@ export const sendPost = (post: PostDraft) => accountAPI<{ id: string }>('/me/com
 export const deletePost = (id: string) => accountAPI<{ ok: true }>(mine(id), { method: 'DELETE' })
 export const sendComment = (id: string, text: string, re?: number) => accountAPI<{ n: number }>(`${mine(id)}/comments`, { body: { text, re } })
 export const deleteComment = (id: string, n: number) => accountAPI<{ ok: true }>(`${mine(id)}/comments/${n}`, { method: 'DELETE' })
-export const likePost = (id: string, on: boolean) => accountAPI<{ likes: number }>(`${mine(id)}/like`, { body: { on } })
+/** 赞、踩，0 是取消；n 是哪条回复 */
+export const votePost = (id: string, v: Vote | 0, n?: number) => accountAPI<Votes>(`${mine(id)}/like`, { body: { v, ...(n === undefined ? {} : { n }) } })
 export const joinMeet = (id: string, on: boolean) => accountAPI<{ ok: true }>(`${mine(id)}/join`, { body: { on } })
 /** 加发帖的人（n：写这条回复的人）为好友：sent 发了申请，friends 已经是好友，added 他也申请过我，直接加上了 */
 export const askFriend = (id: string, n?: number) => accountAPI<{ state: 'sent' | 'friends' | 'added' }>(`${mine(id)}/friend`, { body: n === undefined ? {} : { n } })

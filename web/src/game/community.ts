@@ -65,24 +65,30 @@ export interface PostDraft {
 /** 社区里的身份：站长（做这个工具的人，能设、撤管理员）、管理员；普通人不写 */
 export const COMMUNITY_ROLES = ['owner', 'admin'] as const
 export type CommunityRole = (typeof COMMUNITY_ROLES)[number]
+/** 赞是 1，踩是 -1 */
+export type Vote = 1 | -1
+/** 几个人赞、踩（没有就不写），我点的是哪个 */
+export interface Votes { likes?: number; dislikes?: number; vote?: Vote }
+/** 点了一下以后：再点同一个是取消，点另一个是换过去 */
+export function voted(now: Votes, v: Vote): Votes {
+  const next = now.vote === v ? undefined : v, n = (all: number | undefined, x: Vote) => Math.max(0, (all ?? 0) + (next === x ? 1 : 0) - (now.vote === x ? 1 : 0)) || undefined
+  return { likes: n(now.likes, 1), dislikes: n(now.dislikes, -1), vote: next }
+}
 export interface PostAuthor { name: string; avatar?: string; role?: CommunityRole }
 /** 列表里的一条；正文太长只给开头。不带账号编号（有编号就能加好友、看到在哪个房间） */
-export interface PostSummary extends Omit<PostDraft, 'contact'> {
+export interface PostSummary extends Omit<PostDraft, 'contact'>, Votes {
   id: string
   at: number
   author: PostAuthor
   comments: number
   /** 组局报了几个人 */
   joined: number
-  /** 晒装扮的几个人点了赞、我点了没有 */
-  likes?: number
-  liked?: true
   /** 管理员置顶了 */
   pinned?: true
   /** 举报的人多先藏起来了（只有发帖的人和管理员看得到） */
   hidden?: true
 }
-export interface PostComment {
+export interface PostComment extends Votes {
   n: number
   text: string
   at: number
