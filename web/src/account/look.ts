@@ -236,6 +236,7 @@ export const MOVE_ITEMS: LookItem[] = [
   it('none', () => t('站着##动作')), it('wave', () => t('挥手')), it('bow', () => t('鞠躬')), it('jump', () => t('蹦跳')), it('cheer', () => t('欢呼')), it('cry', () => t('大哭')), it('rage', () => t('气炸'), team('demon', 1)),
   it('doze', () => t('打瞌睡')), it('dance', () => t('跳舞')), it('spin', () => t('转圈'), count('games', 5)), it('heart', () => t('比心')), it('swing', () => t('挥舞'), team('minion', 1)), it('float', () => t('悬浮'), draw(2, 'move.float')), it('dead', () => t('装死'), role('僵怖')), // i18n-ignore
   it('flip', () => t('空翻'), draw(1, 'move.flip')), it('kiss', () => t('飞吻'), draw(1, 'move.kiss')), it('aura', () => t('气场全开'), draw(2, 'move.aura')), it('clones', () => t('分身术'), draw(2, 'move.clones')),
+  it('laugh', () => t('捧腹大笑'), draw(1, 'move.laugh')),
 ]
 export const DEATH_ITEMS: LookItem[] = [
   it('none', () => t('普通幽灵')), it('bats', () => t('蝙蝠##特效')), it('pumpkin', () => t('南瓜灯')), it('petals', () => t('落花')), it('ice', () => t('冰封'), count('games', 10)), it('angel', () => t('升天'), role('圣徒')), it('stars', () => t('星尘'), draw(2, 'death.stars')), // i18n-ignore

@@ -123,6 +123,18 @@
 @keyframes mv-clones-l { 0%, 8%, 30%, 100% { transform: none } 14%, 24% { transform: rotate(-70deg) } }
 @keyframes mv-clones-b { 0%, 8%, 30%, 100% { transform: none } 14%, 24% { transform: scale(1.03, .95) } }
 @keyframes mv-poof { 0%, 24% { opacity: 0; transform: scale(.3) } 30% { opacity: 1 } 48%, 86% { opacity: 0; transform: scale(1.4) } 87% { opacity: 0; transform: scale(.4) } 91% { opacity: 1; transform: scale(1) } 100% { opacity: 0; transform: scale(1.4) } }
+/* 捧腹大笑：先笑弯了腰，再仰起头笑，空着的手一直捂着肚子 */
+.mv-laugh .mv-b { --n: mv-laugh-b !important; } .mv-laugh .mv-h { --n: mv-laugh-h !important; } .mv-laugh .mv-l { --n: mv-laugh-l !important; } .mv-laugh .mv-r { --n: mv-laugh-r !important; } .mv-laugh .mv-p { --n: mv-laugh-p !important; }
+.mv-laugh .mv-x-jl { --n: mv-tear-l; } .mv-laugh .mv-x-jr { --n: mv-tear-r; } .mv-laugh .mv-x-ha { --n: mv-ha; }
+.mv :is(.mv-x-jl, .mv-x-jr, .mv-x-ha) { transform-box: fill-box; transform-origin: center; opacity: 0; animation: var(--n) var(--s) calc(var(--i) * var(--g)) linear infinite; }
+@keyframes mv-laugh-b { 0%, 100% { transform: none } 8%, 20%, 32%, 44% { transform: scale(1.05, .91) } 14%, 26%, 38% { transform: scale(1.02, .96) } 56%, 68%, 80% { transform: rotate(-6deg) scale(.98, 1.03) } 62%, 74%, 86% { transform: rotate(-3.5deg) } }
+@keyframes mv-laugh-h { 0%, 100% { transform: none } 8%, 20%, 32%, 44% { transform: translateY(20px) rotate(7deg) } 14%, 26%, 38% { transform: translateY(12px) rotate(4deg) } 56%, 68%, 80% { transform: translateY(-4px) rotate(-13deg) } 62%, 74%, 86% { transform: rotate(-8deg) } }
+@keyframes mv-laugh-l { 0%, 100% { transform: rotate(-50deg) } 8%, 20%, 32%, 44%, 56%, 68%, 80% { transform: rotate(-66deg) } 14%, 26%, 38%, 50%, 62%, 74%, 86% { transform: rotate(-58deg) } }
+@keyframes mv-laugh-r { 0%, 100% { transform: none } 8%, 20%, 32%, 44% { transform: rotate(14deg) } 14%, 26%, 38% { transform: rotate(-6deg) } 56%, 68%, 80% { transform: rotate(-30deg) } 62%, 74%, 86% { transform: rotate(-22deg) } }
+@keyframes mv-laugh-p { 0%, 50%, 100% { transform: none } 56%, 68%, 80% { transform: translateY(-9px) } 62%, 74%, 86% { transform: none } }
+@keyframes mv-tear-l { 0%, 48% { opacity: 0; transform: scale(.4) } 53% { opacity: 1 } 66% { opacity: 1; transform: translate(-34px, -20px) rotate(50deg) } 80%, 100% { opacity: 0; transform: translate(-56px, 26px) rotate(20deg) } }
+@keyframes mv-tear-r { 0%, 48% { opacity: 0; transform: scale(.4) } 53% { opacity: 1 } 66% { opacity: 1; transform: translate(34px, -20px) rotate(-50deg) } 80%, 100% { opacity: 0; transform: translate(56px, 26px) rotate(-20deg) } }
+@keyframes mv-ha { 0%, 50% { opacity: 0; transform: scale(.5) } 56% { opacity: 1; transform: none } 62% { opacity: .15; transform: scale(1.1) } 68% { opacity: 1; transform: none } 74% { opacity: .15; transform: scale(1.1) } 80% { opacity: 1; transform: none } 88%, 100% { opacity: 0; transform: scale(1.15) } }
 .mv-flip .mv-i { --n: mv-spin-i !important; } .mv-aura .mv-i { --n: mv-float-i !important; }
 
 /* 手里的东西 */
@@ -142,6 +154,8 @@
 @keyframes mv-float-i { 0%, 100% { transform: rotate(18deg) } 50% { transform: rotate(32deg) } }
 .mv-swing .mv-i { --n: mv-swing-i !important; }
 @keyframes mv-swing-i { 0%, 100% { transform: none } 30% { transform: rotate(30deg) } 44%, 62% { transform: rotate(16deg) } 82% { transform: none } }
+.mv-laugh .mv-i { --n: mv-laugh-i !important; }
+@keyframes mv-laugh-i { 0%, 46%, 94%, 100% { transform: none } 56%, 86% { transform: rotate(52deg) } }
 .mv-px .mv-i { animation: none !important; }
 
 /* 像素版：一格 5 个单位，不转小角度，手举起来是上下翻过去 */
@@ -189,6 +203,11 @@
 .mv-px.mv-aura .mv-b { --n: mp-aura-b !important; } .mv-px.mv-aura :is(.mv-l, .mv-r) { --n: none !important; } .mv-px .mv-x-fire { animation-timing-function: steps(2) !important; }
 @keyframes mp-aura-b { 0%, 50%, 100% { transform: translateY(-5px) } 25%, 75% { transform: translateY(-10px) } }
 .mv-px.mv-clones :is(.mv-l, .mv-b) { --n: none !important; }
+.mv-px.mv-laugh .mv-b { --n: none !important; } .mv-px.mv-laugh .mv-h { --n: mp-laugh-h !important; } .mv-px.mv-laugh .mv-l { --n: mp-laugh-l !important; } .mv-px.mv-laugh .mv-r { --n: mp-laugh-r !important; } .mv-px.mv-laugh .mv-p { --n: mp-laugh-p !important; }
+@keyframes mp-laugh-h { 0%, 12%, 24%, 36% { transform: translateY(15px) } 6%, 18%, 30%, 42% { transform: translateY(10px) } 50%, 62%, 74% { transform: translate(-5px, -5px) } 56%, 68%, 80% { transform: translateX(-5px) } 90%, 100% { transform: none } }
+@keyframes mp-laugh-l { 0%, 12%, 24%, 36%, 50%, 62%, 74% { transform: translate(15px, -10px) } 6%, 18%, 30%, 42%, 56%, 68%, 80%, 100% { transform: translate(15px, -5px) } }
+@keyframes mp-laugh-r { 0%, 12%, 24%, 36%, 90%, 100% { transform: none } 6%, 18%, 30%, 42%, 56%, 68%, 80% { transform: translateY(-5px) } 50%, 62%, 74% { transform: translate(5px, -10px) } }
+@keyframes mp-laugh-p { 0%, 56%, 68%, 80%, 100% { transform: none } 50%, 62%, 74% { transform: translateY(-10px) } }
 
 /* 点宠物 */
 .mv.pt-hop .mv-p { animation: pt-hop .7s ease-out 1 !important; } .mv.pt-roll .mv-p { transform-origin: 48px 214px; animation: pt-roll .8s ease-in-out 1 !important; } .mv.pt-shake .mv-p { animation: pt-shake .7s linear 1 !important; }

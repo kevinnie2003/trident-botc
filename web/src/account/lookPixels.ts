@@ -519,6 +519,7 @@ export const PIXELS: Record<string, string> = {
   'face.gems': '13,18,14;ffffff,8fdcff,2a1c22,ee9a86,ffd86a,a34a44;6.ab12.2b12.2b37.ac4.ac6.2c4.2c6.2c4.2c3.de10.ed3e.bf2.fb.3e.e4.2f4.e.',
   'face.sewn': '13,18,14;b5653c,2a1c22,98a39c,2f6fd6,a34a44;.a12.3a12.a13.a13.a3b4.3b5.2c4.2d6.bc4.db4.a.2c.a2.2d.a.14a.a4.a5.a5.e4.e9.4e5.',
   'face.blindfold': '11,22,20;e9e2d2,d8cfba,cfc5ad,c4b99e,ee9a86,b98a6c,a34a44;17a3b3a3c11a3ba16da2b18.2b2.2e10.2e2.2b3.f20.f2.4g9.',
+  'face.laugh': '12,23,16;2a1c22,e8737a,ee9a86,ffffff,a34a44,d8343a;4.2a4.2a7.a2.a2.a2.a19.2bc.8d.c2b4.8e8.8e9.6f11.4e6.',
   'face.asleep': '13,24,14;2a1c22,ee9a86,a34a44;2.3a4.3a16.2b10.2b20.2c6.',
   'face.fangs': '13,21,14;2a1c22,ffffff,8e1f27,ee9a86,a34a44;2.3a4.3a19.bc4.cb6.2c4.2c6.2c4.2c3.2d10.2d3.e6.e7.6e9.b2.b10.b2.b5.',
 }

@@ -20,7 +20,7 @@ gameId: `g${i}`, roomCode: '', playName: '暗流涌动', seat: 0, playerCount: 7
 describe('装扮', () => {
   it('动作、特效的编号不能改，只能往后加；道具和联机协议里的一样多', () => {
     const ids = (p: Parameters<typeof partItems>[0]) => partItems(p).map((x) => x.id).join(' ')
-    expect(ids('move')).toBe('none wave bow jump cheer cry rage doze dance spin heart swing float dead flip kiss aura clones')
+    expect(ids('move')).toBe('none wave bow jump cheer cry rage doze dance spin heart swing float dead flip kiss aura clones laugh')
     expect(ids('death')).toBe('none bats pumpkin petals ice angel stars ash portrait reaper blackhole')
     expect(ids('enter')).toBe('none drop smoke portal swarm bolt coffin blossom meteor rebirth')
     expect(partItems('gift').map((x) => x.id).sort()).toEqual([...GIFTS].sort())

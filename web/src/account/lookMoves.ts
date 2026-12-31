@@ -9,7 +9,7 @@ import { pixelSvg } from './lookPixel'
 export const MOVES: Record<string, { s: number; face?: string }> = {
   none: { s: 1 }, wave: { s: 2.6, face: 'smile' }, bow: { s: 3, face: 'calm' }, jump: { s: 1.5, face: 'smile' }, cheer: { s: 2, face: 'smile' }, cry: { s: 1.6, face: 'cry' }, rage: { s: 1.8, face: 'angry' }, doze: { s: 4, face: 'sleepy' },
   dance: { s: 1.8, face: 'wink' }, spin: { s: 2.4, face: 'smile' }, heart: { s: 2.6, face: 'love' }, swing: { s: 1.8, face: 'sly' }, float: { s: 3.6, face: 'calm' }, dead: { s: 4.6, face: 'dizzy' },
-  flip: { s: 2.4, face: 'smile' }, kiss: { s: 2.8, face: 'wink' }, aura: { s: 1.6, face: 'angry' }, clones: { s: 3.2, face: 'sly' },
+  flip: { s: 2.4, face: 'smile' }, kiss: { s: 2.8, face: 'wink' }, aura: { s: 1.6, face: 'angry' }, clones: { s: 3.2, face: 'sly' }, laugh: { s: 2.8, face: 'laugh' },
   // 只在提名、投票、表情包里用，不能选
   raise: { s: 1.8, face: 'smile' }, point: { s: 1.6, face: 'angry' }, gasp: { s: 1.2, face: 'shock' }, vow: { s: 2.6, face: 'smile' }, eye: { s: 2.4, face: 'sly' },
 }
@@ -31,6 +31,8 @@ const drop = (px: boolean) => (px ? dots('.#./###/#o#', '#6fb7f0', 4) : p('#6fb7
 const puff = (px: boolean) => (px ? dots('.##./####/.##.', '#f4f0ea') : `<circle cx="8" cy="9" r="8" fill="#f4f0ea"/><circle cx="18" cy="7" r="6" fill="#fff"/><circle cx="15" cy="14" r="6" fill="#e4ddd4"/>`)
 const starlet = (px: boolean, f = '#ffd45e') => (px ? dots('..#../.###./#####/.###./..#..', f, 3.4) : p(f, 'M10 0l3 7 7 .6-5.400 4.600 1.700 7L10 15.500 3.700 19.200l1.700-7L0 7.600 7 7Z'))
 const spark = (px: boolean) => (px ? dots('.#./###/.#.', '#fff4b0', 4) : p('#fff4b0', 'M7 0l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z'))
+/** 笑声：往外一道一道的弧线 */
+const ha = (px: boolean, side: number) => (px ? `<g transform="scale(${side} 1)">${dots('#./.#/.#/.#/#.', '#ffd45e')}</g>` : `<path d="M0 0Q${side * 11} 14 0 28" fill="none" stroke="#ffd45e" stroke-width="6" stroke-linecap="round"/>`)
 const many = (n: number, cls: string, f: (i: number) => [number, number], art: string | ((i: number) => string), gap: number) =>
   Array.from({ length: n }, (_, i) => at(...f(i), g(cls, typeof art === 'string' ? art : art(i), `--i:${i};--g:${gap}s`))).join('')
 
@@ -49,6 +51,8 @@ function extra(id: string, px: boolean): string {
     case 'kiss': return many(4, 'mv-x-kiss', () => [66, 96], `<g transform="scale(1.7)">${heart(px)}</g>`, 0.3) + many(5, 'mv-x-pop', (i) => [[8, 40], [-14, 84], [30, 16], [14, 120], [-24, 52]][i] as [number, number], starlet(px, '#ff9ab8'), 0.14)
     case 'aura': return many(8, 'mv-x-mote', (i) => [22 + i * 21, 236 - (i % 3) * 22], spark(px), 0.2) + many(3, 'mv-x-zap', (i) => [[18, 70], [158, 44], [150, 150]][i] as [number, number], px ? dots('..##/.##./####/..#./.#..', '#fff4b0', 5) : p('#fff4b0', 'M14 0 2 18H11L6 36 24 13H14L20 0Z'), 0.42)
     case 'clones': return many(2, 'mv-x-dust', (i) => [i ? 176 : 2, 210], puff(px), 0) + many(4, 'mv-x-poof', (i) => [[-8, 60], [178, 60], [-14, 140], [184, 140]][i] as [number, number], `<g transform="scale(1.8)">${puff(px)}</g>`, 0.05)
+    case 'laugh': return many(3, 'mv-x-jl', (i) => [54, 96 + i * 3], drop(px), 0.22) + many(3, 'mv-x-jr', (i) => [134, 96 + i * 3], drop(px), 0.22)
+      + many(3, 'mv-x-ha', (i) => [36 - i * 17, 74 - i * 5], ha(px, -1), 0.14) + many(3, 'mv-x-ha', (i) => [164 + i * 17, 74 - i * 5], ha(px, 1), 0.14)
     default: return ''
   }
 }

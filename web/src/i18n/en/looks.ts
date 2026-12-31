@@ -598,6 +598,7 @@ export default {
   '飞吻': 'Blow a kiss',
   '气场全开': 'Power up',
   '分身术': 'Body doubles',
+  '捧腹大笑': 'Belly laugh',
   '化为灰烬': 'Burn to ash',
   '挂上遗像': 'Memorial portrait',
   '死神收割': 'Reaped',

@@ -80,6 +80,8 @@ export const FACE: Record<string, string> = {
   shy: m(s(K, 3, 'M77 96q6 5 12 0') + e('#e8806e', 73, 110, 9, 5)) + s(MOUTH, 2.6, 'M96 114h8'),
   shock: m(`<circle cx="83" cy="98" r="7.500" fill="#fff" stroke="${K}" stroke-width="2.200"/>` + c(K, 83, 98, 2.8)) + e(MOUTH, 100, 116, 4.5, 5.5),
   sewn: SOUL_FACE, blindfold: BLIND_FACE,
+  // 只在动作“捧腹大笑”里用，不能选
+  laugh: m(s(K, 3.6, 'M73 101q9-13 18 0') + e('#e8806e', 70, 111, 8, 4.5)) + p(MOUTH, 'M82 107h36q1 22-18 22t-18-22Z') + p('#fff', 'M84 107h32l-1.500 5h-29Z') + p('#e8737a', 'M89 124q11-8 22 0-4 5-11 5t-11-5Z'),
   asleep: m(s(K, 3, 'M75 99q7.500 6 15 0')) + e(MOUTH, 100, 114, 3.2, 2.6),
   sleepy: m(s(K, 3, 'M76 99h14')) + e(MOUTH, 100, 114, 3.6, 3) + s('#8fb4e8', 2.6, 'M150 76h9l-9 10h9M164 58h7l-7 8h7'),
   angry: m(s(K, 3.4, 'M74 88l15 5') + e(K, 83, 100, 4.4, 5)) + s(MOUTH, 2.8, 'M92 116q8-7 16 0'),
