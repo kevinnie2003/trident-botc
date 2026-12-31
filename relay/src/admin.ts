@@ -16,6 +16,7 @@
 //                      {library: true, day}        剧本库换成那天备份里的
 //                      {community: true, day}      社区换成那天备份里的
 //   GET    /admin/community                          社区里被举报的；POST {action, target} 处理（community.ts，tools/community/review.mjs 用）
+//   GET    /admin/community/likes?user=<账号编号>     这个账号的帖子各有谁点了赞；踩不返回
 //   GET    /admin/community/admins                   站长和管理员；POST {id, on} 设、撤管理员（站长用 /admin/owners）
 //   POST   /admin/library {scripts}                  往剧本库导入一批（library.ts，tools/library/import.mjs 用）
 //   DELETE /admin/library/<id>                       从剧本库删掉一份
@@ -261,6 +262,11 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
     else return json({ error: 'not found' }, 404)
     const people = await accounts.profiles(list.map((a) => a.id))
     return json(list.map((a) => ({ ...a, name: people[a.id]?.name ?? '' })))
+  }
+  if (parts[1] === 'community' && parts[2] === 'likes' && parts.length === 3 && method === 'GET') {
+    const posts = await communityOf(env).likedBy(url.searchParams.get('user') ?? '')
+    const people = await accounts.profiles([...new Set(posts.flatMap((p) => p.users))])
+    return json(posts.map(({ users, ...p }) => ({ ...p, likes: users.map((id) => people[id]?.name ?? '') })))
   }
   if (parts[1] === 'community' && parts.length === 2) {
     if (method === 'GET') return json(await communityOf(env).reported())

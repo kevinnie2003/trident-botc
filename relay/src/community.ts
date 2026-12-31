@@ -291,6 +291,12 @@ export class Community extends DurableObject<object> {
     })
   }
 
+  /** 这个人的帖子各有谁点了赞（新帖在前）。只给管理口令用；踩不在这里，谁踩的不给任何人看 */
+  async likedBy(userId: string): Promise<{ id: string; title: string; at: number; users: string[] }[]> {
+    return this.sql.exec<{ id: string; title: string; at: number }>('SELECT id, title, at FROM posts WHERE user_id = ? ORDER BY at DESC', userId).toArray()
+      .map((p) => ({ ...p, users: this.sql.exec<{ user_id: string }>('SELECT user_id FROM likes WHERE post = ? AND v = 1 ORDER BY at', p.id).toArray().map((x) => x.user_id) }))
+  }
+
   /** 管理口令和管理员都走这里。by 是哪个管理员（管理口令是 BACKSTAGE），记进管理记录 */
   async moderate(action: string, target: string, by = BACKSTAGE, reason = '', now = Date.now()): Promise<Result<{ ok: true; removed?: Removed; promoted?: string }>> {
     const act = MOD_ACTIONS.find((a) => a === action)

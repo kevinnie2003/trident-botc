@@ -106,6 +106,16 @@ describe('社区', () => {
     expect(left).toEqual([{ post: id }])
   })
 
+  it('管理口令查谁点了赞：只有赞，没有踩；网页上只有总数', async () => {
+    const me = await login('楼主'), a = await login('点赞的'), b = await login('点踩的'), id = await post(me.token, talk())
+    await call(`/me/community/${id}/like`, { token: a.token, body: { v: 1 } })
+    await call(`/me/community/${id}/like`, { token: b.token, body: { v: -1 } })
+    const path = `/admin/community/likes?user=${me.user.id}`
+    expect((await call(path, { token: 'test-admin' })).body).toMatchObject([{ id, title: '聊聊', likes: ['点赞的'] }])
+    for (const token of [undefined, me.token]) expect((await call(path, { token })).status).not.toBe(200)
+    expect(JSON.stringify((await get(id, me.token)).body)).not.toContain('点赞的')
+  })
+
   it('组局：报名了才看得到联系方式，满了报不上，能取消', async () => {
     const host = await login('主持'), a = await login('甲甲'), b = await login('乙乙'), c = await login('丙丙')
     const id = await post(host.token, meet())
