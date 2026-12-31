@@ -191,22 +191,22 @@ const lord: Record<string, FxArt> = {
 /** 三套传说的；稀有、史诗的在 lookPoolArt.ts */
 export const SET_ART: Record<string, FxArt> = { ...fiend, ...seer, ...lord }
 
-/** 传说套装：五六件一套，抽到就整套都有，另带一个头像框 */
+/** 传说套装：每套六件，抽到就整套都有，另带一个头像框 */
 export const FX_SETS = {
-  fiend: { bg: 'bloodmoon', back: 'fiendwings', wear: 'fiendarmor', hat: 'fiendcrown', hand: 'fiendscythe' },
-  seer: { bg: 'galaxy', back: 'astrolabe', wear: 'seerrobe', hat: 'seercrown', hand: 'galaxyorb' },
-  lord: { bg: 'clockwork', back: 'greatclock', wear: 'clockcoat', hat: 'clockcrown', hand: 'timekey' },
-  abyss: { bg: 'abyss', back: 'abysstentacles', wear: 'abyssarmor', hat: 'abysscrown', hand: 'abysstrident' },
-  frost: { bg: 'icepalace', back: 'frosthalo', wear: 'frostgown', hat: 'frostcrown', hand: 'frostscepter' },
-  forest: { bg: 'fairywood', back: 'fairywings', wear: 'petalgown', hat: 'antlerwreath', hand: 'vinestaff' },
-  seraph: { bg: 'heaven', back: 'seraphwings', wear: 'seraphrobe', hat: 'seraphcrown', hand: 'holyspear' },
-  reaper: { bg: 'styx', back: 'bonewings', wear: 'reaperrobe', hat: 'skullcrown', hand: 'bonestaff' },
-  neon: { bg: 'neoncity', back: 'holowings', wear: 'neonjacket', hat: 'neonvisor', hand: 'lightblade' },
-  immortal: { bg: 'cloudpeaks', back: 'swordarray', wear: 'immortalrobe', hat: 'jadecrown', hand: 'immortalsword' },
-  thunder: { bg: 'thundertemple', back: 'thunderdrums', wear: 'thunderarmor', hat: 'thunderhelm', hand: 'thunderhammer' },
-  summer: { bg: 'lagoon', back: 'surfwave', wear: 'swimsuit', hat: 'sunhat', hand: 'watergun' },
-  patcher: { bg: 'seamnight', back: 'lostsouls', wear: 'quiltcoat', hair: 'soulbraids', face: 'sewn', hand: 'soulneedle' }, ronin: { bg: 'reedmoon', back: 'strawcape', wear: 'roninrobe', hat: 'bamboohat', face: 'blindfold', hand: 'blindblade' },
-  phoenix: { bg: 'phoenixsky', back: 'phoenixwings', wear: 'phoenixrobe', hat: 'phoenixcrown', hand: 'phoenixstaff' },
+  fiend: { bg: 'bloodmoon', back: 'fiendwings', wear: 'fiendarmor', hair: 'fiendmane', hat: 'fiendcrown', hand: 'fiendscythe' },
+  seer: { bg: 'galaxy', back: 'astrolabe', wear: 'seerrobe', hair: 'moonwaves', hat: 'seercrown', hand: 'galaxyorb' },
+  lord: { bg: 'clockwork', back: 'greatclock', wear: 'clockcoat', hair: 'coppercurls', hat: 'clockcrown', hand: 'timekey' },
+  abyss: { bg: 'abyss', back: 'abysstentacles', wear: 'abyssarmor', hair: 'tidetresses', hat: 'abysscrown', hand: 'abysstrident' },
+  frost: { bg: 'icepalace', back: 'frosthalo', wear: 'frostgown', hair: 'iciclehair', hat: 'frostcrown', hand: 'frostscepter' },
+  forest: { bg: 'fairywood', back: 'fairywings', wear: 'petalgown', hair: 'blossomcurls', hat: 'antlerwreath', hand: 'vinestaff' },
+  seraph: { bg: 'heaven', back: 'seraphwings', wear: 'seraphrobe', hair: 'haloringlets', hat: 'seraphcrown', hand: 'holyspear' },
+  reaper: { bg: 'styx', back: 'bonewings', wear: 'reaperrobe', hair: 'gravelocks', hat: 'skullcrown', hand: 'bonestaff' },
+  neon: { bg: 'neoncity', back: 'holowings', wear: 'neonjacket', hair: 'neontails', hat: 'neonvisor', hand: 'lightblade' },
+  immortal: { bg: 'cloudpeaks', back: 'swordarray', wear: 'immortalrobe', hair: 'inkjade', hat: 'jadecrown', hand: 'immortalsword' },
+  thunder: { bg: 'thundertemple', back: 'thunderdrums', wear: 'thunderarmor', hair: 'stormmane', hat: 'thunderhelm', hand: 'thunderhammer' },
+  summer: { bg: 'lagoon', back: 'surfwave', wear: 'swimsuit', hair: 'sunsetwaves', hat: 'sunhat', hand: 'watergun' },
+  patcher: { bg: 'seamnight', back: 'lostsouls', wear: 'quiltcoat', hair: 'soulbraids', face: 'sewn', hand: 'soulneedle' }, ronin: { bg: 'reedmoon', back: 'strawcape', wear: 'roninrobe', hat: 'bamboohat', face: 'blindfold', hand: 'blindblade' }, volt: { bg: 'stormgua', back: 'mechwing', wear: 'voltcoat', hair: 'voltcrop', face: 'yawn', hand: 'voltkeys' },
+  phoenix: { bg: 'phoenixsky', back: 'phoenixwings', wear: 'phoenixrobe', hair: 'flameplumes', hat: 'phoenixcrown', hand: 'phoenixstaff' },
 } as const
 export type FxSet = keyof typeof FX_SETS
 

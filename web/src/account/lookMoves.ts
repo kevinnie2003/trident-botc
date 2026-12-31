@@ -85,6 +85,6 @@ export function moveSvg(code: string, move: string, uid: string): string {
 
 /** 点宠物时它叫什么；没有声音的冒爱心 */
 export const PET_SOUNDS: Record<string, () => string> = {
-  cat: () => t('喵～##宠物'), luckycat: () => t('喵～##宠物'), dog: () => t('汪！##宠物'), wolf: () => t('嗷呜～##宠物'), frog: () => t('呱##宠物'), duckling: () => t('嘎嘎##宠物'), chick: () => t('叽叽##宠物'), raven: () => t('嘎——##宠物'), owl: () => t('咕咕##宠物'),
+  cat: () => t('喵～##宠物'), luckycat: () => t('喵～##宠物'), curlycat: () => t('喵～##宠物'), dog: () => t('汪！##宠物'), wolf: () => t('嗷呜～##宠物'), frog: () => t('呱##宠物'), duckling: () => t('嘎嘎##宠物'), chick: () => t('叽叽##宠物'), raven: () => t('嘎——##宠物'), owl: () => t('咕咕##宠物'),
   dragon: () => t('吼！##宠物'), stardragon: () => t('吼！##宠物'), trex: () => t('嗷！##宠物'), sheep: () => t('咩～##宠物'), mouse: () => t('吱吱##宠物'), snake: () => t('嘶嘶##宠物'), pony: () => t('咴～##宠物'), robot: () => t('哔哔##宠物'), ghost: () => t('呜～##宠物'), penguin: () => t('嘎！##宠物'),
 }

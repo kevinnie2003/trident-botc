@@ -5,7 +5,9 @@
 import { BLIND_FACE, SOUL_FACE, SOUL_HAIR } from './lookSetArt3'
 import { COLORS, HAIR_COLORS, SKINS, TINT, tinted, type Look, type LookSlot } from './look'
 import { FX_ART } from './lookPoolArt'
+import { SET_HAIR } from './lookSetHair'
 import { TINT_MAIN, tinter } from './lookTint'
+import { VOLT_FACE, VOLT_HAIR } from './lookVoltArt'
 
 const K = '#2b1b1c', R = '#c8352e', D = '#8e1f27', G = '#e0b04a', Y = '#ffd98a', W = '#7a4a24', S = '#aeb7c4', T = '#6d7683', B = '#f4efe6', N = '#1f1c26'
 const p = (f: string, d: string) => `<path fill="${f}" d="${d}"/>`
@@ -67,7 +69,7 @@ export const HAIR: Record<string, [string, string]> = {
   seawave: [p('#1f6fb0', 'M54 84c-6-36 20-48 46-48s52 12 46 48c12 12 4 24 12 36 8 12 0 24 6 38-16 12-36 6-40-6H76c-6 12-26 16-40 6 6-14-4-24 4-38 8-12 0-24 14-36Z') + m(s('#7fe4f0', 4, 'M46 104q-8 12-2 24t-4 28') + s('#fff', 3, 'M38 150q8 8 18 2')), p('#3fa8dc', 'M56 98C46 54 72 38 100 38s54 16 44 60c-6-8-4-16-12-22-6 2-12-2-16-8-10 12-28 6-36 14-10-2-16 6-24 16Z') + s('#c9f8ff', 3.400, 'M64 74q6-14 18-14t16-10 18 0') + c('#fff', 72, 52, 3) + c('#fff', 126, 56, 2.400) + at(134, 70, 14, star('#ffb04a', 0, 0, 9))],
   cottoncandy: [m(c('#ff9ad0', 56, 34, 23) + c('#ffc4e4', 48, 28, 13) + c('#ffb0da', 66, 24, 13)), p('#8fd8ff', CAP) + m(c('#b8e8ff', 66, 60, 9) + c('#b8e8ff', 82, 50, 9)) + c('#b8e8ff', 100, 47, 9) + m(p('#ffe08a', 'M68 50l-10 2 6 8Z') + s('#fff', 2.400, 'M46 26q4-8 11-8'))],
   neonstreak: [p('#1d1838', 'M54 88c-4-38 20-50 46-50s50 12 46 50c0 18 2 30 6 42-10 8-24 6-30-2H78c-6 8-20 10-30 2 4-12 6-24 6-42Z') + m(s('#3ff0ff', 4, 'M54 98v30') + s('#ff3fa8', 4, 'M63 100v28')), p('#2f2860', 'M55 96C48 50 76 38 104 39s48 16 41 57c-4-14-9-22-16-26-20 4-42-2-50-14 0 14-12 24-24 40Z') + s('#ff3fa8', 5, 'M84 48Q70 58 63 78') + s('#3ff0ff', 5, 'M96 46Q116 62 136 66') + s('#c89aff', 3, 'M110 45Q124 52 135 58')],
-  soulbraids: SOUL_HAIR,
+  soulbraids: SOUL_HAIR, ...SET_HAIR, voltcrop: VOLT_HAIR,
   goldlocks: [p('#c8902c', 'M54 86c-6-38 20-50 46-50s52 12 46 50c10 12 2 24 10 36 8 14-2 28 6 46-16 8-34 2-38-10H76c-4 12-22 18-38 10 8-18-2-32 6-46 8-12 0-24 10-36Z') + m(s('#ffe9a8', 3, 'M48 104q-6 14 0 28t-4 28')), p('#f0c558', 'M56 98C48 54 74 38 100 38s52 16 44 60c-5-16-13-26-26-30-10 10-34 10-44 14-8 3-14 8-18 16Z') + s('#fff2c4', 3.400, 'M70 66Q82 50 104 47') + s(G, 3, 'M60 76Q100 48 140 76') + star('#fffbe0', 100, 60, 8) + m(c('#8fdcff', 76, 64, 3.400))],
 }
 
@@ -79,7 +81,7 @@ export const FACE: Record<string, string> = {
   sly: m(s(K, 3.2, 'M75 98q8-8 16 0')) + s(MOUTH, 2.6, 'M91 112q11 8 19-3'),
   shy: m(s(K, 3, 'M77 96q6 5 12 0') + e('#e8806e', 73, 110, 9, 5)) + s(MOUTH, 2.6, 'M96 114h8'),
   shock: m(`<circle cx="83" cy="98" r="7.500" fill="#fff" stroke="${K}" stroke-width="2.200"/>` + c(K, 83, 98, 2.8)) + e(MOUTH, 100, 116, 4.5, 5.5),
-  sewn: SOUL_FACE, blindfold: BLIND_FACE,
+  sewn: SOUL_FACE, blindfold: BLIND_FACE, yawn: VOLT_FACE,
   // 只在动作“捧腹大笑”里用，不能选
   laugh: m(s(K, 3.6, 'M73 101q9-13 18 0') + e('#e8806e', 70, 111, 8, 4.5)) + p(MOUTH, 'M82 107h36q1 22-18 22t-18-22Z') + p('#fff', 'M84 107h32l-1.500 5h-29Z') + p('#e8737a', 'M89 124q11-8 22 0-4 5-11 5t-11-5Z'),
   asleep: m(s(K, 3, 'M75 99q7.500 6 15 0')) + e(MOUTH, 100, 114, 3.2, 2.6),

@@ -42,6 +42,12 @@ const HAIR: LookItem[] = [
   it('sakuratails', () => t('樱花双马尾'), draw(1, 'hair.sakuratails')), it('seawave', () => t('海浪长发'), draw(1, 'hair.seawave')), it('cottoncandy', () => t('棉花糖丸子头'), draw(1, 'hair.cottoncandy')),
   it('neonstreak', () => t('霓虹挑染'), draw(1, 'hair.neonstreak')), it('goldlocks', () => t('鎏金长发'), draw(1, 'hair.goldlocks')),
   it('soulbraids', () => t('灰蓝低束发'), draw(3, 'set.patcher')),
+  // 前 13 套后来各补的一款（用户 2026-12-31 要每套件数一样）
+  it('fiendmane', () => t('血焰狂发'), draw(3, 'set.fiend')), it('moonwaves', () => t('月华长卷发'), draw(3, 'set.seer')), it('coppercurls', () => t('鎏铜侧束发'), draw(3, 'set.lord')), it('tidetresses', () => t('碧海长发'), draw(3, 'set.abyss')),
+  it('iciclehair', () => t('冰凌长发'), draw(3, 'set.frost')), it('blossomcurls', () => t('花漾卷发'), draw(3, 'set.forest')), it('flameplumes', () => t('烈羽焰发'), draw(3, 'set.phoenix')), it('haloringlets', () => t('圣金卷发'), draw(3, 'set.seraph')),
+  it('gravelocks', () => t('幽冥白发'), draw(3, 'set.reaper')), it('neontails', () => t('霓虹双色马尾'), draw(3, 'set.neon')), it('inkjade', () => t('墨玉长发'), draw(3, 'set.immortal')), it('stormmane', () => t('紫电怒发'), draw(3, 'set.thunder')),
+  it('sunsetwaves', () => t('落日卷发'), draw(3, 'set.summer')),
+  it('voltcrop', () => t('蓝梢银发'), draw(3, 'set.volt')),
 ]
 const FACE: LookItem[] = [
   it('calm', () => t('平静')), it('smile', () => t('微笑')), it('sly', () => t('坏笑')), it('shy', () => t('害羞')), it('shock', () => t('惊讶')),
@@ -54,6 +60,7 @@ const FACE: LookItem[] = [
   // 抽卡
   it('gems', () => t('星钻妆'), draw(1, 'face.gems')),
   it('sewn', () => t('缝线异瞳'), draw(3, 'set.patcher')), it('blindfold', () => t('蒙眼布'), draw(3, 'set.ronin')),
+  it('yawn', () => t('困倦哈欠'), draw(3, 'set.volt')),
 ]
 const WEAR: LookItem[] = [
   it('shirt', () => t('背带衬衫')), it('suit', () => t('礼服')), it('cloak', () => t('斗篷')), it('robe', () => t('长袍')), it('dress', () => t('围裙长裙')),
@@ -79,6 +86,7 @@ const WEAR: LookItem[] = [
   it('seraphrobe', () => t('炽天使圣袍'), draw(3, 'set.seraph')), it('reaperrobe', () => t('死神长袍'), draw(3, 'set.reaper')), it('neonjacket', () => t('霓虹夹克'), draw(3, 'set.neon')),
   it('immortalrobe', () => t('流云仙袍'), draw(3, 'set.immortal')), it('thunderarmor', () => t('雷霆战甲'), draw(3, 'set.thunder')), it('swimsuit', () => t('条纹泳装'), draw(3, 'set.summer')),
   it('quiltcoat', () => t('绗缝黑衣'), draw(3, 'set.patcher')), it('roninrobe', () => t('浪人旧衣'), draw(3, 'set.ronin')),
+  it('voltcoat', () => t('电光机能服'), draw(3, 'set.volt')),
 ]
 const HAT: LookItem[] = [
   none, it('top', () => t('礼帽')), it('beret', () => t('贝雷帽')), it('straw', () => t('草帽')), it('beanie', () => t('毛线帽')), it('hood', () => t('兜帽')),
@@ -131,6 +139,7 @@ const BACK: LookItem[] = [
   it('seraphwings', () => t('六翼'), draw(3, 'set.seraph')), it('bonewings', () => t('骸骨之翼'), draw(3, 'set.reaper')), it('holowings', () => t('全息光翼'), draw(3, 'set.neon')),
   it('swordarray', () => t('御剑阵'), draw(3, 'set.immortal')), it('thunderdrums', () => t('雷鼓'), draw(3, 'set.thunder')), it('surfwave', () => t('冲浪板'), draw(3, 'set.summer')),
   it('lostsouls', () => t('游魂'), draw(3, 'set.patcher')), it('strawcape', () => t('蓑衣红巾'), draw(3, 'set.ronin')),
+  it('mechwing', () => t('机械雷翼'), draw(3, 'set.volt')),
 ]
 const HAND: LookItem[] = [
   it('none', () => t('空手')), it('lantern', () => t('提灯')), it('umbrella', () => t('雨伞')), it('book', () => t('旧书')), it('candle', () => t('烛台')),
@@ -164,6 +173,7 @@ const HAND: LookItem[] = [
   it('holyspear', () => t('圣光长枪'), draw(3, 'set.seraph')), it('bonestaff', () => t('冥火骨杖'), draw(3, 'set.reaper')), it('lightblade', () => t('光刃'), draw(3, 'set.neon')),
   it('immortalsword', () => t('青锋剑'), draw(3, 'set.immortal')), it('thunderhammer', () => t('雷霆战锤'), draw(3, 'set.thunder')), it('watergun', () => t('水枪'), draw(3, 'set.summer')),
   it('soulneedle', () => t('缝魂针'), draw(3, 'set.patcher')), it('blindblade', () => t('盲杖刀'), draw(3, 'set.ronin')),
+  it('voltkeys', () => t('闪电钥匙'), draw(3, 'set.volt')),
 ]
 const PET: LookItem[] = [
   it('none', () => t('不带')), it('cat', () => t('黑猫')), it('dog', () => t('小狗')), it('frog', () => t('青蛙')),
@@ -189,6 +199,7 @@ const PET: LookItem[] = [
   // 六个水果，免费的（用户 2026-12-30 定的）
   it('orangeblade', () => t('香橙剑客')), it('pineblade', () => t('菠萝剑客')), it('appleblade', () => t('苹果剑客')),
   it('berryfist', () => t('草莓拳师')), it('peachfist', () => t('蜜桃拳师')), it('grapefist', () => t('葡萄拳师')),
+  it('curlycat', () => t('卷毛猫'), draw(2, 'pet.curlycat')),
 ]
 const BG: LookItem[] = [
   it('night', () => t('夜空')), it('dusk', () => t('黄昏')), it('fog', () => t('晨雾')), it('violet', () => t('紫夜')), it('snow', () => t('雪夜')), it('plain', () => t('素色')),
@@ -211,15 +222,16 @@ const BG: LookItem[] = [
   it('heaven', () => t('天国之门'), draw(3, 'set.seraph')), it('styx', () => t('冥河'), draw(3, 'set.reaper')), it('neoncity', () => t('霓虹都市'), draw(3, 'set.neon')),
   it('cloudpeaks', () => t('云海仙山'), draw(3, 'set.immortal')), it('thundertemple', () => t('雷霆神殿'), draw(3, 'set.thunder')), it('lagoon', () => t('碧海沙滩'), draw(3, 'set.summer')),
   it('seamnight', () => t('缝合之夜'), draw(3, 'set.patcher')), it('reedmoon', () => t('芦花月夜'), draw(3, 'set.ronin')),
+  it('stormgua', () => t('雷光八卦'), draw(3, 'set.volt')),
 ]
 
 /** 传说套装的名字，键是抽到的那一份的编号 */
 export const FX_SET_NAMES: Record<string, () => string> = { 'set.fiend': () => t('血月恶魔'), 'set.seer': () => t('星空占卜师'), 'set.lord': () => t('钟楼之主##装扮'), 'set.abyss': () => t('深海君王'), 'set.frost': () => t('冰雪女王'), 'set.forest': () => t('森林女神'),
-  'set.phoenix': () => t('浴火凤凰'), 'set.seraph': () => t('炽天使'), 'set.reaper': () => t('幽冥死神'), 'set.neon': () => t('霓虹骇客'), 'set.immortal': () => t('云海剑仙'), 'set.thunder': () => t('雷霆战神'), 'set.summer': () => t('夏日泳装'), 'set.patcher': () => t('缝魂人'), 'set.ronin': () => t('过客##装扮') }
+  'set.phoenix': () => t('浴火凤凰'), 'set.seraph': () => t('炽天使'), 'set.reaper': () => t('幽冥死神'), 'set.neon': () => t('霓虹骇客'), 'set.immortal': () => t('云海剑仙'), 'set.thunder': () => t('雷霆战神'), 'set.summer': () => t('夏日泳装'), 'set.patcher': () => t('缝魂人'), 'set.ronin': () => t('过客##装扮'), 'set.volt': () => t('苍雷行者') }
 
 /** 照着哪位玩家做的（用户 2026-12-31 要写上），键是抽到的那一份的编号，值是昵称 */
 export const INSPIRED: Record<string, string> = {
-  'set.patcher': '命运', 'set.ronin': '过客', // i18n-ignore 昵称，下同
+  'set.patcher': '命运', 'set.ronin': '过客', 'set.volt': 'Rakan', 'pet.curlycat': 'Rakan', // i18n-ignore 昵称，下同
   'pet.cabbage': '卷心菜', 'pet.tendinos': '十只恐龙', 'pet.cory': '鼠鱼', 'pet.duckling': '小鸭鸭', 'pet.tangyuan': '汤圆', 'pet.noodles': '冷面', // i18n-ignore
   'pet.leafling': '叶叶叶', 'pet.blossom': '朵儿', 'pet.scholarbin': '学术垃圾', 'pet.pony': '骏_', 'pet.sheep': '羊...', 'pet.lemonade': 'lemonade', // i18n-ignore
   'pet.hedgehog': '白秋', 'pet.pearl': '珠珠', 'pet.snail': '过客', 'pet.gostones': 'WeiqiZhou', 'pet.bao': '吃了吗', 'pet.swissroll': '卷', 'pet.toycar': '玩具车', 'pet.peach': 'MoMo', // i18n-ignore
@@ -234,6 +246,7 @@ export const FRAME_ITEMS: LookItem[] = [none, ...['fiend', 'seer', 'lord', 'abys
   // 分级成就到最高一级送的，名字就是那个成就的
   it('legend', () => t('小镇传说'), badge('games', 4)), it('victor', () => t('战无不胜'), badge('wins', 4)), it('tenstreak', () => t('十连胜'), badge('streak', 4)), it('scholar', () => t('博览群书'), badge('scripts', 4)),
   it('archfiend', () => t('万魔之主'), badge('demonWin', 4)), it('slayer', () => t('屠魔英雄'), badge('demonHunter', 4)), it('renown', () => t('名留魔典'), badge('peerMvp', 4)), it('raconteur', () => t('传奇说书人'), badge('host', 4)),
+  it('volt', FX_SET_NAMES['set.volt'], draw(3, 'set.volt')),
 ]
 // 动作、死亡特效、登场特效（道具在 giftItems.ts）：用户 2026-12-31 定的：前面的大多免费，后来加的都要抽（免费的够多了）。顺序是存下来的编号，只能往后加。动作怎么动在 lookMoves.ts，特效画在 lookEffects.tsx
 export const MOVE_ITEMS: LookItem[] = [
@@ -285,7 +298,9 @@ const LOOK_RE = /^look-([qp])((?:[0-9a-z]{2})+)$/
 
 export const isLook = (avatar?: string | null): boolean => !!avatar && LOOK_RE.test(avatar)
 const two = (n: number) => n.toString(36).padStart(2, '0')
-const SETS = FRAME_ITEMS.filter((f) => f.unlock?.by === 'draw').map((f) => ({ id: f.id, wear: LOOK_SLOTS.flatMap((s) => LOOK_ITEMS[s].filter((x) => x.unlock?.by === 'draw' && x.unlock.prize === `set.${f.id}`).map((x) => [s, x.id] as const)) }))
+/** 又有帽子又有发型的，发型是后来补的，不算进“穿齐”：以前穿着五件的，存的字里没写头像框，算进来框就掉了 */
+const lateHair = (prize: string) => LOOK_ITEMS.hat.some((x) => x.unlock?.by === 'draw' && x.unlock.prize === prize)
+const SETS = FRAME_ITEMS.filter((f) => f.unlock?.by === 'draw').map((f) => ({ id: f.id, wear: LOOK_SLOTS.filter((s) => s !== 'hair' || !lateHair(`set.${f.id}`)).flatMap((s) => LOOK_ITEMS[s].filter((x) => x.unlock?.by === 'draw' && x.unlock.prize === `set.${f.id}`).map((x) => [s, x.id] as const)) }))
 /** 没单独选过头像框的：穿齐一套就是那一套的，不然没有（以前只有这一种，存的字里没写） */
 export const setFrame = (l: Record<LookSlot, string>): string => SETS.find((x) => x.wear.every(([s, id]) => l[s] === id))?.id ?? 'none'
 const TAIL = ['move', 'death', 'enter'] as const
