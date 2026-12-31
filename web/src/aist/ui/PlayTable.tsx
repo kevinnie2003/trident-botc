@@ -6,18 +6,17 @@ import { Hand, Megaphone } from 'lucide-react'
 import { isEnglish, t } from '../../i18n'
 import { TimerBar } from '../../player/bars'
 import { ChoosePanel } from '../../player/choose'
-import { GroupButton, GroupPage } from '../../player/groups'
+import { NightView, RoundTable, TownDay, TownNote, TrialView } from '../../player/DayView'
+import { GroupPage } from '../../player/groups'
 import { OffTableNote, RoleArrived, RoleHold } from '../../player/messages'
 import { NotesPage, PlayersPage, ScriptPage, WhisperPage } from '../../player/pages'
 import { PhaseBanner, PopCard } from '../../player/PhaseBanner'
 import { autoClearNotes, autoLock, useNotesEpoch } from '../../player/roleLock'
-import { SETUP_PHASE, bigButton, column, page, tabButton } from '../../player/styles'
+import { SeatPage, SeatTab } from '../../player/SeatPage'
+import { SETUP_PHASE, bigButton } from '../../player/styles'
 import { usePlayer } from '../../net/player'
-import { dressed, type CrowdPerson } from '../../account/crowd'
-import { LazyDuelists } from '../../account/LazyAvatar'
 import { showAlert } from '../../ui/Alert'
 import { rounded } from '../../ui/kit'
-import { SFIcon } from '../../ui/SFIcon'
 import { LAST_GAP, NOMS_GAP, VOTE_LEAD, VOTE_STEP, nightLeast, type Input, type Refused } from '../engine'
 import { canNominateStoryteller, roleOf } from '../table'
 import { noReply, type RolePlan, type Script } from '../types'
@@ -26,7 +25,6 @@ import { EndView, type AIEnd } from '../../player/EndView'
 import { Rulings } from './Rulings'
 import { Feed, today, type Line } from './Feed'
 import { ActPage, ClaimRow, FiddleRow, LogPage, SayBox, fiddlerRule } from './pages'
-import { SeatRing, SeatStrip } from './Seats'
 import { atText, privateText, refusedText, seatText, type Names } from './words'
 
 export interface TableProps {
@@ -112,75 +110,23 @@ export function PlayTable(p: TableProps) {
   // 正在看信息、回答、投票时只留中间的，私信放到上面，和联机一样
   const busy = over || !!card || !!view.ask || !!view.vote
   const calm = !busy && !view.noms && !view.speech && !view.poll && !view.exile && !view.duel
-  // 正在选人、看信息时，群聊和笔记也能翻，盖在上面，关掉接着选
-  const aside = me >= 0 && !over && card !== 'role' && (!!card || !!view.ask)
   const close = () => setOpen('')
-  const dot = <span style={{ position: 'absolute', top: 8, right: 9, width: 7, height: 7, borderRadius: '50%', background: 'var(--ink)', opacity: 0.75 }} />
-  const tab = (what: Open, label: string, icon: string, mark = false) => (
-    <button className="player-tab" style={{ ...tabButton, position: 'relative' }} onClick={() => setOpen(what)}>
-      <SFIcon name={icon} size={18} /><span>{label}</span>{mark ? dot : null}
-    </button>
-  )
-  const lower = (what: Open, label: string, flex: number, mark = false) => (
-    <button style={{ ...bigButton(false), flex, position: 'relative', padding: '15px 4px' }} onClick={() => setOpen(what)}>{label}{mark ? dot : null}</button>
-  )
+  // 打字聊天时地方留给聊天，没有小镇
+  const town = !over && !card && !view.ask && !(p.talk && view.phase === 'day')
   return (
-    <div style={{ ...page, ...column, gap: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-        {me >= 0 ? <div style={{ width: 44, height: 44, borderRadius: '50%', background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', ...rounded(24, 900) }}>{me + 1}</div> : null}
-        <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
-          <div style={{ ...rounded(18, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{me < 0 ? script.name : names[me] || t('{n}号', { n: me + 1 })}</div>
-          <div style={{ ...rounded(13, 700), display: 'flex', gap: 8, whiteSpace: 'nowrap', overflow: 'hidden', color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>
-            <span style={{ ...rounded(13, 800), color: 'color-mix(in srgb, var(--ink) 80%, transparent)' }}>{over ? t('游戏结束') : atText(`${view.phase === 'night' ? 'N' : 'D'}${view.n}`)}</span>
-            <span>{t('{a}/{n} 存活', { a: view.seats.filter((s) => s.alive).length, n: view.seats.length })}</span>
-            {p.line}
-          </div>
-        </div>
-        {p.corner}
-      </div>
-      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-        {tab('players', t('玩家'), 'person.2')}
-        {tab('roles', t('角色'), 'doc.on.doc')}
-        {tab('log', t('记录'), 'list.bullet.clipboard')}
-        {busy && me >= 0 && !aside && !(over && p.onAccount) ? tab('whisper', t('私信'), 'bubble.left.and.bubble.right', fresh) : null}
-        {p.onAccount && (over || !busy) ? <button className="player-tab" style={tabButton} onClick={p.onAccount}><SFIcon name="person.crop.circle" size={18} /><span>{t('账号')}</span></button> : null}
-      </div>
-      {aside ? (
-        <div style={{ display: 'flex', gap: 6, flexShrink: 0, marginTop: -6 }}>
-          {tab('whisper', t('私信'), 'bubble.left.and.bubble.right', fresh)}
-          <GroupButton tab onClick={() => setOpen('group')} />
-          {tab('notes', t('笔记'), 'pencil')}
-        </div>
-      ) : null}
-      {over ? null : <TimerBar plain />}
-      {p.notice?.(calm, busy)}
-      {over ? <EndView ai={{ ...p.end, rulings: { label: t('判定'), view: <Rulings list={view.reveal?.rulings ?? []} /> } }} />
-        : card === 'role' && role ? <RoleArrived role={role} onDone={see} />
-        : changed && card && card !== 'role' ? <RoleArrived key={seen} role={changed} renewed extra={privateText(card).text.split('\n').slice(1).join('\n')} onDone={see} />
-        : card && card !== 'role' ? <Told e={card} onDone={see} />
-        : view.ask ? <AskPanel key={`${view.phase}${view.n}${view.mine.length}`} view={view} script={script} names={names} me={me} send={send} />
-        : view.joining ? (
-          <div style={center}>
-            <div style={rounded(26, 900)}>{t('等待加入')}</div>
-            <div style={faint}>{t('你将以旅行者身份加入，说书人会在白天给你角色和阵营。')}</div>
-          </div>
-        ) : view.last ? <LastCall view={view} me={me} send={send} />
-        : view.phase === 'night' ? (
-          <div style={center}>
-            <SFIcon name="moon" size={56} />
-            <div style={rounded(26, 900)}>{t('夜晚')}</div>
-            <div style={faint}>{t('请等待，轮到你时会在此显示。')}</div>
-            <div style={faint}>{t('今晚至少持续 {n} 分钟。', { n: nightLeast(view.seats.filter((s) => !s.traveler).length, view.n) / 60_000 })}</div>
-          </div>
-        ) : <Daytime {...p} send={send} text={text} setText={setText} onAct={() => setOpen('act')} />}
-      {calm && role ? <RoleHold role={role} lockable /> : null}
-      {!busy && me >= 0 ? (
-        <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-          {lower('whisper', t('私信说书人'), 1.5, fresh)}
-          <GroupButton onClick={() => setOpen('group')} />
-          {lower('notes', t('笔记'), 1)}
-        </div>
-      ) : null}
+    <SeatPage
+      town={town} seat={me} name={me < 0 ? script.name : names[me]} corner={p.corner}
+      line={p.line ?? atText(`${view.phase === 'night' ? 'N' : 'D'}${view.n}`)}
+      tabs={<>
+        <SeatTab icon="person.2" label={t('玩家')} onClick={() => setOpen('players')} />
+        <SeatTab icon="doc.on.doc" label={t('角色')} onClick={() => setOpen('roles')} />
+        <SeatTab icon="list.bullet.clipboard" label={t('记录')} onClick={() => setOpen('log')} />
+        {p.onAccount ? <SeatTab icon="person.crop.circle" label={t('账号')} onClick={p.onAccount} /> : null}
+      </>}
+      // 选人、看信息、投票时也能翻，盖在上面，关掉接着选；还没看自己的角色时没有
+      quick={me < 0 || over || card === 'role' ? null : busy ? 'top' : 'bottom'} fresh={fresh} onOpen={setOpen}
+      role={calm && role ? <RoleHold role={role} lockable /> : null}
+      layers={<>
       {open === 'players' ? <PlayersPage onClose={close} /> : null}
       {open === 'roles' ? <ScriptPage notes={Object.fromEntries(plans.flatMap((x) => (x.note && x.note !== roleOf(script, x.role)?.ability ? [[x.role, x.note]] : [])))} tags={rulingTags(view.excluded, view.fabled)} onClose={close} /> : null}
       {open === 'log' ? <LogPage view={view} names={names} me={me} onClose={close} /> : null}
@@ -195,7 +141,20 @@ export function PlayTable(p: TableProps) {
       {over ? null : <OpeningCard id={id} view={view} script={script} />}
       {over || seen === 0 ? null : <><PhaseBanner /><NomsBanner view={view} /></>}
       {toast ? <div style={{ position: 'fixed', left: 20, right: 20, bottom: 'max(90px, calc(env(safe-area-inset-bottom) + 80px))', zIndex: 60, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}><span style={{ ...rounded(15, 800), padding: '10px 16px', borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)', textAlign: 'center' }}>{toast}</span></div> : null}
-    </div>
+      </>}
+    >
+      {over ? null : <TimerBar plain />}
+      {p.notice?.(calm, busy)}
+      {over ? <EndView ai={{ ...p.end, rulings: { label: t('判定'), view: <Rulings list={view.reveal?.rulings ?? []} /> } }} />
+        : card === 'role' && role ? <RoleArrived role={role} onDone={see} />
+        : changed && card && card !== 'role' ? <RoleArrived key={seen} role={changed} renewed extra={privateText(card).text.split('\n').slice(1).join('\n')} onDone={see} />
+        : card && card !== 'role' ? <Told e={card} onDone={see} />
+        : view.ask ? <AskPanel key={`${view.phase}${view.n}${view.mine.length}`} view={view} script={script} names={names} me={me} send={send} />
+        : view.last ? <LastCall view={view} me={me} send={send} />
+        : view.phase === 'night' ? <NightView {...(view.joining ? { title: t('等待加入'), sub: t('你将以旅行者身份加入，说书人会在白天给你角色和阵营。') } : { sub: t('今晚至少持续 {n} 分钟。', { n: nightLeast(view.seats.filter((s) => !s.traveler).length, view.n) / 60_000 }) })} />
+        : view.joining ? <><TownNote title={t('等待加入')} sub={t('你将以旅行者身份加入，说书人会在白天给你角色和阵营。')} /><TownDay hung={false} roles={travelers(view)} /></>
+        : <Daytime {...p} send={send} text={text} setText={setText} onAct={() => setOpen('act')} onLog={() => setOpen('log')} />}
+    </SeatPage>
   )
 }
 
@@ -307,11 +266,7 @@ function LastCall({ view, me, send }: Pick<TableProps, 'view' | 'me'> & { send: 
   const left = Math.max(0, Math.ceil((since + LAST_GAP - now) / 1000))
   return (
     <>
-      <div style={center}>
-        <div style={rounded(26, 900)}>{t('即将天亮')}</div>
-        <span style={bigNumber}>{left}</span>
-        <div style={faint}>{t('今晚应被唤醒但未被唤醒的玩家，请询问说书人。')}</div>
-      </div>
+      <NightView title={<span style={{ fontVariantNumeric: 'tabular-nums' }}>{t('即将天亮')} {left}</span>} sub={t('今晚应被唤醒但未被唤醒的玩家，请询问说书人。')} />
       {view.seats[me] ? <button style={bigButton(true, asked || !left)} disabled={asked || !left} onClick={() => send({ t: 'missed', seat: me })}>{asked ? t('已询问') : t('询问说书人')}</button> : null}
     </>
   )
@@ -320,7 +275,8 @@ function LastCall({ view, me, send }: Pick<TableProps, 'view' | 'me'> & { send: 
 type PartProps = Pick<TableProps, 'view' | 'script' | 'names' | 'me'> & { send: (i: Input) => void }
 
 /** 提名：点座位选人，没人提名就倒数到结束 */
-function Nominate({ view, script, names, me, send }: PartProps) {
+function Nominate(p: PartProps) {
+  const { view, script, names, me, send } = p
   const now = useNow()
   const [picked, setPicked] = useState<number | null>(null)
   const noms = view.noms!, { block } = view
@@ -328,20 +284,22 @@ function Nominate({ view, script, names, me, send }: PartProps) {
   const left = Math.max(0, Math.ceil((noms.since + NOMS_GAP - now) / 1000))
   const may = view.rights?.noms ?? 0
   const why = !mine ? t('旁观') : !may ? t('死亡玩家不能提名') : noms.done.filter((x) => x.from === me).length >= may ? t('今天已提名过') : ''
-  // 旅行者只能流放，不能提名
+  // 旅行者只能流放，不能提名；流放谁都能发起
+  const guest = (i: number) => !!mine && !!view.exiles?.includes(i), out = picked !== null && guest(picked)
   const named = (i: number) => !!view.seats[i].traveler || noms.done.some((x) => x.to === i)
   return (
     <>
-      <SeatRing view={view} names={names} me={me} picked={picked} blocked={named} onPick={why ? undefined : (i) => setPicked(picked === i ? null : i)}>
+      <RoundTable roles={travelers(view)} picked={picked} off={(i) => !guest(i) && (named(i) || (!!why && !!view.exiles?.some(guest)))} onPick={why && !view.exiles?.some(guest) ? undefined : (i) => setPicked(picked === i ? null : i)}>
         <span style={faint}>{t('无人提名则结束')}</span>
         <span style={bigNumber}>{left}</span>
         <span style={faint}>{block === 'secret' ? t('票数保密') : block ? t('处决台：{who}，{n} 票', { who: seatText([], block.seat), n: block.votes }) : t('处决台暂无人')}</span>
-      </SeatRing>
-      <ExileButtons view={view} script={script} names={names} me={me} send={send} />
+      </RoundTable>
       {canNominateStoryteller(script) && !why ? <button style={bigButton(false)} onClick={() => send({ t: 'nominate', from: me, to: -1 })}>{t('提名说书人')}</button> : null}
-      <button style={bigButton(true, !!why || picked === null)} disabled={!!why || picked === null} onClick={() => { if (picked !== null) send({ t: 'nominate', from: me, to: picked }) }}>
-        {why || (picked === null ? t('点座位选择提名对象') : t('提名 {who}', { who: seatText(names, picked) }))}
-      </button>
+      {out ? <button style={bigButton()} onClick={() => askExile(picked, p)}>{t('流放 {who}', { who: seatText(names, picked) })}</button> : (
+        <button style={bigButton(true, !!why || picked === null)} disabled={!!why || picked === null} onClick={() => { if (picked !== null) send({ t: 'nominate', from: me, to: picked }) }}>
+          {why || (picked === null ? t('点座位选择提名对象') : t('提名 {who}', { who: seatText(names, picked) }))}
+        </button>
+      )}
     </>
   )
 }
@@ -364,11 +322,11 @@ function Voting({ view, names, me, send }: PartProps) {
   const small: React.CSSProperties = { ...rounded(12.5, 800), color: 'var(--muted)', whiteSpace: 'nowrap' }
   return (
     <>
-      <div style={{ ...rounded(20, 900), textAlign: 'center', flexShrink: 0 }}>{t('处决 {who}？', { who: seatText(names, vote.to) })}</div>
-      <SeatRing view={view} names={names} me={me} hands={vote.hands} dial={{ order: vote.order, step: Math.max(-1, step) }} locked={passed}>
+      <div style={{ ...rounded(20, 900), alignSelf: 'center', textAlign: 'center', flexShrink: 0, padding: '3px 16px', borderRadius: 14, background: 'color-mix(in srgb, var(--mainbg) 88%, transparent)' }}>{t('处决 {who}？', { who: seatText(names, vote.to) })}</div>
+      <RoundTable roles={travelers(view)} vote={{ hands: vote.hands, counted: passed, order: vote.order, step: Math.max(-1, step), to: vote.to, secret: vote.secret }}>
         <span style={{ ...rounded(lead <= 0 && vote.secret ? 24 : 38, 900), fontVariantNumeric: 'tabular-nums', lineHeight: 1.1 }}>{lead > 0 ? lead : vote.secret ? t('保密') : count}</span>
         {lead > 0 || !vote.secret ? <span style={small}>{lead > 0 ? t('秒后计票') : count >= vote.goal ? t('票数够了##圆盘') : t('还差 {n} 票##圆盘', { n: vote.goal - count })}</span> : null}
-      </SeatRing>
+      </RoundTable>
       {/* 没有字也占着一行：不然圆桌会跳一下 */}
       <div style={{ ...faint, textAlign: 'center', fontVariantNumeric: 'tabular-nums', minHeight: 22, flexShrink: 0 }}>{notes.join(isEnglish ? '. ' : '，')}</div>
       {may > 1 && !no ? (
@@ -387,12 +345,7 @@ function Duel({ view, names, me, send }: PartProps) {
   const { seats, mine, done } = view.duel!
   return (
     <>
-      <SeatStrip view={view} names={names} me={me} lit={seats} />
-      <div style={center}>
-        <div style={rounded(26, 900)}>{t('小提琴手对决')}</div>
-        <div style={faint}>{t('选择获胜的玩家，他的阵营赢得游戏，平票时邪恶阵营获胜。')}</div>
-        <div style={faint}>{t('已选择 {a}/{b}，不限时', { a: done, b: view.seats.length })}</div>
-      </div>
+      <TrialView from={seats[0]} to={seats[1]} even title={t('小提琴手对决')} sub={<>{t('选择获胜的玩家，他的阵营赢得游戏，平票时邪恶阵营获胜。')}<br />{t('已选择 {a}/{b}，不限时', { a: done, b: view.seats.length })}</>} />
       {view.seats[me] ? <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
         {seats.map((s) => <button key={s} aria-pressed={mine === s} style={{ ...bigButton(mine === s), flex: 1, minWidth: 0 }} onClick={() => send({ t: 'back', seat: me, to: s })}>{seatText(names, s)}</button>)}
       </div> : null}
@@ -405,11 +358,11 @@ function Poll({ view, me, send }: PartProps) {
   const { yes, no, need, mine } = view.poll!
   return (
     <>
-      <div style={center}>
-        <div style={rounded(26, 900)}>{t('是否启用小提琴手？')}</div>
-        <div style={{ ...rounded(16, 700), lineHeight: 1.5 }}>{fiddlerRule()}</div>
-        <div style={faint}>{t('过半同意即启用，不限时。')}</div>
-        <div style={faint}>{t('同意 {a}/{b}，不同意 {c}', { a: yes, b: need, c: no })}</div>
+      <TownDay hung={false} roles={travelers(view)} />
+      <div style={{ borderRadius: 14, background: 'color-mix(in srgb, var(--mainbg) 88%, transparent)', flexShrink: 0, padding: '10px 14px', textAlign: 'center' }}>
+        <div style={rounded(20, 900)}>{t('是否启用小提琴手？')}</div>
+        <div style={{ ...rounded(14, 700), lineHeight: 1.45 }}>{fiddlerRule()}</div>
+        <div style={{ ...rounded(14, 800), marginTop: 2 }}>{t('过半同意即启用，不限时。')}<br />{t('同意 {a}/{b}，不同意 {c}', { a: yes, b: need, c: no })}</div>
       </div>
       {view.seats[me] ? <YesNo mine={mine} me={me} send={send} /> : null}
     </>
@@ -417,36 +370,29 @@ function Poll({ view, me, send }: PartProps) {
 }
 
 /** 流放旅行者：谁都能发起，死了的也行，不算提名 */
-function ExileButtons({ view, names, me, send }: PartProps) {
-  if (!view.exiles?.length || !view.seats[me]) return null
-  return (
-    <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-      {view.exiles.map((to) => (
-        <button key={to} style={{ ...bigButton(false), flex: 1, minWidth: 0, ...rounded(15, 800), padding: '11px 6px' }} onClick={() => showAlert({
-          title: t('流放 {who}？', { who: seatText(names, to) }), message: t('由全体玩家表决，半数同意即流放，每天对同一旅行者限一次。'),
-          buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('发起流放'), action: () => send({ t: 'exile', seat: me, to }) }],
-        })}>{t('流放 {who}', { who: seatText(names, to) })}</button>
-      ))}
-    </div>
-  )
-}
+const askExile = (to: number, { names, me, send }: PartProps) => showAlert({
+  title: t('流放 {who}？', { who: seatText(names, to) }), message: t('由全体玩家表决，半数同意即流放，每天对同一旅行者限一次。'),
+  buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('发起流放'), action: () => send({ t: 'exile', seat: me, to }) }],
+})
 
 /** 流放表决：所有人都能投，不用死人票 */
 function Exile({ view, names, me, send }: PartProps) {
   const { from, to, yes, no, need, mine } = view.exile!
   return (
     <>
-      <SeatStrip view={view} names={names} me={me} lit={[to]} />
-      <div style={center}>
-        <div style={rounded(26, 900)}>{t('流放 {who}？', { who: seatText(names, to) })}</div>
-        <div style={faint}>{t('{who} 发起', { who: seatText(names, from) })}</div>
-        <div style={faint}>{t('死亡玩家也可表决，不消耗死人票')}</div>
-        <div style={faint}>{t('同意 {a}/{b}，不同意 {c}', { a: yes, b: need, c: no })}</div>
-      </div>
+      <TrialView from={from} to={to} title={t('{a} 提议流放 {b}', { a: seatText(names, from), b: seatText(names, to) })} sub={<>{t('同意 {a}/{b}，不同意 {c}', { a: yes, b: need, c: no })}<br />{t('死亡玩家也可表决，不消耗死人票')}</>} />
       {view.seats[me] ? <YesNo mine={mine} me={me} send={send} /> : null}
     </>
   )
 }
+
+/** 写在天上的一块：垫一层底，压着房子也看得清 */
+function SkyBox({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) {
+  const style: React.CSSProperties = { borderRadius: 14, background: 'color-mix(in srgb, var(--mainbg) 88%, transparent)', width: '100%', maxHeight: '100%', boxSizing: 'border-box', padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 12, overflow: 'hidden', pointerEvents: 'auto', color: 'var(--ink)', textAlign: 'left' }
+  return onClick ? <button onClick={onClick} style={style}>{children}</button> : <div style={style}>{children}</div>
+}
+/** 旅行者的角色，按座位 */
+const travelers = (view: View) => view.seats.map((s) => s.traveler)
 
 const YesNo = ({ mine, me, send }: { mine?: boolean; me: number; send: (i: Input) => void }) => (
   <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
@@ -454,12 +400,8 @@ const YesNo = ({ mine, me, send }: { mine?: boolean; me: number; send: (i: Input
   </div>
 )
 
-function Daytime({ view, script, names, me, send, talk, text, setText, onAct }: PartProps & Pick<TableProps, 'talk'> & { text: string; setText: (v: string) => void; onAct: () => void }) {
+function Daytime({ view, script, names, me, send, talk, text, setText, onAct, onLog }: PartProps & Pick<TableProps, 'talk'> & { text: string; setText: (v: string) => void; onAct: () => void; onLog: () => void }) {
   const { talk: ready, speech } = view
-  const seats = usePlayer((s) => s.room?.seats)
-  const person = (seat: number): CrowdPerson => ({ seat, name: names[seat] ?? '', avatar: seats?.[seat]?.avatar })
-  // 提名的两个人有一个穿了装扮就面对面站着，不然照旧是一排座位
-  const staged = !!speech && [speech.from, speech.to].some((i) => dressed(seats?.[i]?.avatar))
   const say = () => { if (text.trim()) { talk?.say(text.trim()); setText('') } }
   const typing = talk?.typing ? <span style={{ ...rounded(13, 700), color: 'var(--muted)' }}>{t('有人正在发言…')}</span> : null
   const box = talk ? <SayBox value={text} onChange={setText} onSend={say} placeholder={t('输入要说的话')} /> : null
@@ -472,24 +414,22 @@ function Daytime({ view, script, names, me, send, talk, text, setText, onAct }: 
     const turn = speech.spoken.includes(speech.from) ? speech.to : speech.from
     return (
       <>
-        {staged ? <LazyDuelists from={person(speech.from)} to={person(speech.to)} on={turn} /> : <SeatStrip view={view} names={names} me={me} lit={[turn]} />}
-        <div style={{ textAlign: 'center', flexShrink: 0 }}>
-          <div style={{ ...rounded(20, 900), lineHeight: 1.3 }}>{t('{a} 提名 {b}', { a: seatText(names, speech.from), b: seatText(names, speech.to) })}</div>
-          <div style={faint}>{turn === me ? t('轮到你发言，说完后开始下一步') : t('{who} 发言中', { who: seatText(names, turn) })}</div>
-        </div>
-        <Feed log={today(view.log)} lines={talk?.lines} names={names} me={me} foot={typing} />
+        <TrialView from={speech.from} to={speech.to} on={turn} title={t('{a} 提名 {b}', { a: seatText(names, speech.from), b: seatText(names, speech.to) })} sub={turn === me ? t('轮到你发言，说完后开始下一步') : t('{who} 发言中', { who: seatText(names, turn) })} />
+        {talk ? <Feed log={today(view.log)} lines={talk.lines} names={names} me={me} foot={typing} /> : null}
         {turn === me ? <>{box}<button style={bigButton()} onClick={() => { say(); send({ t: 'spoken', seat: me }) }}>{t('发言完毕')}</button></> : null}
       </>
     )
   }
-  const on = !!ready?.ready.includes(me)
+  const on = !!ready?.ready.includes(me), news = today(view.log).filter((e) => e.k !== 'phase')
   return (
     <>
       {/* 打字聊天时地方留给聊天，谁死了看“玩家” */}
-      {talk ? null : <SeatStrip view={view} names={names} me={me} />}
-      <Feed log={today(view.log)} lines={talk?.lines} names={names} me={me} foot={typing ?? (ready && talk?.more ? <button onClick={talk.more} style={{ ...rounded(13, 800), color: 'var(--muted)', alignSelf: 'center', padding: '6px 14px', borderRadius: 999, background: 'var(--panel2)' }}>{t('继续讨论')}</button> : null)} />
+      {talk ? <Feed log={today(view.log)} lines={talk.lines} names={names} me={me} foot={typing ?? (ready && talk.more ? <button onClick={talk.more} style={{ ...rounded(13, 800), color: 'var(--muted)', alignSelf: 'center', padding: '6px 14px', borderRadius: 999, background: 'var(--panel2)' }}>{t('继续讨论')}</button> : null)} />
+        : <TownDay hung={false} roles={travelers(view)} extra={(i) => (view.seats[me] && view.exiles?.includes(i) ? <button onClick={() => askExile(i, { view, script, names, me, send })} style={{ ...rounded(14, 800), flexShrink: 0, height: 42, padding: '0 14px', borderRadius: 12, background: 'var(--ink)', color: 'var(--paper)', whiteSpace: 'nowrap' }}>{t('流放 {who}', { who: seatText(names, i) })}</button> : null)} sky={news.length ? (
+        // 今天公开的事写在天上，点开看全部
+        <SkyBox onClick={onLog}><Feed log={news} names={names} me={me} /></SkyBox>
+      ) : undefined} />}
       {ready && box}
-      {ready ? <ExileButtons view={view} script={script} names={names} me={me} send={send} /> : null}
       {ready ? (
         <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
           <button style={{ ...bigButton(false), flex: 1, ...rounded(16, 900) }} onClick={onAct}>{t('发动能力')}</button>

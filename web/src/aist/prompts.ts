@@ -494,7 +494,7 @@ ${e.items.map((x) => `${no(x.seat)}（${x.line}）：${replyText(x.reply)}`).joi
     case 'act': return `白天（${g.day.noms.length || g.paused?.t === 'noms' ? '提名阶段' : '还没有开始提名'}），${no(e.seat)} 公开发动 ${e.role}：${replyText(e.reply)}
 ${about(e.role, e.seat)}
 ${standText(g, e.seat, e.role)}
-${againText(g, e.seat, e.role)}先当众宣布他做了什么。要到晚上才有结果的（造谣者），用标记记下来。每局限一次的给他放 "used" 标记，假装的也放；记录里他已经用过的，宣布他已经用过，没有事情发生。`
+${againText(g, e.seat, e.role)}先当众宣布他做了什么。要到晚上才有结果的（造谣者），用标记记下来，不要说他说的是真是假。每局限一次的给他放 "used" 标记，假装的也放；记录里他已经用过的，宣布他已经用过，没有事情发生。`
     case 'consult': return `白天，${no(e.seat)} 以 ${e.role} 的身份私下来找你：${replyText(e.reply)}
 ${about(e.role, e.seat)}
 ${standText(g, e.seat, e.role)}

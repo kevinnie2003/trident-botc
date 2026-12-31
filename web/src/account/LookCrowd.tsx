@@ -1,11 +1,10 @@
-// 对局里的人穿着装扮出场：开局前站在一起、获胜方合影、MVP 登场、AI 说书的提名、被扔道具。没装扮的画一个灰色小人。
+// 对局里的人穿着装扮出场：开局前站在一起、获胜方合影、MVP 登场、被扔道具。没装扮的画一个灰色小人。
 // 只用公开的东西（座位、昵称、头像），不按角色、阵营换样子，夜里不画，看不出谁是谁
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { rounded } from '../ui/kit'
-import { t } from '../i18n'
 import type { GiftKind } from '../net/protocol'
 import { GiftIcon, GiftSplat } from '../ui/GiftArt'
-import { crowdLayout, dressed, tagOf, TALL, type CrowdPerson } from './crowd'
+import { crowdLayout, dressed, HOST_SEAT, nameSize, stacks, tagOf, TALL, type CrowdPerson } from './crowd'
 import { decodeLook, DEFAULT_LOOK, encodeLook } from './look'
 import { Entrance } from './lookEffects'
 import { LookFigure, LookScene } from './LookFigure'
@@ -28,11 +27,27 @@ export const Person = memo(function Person({ avatar, size, live, moves }: { avat
   )
 })
 
+/** 空位子：地上一个虚线圈 */
+const Spot = ({ size }: { size: number }) => (
+  <svg width={size} height={size * TALL} viewBox="0 -26 200 286" aria-hidden style={{ display: 'block', flexShrink: 0 }}><ellipse cx="100" cy="226" rx="78" ry="26" fill="rgba(255,255,255,.35)" stroke="rgba(0,0,0,.45)" strokeWidth="5" strokeDasharray="14 10" /></svg>
+)
+
 /** 他选的登场特效 */
 const enterOf = (avatar?: string) => (dressed(avatar) && decodeLook(avatar)?.enter) || 'none'
 
 /** 名字牌 */
 export const crowdTag: CSSProperties = { ...rounded(12, 800), lineHeight: '18px', color: '#fff', background: 'rgba(0,0,0,.58)', borderRadius: 99, padding: '0 5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%', boxSizing: 'border-box', position: 'relative' }
+
+/** 站成一群时的名字牌，昵称要写全：stack 是一行写不下，座位号和昵称分两行，字按长度缩小 */
+export function NameTag({ p, width, stack, style, children }: { p: CrowdPerson; /** 最多多宽 */ width: number; stack: boolean; style?: CSSProperties; children?: ReactNode }) {
+  if (!stack) return <span style={{ ...crowdTag, maxWidth: width, flexShrink: 0, ...style }}>{tagOf(p)}{children}</span>
+  const size = nameSize(p.name, width)
+  return (
+    <span style={{ ...crowdTag, width: 'max-content', maxWidth: width, flexShrink: 0, borderRadius: 9, padding: '1px 2px 2px', minWidth: 26, textAlign: 'center', ...rounded(size, 800), lineHeight: 1.15, whiteSpace: 'normal', overflowWrap: 'anywhere', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 3, ...style }}>
+      <span style={{ display: 'block', ...rounded(11, 900), lineHeight: 1.1 }}>{p.seat === HOST_SEAT ? null : p.seat + 1}{children}</span>{p.name}
+    </span>
+  )
+}
 
 /** 量外面的框多大 */
 export function useBox() {
@@ -50,12 +65,12 @@ export function useBox() {
   return { ref, ...box }
 }
 
-/** 站在同一个背景前。fill 占满外面剩下的高度，不然按人数要多高给多高；width 给了就不量（画成图片时）；onPick 点一个人；live 特效会动、做动作；arrived 是刚来的座位，演他选的登场特效 */
-export function LookCrowd({ people, bg, fill, width, max = 150, live, onPick, arrived, style }: {
-  people: CrowdPerson[]; /** 不给就没有底，人直接站在页面上 */ bg?: string; fill?: boolean; width?: number; max?: number; live?: boolean; onPick?: (p: CrowdPerson) => void; arrived?: ReadonlySet<number>; style?: CSSProperties
+/** 站在同一个背景前。fill 占满外面剩下的高度，不然按人数要多高给多高；width 给了就不量（画成图片时）；onPick 点一个人，默认只有穿了装扮的能点，pickable 自己定；live 特效会动、做动作；arrived 是刚来的座位，演他选的登场特效 */
+export function LookCrowd({ people, bg, fill, width, max = 150, live, onPick, pickable = (p) => dressed(p.avatar), arrived, style }: {
+  people: CrowdPerson[]; /** 不给就没有底，人直接站在页面上 */ bg?: string; fill?: boolean; width?: number; max?: number; live?: boolean; onPick?: (p: CrowdPerson) => void; pickable?: (p: CrowdPerson) => boolean; arrived?: ReadonlySet<number>; style?: CSSProperties
 }) {
   const { ref, w, h } = useBox()
-  const { size, rows, height } = crowdLayout(people.length, width ?? w, fill ? h : undefined, max)
+  const { size: full, rows, height } = crowdLayout(people.length, width ?? w, fill ? h : undefined, max), cell = ((width ?? w) - 12) / (rows.at(-1) ?? 1) - 2, stack = stacks(people, cell), size = stack ? full - 6 : full
   let from = 0
   // 从前排排起，座位号小的在后排
   return (
@@ -70,9 +85,9 @@ export function LookCrowd({ people, bg, fill, width, max = 150, live, onPick, ar
               <div key={k} style={{ display: 'flex' }}>
                 {row.map((p) => {
                   const label = tagOf(p)
-                  const pick = onPick && dressed(p.avatar) ? onPick : undefined
-                  const man = <Person avatar={p.avatar} size={size} live={live} moves={live} />
-                  const body = <>{live ? <Entrance id={arrived?.has(p.seat) ? enterOf(p.avatar) : 'none'} size={size}>{man}</Entrance> : man}<span style={{ ...crowdTag, marginTop: -4, marginBottom: 8 }}>{label}</span></>
+                  const pick = onPick && pickable(p) ? onPick : undefined
+                  const man = p.empty ? <Spot size={size} /> : <Person avatar={p.avatar} size={size} live={live} moves={live} />
+                  const body = <>{live ? <Entrance id={arrived?.has(p.seat) ? enterOf(p.avatar) : 'none'} size={size}>{man}</Entrance> : man}<NameTag p={p} width={cell} stack={stack} style={{ marginTop: -4, marginBottom: 8 }} /></>
                   // 占满分到的那一格，名字比人宽也写得下
                   const box: CSSProperties = { position: 'relative', flex: 1, minWidth: 0, padding: '0 1px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', animation: width ? undefined : 'st-pop .3s ease-out' }
                   // 点人的按钮垫在下面、铺满一格，宠物的按钮在它上面
@@ -106,25 +121,6 @@ export function MvpStage({ people, title, children }: { people: CrowdPerson[]; t
       <div style={{ position: 'relative', marginTop: -46, padding: '46px 16px 14px', background: 'linear-gradient(to top, rgba(0,0,0,.92) 60%, rgba(0,0,0,0))', display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ ...rounded(14, 900), color: '#ffd36b' }}>{title}</div>
         {children}
-      </div>
-    </div>
-  )
-}
-
-/** AI 说书的提名：提名的人在左边，被提名的在右边，面对面站着。on 是正在发言的座位；-1 号是说书人 */
-export function Duelists({ from, to, on, height = 176 }: { from: CrowdPerson; to: CrowdPerson; on: number; height?: number }) {
-  const size = Math.floor((height - 30) / TALL), self = from.seat === to.seat
-  const one = (p: CrowdPerson, flip: boolean) => (
-    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', filter: p.seat === on || self ? undefined : 'brightness(.55)', transition: 'filter .3s' }}>
-      <div style={{ transform: flip ? 'scaleX(-1)' : undefined }}><Person avatar={p.avatar} size={size} live={p.seat === on} /></div>
-      <span style={{ ...crowdTag, marginTop: -4 }}>{p.seat < 0 ? t('说书人') : `${p.seat + 1} ${p.name}`}</span>
-    </div>
-  )
-  return (
-    <div style={{ position: 'relative', height, borderRadius: 20, overflow: 'hidden', background: '#2b2733', flexShrink: 0 }}>
-      <div style={{ position: 'absolute', inset: 0 }}><LookScene code={scene('grave')} part="bg" /></div>
-      <div style={{ position: 'absolute', inset: 0, padding: '6px 10px 8px', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-        {one(from, false)}{self ? null : one(to, true)}
       </div>
     </div>
   )

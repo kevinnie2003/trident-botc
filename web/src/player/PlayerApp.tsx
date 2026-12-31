@@ -19,15 +19,15 @@ import { PhaseBanner } from './PhaseBanner'
 import { NoticeBanner } from './NoticeBanner'
 import { GiftLayer } from '../ui/GiftLayer'
 import { dressed } from '../account/crowd'
-import { TownBackdrop } from './TownBackdrop'
+import { SeatLine, SeatPage, SeatTab } from './SeatPage'
 import { TownSquare } from './TownSquare'
 import { DayView, NightView } from './DayView'
 import { playerAvatar, playerLabel, RulesButton, RulesPageButton } from './RoomRules'
 import { isEnglish, t } from '../i18n'
 import { HOME } from '../site'
-import { bigButton, field, page, SETUP_PHASE, shownKind, tabButton } from './styles'
+import { bigButton, field, page, SETUP_PHASE, shownKind } from './styles'
 import { AccountView, loadTable, OnlineTable, PlayerTour, prefetchEnd, RulesPage } from './lazyParts'
-import { CountDot, GroupButton, GroupPage } from './groups'
+import { CountDot, GroupPage } from './groups'
 import { WatchScreen } from './watch'
 import { PendingMessage, RoleHold } from './messages'
 import { FirstHint, IntroSheet, NotesPage, OPEN_PLAYER_RULES, PlayersPage, ScriptPage, WhisperPage } from './pages'
@@ -351,82 +351,23 @@ function SeatedScreen() {
     setShowGroup(false)
   }, [pendingId, pendingIsText])
 
-  const town = !pending && !ended
   return (
-    <div style={{ ...page, gap: 12 }}>
-      {town ? <TownBackdrop night={!!room?.night} /> : null}
-      <div className={town ? 'on-town' : undefined} style={{ display: 'contents' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-        <div style={{
-          width: 44, height: 44, borderRadius: '50%', background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0,
-          display: 'flex', alignItems: 'center', justifyContent: 'center', ...rounded(24, 900),
-        }}>{seat + 1}</div>
-        <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
-          <div style={{ ...rounded(18, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            {/* 座位号已经在左边圆圈里，这里只写昵称；没填昵称才写几号 */}
-            {name || t('{n}号', { n: seat + 1 })}
-          </div>
-          {/* 阶段、房间号、连接状态放第二行；放不下就换行，不截成“…” */}
-          <div style={{ display: 'flex', gap: '0 8px', alignItems: 'center', flexWrap: 'wrap' }}>
-            {room?.phase ? <span style={{ ...rounded(13, 800), color: 'color-mix(in srgb, currentColor 80%, transparent)', whiteSpace: 'nowrap' }}>{phaseText(room.phase)}</span> : null}
-            <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)', whiteSpace: 'nowrap' }}>{t('房间 {code}', { code })}</span>
-            <StatusDot />
-          </div>
-        </div>
-        {ended ? <ExitRoomButton /> : null}
-      </div>
-      {/* 玩家、角色、账号：图标加字，一眼看得出是什么。收到过的信息在“私信说书人”里看 */}
-      <div data-tour="player-tabs" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-        <button aria-label={t('玩家列表')} onClick={() => setShowPlayers(true)} className="player-tab" style={tabButton}>
-          <SFIcon name="person.2" size={18} /><span>{t('玩家')}</span>
-        </button>
-        <button aria-label={t('全部角色')} onClick={() => setShowScript(true)} className="player-tab" style={tabButton}>
-          <SFIcon name="doc.on.doc" size={18} /><span>{t('角色')}</span>
-        </button>
+    <SeatPage
+      town={!pending && !ended} seat={seat} name={name} corner={ended ? <ExitRoomButton /> : undefined}
+      line={<SeatLine phase={room?.phase ? phaseText(room.phase) : ''} code={code}><StatusDot /></SeatLine>}
+      // 玩家、角色、账号：图标加字，一眼看得出是什么。收到过的信息在“私信说书人”里看
+      tabs={<>
+        <SeatTab icon="person.2" label={t('玩家')} aria={t('玩家列表')} onClick={() => setShowPlayers(true)} />
+        <SeatTab icon="doc.on.doc" label={t('角色')} aria={t('全部角色')} onClick={() => setShowScript(true)} />
         <RulesButton closeOn={pendingId} />
         {/* 账号：游戏中途也能登录，这局结束时就会记进战绩；换座位、离开座位也在这里 */}
-        <button data-tour="account-tab" aria-label={accountName ? t('账号：{name}', { name: accountName }) : t('账号')} onClick={() => setShowAccount(true)} className="player-tab" style={tabButton}>
-          <SFIcon name="person.crop.circle" size={18} /><span>{t('账号')}</span>
-        </button>
-      </div>
-
-      {/* 正在选人、看信息时底下没有这三个，放到这里。后面还排着别的信息时，私信上有个点，可以先去看 */}
-      {pending && !ended ? (
-        <div style={{ display: 'flex', gap: 6, flexShrink: 0, marginTop: -6 }}>
-          <button aria-label={waiting.length > 1 ? t('私信说书人，有新消息') : t('私信说书人')} onClick={() => setShowWhisper(true)} className="player-tab" style={{ ...tabButton, position: 'relative' }}>
-            <SFIcon name="bubble.left.and.bubble.right" size={18} /><span>{t('私信')}</span>
-            {waiting.length > 1 ? <span style={{ position: 'absolute', top: 8, right: 9, width: 7, height: 7, borderRadius: '50%', background: 'var(--ink)', opacity: 0.75 }} /> : null}
-          </button>
-          <GroupButton tab onClick={() => setShowGroup(true)} />
-          <button onClick={() => setShowNotes(true)} className="player-tab" style={tabButton}>
-            <SFIcon name="pencil" size={18} /><span>{t('笔记')}</span>
-          </button>
-        </div>
-      ) : null}
-      {!ended ? <TimerBar /> : null}
-      {/* 演示房间里有教程的说明卡片，不再弹使用说明、开通知的提醒 */}
-      {!pending && !ended && code !== PLAYER_DEMO_CODE ? <FirstHint /> : null}
-      {!pending && !ended && code !== PLAYER_DEMO_CODE ? <PushPrompt /> : null}
-      {!ended ? <RecordingNotice /> : null}
-      {(!pending || asking) && !ended ? <TalkBar /> : null}
-      {asking && role ? <RoleHold role={role} lockable={!!room?.phase && room.phase !== SETUP_PHASE} /> : null}
-      {!pending || ended ? <NextRoomBar /> : null}
-      <div data-tour="player-main" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-        {ended ? <EndView /> : pending ? <PendingMessage key={pending.id} message={pending} /> : <Waiting night={!!room?.night} setup={!room?.phase || room.phase === SETUP_PHASE} dealt={!!role} />}
-      </div>
-
-      {!pending && !ended && role ? <RoleHold role={role} lockable={!!room?.phase && room.phase !== SETUP_PHASE} /> : null}
-      {/* 群聊按钮人人都有，没被拉群的点进去是空的：免得有群聊按钮的人（比如邪恶阵营）被人看出来 */}
-      {!pending && !ended ? (
-        <div data-tour="player-actions" style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-          <button data-tour="whisper-button" style={{ ...bigButton(false), flex: 1.5, position: 'relative', padding: '15px 4px' }} onClick={() => setShowWhisper(true)}>
-            {t('私信说书人')}<CountDot n={unreadSent} />
-          </button>
-          <GroupButton onClick={() => setShowGroup(true)} />
-          <button data-tour="notes-button" style={{ ...bigButton(false), flex: 1, padding: '15px 4px' }} onClick={() => setShowNotes(true)}>{t('笔记')}</button>
-        </div>
-      ) : null}
-      </div>
+        <SeatTab tour="account-tab" icon="person.crop.circle" label={t('账号')} aria={accountName ? t('账号：{name}', { name: accountName }) : t('账号')} onClick={() => setShowAccount(true)} />
+      </>}
+      // 正在选人、看信息时后面还排着别的信息，私信上有个点，可以先去看
+      quick={ended ? null : pending ? 'top' : 'bottom'} fresh={!!pending && waiting.length > 1} mark={<CountDot n={unreadSent} />}
+      onOpen={(what) => (what === 'whisper' ? setShowWhisper : what === 'group' ? setShowGroup : setShowNotes)(true)}
+      role={!pending && !ended && role ? <RoleHold role={role} lockable={!!room?.phase && room.phase !== SETUP_PHASE} /> : null}
+      layers={<>
       {showNotes ? <NotesPage key={notesEpoch} onClose={() => setShowNotes(false)} /> : null}
       {showIntro ? <IntroSheet onClose={() => setShowIntro(false)} onRules={() => { setShowIntro(false); setShowRules(true) }} /> : null}
       {showRules ? <Suspense fallback={null}><RulesPage overlay onClose={() => setShowRules(false)} /></Suspense> : null}
@@ -467,7 +408,20 @@ function SeatedScreen() {
           </div>
         </STSection>
       )} />
-    </div>
+      </>}
+    >
+      {!ended ? <TimerBar /> : null}
+      {/* 演示房间里有教程的说明卡片，不再弹使用说明、开通知的提醒 */}
+      {!pending && !ended && code !== PLAYER_DEMO_CODE ? <FirstHint /> : null}
+      {!pending && !ended && code !== PLAYER_DEMO_CODE ? <PushPrompt /> : null}
+      {!ended ? <RecordingNotice /> : null}
+      {(!pending || asking) && !ended ? <TalkBar /> : null}
+      {asking && role ? <RoleHold role={role} lockable={!!room?.phase && room.phase !== SETUP_PHASE} /> : null}
+      {!pending || ended ? <NextRoomBar /> : null}
+      <div data-tour="player-main" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+        {ended ? <EndView /> : pending ? <PendingMessage key={pending.id} message={pending} /> : <Waiting night={!!room?.night} setup={!room?.phase || room.phase === SETUP_PHASE} dealt={!!role} />}
+      </div>
+    </SeatPage>
   )
 }
 

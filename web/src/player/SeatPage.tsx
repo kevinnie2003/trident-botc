@@ -1,0 +1,85 @@
+// 入座以后的页面外框：座位号和昵称、上面一排按钮、铺满的小镇、我的角色、私信群聊笔记。普通联机和 AI 说书用同一个，改一处两边都变，
+// 各自只给中间的内容和自己多出来的按钮
+import type { ReactNode } from 'react'
+import { usePlayer } from '../net/player'
+import { rounded } from '../ui/kit'
+import { SFIcon } from '../ui/SFIcon'
+import { t } from '../i18n'
+import { GroupButton } from './groups'
+import { bigButton, page, tabButton } from './styles'
+import { TownBackdrop } from './TownBackdrop'
+
+export type Quick = 'whisper' | 'group' | 'notes'
+
+/** 按钮右上角的小点：有没看过的 */
+export const NewDot = () => <span style={{ position: 'absolute', top: 8, right: 9, width: 7, height: 7, borderRadius: '50%', background: 'var(--ink)', opacity: 0.75 }} />
+
+/** 上面那排的一个按钮：图标加字 */
+export function SeatTab({ icon, label, aria, dot, tour, onClick }: { icon: string; label: string; aria?: string; dot?: boolean; tour?: string; onClick: () => void }) {
+  return (
+    <button data-tour={tour} aria-label={aria} onClick={onClick} className="player-tab" style={{ ...tabButton, position: 'relative' }}>
+      <SFIcon name={icon} size={18} /><span>{label}</span>{dot ? <NewDot /> : null}
+    </button>
+  )
+}
+
+export function SeatPage({ town, seat, name, line, corner, tabs, quick, fresh, mark, onOpen, role, layers, children }: {
+  /** 底下铺小镇：没有要看、要答的时候 */ town: boolean
+  seat: number; name: string
+  /** 名字下面那一行 */ line: ReactNode; /** 右上角 */ corner?: ReactNode; tabs: ReactNode
+  /** 私信、群聊、笔记放哪：正在看信息、回答时放到上面 */ quick: 'top' | 'bottom' | null
+  /** 私信有新的 */ fresh?: boolean; /** 私信按钮上另外画的 */ mark?: ReactNode; onOpen: (what: Quick) => void
+  /** 我的角色那一条 */ role?: ReactNode; /** 盖在上面的页面 */ layers?: ReactNode; children: ReactNode
+}) {
+  const night = usePlayer((s) => !!s.room?.night)
+  return (
+    <div style={{ ...page, gap: 12 }}>
+      {town ? <TownBackdrop night={night} /> : null}
+      <div className={town ? 'on-town' : undefined} style={{ display: 'contents' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          {seat >= 0 ? <div style={{
+            width: 44, height: 44, borderRadius: '50%', background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', ...rounded(24, 900),
+          }}>{seat + 1}</div> : null}
+          <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
+            {/* 座位号已经在左边圆圈里，这里只写昵称；没填昵称才写几号 */}
+            <div style={{ ...rounded(18, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{name || t('{n}号', { n: seat + 1 })}</div>
+            {/* 阶段、房间号、连接状态放第二行；放不下就换行，不截成“…” */}
+            <div style={{ ...rounded(13, 700), display: 'flex', gap: '0 8px', alignItems: 'center', flexWrap: 'wrap', whiteSpace: 'nowrap' }}>{line}</div>
+          </div>
+          {corner}
+        </div>
+        <div data-tour="player-tabs" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>{tabs}</div>
+        {quick === 'top' ? (
+          <div style={{ display: 'flex', gap: 6, flexShrink: 0, marginTop: -6 }}>
+            <SeatTab icon="bubble.left.and.bubble.right" label={t('私信')} aria={fresh ? t('私信说书人，有新消息') : t('私信说书人')} dot={fresh} onClick={() => onOpen('whisper')} />
+            <GroupButton tab onClick={() => onOpen('group')} />
+            <SeatTab icon="pencil" label={t('笔记')} onClick={() => onOpen('notes')} />
+          </div>
+        ) : null}
+        {children}
+        {role}
+        {/* 群聊按钮人人都有，没被拉群的点进去是空的：免得有群聊按钮的人（比如邪恶阵营）被人看出来 */}
+        {quick === 'bottom' ? (
+          <div data-tour="player-actions" style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+            <button data-tour="whisper-button" style={{ ...bigButton(false), flex: 1.5, position: 'relative', padding: '15px 4px' }} onClick={() => onOpen('whisper')}>{t('私信说书人')}{mark}{fresh ? <NewDot /> : null}</button>
+            <GroupButton onClick={() => onOpen('group')} />
+            <button data-tour="notes-button" style={{ ...bigButton(false), flex: 1, padding: '15px 4px' }} onClick={() => onOpen('notes')}>{t('笔记')}</button>
+          </div>
+        ) : null}
+      </div>
+      {layers}
+    </div>
+  )
+}
+
+/** 名字下面那一行里的阶段、房间号 */
+export function SeatLine({ phase, code, children }: { phase?: string; code: string; children?: ReactNode }) {
+  return (
+    <>
+      {phase ? <span style={{ ...rounded(13, 800), color: 'color-mix(in srgb, currentColor 80%, transparent)' }}>{phase}</span> : null}
+      <span style={{ color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('房间 {code}', { code })}</span>
+      {children}
+    </>
+  )
+}

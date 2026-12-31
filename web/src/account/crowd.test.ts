@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { winnersOf } from '../online/WinPhoto'
-import { crowdLayout, dressed, TAG, tagOf, TALL, TELLER_LOOK } from './crowd'
+import { crowdLayout, dressed, nameSize, RING_MIN, TAG, tagOf, TALL, TELLER_LOOK, townRing } from './crowd'
 import { DEFAULT_LOOK, encodeLook, isLook } from './look'
 
 it('几个人都排得下：不出框，前排不比后排少', () => {
@@ -46,4 +46,32 @@ it('名字写得下：人只小一点就多排一排，小太多就不换', () =
   expect(crowdLayout(12, 343, 275, 118).rows).toEqual([6, 6])
   expect(crowdLayout(12, 343, 275, 118, true).rows).toEqual([4, 4, 4])
   expect(crowdLayout(12, 343, 190, 118, true).rows).toEqual([6, 6])
+})
+
+it('圆桌：自己在最下面，座位顺着一圈，15 人在普通手机上放得下、不重叠', () => {
+  for (const n of [5, 8, 12, 15]) for (const from of [0, 3]) {
+    const ring = townRing(n, 343, 333, 118, from)!
+    expect(ring.size).toBeGreaterThanOrEqual(RING_MIN)
+    // 自己在最下面正中，下一个在左边
+    expect(ring.at[from].y).toBe(Math.max(...ring.at.map((p) => p.y)))
+    expect(ring.at[from].x).toBeCloseTo(343 / 2, 0)
+    expect(ring.at[(from + 1) % n].x).toBeLessThan(343 / 2)
+    for (const [i, a] of ring.at.entries()) {
+      expect(a.x - ring.cell / 2).toBeGreaterThanOrEqual(-0.5)
+      expect(a.x + ring.cell / 2).toBeLessThanOrEqual(343.5)
+      for (const [j, b] of ring.at.entries()) if (i !== j) expect(Math.abs(a.x - b.x) >= ring.cell - 1 || Math.abs(a.y - b.y) >= ring.size).toBe(true)
+    }
+    // 远的先画
+    expect(ring.order.map((i) => ring.at[i].y)).toEqual(ring.at.map((p) => p.y).sort((a, b) => a - b))
+  }
+})
+
+it('圆桌：太矮围不下给 null，一定要圆桌时硬排', () => {
+  expect(townRing(15, 343, 180, 118)).toBeNull()
+  expect(townRing(15, 343, 220, 104, 0, 26, true)?.at).toHaveLength(15)
+  expect(townRing(12, 0, 0, 118)).toBeNull()
+})
+
+it('名字牌分两行时，常见的昵称 46 宽也写得全', () => {
+  for (const name of ['学术垃圾', 'MoMo', 'Justin', '小鸭鸭']) expect(nameSize(name, 45)).toBeGreaterThan(8)
 })

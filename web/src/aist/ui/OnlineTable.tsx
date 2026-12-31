@@ -1,6 +1,6 @@
 // AI 说书的联机房间，入座以后看到的：等人、配板时是等待页，开始以后是 PlayTable。
 // 私信、群聊从 view 算好放回联机玩家页用的地方。房主也是玩家，多几个按钮（net/aistRoom.ts），看不到别人的身份
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { t } from '../../i18n'
 import { AISettingsView } from '../../ai/AISettingsView'
 import { aistKey, aistOrder, keepPlans, openAistRoom, ownsRoom } from '../../net/aistRoom'
@@ -12,14 +12,17 @@ import { NextRoomBar, PushPrompt, RecordingNotice, StatusDot, TalkBar } from '..
 import { ExitRoomButton } from '../../player/EndView'
 import { ScriptPage, SpectatorList } from '../../player/pages'
 import { TownSquare } from '../../player/TownSquare'
-import { bigButton, column, page, tabButton } from '../../player/styles'
+import { SeatLine, SeatPage, SeatTab } from '../../player/SeatPage'
+import { TownNote } from '../../player/DayView'
+import { bigButton, page } from '../../player/styles'
+import { phaseText } from '../../game/phase'
+import { dressed, type CrowdPerson } from '../../account/crowd'
 import { SetStepper } from '../../settings/SettingsKit'
 import { HOME } from '../../site'
 import { showAlert } from '../../ui/Alert'
 import { useBackLayer } from '../../ui/backLayer'
 import { rounded, STChoice, STSection } from '../../ui/kit'
 import { LoadState } from '../../ui/LoadState'
-import { SFIcon } from '../../ui/SFIcon'
 import { showToast } from '../../ui/Toasts'
 import { counts, roleOf } from '../table'
 import { MAX_PLAYERS, MIN_PLAYERS } from './limits'
@@ -29,8 +32,6 @@ import { groupsOf, inboxOf } from './room'
 import { stuckText } from './stuck'
 import { refusedText } from './words'
 
-const faint: React.CSSProperties = { ...rounded(15, 700), color: 'var(--muted)', lineHeight: 1.45 }
-const oneLine: React.CSSProperties = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
 
 /** 房主做一件事，不成功弹出来 */
 export function useOrder(code: string) {
@@ -67,10 +68,10 @@ function Stuck({ code, owner }: { code: string; owner: boolean }) {
   )
 }
 
-/** 房间号、连接状态、几个人在旁观 */
+/** 阶段、房间号、连接状态、几个人在旁观 */
 function RoomLine({ code }: { code: string }) {
-  const watching = usePlayer((s) => s.room?.spectators?.filter((x) => x.online).length ?? 0)
-  return <><span style={{ whiteSpace: 'nowrap' }}>{t('房间 {code}', { code })}</span><StatusDot />{watching ? <span>{t('旁观 {n}', { n: watching })}</span> : null}</>
+  const watching = usePlayer((s) => s.room?.spectators?.filter((x) => x.online).length ?? 0), phase = usePlayer((s) => s.room?.phase)
+  return <SeatLine phase={phase ? phaseText(phase) : ''} code={code}><StatusDot />{watching ? <span style={{ color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('旁观 {n}', { n: watching })}</span> : null}</SeatLine>
 }
 
 /** 有人来旁观：所有玩家都弹一条，免得有人偷看魔典没人知道。进房间时已经在旁观的不弹 */
@@ -186,79 +187,64 @@ function Lobby({ owner, onAccount }: { owner: boolean; onAccount: () => void }) 
   const dealing = r?.stage === 'deal', cannot = r?.cannot ?? [], reading = r?.stage === 'read' ? r.read ?? [0, 0] : null
   const short = !reading && lacking(script?.characters ?? [], cannot, counts(n))
   const why = short ? t('可用角色不足') : reading ? (r?.stuck ? t('已暂停') : reading[0] ? t('正在读取剧本 {a}/{b}', { a: reading[0], b: reading[1] }) : t('正在读取剧本…')) : taken < n ? t('等待玩家入座 {a}/{b}', { a: taken, b: n }) : ''
-  const kick = (i: number) => showAlert({
-    title: t('移出 {n}号 {name}？', { n: i + 1, name: seats[i].name }), message: t('座位会空出来，对方需重新选座位。'),
-    buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('移出'), role: 'destructive', action: () => void run({ op: 'kick', seat: i }) }],
+  const sit = useCallback((i: number) => claimSeat(i, name), [name])
+  const others = (p: CrowdPerson, zoom: () => void) => showAlert({
+    title: t('{n}号 {name}', { n: p.seat + 1, name: p.name }), message: t('移出后座位会空出来，对方需重新选座位。'),
+    buttons: [
+      ...(dressed(p.avatar) ? [{ label: t('查看装扮'), action: zoom }] : []),
+      { label: t('移出'), role: 'destructive' as const, action: () => void run({ op: 'kick', seat: p.seat }) }, { label: t('取消'), role: 'cancel' as const },
+    ],
   })
+  const soft: React.CSSProperties = { borderRadius: 14, background: 'color-mix(in srgb, var(--mainbg) 78%, transparent)', flexShrink: 0 }
   return (
-    <div style={{ ...page, ...column, gap: 12 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-        <div style={{ width: 44, height: 44, borderRadius: '50%', background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', ...rounded(24, 900) }}>{seat + 1}</div>
-        <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
-          <div style={{ ...rounded(18, 900), ...oneLine }}>{name || t('{n}号', { n: seat + 1 })}</div>
-          <div style={{ ...rounded(13, 700), display: 'flex', gap: 8, color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{owner ? t('房主') : null}<StatusDot /></div>
-        </div>
-      </div>
-      <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-        <button className="player-tab" style={tabButton} onClick={() => setRoles(true)}><SFIcon name="doc.on.doc" size={18} /><span>{t('角色')}</span></button>
-        <button className="player-tab" style={tabButton} onClick={onAccount}><SFIcon name="person.crop.circle" size={18} /><span>{t('账号')}</span></button>
-      </div>
+    <SeatPage
+      town seat={seat} name={name} quick={null} onOpen={() => {}}
+      line={<>{owner ? <span style={{ color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('房主')}</span> : null}<StatusDot /></>}
+      tabs={<>
+        <SeatTab icon="doc.on.doc" label={t('角色')} onClick={() => setRoles(true)} />
+        <SeatTab icon="person.crop.circle" label={t('账号')} onClick={onAccount} />
+      </>}
+      layers={roles ? <ScriptPage notes={table ? Object.fromEntries(table.plans.flatMap((x) => (x.note && x.note !== roleOf(table.script, x.role)?.ability ? [[x.role, x.note]] : []))) : undefined} tags={rulingTags(cannot)} onClose={() => setRoles(false)} /> : null}
+    >
       <Stuck code={code} owner={owner} />
       <PushPrompt />
-      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16, paddingTop: 6 }}>
-        <div style={{ textAlign: 'center' }}>
-          {/* 别人照着输的，写大 */}
-          <div style={{ ...rounded(15, 700), color: 'var(--muted)' }}>{t('房间号')}</div>
-          <div style={{ ...rounded(44, 900), lineHeight: 1.1, letterSpacing: 5, marginRight: -5 }}>{code}</div>
-          <div style={{ ...rounded(19, 900), lineHeight: 1.3, marginTop: 10, overflowWrap: 'anywhere' }}>{script?.name || t('无名剧本')}</div>
-          <div style={{ ...faint, marginTop: 1 }}>{t('AI 说书 · {n} 人', { n })}</div>
+      {dealing ? <TownNote title={t('正在配板发牌…')} sub={t('完成后将在此显示你的角色。')} /> : (
+        // 别人照着输的，写大
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
+          <div style={{ flexShrink: 0 }}>
+            <div style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 65%, transparent)', lineHeight: 1.2 }}>{t('房间号')}</div>
+            <div style={{ ...rounded(40, 900), lineHeight: 1.05, letterSpacing: 4 }}>{code}</div>
+          </div>
+          <div style={{ flex: 1, minWidth: 0, textAlign: 'right' }}>
+            <div style={{ ...rounded(18, 900), lineHeight: 1.25, overflow: 'hidden', overflowWrap: 'anywhere', maxHeight: 45 }}>{script?.name || t('无名剧本')}</div>
+            <div style={{ ...rounded(14, 700), color: 'color-mix(in srgb, currentColor 65%, transparent)' }}>{t('AI 说书 · {n} 人', { n })}</div>
+          </div>
         </div>
+      )}
+      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
         {cannot.length && !dealing ? (
-          <div style={{ padding: '10px 14px', borderRadius: 16, background: 'var(--paper)', display: 'flex', flexDirection: 'column', gap: 2, flexShrink: 0 }}>
+          <div style={{ ...soft, padding: '8px 14px' }}>
             <span style={{ ...rounded(13, 800), color: 'var(--muted)' }}>{t('AI 说书暂不支持，本局不会出现')}</span>
-            <span style={{ ...rounded(16, 800), lineHeight: 1.4 }}>{cannot.join(t('、'))}</span>
-            {short ? <span style={{ ...rounded(14, 700), color: 'var(--warningRed)', lineHeight: 1.4 }}>{t('其余角色不足 {n} 人局，请减少人数或更换剧本。', { n })}</span> : null}
+            <div style={{ ...rounded(15, 800), lineHeight: 1.4 }}>{cannot.join(t('、'))}</div>
+            {short ? <div style={{ ...rounded(14, 700), color: 'var(--warningRed)', lineHeight: 1.4 }}>{t('其余角色不足 {n} 人局，请减少人数或更换剧本。', { n })}</div> : null}
           </div>
         ) : null}
-        {dealing ? (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
-            <SFIcon name="moon" size={52} />
-            <div style={rounded(22, 900)}>{t('正在配板发牌…')}</div>
-            <div style={faint}>{t('完成后将在此显示你的角色。')}</div>
-          </div>
-        ) : (
-          <>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(76px, 1fr))', gap: 8 }}>
-              {seats.map((s, i) => (
-                <button key={i} disabled={s.taken && (!owner || i === seat)} onClick={() => (s.taken ? kick(i) : claimSeat(i, name))} style={{
-                  height: 68, borderRadius: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, color: 'var(--ink)', minWidth: 0, padding: '0 4px',
-                  background: s.taken ? 'var(--paper)' : 'transparent', border: s.taken ? '1px solid var(--line)' : '1.5px dashed var(--line)',
-                }}>
-                  <span style={{ ...rounded(21, 900), opacity: s.taken ? 1 : 0.4 }}>{i + 1}</span>
-                  <span style={{ ...rounded(12, i === seat ? 900 : 700), ...oneLine, maxWidth: '100%', opacity: s.taken ? 1 : 0.5 }}>{s.taken ? s.name || t('有人') : t('空')}</span>
-                </button>
-              ))}
-            </div>
-            {taken < n ? <div style={{ ...faint, textAlign: 'center', marginTop: -6 }}>{t('点击空座位可换座位')}</div> : null}
-            {owner ? (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 14px', borderRadius: 16, background: 'var(--paper)' }}>
-                <span style={{ ...rounded(16, 800), flex: 1 }}>{t('人数')}</span>
-                <SetStepper text={n} onMinus={() => void run({ op: 'seats', count: n - 1 })} onPlus={() => void run({ op: 'seats', count: n + 1 })} minusOff={busy || n <= MIN_PLAYERS} plusOff={busy || n >= MAX_PLAYERS} />
-              </div>
-            ) : null}
-            <TownSquare />
-            <div style={{ ...faint, textAlign: 'center' }}>{reading && !r?.stuck ? t('AI 正在读取剧本，约需 1 分钟，可先邀请玩家入座。') : t('讨论当面进行，夜晚信息和提名投票在手机上完成。')}</div>
-            <SpectatorList />
-          </>
-        )}
+        <TownSquare fill bare onSeat={dealing ? undefined : sit} onPerson={owner && !dealing ? others : undefined} style={{ minHeight: 240 }} />
+        {dealing ? null : <SpectatorList />}
       </div>
       {dealing ? null : owner ? (
-        <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
-          <button style={{ ...bigButton(false), flex: 1, ...rounded(16, 900) }} onClick={() => { location.href = `${HOME}library/?aist=${code}` }}>{t('更换剧本')}</button>
-          <button style={{ ...bigButton(true, !!why || busy), flex: 1.8, ...rounded(16, 900) }} disabled={!!why || busy} onClick={() => void run({ op: 'start' })}>{why || t('开始')}</button>
-        </div>
+        <>
+          <div style={{ ...soft, display: 'flex', alignItems: 'center', gap: 10, padding: '6px 14px' }}>
+            <span style={{ ...rounded(16, 800), flex: 1 }}>{t('人数')}</span>
+            <SetStepper text={n} onMinus={() => void run({ op: 'seats', count: n - 1 })} onPlus={() => void run({ op: 'seats', count: n + 1 })} minusOff={busy || n <= MIN_PLAYERS} plusOff={busy || n >= MAX_PLAYERS} />
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+            <button style={{ ...bigButton(false), flex: 1, ...rounded(16, 900) }} onClick={() => { location.href = `${HOME}library/?aist=${code}` }}>{t('更换剧本')}</button>
+            <button style={{ ...bigButton(true, !!why || busy), flex: 1.8, ...rounded(16, 900) }} disabled={!!why || busy} onClick={() => void run({ op: 'start' })}>{why || t('开始')}</button>
+          </div>
+        </>
       ) : <div style={{ ...rounded(16, 800), textAlign: 'center', padding: '14px 0', flexShrink: 0 }}>{why || t('等待房主开始')}</div>}
-      {roles ? <ScriptPage notes={table ? Object.fromEntries(table.plans.flatMap((x) => (x.note && x.note !== roleOf(table.script, x.role)?.ability ? [[x.role, x.note]] : []))) : undefined} tags={rulingTags(cannot)} onClose={() => setRoles(false)} /> : null}
-    </div>
+      {dealing ? null : <div style={{ ...rounded(14, 600), color: 'color-mix(in srgb, currentColor 65%, transparent)', lineHeight: 1.35, textAlign: 'center', flexShrink: 0, textWrap: 'balance' }}>{reading && !r?.stuck ? t('AI 正在读取剧本，约需 1 分钟，可先邀请玩家入座。') : t('讨论当面进行，夜晚信息和提名投票在手机上完成。')}</div>}
+    </SeatPage>
   )
 }

@@ -3,17 +3,21 @@
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Hand } from 'lucide-react'
 import { rounded } from '../ui/kit'
-import { CLOCK_UP, crowdLayout, dressed, HORIZON, HOST_SEAT, HUNG, tagOf, TALL, TOWN_K, type CrowdPerson } from './crowd'
+import { t } from '../i18n'
+import { CLOCK_UP, crowdLayout, dressed, HORIZON, HOST_SEAT, HUNG, RING_TAG, stacks, tagOf, townRing, TALL, TOWN_K, type CrowdPerson, type TownRing } from './crowd'
 import { Platform } from './DeathScene'
 import { COLORS, decodeLook, encodeLook, MOVE_ITEMS, type Look } from './look'
 import { dollSvg, type Layer } from './lookArt'
-import { crowdTag, Person, scene, useBox } from './LookCrowd'
+import { crowdTag, NameTag, Person, scene, useBox } from './LookCrowd'
 import { LookScene } from './LookFigure'
 import { pixelSvg } from './lookPixel'
 import { MoveFigure } from './MoveFigure'
 import './townStage.css'
 
-export interface TownPerson extends CrowdPerson { dead?: boolean }
+export interface TownPerson extends CrowdPerson { dead?: boolean; /** 死了，死人票还在 */ ghost?: boolean; /** 旅行者的角色，大家都知道 */ role?: string }
+
+/** 名字牌后面的小点：死人票还在 */
+const GhostDot = ({ p }: { p: TownPerson }) => (p.dead && p.ghost ? <span aria-label={t('还有死人票')} style={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', background: '#fff', marginLeft: 4, verticalAlign: 1 }} /> : null)
 
 /** 一个人站着：死了的是幽灵；move 是正在做的动作 */
 const Standing = memo(function Standing({ p, size, move, pets }: { p: TownPerson; size: number; move?: string; pets?: boolean }) {
@@ -23,8 +27,8 @@ const Standing = memo(function Standing({ p, size, move, pets }: { p: TownPerson
 
 /** 说书人的脚和名字牌在地平线下面多少 */
 const HUNG_FOOT = Math.ceil(HUNG * (0.25 + TALL) - CLOCK_UP + 20)
-/** 上面有几条提示时画面往下挪：地平线跟着这一块的顶走，说书人不被提示和第一排的人挡住。返回第一排上面要空多少 */
-function useHorizon() {
+/** 上面有几条提示时画面往下挪：地平线跟着这一块的顶走，说书人不被提示和第一排的人挡住。AI 说书没有说书人，第一排往上站到房子前面。返回第一排上面要空多少 */
+function useHorizon(hung: boolean) {
   const ref = useRef<HTMLDivElement>(null), [gap, setGap] = useState(0), [k, setK] = useState(1)
   useLayoutEffect(() => {
     const el = ref.current, root = document.documentElement
@@ -35,13 +39,13 @@ function useHorizon() {
       const y = top + 128 * big
       root.style.setProperty('--town-k', big.toFixed(2)); setK(big)
       root.style.setProperty('--horizon', `${Math.round(y)}px`)
-      const above = Math.max(0, Math.round(y + HUNG_FOOT * big - top))
+      const above = Math.max(0, Math.round(y + (hung ? HUNG_FOOT : -28) * big - top))
       setGap(above)
     }
     run()
     const seen = new ResizeObserver(run); seen.observe(el)
     return () => { seen.disconnect(); root.style.removeProperty('--horizon'); root.style.removeProperty('--town-k') }
-  }, [])
+  }, [hung])
   return { ref, gap, k }
 }
 
@@ -49,30 +53,36 @@ const PICKED = 'drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px #fff)'
 /** 底下那一条多高 */
 const TRAY = 54
 
+/** 圆桌上第 i 个人的框。不能用 transform 和层级，不然名字牌没法画在所有人上面 */
+const spot = (ring: TownRing, i: number): CSSProperties => ({ position: 'absolute', left: ring.at[i].x - ring.cell / 2, top: ring.at[i].y - (ring.at[i].size * TALL + RING_TAG) / 2, width: ring.cell })
+const ON_TOP: CSSProperties = { zIndex: 2, pointerEvents: 'none' }
+
 /** 白天的小镇。acts 是正在做动作的人；me 是自己；children 盖在画面底下（选动作的那一排） */
-export function DayTown({ people, me = -1, picked, acts, onPick, max = 118, sky, children, style }: { /** 写在钟楼左边天上的 */ sky?: ReactNode; people: TownPerson[]; me?: number; /** 点中的人描一圈白 */ picked?: number; acts?: ReadonlyMap<number, string>; onPick?: (p: TownPerson) => void; max?: number; children?: ReactNode; style?: CSSProperties }) {
-  const top = useHorizon(), { ref, w, h } = useBox()
+export function DayTown({ people, me = -1, picked, acts, onPick, hung = true, max = 118, sky, children, style }: { /** 钟楼上吊着说书人 */ hung?: boolean; /** 写在天上的 */ sky?: ReactNode; people: TownPerson[]; me?: number; /** 点中的人描一圈白 */ picked?: number; acts?: ReadonlyMap<number, string>; onPick?: (p: TownPerson) => void; max?: number; children?: ReactNode; style?: CSSProperties }) {
+  const top = useHorizon(hung), { ref, w, h } = useBox()
   // 底下固定留一条放道具、动作，点开时人不重排；人多屏小留不出来就让那一条盖在人上面，也不重排
-  const less = crowdLayout(people.length, w, h - TRAY, max * top.k, true), over = less.size < 40, { size, rows } = over ? crowdLayout(people.length, w, h, max * top.k) : less
+  const less = crowdLayout(people.length, w, h - TRAY, max * top.k, true), flat = less.size < 40, grid = flat ? crowdLayout(people.length, w, h, max * top.k) : less
+  // 大家围成一圈，自己在最下面；人多屏小围不下才一排排站
+  const mine = Math.max(0, people.findIndex((p) => p.seat === me)), ring = useMemo(() => townRing(people.length, w, h - TRAY, max * top.k, mine), [people.length, w, h, max, top.k, mine])
+  const over = flat && !ring, { rows } = grid, cell = w / (rows.at(-1) ?? 1) - 2, stack = stacks(people, ring?.tags ?? cell), size = stack ? grid.size - 6 : grid.size
+  const one = (p: TownPerson, size: number, cell: number) => (
+    <>
+      {onPick ? <button data-seat={p.seat} aria-label={tagOf(p)} onClick={() => onPick(p)} style={{ position: 'absolute', inset: 0, padding: 0, background: 'none', pointerEvents: 'auto' }} /> : null}
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', pointerEvents: 'none', filter: p.seat === picked ? PICKED : undefined }}>
+        <Standing p={p} size={size} move={acts?.get(p.seat)} pets />
+        <NameTag p={p} width={cell} stack={stack} style={{ ...ON_TOP, marginTop: -4, marginBottom: ring ? 0 : 8, ...(p.seat === me ? { background: '#fff', color: '#1d1a22' } : p.dead ? { background: 'rgba(90,92,104,.72)' } : null) }}><GhostDot p={p} /></NameTag>
+        {p.role ? <span style={{ ...crowdTag, ...rounded(11, 800), maxWidth: cell, lineHeight: '16px', background: 'var(--ink)', color: 'var(--paper)', marginTop: ring ? 1 : -7, marginBottom: ring ? 0 : 4 }}>{p.role}</span> : null}
+      </div>
+    </>
+  )
   let from = 0
   return (
     <div ref={top.ref} style={{ position: 'relative', paddingTop: top.gap, boxSizing: 'border-box', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', pointerEvents: 'none', ...style }}>
-      {sky ? <div style={{ position: 'absolute', left: 0, top: 4 }}>{sky}</div> : null}
+      {sky ? <div style={{ position: 'absolute', left: 0, right: 0, top: 4, height: top.gap - 8 }}>{sky}</div> : null}
       <div ref={ref} style={{ position: 'relative', flex: 1, minHeight: 0, padding: `6px 0 ${over ? 0 : TRAY}px`, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly' }}>
-        {size < 34 ? null : rows.map((n, k) => (
+        {ring ? ring.order.map((i) => <div key={people[i].seat} style={spot(ring, i)}>{one(people[i], ring.at[i].size, ring.tags[i])}</div>) : size < 28 ? null : rows.map((n, k) => (
           <div key={k} style={{ display: 'flex' }}>
-            {people.slice(from, from += n).map((p) => {
-              const label = tagOf(p)
-              return (
-                <div key={p.seat} style={{ position: 'relative', flex: 1, minWidth: 0, padding: '0 1px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                  {onPick ? <button data-seat={p.seat} aria-label={label} onClick={() => onPick(p)} style={{ position: 'absolute', inset: 0, padding: 0, background: 'none', pointerEvents: 'auto' }} /> : null}
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', maxWidth: '100%', pointerEvents: 'none', filter: p.seat === picked ? PICKED : undefined }}>
-                    <Standing p={p} size={size} move={acts?.get(p.seat)} pets />
-                    <span style={{ ...crowdTag, marginTop: -4, marginBottom: 8, ...(p.seat === me ? { background: '#fff', color: '#1d1a22' } : p.dead ? { background: 'rgba(90,92,104,.62)' } : null) }}>{label}</span>
-                  </div>
-                </div>
-              )
-            })}
+            {people.slice(from, from += n).map((p) => <div key={p.seat} style={{ position: 'relative', flex: 1, minWidth: 0, padding: '0 1px', boxSizing: 'border-box' }}>{one(p, size, cell)}</div>)}
           </div>
         ))}
       </div>
@@ -113,12 +123,69 @@ export function MoveTray({ code, onPick }: { code: string; onPick: (move: string
   )
 }
 
-/** 提名：提名的人指着被提名的人 */
-export function TrialDuel({ from, to }: { from: TownPerson; to: TownPerson }) {
+/** 提名、投票的圆桌：大家围成一圈，中间是倒计时、票数。站位和白天的小镇一样，自己在最下面。
+ *  提名时点人（off 是不能点的）；投票时 vote 里写谁举了手（投几票写几次）、谁算过了、指针按什么顺序走到第几个（-1 还没开始） */
+export function RoundTown({ people, me = -1, picked, off, onPick, vote, children }: {
+  people: TownPerson[]; me?: number; picked?: number | null; off?: (seat: number) => boolean; onPick?: (seat: number) => void
+  vote?: { hands: readonly number[]; counted: (seat: number) => boolean; order: readonly number[]; step: number; /** 被提名的人 */ to: number; /** 闭眼投票：看不到谁举了手，指到的人都画成一样 */ secret?: boolean }; children: ReactNode
+}) {
+  const { ref, w, h } = useBox(), mine = Math.max(0, people.findIndex((p) => p.seat === me))
+  const ring = useMemo(() => townRing(people.length, w, h, 104, mine, 26, true), [people.length, w, h, mine])
+  const stack = stacks(people, ring?.tags ?? 0), now = vote && vote.step >= 0 ? vote.order[Math.min(vote.step, vote.order.length - 1)] : undefined
+  // 从中心往每个人走多远会碰到他
+  const reach = (i: number) => {
+    const p = ring!.at[i], x = Math.abs(p.x - w / 2), y = Math.abs(p.y - h / 2), far = Math.hypot(x, y) || 1
+    return far - Math.min(ring!.cell / 2 / (x / far || 1e-6), (ring!.size * TALL + RING_TAG) / 2 / (y / far || 1e-6))
+  }
+  const room = ring ? Math.min(...people.map((_, i) => reach(i))) : 0, hub = Math.max(38, Math.min(64, room - 30))
+  return (
+    <div ref={ref} style={{ position: 'relative', flex: 1, minHeight: 0 }}>
+      {ring && vote ? <Pointer aim={(seat) => { const i = Math.max(0, people.findIndex((p) => p.seat === seat)), q = ring.at[i]; return { deg: Math.atan2(q.y - h / 2, q.x - w / 2) * 180 / Math.PI, far: Math.max(hub + 22, reach(i) - 2) } }} order={vote.order} step={vote.step} /> : null}
+      {ring ? ring.order.map((i) => {
+        const p = people[i], { size } = ring.at[i], cell = ring.tags[i], hands = vote?.hands.filter((s) => s === p.seat).length ?? 0, done = !!vote?.counted(p.seat), on = now === p.seat || picked === p.seat, pass = now === p.seat && !hands && !vote?.secret, dim = off?.(p.seat) || (done && !hands && !on)
+        const strong = picked === p.seat || (hands > 0 && done)
+        return (
+          <div key={p.seat} style={{ ...spot(ring, i), zIndex: on ? 3 : undefined, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+            {vote && (hands || now === p.seat) ? <i aria-hidden className={now !== p.seat ? 'ts-round' : pass ? 'ts-round ts-now ts-pass' : 'ts-round ts-now'} /> : null}
+            <div style={{ position: 'relative', scale: on ? '1.16' : undefined, transformOrigin: '50% 90%', filter: pass ? undefined : on ? PICKED : dim ? 'brightness(.62) saturate(.35)' : undefined, opacity: dim ? 0.6 : 1, zIndex: 1, transition: 'scale .2s, opacity .2s' }}>
+              <Standing p={p} size={size} move={hands ? 'raise' : vote?.to === p.seat ? 'gasp' : undefined} />
+            </div>
+            {hands ? <span className="ts-raised" style={{ top: now === p.seat ? -24 : -17, ...(size < 44 ? { scale: '.8' } : null), ...(strong ? { background: 'var(--ink)', color: 'var(--paper)' } : null) }}><Hand size={17} strokeWidth={2.6} />{hands > 1 ? <b style={{ ...rounded(14, 900), marginLeft: 2 }}>{hands}</b> : null}</span> : null}
+            <NameTag p={p} width={cell} stack={stack} style={{ ...ON_TOP, marginTop: -4, ...(strong || (now === p.seat && !pass) ? { background: 'var(--ink)', color: 'var(--paper)' } : p.seat === me ? { background: '#fff', color: '#1d1a22' } : p.dead ? { background: 'rgba(90,92,104,.72)' } : null), ...(dim ? { opacity: 0.6 } : null) }}><GhostDot p={p} /></NameTag>
+            {p.role ? <span style={{ ...crowdTag, ...rounded(11, 800), maxWidth: cell, lineHeight: '15px', background: 'var(--ink)', color: 'var(--paper)', marginTop: 1 }}>{p.role}</span> : null}
+            {onPick && !off?.(p.seat) ? <button data-seat={p.seat} aria-label={tagOf(p)} aria-pressed={picked === p.seat} onClick={() => onPick(p.seat)} style={{ position: 'absolute', inset: 0, padding: 0, background: 'none' }} /> : null}
+          </div>
+        )
+      }) : null}
+      {ring ? <div style={{
+        position: 'absolute', left: w / 2, top: h / 2, transform: 'translate(-50%, -50%)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', pointerEvents: 'none', background: 'var(--mainbg)',
+        ...(vote ? { width: hub * 2, height: hub * 2, borderRadius: '50%' } : { maxWidth: Math.max(120, w - ring.cell * 2 - 12), borderRadius: 18, padding: '8px 14px' }),
+      }}>{children}</div> : null}
+    </div>
+  )
+}
+
+/** 投票的指针：一根粗针指着正在计票的人，换人时转过去。还没开始时淡淡地指着第一个 */
+function Pointer({ aim, order, step }: { aim: (seat: number) => { deg: number; far: number }; order: readonly number[]; step: number }) {
+  // 角度一路加上去，过了一圈的接缝不会倒着转回来
+  let deg = 0
+  const to = Math.max(0, Math.min(step, order.length - 1))
+  for (let k = 0; k <= to; k++) { const a = aim(order[k]).deg; deg = k ? deg + (((a - deg) % 360) + 360) % 360 : a }
+  const tip = aim(order[to]).far
+  return (
+    <div aria-hidden style={{ position: 'absolute', left: '50%', top: '50%', width: tip, height: 34, marginTop: -17, transformOrigin: '0 50%', transform: `rotate(${deg}deg)`, opacity: step < 0 ? 0.35 : 1, transition: 'transform .35s cubic-bezier(.3,.9,.3,1), width .35s, opacity .3s', pointerEvents: 'none' }}>
+      <div style={{ position: 'absolute', left: 0, right: 18, top: 11, height: 12, background: 'var(--ink)' }} />
+      <div style={{ position: 'absolute', right: 0, top: 0, width: 24, height: 34, background: 'var(--ink)', clipPath: 'polygon(0 0, 100% 50%, 0 100%)' }} />
+    </div>
+  )
+}
+
+/** 提名：提名的人指着被提名的人。on 是正在发言的，另一个暗下去；even 是两个人平等地站着 */
+export function TrialDuel({ from, to, on, even }: { from: TownPerson; to: TownPerson; on?: number; even?: boolean }) {
   const { ref, w, h } = useBox(), size = Math.floor(Math.min((h - 34) / TALL, w * 0.47)), self = from.seat === to.seat
   const one = (p: TownPerson, flip: boolean) => (
-    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-      <div style={{ transform: flip ? 'scaleX(-1)' : undefined }}><Standing p={flip || self ? p : { ...p, avatar: emptyHanded(p.avatar) }} size={size} move={flip || self ? 'gasp' : 'point'} /></div>
+    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', filter: on === undefined || on === p.seat || self ? undefined : 'brightness(.6)', transition: 'filter .3s' }}>
+      <div style={{ transform: flip ? 'scaleX(-1)' : undefined }}><Standing p={flip || self || even ? p : { ...p, avatar: emptyHanded(p.avatar) }} size={size} move={even ? undefined : flip || self ? 'gasp' : 'point'} /></div>
       <span style={{ ...crowdTag, marginTop: -4 }}>{tagOf(p)}</span>
     </div>
   )
@@ -132,7 +199,7 @@ export function TrialDuel({ from, to }: { from: TownPerson; to: TownPerson }) {
 /** 投票结果：被提名的人在上面（够票的站上处决台），下面是全场，举手的人亮着、头上有一只手 */
 export function TrialVotes({ people, to, votes, up, style }: { people: TownPerson[]; to: TownPerson; votes: ReadonlySet<number>; /** 上了处决台 */ up: boolean; style?: CSSProperties }) {
   const { ref, w, h } = useBox(), wide = w > 600, top = Math.min(wide ? 230 : 136, Math.max(64, (h - 190) * (wide ? 0.32 : 0.42))), stage = top * TALL + (up ? top * 0.33 : 0) + 30
-  const { size, rows } = crowdLayout(people.length, w, h - stage, wide ? 118 : 74)
+  const { size: full, rows } = crowdLayout(people.length, w, h - stage, wide ? 118 : 74), cell = (w - 12) / (rows.at(-1) ?? 1) - 2, stack = stacks(people, cell), size = stack ? full - 6 : full
   let from = 0
   return (
     <div ref={ref} style={{ position: 'relative', flex: 1, minHeight: 0, ...style }}>
@@ -153,7 +220,7 @@ export function TrialVotes({ people, to, votes, up, style }: { people: TownPerso
                       <Standing p={p} size={size} move={hand ? 'raise' : undefined} />
                       {hand ? <span className="ts-hand" style={{ '--i': p.seat } as CSSProperties}><Hand size={15} strokeWidth={2.6} /></span> : null}
                     </div>
-                    <span style={{ ...crowdTag, ...rounded(11, 800), lineHeight: '16px', padding: '0 4px', marginTop: -4, marginBottom: 6, ...(hand ? { background: '#fff', color: '#1d1a22' } : null) }}>{tagOf(p)}</span>
+                    <NameTag p={p} width={cell} stack={stack} style={{ marginTop: -4, marginBottom: 6, ...(hand ? { background: '#fff', color: '#1d1a22' } : null) }} />
                   </div>
                 )
               })}
@@ -196,13 +263,13 @@ const Bed = memo(function Bed({ p, size }: { p: TownPerson; size: number }) {
 export function NightTown({ people }: { people: TownPerson[] }) {
   const { ref, w, h } = useBox(), n = people.length
   // 挑一排几个人时床最大
-  const [size, cols] = [2, 3, 4, 5].map((k) => [Math.floor(Math.min(w / k - 8, (h / Math.ceil(n / k) - 24) / 1.06, 112)), k]).reduce((a, b) => (b[0] > a[0] ? b : a))
+  const [size, cols] = [2, 3, 4, 5].map((k) => [Math.floor(Math.min(w / k - 8, (h / Math.ceil(n / k) - 24) / 1.06, 112)), k]).reduce((a, b) => (b[0] > a[0] ? b : a)), cell = w / cols - 2, stack = stacks(people, cell)
   return (
     <div ref={ref} style={{ flex: 1, minHeight: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignContent: 'flex-end', filter: 'brightness(.5) saturate(.75)' }}>
       {size < 30 ? null : people.map((p) => (
         <div key={p.seat} style={{ width: `${100 / cols}%`, display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 0, marginTop: 6 }}>
           <Bed p={p} size={size} />
-          <span style={{ ...crowdTag, marginTop: -2 }}>{tagOf(p)}</span>
+          <NameTag p={p} width={cell} stack={stack} style={{ marginTop: -2 }} />
         </div>
       ))}
     </div>
@@ -211,7 +278,7 @@ export function NightTown({ people }: { people: TownPerson[] }) {
 
 /** 入夜后全镇睡觉，只画活着的人 */
 export function SleepTown({ people }: { people: TownPerson[] }) {
-  const n = people.length, cols = n <= 4 ? Math.max(n, 2) : n <= 6 ? 3 : n <= 8 ? 4 : n <= 10 ? 5 : n <= 12 ? 6 : 5, { ref, w } = useBox(), size = Math.min(96, Math.floor((w - 16) / cols) - 4)
+  const n = people.length, cols = n <= 4 ? Math.max(n, 2) : n <= 6 ? 3 : n <= 8 ? 4 : n <= 10 ? 5 : n <= 12 ? 6 : 5, { ref, w } = useBox(), size = Math.min(96, Math.floor((w - 16) / cols) - 4), cell = (w - 16) / cols - 2, stack = stacks(people, cell)
   return (
     <div ref={ref} style={{ position: 'relative', alignSelf: 'stretch', flexShrink: 0, borderRadius: 18, overflow: 'hidden', background: '#141b33' }}>
       <div style={{ position: 'absolute', inset: 0, opacity: 0.85 }}><LookScene code={scene('night')} part="bg" /></div>
@@ -219,7 +286,7 @@ export function SleepTown({ people }: { people: TownPerson[] }) {
         {size > 0 ? people.map((p) => (
           <div key={p.seat} style={{ width: `${100 / cols}%`, display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 0 }}>
             <Bed p={p} size={size} />
-            <span style={{ ...crowdTag, ...rounded(11, 800), lineHeight: '16px', marginTop: -2 }}>{tagOf(p)}</span>
+            <NameTag p={p} width={cell} stack={stack} style={{ marginTop: -2 }} />
           </div>
         )) : null}
       </div>
