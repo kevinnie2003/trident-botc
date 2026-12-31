@@ -191,7 +191,7 @@ const lord: Record<string, FxArt> = {
 /** 三套传说的；稀有、史诗的在 lookPoolArt.ts */
 export const SET_ART: Record<string, FxArt> = { ...fiend, ...seer, ...lord }
 
-/** 传说套装：五件一套，抽到就整套都有，另带一个头像框 */
+/** 传说套装：五六件一套，抽到就整套都有，另带一个头像框 */
 export const FX_SETS = {
   fiend: { bg: 'bloodmoon', back: 'fiendwings', wear: 'fiendarmor', hat: 'fiendcrown', hand: 'fiendscythe' },
   seer: { bg: 'galaxy', back: 'astrolabe', wear: 'seerrobe', hat: 'seercrown', hand: 'galaxyorb' },
@@ -205,6 +205,7 @@ export const FX_SETS = {
   immortal: { bg: 'cloudpeaks', back: 'swordarray', wear: 'immortalrobe', hat: 'jadecrown', hand: 'immortalsword' },
   thunder: { bg: 'thundertemple', back: 'thunderdrums', wear: 'thunderarmor', hat: 'thunderhelm', hand: 'thunderhammer' },
   summer: { bg: 'lagoon', back: 'surfwave', wear: 'swimsuit', hat: 'sunhat', hand: 'watergun' },
+  patcher: { bg: 'seamnight', back: 'lostsouls', wear: 'quiltcoat', hair: 'soulbraids', face: 'sewn', hand: 'soulneedle' }, ronin: { bg: 'reedmoon', back: 'strawcape', wear: 'roninrobe', hat: 'bamboohat', face: 'blindfold', hand: 'blindblade' },
   phoenix: { bg: 'phoenixsky', back: 'phoenixwings', wear: 'phoenixrobe', hat: 'phoenixcrown', hand: 'phoenixstaff' },
 } as const
 export type FxSet = keyof typeof FX_SETS

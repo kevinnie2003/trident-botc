@@ -42,7 +42,7 @@ describe('装扮', () => {
   })
   it('存下来的编号不能变：只能往后加', () => {
     expect(Object.fromEntries(LOOK_SLOTS.map((s) => [s, LOOK_ITEMS[s].map((x) => x.id).join(' ')]))).toMatchSnapshot()
-    expect(FRAME_ITEMS.map((x) => x.id).join(' ')).toBe('none fiend seer lord abyss frost forest phoenix seraph reaper neon immortal thunder summer')
+    expect(FRAME_ITEMS.map((x) => x.id).join(' ')).toBe('none fiend seer lord abyss frost forest phoenix seraph reaper neon immortal thunder summer patcher ronin')
     expect([SKINS.length, HAIR_COLORS.length, COLORS.length]).toEqual([6, 12, 14])
     expect(encodeLook(DEFAULT_LOOK)).toBe('look-q000101000000000100010000')
   })
@@ -136,8 +136,8 @@ describe('装扮', () => {
       const full = { ...DEFAULT_LOOK, ...set, frame: id }, old = encodeLook(full)
       expect(old).toHaveLength(encodeLook(DEFAULT_LOOK).length)
       expect(decodeLook(old, true)).toEqual(full)
-      expect(setFrame({ ...full, hat: 'none' })).toBe('none')
-      for (const l of [{ ...full, hat: 'none' }, { ...full, frame: 'none' }, { ...DEFAULT_LOOK, frame: id, crop: clampCrop({ x: 34, y: 14, s: 132 }) }]) expect(decodeLook(encodeLook(l), true)).toEqual(l)
+      expect(setFrame({ ...full, back: 'none' })).toBe('none')
+      for (const l of [{ ...full, back: 'none' }, { ...full, frame: 'none' }, { ...DEFAULT_LOOK, frame: id, crop: clampCrop({ x: 34, y: 14, s: 132 }) }]) expect(decodeLook(encodeLook(l), true)).toEqual(l)
     }
     expect(Object.keys(FX_SETS).sort()).toEqual(FRAME_ITEMS.slice(1).map((x) => x.id).sort())
   })
