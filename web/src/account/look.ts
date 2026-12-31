@@ -110,7 +110,7 @@ const BACK: LookItem[] = [
   it('batwings', () => t('蝙蝠翼'), badge('demonWin', 2)), it('angel', () => t('天使翼'), badge('peerGoodMvp')), it('butterfly', () => t('蝴蝶翼'), badge('reborn')),
   it('swords', () => t('背双剑'), badge('demonHunter', 3)), it('strings', () => t('提线'), badge('teamSacrifice')), it('flames', () => t('烈焰'), badge('demonHunter', 4)),
   it('aura', () => t('金色光芒'), badge('peerMvp', 4)), it('cards', () => t('悬浮纸牌'), badge('scripts', 2)), it('chains', () => t('锁链'), badge('fallen')),
-  it('feathers', () => t('黑羽翼'), badge('turncoat')), it('quiver', () => t('箭袋'), role('猎手')), it('coffin', () => t('棺材'), role('送葬者', 3)), // i18n-ignore
+  it('feathers', () => t('黑羽翼'), badge('turncoat')), it('quiver', () => t('箭袋'), role('猎手')), it('coffin', () => t('棺材'), role('送葬者')), // i18n-ignore
   it('tentacles', () => t('触手'), role('利维坦')), it('web', () => t('蛛网'), role('寡妇')), // i18n-ignore
   // 抽卡
   it('fiendwings', () => t('血月魔翼'), draw(3, 'set.fiend')), it('astrolabe', () => t('星盘'), draw(3, 'set.seer')), it('greatclock', () => t('大钟盘'), draw(3, 'set.lord')),
@@ -176,7 +176,7 @@ const PET: LookItem[] = [
   it('cabbage', () => t('卷心菜'), draw(2, 'pet.cabbage')), it('tendinos', () => t('十只恐龙'), draw(2, 'pet.tendinos')), it('cory', () => t('鼠鱼'), draw(2, 'pet.cory')),
   it('duckling', () => t('小鸭鸭'), draw(1, 'pet.duckling')), it('tangyuan', () => t('汤圆'), draw(1, 'pet.tangyuan')), it('noodles', () => t('冷面'), draw(1, 'pet.noodles')), it('leafling', () => t('小叶子'), draw(1, 'pet.leafling')),
   it('blossom', () => t('小花朵'), draw(1, 'pet.blossom')), it('scholarbin', () => t('学术垃圾桶'), draw(1, 'pet.scholarbin')), it('pony', () => t('小骏马'), draw(1, 'pet.pony')), it('sheep', () => t('小绵羊'), draw(1, 'pet.sheep')),
-  it('lemonade', () => t('柠檬汽水'), draw(1, 'pet.lemonade')), it('hedgehog', () => t('秋叶刺猬'), draw(1, 'pet.hedgehog')), it('pearl', () => t('珍珠贝'), draw(1, 'pet.pearl')), it('snail', () => t('旅行蜗牛'), draw(1, 'pet.snail')),
+  it('lemonade', () => t('柠檬汽水'), draw(1, 'pet.lemonade')), it('hedgehog', () => t('秋叶刺猬'), draw(1, 'pet.hedgehog')), it('pearl', () => t('珠珠'), draw(1, 'pet.pearl')), it('snail', () => t('旅行蜗牛'), draw(1, 'pet.snail')),
   it('gostones', () => t('围棋子'), draw(1, 'pet.gostones')), it('bao', () => t('小笼包'), draw(1, 'pet.bao')), it('swissroll', () => t('瑞士卷'), draw(1, 'pet.swissroll')), it('toycar', () => t('玩具车'), draw(1, 'pet.toycar')),
   it('peach', () => t('水蜜桃'), draw(1, 'pet.peach')), it('trex', () => t('霸王龙'), draw(2, 'pet.trex')),
   // 《果宝特攻》六位主角，免费的（用户 2026-12-30 定的）

@@ -55,7 +55,7 @@ const PATCH = {
   'pet.chick': [[8, 49, 1, 1, K], [11, 49, 1, 1, K], [9, 50, 2, 1, '#f08a2c']], 'pet.slime': [[8, 50, 1, 2, K], [11, 50, 1, 2, K]], 'pet.imp': [[8, 45, 1, 1, Y], [11, 45, 1, 1, Y], [8, 47, 4, 1, '#3a0c10']],
   'pet.snake': [[8, 42, 1, 1, Y], [10, 42, 1, 1, Y]], 'pet.wolf': [[8, 45, 1, 1, Y], [11, 45, 1, 1, Y], [9, 47, 2, 1, K]], 'pet.rabbit': [[8, 45, 1, 1, K], [11, 45, 1, 1, K], [9, 46, 2, 1, PINK]],
   'pet.bat': [[6, 28, 1, 1, Y], [8, 28, 1, 1, Y]], 'pet.mouse': [[8, 50, 1, 1, K], [11, 50, 1, 1, K], [9, 52, 2, 1, PINK]],
-  'pet.cory': [[11, 33, 2, 2, WHITE], [12, 33, 1, 2, K]], 'pet.cory~2': [[11, 33, 2, 2, WHITE], [12, 33, 1, 2, K]], 'pet.tendinos': [[11, 39, 2, 2, WHITE], [12, 39, 1, 2, K]], 'pet.gostones': [[4, 45, 1, 2, WHITE], [7, 45, 1, 2, WHITE]],
+  'pet.tendinos': [[11, 39, 2, 2, WHITE], [12, 39, 1, 2, K]], 'pet.gostones': [[4, 45, 1, 2, WHITE], [7, 45, 1, 2, WHITE]],
   'pet.panda': [[5, 41, 9, 6, WHITE], [6, 42, 2, 3, '#4a465c'], [11, 42, 2, 3, '#4a465c'], [7, 43, 1, 1, WHITE], [11, 43, 1, 1, WHITE], [9, 45, 1, 1, K], [5, 46, 1, 1, PINK], [13, 46, 1, 1, PINK]],
   'pet.chengliuxiang': [...FRUIT, [8, 48, 3, 1, L]], 'pet.boluochuixue': [...FRUIT, [8, 48, 3, 1, L]], 'pet.luxiaoguo': [...FRUIT, [8, 48, 3, 1, L], [9, 49, 1, 1, RED]],
   'pet.shangguanziyi': [...FRUIT, [8, 48, 3, 1, L]], 'pet.lihuashi': [...FRUIT, [9, 48, 1, 1, RED]], 'pet.huaruyi': [...FRUIT, [8, 48, 3, 1, L], [9, 49, 1, 1, RED]],

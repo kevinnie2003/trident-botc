@@ -515,7 +515,7 @@ export default {
   '小绵羊': 'Little sheep',
   '柠檬汽水': 'Lemon soda',
   '秋叶刺猬': 'Autumn hedgehog',
-  '珍珠贝': 'Pearl clam',
+  '珠珠': 'Pearl',
   '旅行蜗牛': 'Travelling snail',
   '围棋子': 'Go stones',
   '小笼包': 'Soup dumpling',
