@@ -3,7 +3,8 @@
 import { MOVE_ITEMS } from '../../web/src/account/look'
 import { env, exports } from 'cloudflare:workers'
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { GIFT_GAP_MS } from '../../web/src/net/protocol'
 import type { ScriptInfo, ClientMessage, GrimoireInfo, LiveStory, RoomInfo, RoomMessage, ServerMessage } from '../../web/src/net/protocol'
 
 const BASE = 'https://relay.test'
@@ -1828,11 +1829,15 @@ describe('聊天图片、房间规则、道具', () => {
     await players[2].waitFor('gift')
     await host.settle()
     for (const c of [host, ...players]) expect(gifts(c)).toMatchObject([{ from: 0, to: 1, what: 'tomato' }])
+    // 隔半秒就能再扔
+    await new Promise((done) => setTimeout(done, GIFT_GAP_MS))
+    players[0].send({ type: 'gift', to: 2, what: 'egg' })
+    await vi.waitFor(() => expect(gifts(host)).toHaveLength(2))
     host.send({ type: 'phase', phase: '第1夜', night: true })
     await players[1].waitFor('room', (m) => !!m.room.night)
     players[1].send({ type: 'gift', to: 0, what: 'egg' })
     await host.settle()
-    expect(gifts(host)).toHaveLength(1)
+    expect(gifts(host)).toHaveLength(2)
   })
 
   it('道具能扔给说书人；动作当众做，不认识的、要解锁的、连着做的、夜里做的不发', async () => {

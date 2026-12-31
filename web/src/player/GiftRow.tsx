@@ -10,7 +10,7 @@ import { isEnglish } from '../i18n'
 
 /** 账号能扔的道具，打开网页后只问一次 */
 const myGifts = new Map<string, string[]>()
-/** 解锁了的道具，扔出去后隔两秒才能再扔 */
+/** 解锁了的道具，扔出去后隔一小会儿才能再扔 */
 export function GiftRow({ to, line, none, children }: { to: number; /** 演示房间里不扔 */ none?: boolean; /** 放在道具前面的 */ children?: ReactNode; /** 排成一行左右滑，小镇底下用 */ line?: boolean }) {
   const uid = useAccount((s) => s.user?.id)
   const [mine, setMine] = useState(() => myGifts.get(uid ?? ''))

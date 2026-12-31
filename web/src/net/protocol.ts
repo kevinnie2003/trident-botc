@@ -1140,9 +1140,8 @@ export interface Outfit { name: string; look: string }
 export const OUTFIT_MAX = 12
 export const OUTFIT_NAME = 10
 export interface Gift { id: string; from: number; to: number; what: GiftKind }
-/** 同一个人隔多久才能再扔、一局最多扔几个 */
-export const GIFT_GAP_MS = 2_000
-export const GIFT_MAX = 30
+/** 同一个人隔多久才能再扔，次数不限（用户 2026-12-31 定的） */
+export const GIFT_GAP_MS = 500
 /** 当众做动作：同一个人两次之间最少隔多久，一局最多几次 */
 export const ACT_GAP_MS = 4_000
 export const ACT_MAX = 60

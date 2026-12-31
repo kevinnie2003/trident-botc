@@ -26,7 +26,7 @@ function layer(b: ReturnType<typeof backLayers>) {
   return l
 }
 
-const HOME = { path: '/', state: null }, LIB = { path: '/library/', state: null }
+const HOME = { path: '/', state: null }, LIB = { path: '/library/', state: null }, ROOM = { path: '/online/', state: null }
 beforeEach(() => { vi.useFakeTimers() })
 
 describe('滑动返回', () => {
@@ -107,6 +107,42 @@ describe('滑动返回', () => {
     b.add(() => { asked++ }); w.settle()
     w.win.history.back(); w.settle(); w.win.history.back(); w.settle()
     expect([asked, w.at()]).toEqual([2, '/library/#2'])
+  })
+
+  it('玩家页：滑回来或点叉关掉以后，往前滑没有东西；反复开关历史不变长；离开时一下就出去', () => {
+    const w = browser('', [HOME, ROOM]), b = backLayers(w.win, true), roles = layer(b), top = layer(b)
+    for (let i = 0; i < 3; i++) {
+      roles.show(); w.settle()
+      expect(w.length()).toBe(i ? 4 : 3)
+      w.win.history.back(); w.settle()
+      expect([roles.open, w.at(), w.length()]).toEqual([false, '/online/#2', 3])
+    }
+    roles.show(); w.settle(); roles.hide(); w.settle()
+    expect([w.at(), w.length()]).toEqual(['/online/#2', 3])
+    // 两层：一次关一层，一起关也一样
+    roles.show(); w.settle(); top.show(); w.settle(); w.win.history.back(); w.settle()
+    expect([roles.open, top.open]).toEqual([true, false])
+    w.win.history.back(); w.settle()
+    expect([roles.open, w.at(), w.length()]).toEqual([false, '/online/#2', 3])
+    roles.show(); top.show(); w.settle(); roles.hide(); top.hide(); w.settle()
+    expect([w.at(), w.length()]).toEqual(['/online/#2', 3])
+    w.win.history.back(); w.settle()
+    expect(w.at()).toBe('/#0')
+  })
+
+  it('玩家页：垫过一条以后刷新，开关和离开都一样', () => {
+    const w = browser('', [HOME, ROOM, { path: '/online/', state: { layers: 0, spare: true } }]), b = backLayers(w.win, true), roles = layer(b)
+    roles.show(); w.settle(); w.win.history.back(); w.settle()
+    expect([roles.open, w.at(), w.length()]).toEqual([false, '/online/#2', 3])
+    // 退的时候马上又开了一层
+    roles.show(); w.settle(); roles.hide(); vi.advanceTimersByTime(3); roles.show(); w.settle()
+    expect(roles.open).toBe(true)
+    w.win.history.back(); w.settle()
+    expect([roles.open, w.at(), w.length()]).toEqual([false, '/online/#2', 3])
+    // 开着时刷新了
+    const w2 = browser('', [HOME, ROOM, { path: '/online/', state: { layers: 0, spare: true } }, { path: '/online/', state: { layers: 1, spare: true } }])
+    backLayers(w2.win, true); w2.win.history.back(); w2.settle()
+    expect(w2.at()).toBe('/#0')
   })
 
   it('按 Esc 一次只关最上面一层，别的网址上的不动，没有就什么都不做', () => {

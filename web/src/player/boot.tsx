@@ -10,7 +10,7 @@ import { ONLINE } from '../site'
 
 void checkAccount()
 cachePage(ONLINE)
-startBackLayers()
+startBackLayers(true)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

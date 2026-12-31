@@ -72,7 +72,7 @@ function Stuck({ code, owner }: { code: string; owner: boolean }) {
 /** 阶段、房间号、连接状态、几个人在旁观 */
 function RoomLine({ code }: { code: string }) {
   const watching = usePlayer((s) => s.room?.spectators?.filter((x) => x.online).length ?? 0), phase = usePlayer((s) => s.room?.phase)
-  return <SeatLine phase={phase ? phaseText(phase) : ''} code={code}><StatusDot />{watching ? <span style={{ color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('旁观 {n}', { n: watching })}</span> : null}</SeatLine>
+  return <SeatLine phase={phase ? phaseText(phase) : ''} code={code}><StatusDot />{watching ? <span className="watching" style={{ color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('旁观 {n}', { n: watching })}</span> : null}</SeatLine>
 }
 
 /** 有人来旁观：所有玩家都弹一条，免得有人偷看魔典没人知道。进房间时已经在旁观的不弹 */

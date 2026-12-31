@@ -1,12 +1,14 @@
 // 入座以后的页面外框：座位号和昵称、上面一排按钮、铺满的小镇、我的角色、私信群聊笔记。普通联机和 AI 说书用同一个，改一处两边都变，
 // 各自只给中间的内容和自己多出来的按钮
 import type { ReactNode } from 'react'
+import { defaultSetup } from '../game/defaultSetup'
+import { teamInk, teamShortName } from '../game/teams'
 import { usePlayer } from '../net/player'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { t } from '../i18n'
 import { GroupButton } from './groups'
-import { bigButton, page, tabButton } from './styles'
+import { bigButton, page, tabButton, teamName } from './styles'
 import { TownBackdrop } from './TownBackdrop'
 
 export type Quick = 'whisper' | 'group' | 'notes'
@@ -23,6 +25,23 @@ export function SeatTab({ icon, label, aria, dot, tour, onClick }: { icon: strin
   )
 }
 
+const FOUR = ['townsfolk', 'outsider', 'minion', 'demon']
+/** 顶栏中间：这个人数的默认配置，几个镇民、外来者、爪牙、恶魔（用户 2026-12-31 要的，不用点进“玩家”看）。窄的手机上类型只写一个字 */
+function SetupCounts() {
+  const total = usePlayer((s) => (s.room?.ended ? 0 : s.room?.seats.length ?? 0)), travelers = usePlayer((s) => s.script?.travelerSeats ?? 0)
+  const setup = defaultSetup(total - travelers)
+  return setup ? (
+    <div role="group" aria-label={t('默认配置')} className="seat-setup" style={{ display: 'flex', flexShrink: 0, textAlign: 'center', lineHeight: 1.1 }}>
+      {FOUR.map((team, i) => (
+        <div key={team} style={{ color: teamInk(team) }}>
+          <div style={{ ...rounded(17, 900), fontVariantNumeric: 'tabular-nums' }}>{setup[i]}</div>
+          <div style={{ ...rounded(11, 700), whiteSpace: 'nowrap' }}><span className="long">{teamName[team]}</span><span className="short" aria-hidden>{teamShortName(team)}</span></div>
+        </div>
+      ))}
+    </div>
+  ) : null
+}
+
 export function SeatPage({ town, seat, name, line, corner, tabs, quick, fresh, mark, onOpen, role, layers, children }: {
   /** 底下铺小镇：没有要看、要答的时候 */ town: boolean
   seat: number; name: string
@@ -36,7 +55,7 @@ export function SeatPage({ town, seat, name, line, corner, tabs, quick, fresh, m
     <div style={{ ...page, gap: 8, paddingTop: 'max(10px, env(safe-area-inset-top))' }}>
       {town ? <TownBackdrop night={night} /> : null}
       <div className={town ? 'on-town' : undefined} style={{ display: 'contents' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+        <div className="seat-head" style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           {seat >= 0 ? <div style={{
             width: 36, height: 36, borderRadius: '50%', background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0,
             display: 'flex', alignItems: 'center', justifyContent: 'center', ...rounded(19, 900),
@@ -47,6 +66,7 @@ export function SeatPage({ town, seat, name, line, corner, tabs, quick, fresh, m
             {/* 阶段、房间号、连接状态放第二行；放不下就换行，不截成“…” */}
             <div style={{ ...rounded(13, 700), display: 'flex', gap: '0 8px', alignItems: 'center', flexWrap: 'wrap', whiteSpace: 'nowrap' }}>{line}</div>
           </div>
+          <SetupCounts />
           {corner}
         </div>
         <div data-tour="player-tabs" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>{tabs}</div>

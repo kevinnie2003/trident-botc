@@ -1,7 +1,8 @@
 // 玩家页点开的几页：私信说书人、玩家列表、全部角色、笔记、第一次入座的使用说明（2026-12-21 从 PlayerApp.tsx 拆出来）
 import { useState, useRef, useMemo, useEffect, Suspense } from 'react'
 import { isEnglish, t } from '../i18n'
-import { page, field, bigButton } from './styles'
+import { page, field, bigButton, teamName } from './styles'
+import { teamInk } from '../game/teams'
 import { OffTableNote } from './messages'
 import { CloseButton } from './groups'
 import { PlainTextArea } from '../ui/PlainTextArea'
@@ -210,10 +211,10 @@ export function PlayersList() {
           <div style={{ ...statBox, flex: isEnglish ? 2.4 : 1.6 }}>
             <span style={{ ...rounded(13, 700), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{travelers ? t('默认配置（+{n} 旅行者）', { n: travelers }) : t('默认配置')}</span>
             <span style={{ display: 'flex', justifyContent: 'space-between', gap: isEnglish ? 8 : 4 }}>
-              {[t('镇民'), t('外来者'), t('爪牙'), t('恶魔')].map((label, k) => (
-                <span key={k} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 0 }}>
+              {['townsfolk', 'outsider', 'minion', 'demon'].map((team, k) => (
+                <span key={team} style={{ color: teamInk(team), display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 0 }}>
                   <span style={rounded(22, 900)}>{setup[k]}</span>
-                  <span style={{ ...rounded(11.5, 700), color: 'color-mix(in srgb, currentColor 70%, transparent)', whiteSpace: 'nowrap' }}>{label}</span>
+                  <span style={{ ...rounded(11.5, 700), whiteSpace: 'nowrap' }}>{teamName[team]}</span>
                 </span>
               ))}
             </span>

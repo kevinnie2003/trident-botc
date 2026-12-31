@@ -3,7 +3,7 @@
 // 用 WebSocket 推给说书人和玩家。消息格式见 web/src/net/protocol.ts
 import { DurableObject } from 'cloudflare:workers'
 import {
-  CODE_CHARS, CODE_LENGTH, ACT_GAP_MS, ACT_MAX, GIFT_GAP_MS, GIFT_MAX, GIFTS, IMAGE_WORD, normalizeCode, RULES_MAX, type Gift,
+  CODE_CHARS, CODE_LENGTH, ACT_GAP_MS, ACT_MAX, GIFT_GAP_MS, GIFTS, IMAGE_WORD, normalizeCode, RULES_MAX, type Gift,
   type AchievementNote, type ChatImage, type ClientMessage, type TableNotice, type Trial, type CountInfo, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type RecapBy, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type WatchMessage, type Whisper,
   HostRoom, TakenRoom, type TalkLine, type TalkChunk, type TalkDone, type TalkSetup, type TalkStat, type TalkErrorCode, type RoomError, type RoomErrorCode
 } from '../../web/src/net/protocol'
@@ -1802,7 +1802,7 @@ export class Room extends DurableObject<Env> {
   }
 
   /** 每个座位口令上次扔道具的时刻、这一局扔了几个（只记在内存里，休眠了从头算） */
-  private gifts = new Map<string, { at: number; n: number }>()
+  private gifts = new Map<string, number>()
   private acts = new Map<string, { at: number; n: number }>()
   /** 登录的玩家能扔哪些道具：问一次账号记十分钟，不用每扔一次都问 */
   private throwable = new Map<string, { at: number; list: string[] }>()
@@ -2997,9 +2997,10 @@ export class Room extends DurableObject<Env> {
         const to = Number(msg.to), key = who.token ?? ''
         // 21 是说书人，AI 说书的房间没有
         if (!Number.isInteger(to) || to === who.seat || !(to === 21 ? !data.aist : data.seats[to]?.token)) return
-        const last = this.gifts.get(key), now = Date.now()
-        if (last && (now - last.at < GIFT_GAP_MS - 200 || last.n >= GIFT_MAX)) return
-        this.gifts.set(key, { at: now, n: (last?.n ?? 0) + 1 })
+        const now = Date.now()
+        // 路上快慢不一，放宽一点
+        if (now - (this.gifts.get(key) ?? 0) < GIFT_GAP_MS - 200) return
+        this.gifts.set(key, now)
         if (GIFT_ITEMS.find((x) => x.id === msg.what)?.unlock && !(await this.canThrow(peopleOf(data.seats[who.seat]).find((p) => p.token === who.token)?.userId, msg.what))) return
         const gift: Gift = { id: crypto.randomUUID(), from: who.seat, to, what: msg.what }
         for (const s of this.sockets()) if (this.who(s).role !== 'guest') this.send(s, { type: 'gift', gift })
