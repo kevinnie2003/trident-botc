@@ -4,7 +4,7 @@
 
 <h1 align="center">Trident: a Blood on the Clocktower kit</h1>
 
-<p align="center">Everything for playing Blood on the Clocktower in person, in the browser: run the game from your phone, send night info to players' phones, pick from over a thousand scripts, make your own and learn the rules.</p>
+<p align="center">A browser toolkit for in-person Blood on the Clocktower: Storytellers run the game from a phone, players get night info on theirs, and the AI can host when nobody wants to. Plus over a thousand scripts, a script maker, tutorials, stats and outfits.</p>
 
 <p align="center">
   <a href="https://tridentbotc.com/"><b>Open tridentbotc.com</b></a>
@@ -14,13 +14,13 @@
 
 ![Trident](docs/images/en/home.jpg)
 
-No installation required—open the site in any browser on a phone, tablet, or desktop. The home page provides two primary actions: players enter a room code to join, and Storytellers select "Start a game" to choose a script and begin.
+No installation required—open the site in any browser on a phone, tablet, or desktop. On the home page, players enter a room code to join, and Storytellers select "Start a game" to choose a script and begin. With no Storyteller, select "AI Storyteller". Core features need no account.
 
 ## Storytellers
 
 ### Mobile Grimoire
 
-Manage an entire game one-handed: seats appear above, with the night order and nominations below. Switch between card, circle, and list layouts; tap any character name to view its ability. Most actions support undo.
+Manage an entire game one-handed: seats appear above, with the night order and nominations below. Switch between card, circle, list, and official-style token layouts; tap any character name to view its ability. Most actions support undo.
 
 ![Mobile Grimoire](docs/images/en/grimoire.jpg)
 
@@ -36,13 +36,13 @@ The night order displays only in-play characters; tap any row to wake them, with
 
 ![Night order](docs/images/en/night.jpg)
 
-On tablets and desktops, seats, night order, and nominations appear side by side on a single screen.
+On tablets and desktops, seats, night order, and nominations appear side by side on a single screen, with keyboard shortcuts on desktop.
 
 ![Tablet and desktop view](docs/images/en/tablet.jpg)
 
 ### Trident Online
 
-Open an online room and players join on their phones using the room code. Night information and choice requests are delivered directly to player devices—no need to close eyes, reducing outside-information risk. Day discussions, nominations, and votes continue in person.
+Open an online room and players join on their phones using the room code. Night information and choice requests are delivered directly to player devices—no need to close eyes, reducing outside-information risk. Day discussions, nominations, and votes continue in person. Storytellers can post room rules and allow spectators.
 
 ![Trident Online](docs/images/en/online.jpg)
 
@@ -50,13 +50,13 @@ Open an online room and players join on their phones using the room code. Night 
 
 ![Night choices](docs/images/en/choose.jpg)
 
-The message list consolidates private threads and group chats per seat, with quick word tiles for rapid replies.
+The message list consolidates private threads and group chats per seat, with images, emoji reactions, and quick word tiles for rapid replies. Private messages can shrink to a small window, so you can reply without leaving the Grimoire. Players can ask to start a group or add someone, and the Storyteller approves.
 
 ![Messages and group chats](docs/images/en/whisper.jpg)
 
 ### Recording to Text
 
-During the day, enable recording to transcribe table talk about every 30 seconds and save it with the game for later review and AI recaps. Audio is never retained on the device; please inform all players present before recording.
+During the day, enable recording to transcribe table talk about every 30 seconds and save it with the game for later review and AI recaps. When allowed, players can record private chats too. Audio is never retained on the device; please inform all players present before recording.
 
 ![Recording to text](docs/images/en/record.jpg)
 
@@ -66,35 +66,75 @@ After ending a game and choosing the winner, every player's phone displays the r
 
 ![Results and recaps](docs/images/en/ending.jpg)
 
+With AI configured, the whole game can be turned into one long recap image, covering each night and day, key nominations, an MVP for each team, and a line for every player.
+
+![AI recap](docs/images/en/recap.jpg)
+
 ## Players
 
-### Information and Notes
+### Night Info
 
-Once seated, submit night choices and receive information on your phone; press and hold to reveal your character. Notes stay strictly local, supporting both free-form text and circle markers for alignment leans and claims.
+Once seated, submit night choices and receive information on your phone; press and hold to reveal your character.
 
 ![Receiving night info](docs/images/en/player-night.jpg)
 
+### Town Square
+
+By day, everyone stands in a circle in the town square, wearing their own outfit. Nominations, vote results, and deaths show up as they happen, and the whole town goes to bed at night. Players can perform a move for everyone to see, or throw eggs, tomatoes, flowers, and other props at each other.
+
+![Town square](docs/images/en/town.jpg)
+
+### Notes
+
+Notes stay on your device, with free-form text and circle markers for alignment leans and claims. Your character can be locked to prevent accidental reveals.
+
 ![Player notes](docs/images/en/player-day.jpg)
 
-### Performance and Stats
+### Stats and Achievements
 
-The summary view reviews your nightly and daily actions alongside the full table. Sign in to record game history, win rate, MVP counts, and over two hundred achievements.
+The summary view reviews your nightly and daily actions alongside the full table. Sign in to record game history, win rate, MVP counts, and 379 achievements.
 
 ![Performance summary](docs/images/en/perf.jpg)
 
 ![Player stats](docs/images/en/stats.jpg)
 
-### Profile
+### Outfits
 
-Manage your outfit, stats, friends, and notification preferences under Me. Outfits come in chibi and pixel styles, with many items unlocked by achievements, characters and games played. The Community tab hosts meetups, games, scripts and discussions. Signed-in players who finish a game together become friends automatically, with one-tap room joining.
+Choose between chibi and pixel art, with hair, clothes, props, pets, backgrounds, and moves. Outfits appear in games, the town square, group pictures, and the community. Some items are free; the rest are unlocked by games played, characters, and achievements, or come from draws. Draws cost no money: new accounts start with 20 tickets and earn more by finishing games and unlocking achievements. Odds are public, with a guaranteed rare pull after a set number of draws, and duplicates become shards that can be exchanged for a specific item.
+
+![Outfits](docs/images/en/look.jpg)
+
+### Year in Review
+
+At the end of each year, get a poster with your title of the year, every game, achievements, outfits, and best tablemate, ready to save or share to the community.
+
+![Year in review](docs/images/en/year.jpg)
+
+### Profile and Friends
+
+Manage your stats, friends, notifications, and Storyteller settings under Me. Signed-in players who finish a game together become friends automatically, with one-tap room joining.
 
 ![Profile](docs/images/en/me.jpg)
+
+## AI Storyteller
+
+With no human Storyteller, the AI runs the whole game for 5 to 15 players. It handles setup, night info, ability rulings, and the result, while players talk face to face and use their phones for night actions, abilities, nominations, and votes.
+
+Characters that depend on what players say, such as those with madness, are not supported yet: they are listed before the game and left out of it. After the game, players vote on whether it counts in their stats.
+
+![AI Storyteller](docs/images/en/aist.jpg)
+
+## Community
+
+Post meetups, games, scripts, discussions, and outfits, with likes, dislikes, and replies. Meetups take sign-ups and show contact details only to people who signed up. Tap "Try it on" to wear an outfit you like.
+
+![Community](docs/images/en/community.jpg)
 
 ## Script and Role Tools
 
 ### Script Library
 
-Browse over a thousand official, tournament, and community scripts. Search by name, author, or character; filter by tags and character sets; sort by rating, popularity, or upload date; preview all roles, save favorites, share links, and upload your own scripts once signed in. Use "AI pick" when unsure what to play.
+Browse over a thousand official, tournament, and community scripts. Search by name, author, or character; filter by tags and character sets; sort by rating, popularity, or upload date; preview all roles, save favorites, and share links. Once signed in, upload your own scripts and rate the ones you have played. Use "AI pick" when unsure what to play.
 
 ![Script library](docs/images/en/library.jpg)
 
@@ -130,11 +170,11 @@ Both players and Storytellers get interactive offline walkthroughs—a demo room
 
 AI features use your own API key: select a provider in AI settings and configure your key and model (Claude, DeepSeek, OpenAI, Gemini, OpenRouter, or any OpenAI-compatible endpoint). Keys stay in your local browser and are never saved to your account. There are two exceptions. When you use your own OpenAI key for transcription inside an online room, the key is held temporarily in that room and deleted when the room expires. When you host an AI Storyteller room, the key is held in that room and deleted when the game ends. All non-AI features work without a key.
 
-- **AI Storyteller**: play without a human Storyteller. The AI runs the whole game for 5 to 15 players, who talk face to face and use their phones for night actions, abilities, nominations, and votes. Characters that depend on what players say, such as those with madness, are not supported yet: they are listed before the game and left out of it. After the game, players vote on whether it counts in their stats.
+- **AI Storyteller**: the AI runs the whole game. See AI Storyteller above.
 - **AI setup**: generates a complete setup for the script and player count, supports locking selected characters while filling the rest, accepts targeted revisions (e.g., "swap out the Drunk"), and reviews custom setups. After the draw, it can also assign the Drunk, Red Herring, and Demon bluffs.
 - **AI Assistant**: ask questions at any time mid-game using the current Grimoire, full game log, recording transcripts, and group chats; suggested player messages can be sent with one tap.
 - **Night info**: in active online rooms, drafts each player's nightly message automatically—marking whether it is true or false with reasoning (e.g., "Vortox in play, but the Monk in seat 5 protects them")—for Storyteller review before sending.
-- **AI recap**: generates a shareable recap image highlighting turning points and MVPs for both teams. If the Storyteller has no AI configured, players may generate it using their own key.
+- **AI recap**: generates a long recap image after the game. If the Storyteller has no AI configured, players may generate it using their own key.
 - **Transcript correction**: after the game, fixes misheard character names, player nicknames, and game terms, keeping the original text for comparison.
 - **AI script pick**: describe preferences to receive three recommended scripts from the library with explanations.
 - **Script from image**: extracts characters, abilities, and night order from a script sheet photo.

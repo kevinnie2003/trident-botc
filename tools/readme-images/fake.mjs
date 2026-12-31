@@ -5,14 +5,62 @@ export const EN = process.env.README_LANG === 'en'
 export const NAMES = EN ? ['Alex', 'Sam', 'Ben', 'Dana', 'Leo', 'Jay', 'Mia', 'Tom'] : ['阿明', '小红', '老王', '大刘', '小周', '阿杰', '小雨', '老陈']
 const day = 86400000
 
+/** 每个座位穿的装扮（account/look.ts 的编码，清单只往后加，所以一直认得）。2号 是占卜师套装，7号 森林，6号 雷霆；3号、8号 是像素版 */
+export const LOOKS = ['look-q000402010f0015010013020f', 'look-q000708010u001b010i1i010lzzzzzz02010000', 'look-p00050b090l00090100170407', 'look-q010q00020e000001060t0a0p',
+  'look-q000603030q00170100140b0g', 'look-q000309021i002001172c051a', 'look-q0008070114001m010u1w0h0w', 'look-p010m01000d000504000o090h']
+
+/** 拍图的玩家都没有真账号：中转发来的房间信息里给坐了人的座位配上装扮，结束时的头像也一样 */
+export async function dressRoom(page) {
+  const dress = (m) => {
+    try {
+      const d = JSON.parse(m)
+      if (d.type !== 'room') return m
+      d.room.seats.forEach((s, i) => { if (s.taken) s.avatar = LOOKS[i] })
+      if (d.room.ended) d.room.ended.avatars = LOOKS
+      return JSON.stringify(d)
+    } catch { return m }
+  }
+  await page.routeWebSocket(/:8787/, (ws) => {
+    const up = ws.connectToServer()
+    ws.onMessage((m) => up.send(m)); up.onMessage((m) => ws.send(dress(m)))
+  })
+}
+
 /** 登录的“我”：2号 小红 */
-export const me = () => ({ id: 'readme-me', username: NAMES[1], createdAt: Date.now() - 200 * day, avatar: 'crystalball' })
+export const me = () => ({ id: 'readme-me', username: NAMES[1], createdAt: Date.now() - 200 * day, avatar: LOOKS[1] })
+
+/** 抽卡：剩几张券、几个碎片、已经有的（穿在身上的占卜师套装在里面） */
+const draw = () => ({ tickets: 12, shards: 165, owned: ['set.seer', 'pet.raven', 'hat.moon', 'hand.starwand', 'bg.fireworks'], sinceEpic: 4, sinceLegend: 21, recent: [] })
+const outfits = () => (EN ? ['Fortune Teller', 'Forest', 'Tavern'] : ['占卜师', '森林', '酒馆']).map((name, i) => ({ name, look: LOOKS[[1, 6, 4][i]] }))
+
+/** 社区的帖子：GET /community 和点开的一帖。编的内容，不拿真帖子 */
+const POSTS = () => {
+  const at = (h) => Date.now() - h * 3600000, who = (i) => ({ name: NAMES[i], avatar: LOOKS[i] })
+  const [meet, look, talk] = EN
+    ? [['Saturday night, 3 seats left', 'New players welcome. We start with a rules walkthrough.', 'Board game café, 2nd floor'], ['Forest outfit complete', 'The antler wreath took me the longest.'], ['When should the Washerwoman come out?', 'I claim on day one, but the Demon always gets me that night. What do you do?']]
+    : [['周六晚上，还缺 3 人', '欢迎新手，开局前会讲一遍规则。', '桌游吧二楼'], ['森林套装集齐了', '鹿角花冠抽了最久。'], ['洗衣妇第一天要不要跳？', '我一般第一天就跳，可当晚就被恶魔杀了。大家怎么打？']]
+  const sat = new Date(Date.now() + 3 * day); sat.setHours(19, 30, 0, 0)
+  return [
+    { id: 'p1', kind: 'meet', title: meet[0], text: meet[1], at: at(2), author: who(0), comments: 4, joined: 6, likes: 8, meet: { when: sat.getTime(), tz: sat.getTimezoneOffset(), place: meet[2], need: 9 } },
+    { id: 'p2', kind: 'look', title: look[0], text: look[1], at: at(5), author: who(6), comments: 7, joined: 0, likes: 23, look: LOOKS[6] },
+    { id: 'p3', kind: 'talk', title: talk[0], text: talk[1], at: at(9), author: who(4), comments: 15, joined: 0, likes: 12 },
+    { id: 'p4', kind: 'look', title: EN ? 'Thunder looks great in the dark' : '雷霆套装配夜景', text: '', at: at(26), author: who(5), comments: 3, joined: 0, likes: 17, look: LOOKS[5] },
+  ]
+}
+export async function fakeCommunity(context) {
+  await context.route((url) => url.port === '8787' && url.pathname.startsWith('/community'), (route) => {
+    const id = new URL(route.request().url()).pathname.split('/')[2], list = POSTS()
+    const says = EN ? ['Congratulations! The rabbit goes well with it.', 'I still need the wings.', 'Pulled it on my third draw yesterday.'] : ['恭喜！兔子和它很配。', '我还差翅膀。', '我昨天第三抽就出了。']
+    const body = id ? { ...list.find((p) => p.id === id), thread: says.map((text, i) => ({ n: i + 1, text, at: Date.now() - (4 - i) * 3600000, author: { name: NAMES[[0, 4, 5][i]], avatar: LOOKS[[0, 4, 5][i]] }, likes: 3 - i })) } : { list, more: false }
+    return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body) })
+  })
+}
 
 /** 好友：一起玩过的人自动加上，其中一个正在别的房间里 */
 export const friends = () => [
-  { id: 'readme-f1', name: NAMES[0], avatar: 'laundry', since: Date.now() - 120 * day, room: { code: 'KTQP', role: 'player', at: Date.now() - 600000 } },
-  { id: 'readme-f2', name: NAMES[5], avatar: 'raven', since: Date.now() - 90 * day },
-  { id: 'readme-f3', name: NAMES[2], avatar: 'tophat', since: Date.now() - 30 * day },
+  { id: 'readme-f1', name: NAMES[0], avatar: LOOKS[0], since: Date.now() - 120 * day, room: { code: 'KTQP', role: 'player', at: Date.now() - 600000 } },
+  { id: 'readme-f2', name: NAMES[5], avatar: LOOKS[5], since: Date.now() - 90 * day },
+  { id: 'readme-f3', name: NAMES[2], avatar: LOOKS[2], since: Date.now() - 30 * day },
 ]
 
 /**
@@ -69,7 +117,8 @@ export async function fakeAccount(context, { user = me(), plays = [], chars = []
     if (path === '/me/sync') return reply(200, { push: [], pull: [], remove: [], recapPush: [], recapPull: [] })
     if (req.method() !== 'GET' && path !== '/me/favorites') return reply(200, { ok: true })
     const body = path === '/me' ? user : path === '/me/plays' ? plays : path === '/me/hosted' ? [] : path === '/me/friends' ? friends()
-      : path === '/me/friends/requests' ? [] : path === '/me/favorites' ? { ids: [] } : path === '/me/library' ? { ids: [], ratings: {}, played: [] } : null
+      : path === '/me/friends/requests' || path === '/me/gifts' ? [] : path === '/me/draw' ? draw() : path === '/me/outfits' ? outfits()
+      : path === '/me/achievement-rates' ? { players: 120, done: {} } : path === '/me/favorites' ? { ids: [] } : path === '/me/library' ? { ids: [], ratings: {}, played: [] } : null
     return body ? reply(200, body) : reply(404, { error: 'not found' })
   })
 }

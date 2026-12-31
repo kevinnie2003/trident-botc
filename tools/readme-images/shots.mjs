@@ -1,8 +1,8 @@
 import { chromium } from 'playwright-core'
 import { useAppleLikeFonts } from './appleFonts.mjs'
 import WebSocket from 'ws'
-import { readFileSync, existsSync } from 'node:fs'
-import { statsPlays as fakePlays, friends as fakeFriends } from './fake.mjs'
+import { writeFileSync } from 'node:fs'
+import { LIBRARY, LOOKS, dressRoom, fakeAccount, me as fakeMe, statsPlays as fakePlays } from './fake.mjs'
 const B = process.env.WEB || 'http://localhost:5190'
 // README_LANG=en 拍英文版：浏览器语言设成 en-US，localStorage 的 Language 设成 en（界面默认中文，不跟系统），剧本用只写 id 的英文暗流涌动，截图存在 shots-en/
 const EN = process.env.README_LANG === 'en'
@@ -43,6 +43,22 @@ const L = EN ? {
     ['第3天', 'Fortune Teller again, last night six and seven, and I got a yes. Seven is the Undertaker, so it\'s six.'],
     ['第3天', 'Everyone vote on six, we only need four votes, come on.'],
   ],
+  recap: {
+    winner: 'Good', headline: 'Three nights of checks, and the last vote hit the Demon',
+    opening: 'The Fortune Teller was poisoned on night one and got a "no" on the Demon. Good executed two of its own before turning it around on day three.',
+    phases: [
+      { night: true, n: 1, title: 'A false reading', text: 'The Poisoner picked #2, so their check on #3 and #6 came back wrong.', events: [{ seat: 2, did: 'Checked #3 and #6: no', note: 'False, #6 is the Imp' }, { seat: 1, did: 'Learned #3 or #7 is the Empath', note: 'True, it is #3' }], chats: [{ seats: [4, 6], text: '#4 asked who to kill. #6 suspected #2 was the Monk and held off.', group: true, quote: 'Not #2 yet, they might be the Monk', by: 6 }] },
+      { night: false, n: 1, title: 'The silent Monk goes first', text: '#1, #2 and #3 all claimed. #8 said nothing all day and was the first to be nominated.', events: [], chats: [] },
+      { night: true, n: 2, title: 'The Washerwoman dies', text: '#1 had claimed on day one and was killed that night.', events: [{ seat: 2, did: 'Checked #5 and #7: no', note: 'True' }], chats: [] },
+      { night: false, n: 2, title: 'The Butler is executed', text: '#2 still trusted #6 and nominated #5 instead.', events: [], chats: [] },
+      { night: true, n: 3, title: 'The Demon is found', text: 'The Poisoner chose someone else, and #2 finally got a true answer.', events: [{ seat: 2, did: 'Checked #6 and #7: yes', note: 'True, #6 is the Imp' }], chats: [] },
+      { night: false, n: 3, title: 'Three votes on the Imp', text: '#7 claimed Undertaker, which left #6 as the only Demon candidate for #2.', events: [], chats: [] },
+    ],
+    duels: [{ day: 1, from: 3, to: 8, attack: 'Nobody has heard from #8 all day', defense: '', truth: '#8 was the Monk, and Good lost its protection' }, { day: 3, from: 2, to: 6, attack: 'I checked #6 and #7, one is the Demon', defense: '', truth: '#6 was the Imp. Good wins' }],
+    liars: [], good: '#2 checked every night and shared every result. #1 kept a dead vote and spent it on the Demon.', evil: 'Poisoning the Fortune Teller on night one kept #6 safe for two days. The Poisoner never hit #2 again.',
+    mvpWinPlayer: '#2 Fortune Teller', mvpWinReason: 'Found the Demon on night three, then nominated and executed #6.', mvpLosePlayer: '#4 Poisoner', mvpLoseReason: 'Poisoned the Fortune Teller at once, so they cleared the Demon for two days.',
+    players: [{ seat: 1, line: 'Claimed early with true info, and the dead vote counted.' }, { seat: 2, line: 'Trusted the wrong player, then changed course on new info.' }, { seat: 3, line: 'Nominated #8 too soon. It was the Monk.' }, { seat: 4, line: 'Poisoned the right player and lived to the end.' }, { seat: 5, line: 'Claimed Butler on day two, a little too late.' }, { seat: 6, line: 'Hid well for two days, but had no answer on day three.' }, { seat: 7, line: 'A timely claim that ruled out one suspect for #2.' }, { seat: 8, line: 'Speak up sooner. The Monk is worth keeping.' }],
+  },
 } : {
   script: '/grimoire/demo-trouble-brewing.json',
   board: ['洗衣妇', '占卜师', '共情者', '投毒者', '管家', '小恶魔', '送葬者', '僧侣'],
@@ -55,9 +71,8 @@ const L = EN ? {
   whisper: '刚才没看清，能再给我看一下吗？', spectator: '小林', chatTail: '其中有恶魔',
   notes: '第一天\n1号 自称洗衣妇，说 3号或7号是共情者\n2号 跳了占卜师，昨晚查 3、6 没有恶魔\n3号 自称共情者，两边都是好人\n要盯一下 5号',
   circle: [[0, '洗衣妇', 'good', '说 3号或7号是共情者'], [1, '占卜师', 'unsure', '昨晚查 3、6 没有恶魔'], [2, '共情者', 'good', ''], [4, '', 'evil', '要盯一下']],
-  // 中文的梦殒春宵剧本不在仓库里（是别人整理的），从本机读，路径可以用 SV_SCRIPT 改；没有这个文件就不拍麻脸巫婆那张
   sv: {
-    file: process.env.SV_SCRIPT || `${process.env.HOME}/Library/Mobile Documents/com~apple~CloudDocs/血染钟楼剧本JSON/官方已发行剧本/#梦殒春宵.json`,
+    id: '2f3d2i6p732r',
     board: ['钟表匠', '筑梦师', '舞蛇人', '数学家', '卖花女孩', '理发师', '麻脸巫婆', '涡流'], bluffs: ['神谕者', '博学者', '贤者'], pick: '方古',
   },
   says: {
@@ -74,6 +89,22 @@ const L = EN ? {
     ['第3天', '占卜师再报一下，昨晚查6号和7号，有恶魔。7号刚才跳了送葬者，那就是6号。'],
     ['第3天', '大家都投6号吧，四票就够了。'],
   ],
+  recap: {
+    winner: '善良', headline: '占卜师连查三晚，最后一票投中恶魔',
+    opening: '占卜师第一晚中了毒，查到恶魔却得到“没有”。好人前两天处决的都是自己人，到第三天才翻过来。',
+    phases: [
+      { night: true, n: 1, title: '占卜师拿到假信息', text: '投毒者选了2号占卜师，查3号和6号得到的结果是假的。', events: [{ seat: 2, did: '查3号和6号，得到“没有”', note: '假的，6号就是小恶魔' }, { seat: 1, did: '得知3号或7号是共情者', note: '真的，3号是共情者' }], chats: [{ seats: [4, 6], text: '4号问今晚杀谁，6号怀疑2号是僧侣，决定先不动。', group: true, quote: '先别动2号，可能是僧侣', by: 6 }] },
+      { night: false, n: 1, title: '僧侣没说话，先被处决', text: '1号、2号、3号都报了身份，8号一整天没有开口，成了第一个被提名的人。', events: [], chats: [] },
+      { night: true, n: 2, title: '洗衣妇死亡', text: '1号第一天就报了身份，当晚被恶魔杀死。', events: [{ seat: 2, did: '查5号和7号，得到“没有”', note: '真的' }], chats: [] },
+      { night: false, n: 2, title: '管家被处决', text: '2号还相信6号是好人，转头提名了5号。', events: [], chats: [] },
+      { night: true, n: 3, title: '查到恶魔', text: '投毒者这晚毒了别人，2号终于拿到真信息。', events: [{ seat: 2, did: '查6号和7号，得到“有”', note: '真的，6号是小恶魔' }], chats: [] },
+      { night: false, n: 3, title: '三票处决小恶魔', text: '7号报出送葬者，2号据此认定恶魔是6号。', events: [], chats: [] },
+    ],
+    duels: [{ day: 1, from: 3, to: 8, attack: '8号一直没说话', defense: '', truth: '8号是僧侣，好人少了一个能保护别人的角色' }, { day: 3, from: 2, to: 6, attack: '昨晚查6号和7号，有恶魔', defense: '', truth: '6号就是小恶魔，善良获胜' }],
+    liars: [], good: '2号三晚都在查人，把每晚的结果都告诉了大家。1号死后留着死人票，最后投给了恶魔。', evil: '第一晚毒中占卜师是最有用的一步，6号因此安全了两天。后面没有再毒到2号。',
+    mvpWinPlayer: '2号占卜师', mvpWinReason: '第三晚查到恶魔，当天提名并处决了6号。', mvpLosePlayer: '4号投毒者', mvpLoseReason: '第一晚就毒中占卜师，让2号替恶魔说了两天话。',
+    players: [{ seat: 1, line: '第一天就报身份，信息是真的，死人票也投对了。' }, { seat: 2, line: '第一天信错了6号，拿到新信息后马上改口。' }, { seat: 3, line: '提名8号太急，处决的是僧侣。' }, { seat: 4, line: '毒对了人，活到了最后。' }, { seat: 5, line: '第二天才报管家，已经来不及了。' }, { seat: 6, line: '前两天藏得很好，第三天没有再找理由。' }, { seat: 7, line: '送葬者报得及时，帮2号排除了一个人。' }, { seat: 8, line: '下次早点说话，僧侣值得多活几天。' }],
+  },
 }
 // 界面文字按中文写，英文版去网页的英文字典里查（拿到字典之前先原样返回）
 let dict = {}
@@ -94,8 +125,8 @@ const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath
 const ctx = async (w, h) => {
   const c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, locale: EN ? 'en-US' : 'zh-CN' })
   await useAppleLikeFonts(c)
-  await c.addInitScript((en) => { try { localStorage.setItem('RoomFirstHint', '1'); localStorage.setItem('RoomIntroSeen', '1'); Object.defineProperty(Notification, 'permission', { get: () => 'granted' }); if (en) localStorage.setItem('Language', 'en') } catch {} }, EN)
-  const p = await c.newPage(); p.on('pageerror', (e) => console.log('pageerror', e.message)); return p
+  await c.addInitScript((en) => { try { localStorage.setItem('RoomFirstHint', '1'); localStorage.setItem('RoomIntroSeen', '1'); localStorage.setItem('InstallTip', '1'); localStorage.setItem('RoomPushHint', 'default'); Object.defineProperty(Notification, 'permission', { get: () => 'granted' }); if (en) localStorage.setItem('Language', 'en') } catch {} }, EN)
+  const p = await c.newPage(); p.on('pageerror', (e) => console.log('pageerror', e.message)); await dressRoom(p); return p
 }
 const st = await ctx(1180, 820)
 // 魔典页没有自己的首页了（主网站的首页、剧本库在 site.mjs 里拍），?stay 停在空白页，下面用脚本直接开局
@@ -249,6 +280,8 @@ await step('player choose', async () => {
 await step('fortune teller info', async () => {
   await st.evaluate(async (text) => { (await import('/src/net/host.ts')).sendText(1, text) }, L.says.ft[0])
   await pA.waitForTimeout(1500); await pA.getByText(T('知道了')).click().catch(() => {})
+  // 小镇：夜里大家睡着
+  await pA.waitForTimeout(1500); await snap(pA, { path: D + 'p-town-night.png' })
 })
 // 投毒者（机器人）选了 6号：说书人手机上夜晚顺序那一行出现“给 6号 加上‘中毒’”
 await step('poisoner pick', async () => {
@@ -302,6 +335,22 @@ const goDay = (page) => page.evaluate(async () => {
     t.timerState.gameStartTime = Date.now() - 1000 * 60 * 31; t.timerState.dayTimeStart = Date.now() - 1000 * 260; t.bumpTimer()
 })
 await step('go day', async () => { await goDay(st); await st.waitForTimeout(1500) })
+// 小镇：白天围成一圈，有人做动作、有人扔番茄
+await step('town', async () => {
+  for (const pg of [pA, pB]) await pg.getByText(T('知道了'), { exact: true }).click({ timeout: 3000 }).catch(() => {})
+  await pA.waitForTimeout(1500); await waitIcons(pA)
+  await pA.evaluate(async () => {
+    const { showAct } = await import('/src/net/acts.ts'), { showGift } = await import('/src/net/gifts.ts')
+    showAct(0, 'cheer'); showAct(6, 'wave'); showAct(3, 'jump')
+    showGift({ id: 'readme-1', from: 7, to: 5, what: 'tomato' }); showGift({ id: 'readme-2', from: 2, to: 4, what: 'flower' })
+  })
+  // 顶上“几号向几号扔出”的提示会盖住顶栏，先藏起来
+  const hide = await pA.addStyleTag({ content: '[aria-hidden] .st-raised { visibility: hidden !important }' })
+  await pA.waitForTimeout(1100); await pA.screenshot({ path: D + 'p-town.png' })
+  await hide.evaluate((el) => el.remove())
+  if (process.env.UNTIL === 'town') { await browser.close(); process.exit() } // 只重拍首夜到小镇
+  await pA.waitForTimeout(6000)
+})
 await step('ipad day', async () => { await snap(st, { path: D + 'ipad-day.png' }) })
 // 录公聊转文字：白天提名投票面板上点了麦克风、已经录了一会儿（不真的拿麦克风，直接改录音的状态）
 await step('record', async () => {
@@ -321,15 +370,15 @@ await step('record', async () => {
 // 手机说书：开着房间的这一局（座位下面有昵称、底栏是“私信”），卡片、圆桌、名册三种摆法，底下的流程面板收起来露出整个小镇
 await step('phone layouts', async () => {
   await st.setViewportSize({ width: 390, height: 844 }); await st.waitForTimeout(1500)
-  for (const layout of ['cards', 'ring', 'ledger']) {
+  for (const layout of ['cards', 'ring', 'ledger', 'token']) {
     await st.evaluate(async (layout) => {
-      const { settings } = await import('/src/settings/store.ts'); settings().set('seatLayout', layout)
+      const { setSeatMode } = await import('/src/settings/store.ts'); setSeatMode(layout)
       ;(await import('/src/mobile/uiStore.ts')).setMobileUI({ sheetExpanded: false })
       ;(await import('/src/ui/Toasts.tsx')).clearToasts()
     }, layout)
     await st.waitForTimeout(1200); await snap(st, { path: D + `phone-${layout}.png` })
   }
-  await st.evaluate(async () => { const { settings } = await import('/src/settings/store.ts'); settings().set('seatLayout', 'cards') })
+  await st.evaluate(async () => { const { settings } = await import('/src/settings/store.ts'); settings().set('seatLayout', 'cards'); settings().set('ringToken', false) })
   await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
 })
 await step('ipad room', async () => {
@@ -375,6 +424,13 @@ await step('player notes', async () => {
 await step('player script', async () => {
   await pB.locator(`[aria-label="${T('全部角色')}"]`).click(); await pB.waitForTimeout(1500); await snap(pB, { path: D + 'p-script.png' })
   await pB.getByRole('button', { name: new RegExp(`${T('关闭')}|${T('完成')}`) }).first().click().catch(() => {})
+})
+// 说书人的投票页选好了提名的人，玩家的小镇里两个人站到中间
+await step('nominate', async () => {
+  await st.evaluate(async () => { (await import('/src/game/store.ts')).useGame.getState().set({ voteDraft: { ...(await import('/src/game/store.ts')).useGame.getState().voteDraft, from: 2, to: 7 } }) })
+  await pA.waitForTimeout(2500); await snap(pA, { path: D + 'p-trial.png' })
+  await st.evaluate(async () => { (await import('/src/game/store.ts')).useGame.getState().set({ voteDraft: { ...(await import('/src/game/store.ts')).useGame.getState().voteDraft, from: -1, to: -1 } }) })
+  await st.waitForTimeout(500)
 })
 await step('play out the game', async () => {
   await st.evaluate(async ([says, talk]) => {
@@ -424,6 +480,7 @@ await step('end game', async () => {
   await pA.waitForTimeout(1500)
   await pA.evaluate(async () => { (await import('/src/net/player.ts')).voteMvp(6) })
   await pA.locator(`[aria-label="${T('点赞')}"]`).click(); await pA.waitForTimeout(800)
+  await pA.evaluate(() => document.querySelectorAll('.scroll-hidden').forEach((el) => { el.scrollTop = 0 }))
   await snap(pA, { path: D + 'p-win.png' })
   // 6号小恶魔输了：也投了票、点了赞，停在最上面露出“失败”
   await pB.evaluate(async () => { (await import('/src/net/player.ts')).voteMvp(1) })
@@ -442,6 +499,17 @@ await step('end game', async () => {
   await st.getByRole('button', { name: T('结算'), exact: true }).first().click().catch(() => {})
   await st.setViewportSize({ width: 1180, height: 820 }); await st.waitForTimeout(800)
 })
+// ——— AI 复盘长图：内容是照这一局写好的，不请求 AI ———
+await step('recap', async () => {
+  // 存成图片时用不了替换的字体，先撤掉，不然量好的框和字对不上、叠在一起
+  const png = await st.evaluate(async ([recap, names, looks]) => {
+    document.getElementById('apple-like-fonts')?.remove()
+    const { useGame } = await import('/src/game/store.ts'), { normalizeRecap } = await import('/src/ai/recapData.ts'), { renderRecapPoster } = await import('/src/ai/RecapPoster.tsx')
+    const blob = await renderRecapPoster(useGame.getState(), normalizeRecap(recap), names, looks)
+    return await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob) })
+  }, [L.recap, names, LOOKS])
+  writeFileSync(D + 'recap.png', Buffer.from(png.split(',')[1], 'base64'))
+})
 // ——— 看表现：6号 手机上的全场表现（每人一条生命线），玩家页默认展开自己那一行，下面是他每一天做了什么 ———
 await step('perf everyone', async () => {
   const tab = pB.getByRole('button', { name: T('全场表现'), exact: true }).first()
@@ -457,31 +525,14 @@ await step('stats', async () => {
     const g = usePlayer.getState().final?.game ?? {}
     return { gameID: g.gameID, playName: g.playName, chars: (g.playersAssignedCharacters ?? []).map((c) => ({ name: c.name, team: c.team, imageURL: c.imageURL })) }
   })
-  const me = { id: 'readme-me', username: L.names[1], createdAt: Date.now() - 1000 * 86400 * 200, avatar: 'crystalball' }
-  const plays = fakePlays(info, me)
-  const friends = fakeFriends()
-  await pA.context().route((url) => url.port === '8787' && url.pathname.startsWith('/me'), (route) => {
-    const path = new URL(route.request().url()).pathname
-    const body = path === '/me' ? me : path === '/me/plays' ? plays : path === '/me/hosted' ? [] : path === '/me/friends' ? friends : null
-    return route.fulfill({ status: body ? 200 : 404, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(body ?? {}) })
-  })
+  const me = fakeMe()
+  await fakeAccount(pA.context(), { user: me, plays: fakePlays(info, me) })
   // 先登录，等中转回过“账号不对”（拍图用的口令是假的），再说这个座位记进了账号
   await pA.evaluate(async (me) => { const { useAccount } = await import('/src/net/account.ts'); useAccount.setState({ token: 'readme', user: me }) }, me)
   await pA.waitForTimeout(1500)
   await pA.evaluate(async (name) => { const { usePlayer } = await import('/src/net/player.ts'); usePlayer.setState({ accountName: name }) }, me.username)
   await pA.getByText(T('这局达成的成就'), { exact: true }).waitFor({ timeout: 10000 })
-  // 账号页：上面是个人卡片和战绩，往下滑是成就和我的表现
-  await pA.locator('button', { hasText: T('我的战绩') }).first().click()
-  await pA.getByText(T('最长连胜'), { exact: true }).waitFor({ timeout: 10000 })
-  await pA.waitForTimeout(800); await snap(pA, { path: D + 'p-stats.png' })
-  // 全部成就：按类别分好的一页
-  const all = T('全部 {n} 个成就').split('{n}')
-  await pA.locator('button', { hasText: new RegExp(`^${all[0]}\\d+${all[1]}`) }).first().click()
-  await pA.waitForTimeout(1200); await snap(pA, { path: D + 'p-badges.png' })
-  await pA.getByRole('button', { name: new RegExp(`^(${T('完成')}|${T('关闭')}|${T('返回')})$`) }).last().click()
-  await pA.waitForTimeout(500)
   // 结算页上这局达成的成就：等礼炮放完（30 秒），彩纸不挡字
-  await pA.getByRole('button', { name: T('完成'), exact: true }).first().click()
   await pA.waitForTimeout(30000)
   await pA.getByText(T('这局达成的成就'), { exact: true }).first().evaluate((el) => { el.scrollIntoView({ block: 'start' }); el.closest('.scroll-hidden').scrollTop -= 16 })
   await pA.waitForTimeout(500); await snap(pA, { path: D + 'p-end-badges.png' })
@@ -517,10 +568,8 @@ await step('phone setup', async () => {
 // ——— 夜里选人和角色：梦殒春宵的麻脸巫婆（暗流涌动里没有人夜里选角色），第二夜 ———
 await step('pit-hag', async () => {
   const sv = { ...L.sv }
-  if (sv.file) {
-    if (!existsSync(sv.file)) throw new Error(`没有梦殒春宵剧本：${sv.file}（用 SV_SCRIPT 指定）`)
-    sv.json = JSON.parse(readFileSync(sv.file, 'utf8'))
-  }
+  // 中文的梦殒春宵剧本不在仓库里，从线上剧本库取（只读）
+  if (sv.id) sv.json = await (await fetch(`${LIBRARY}/library/${sv.id}`)).json()
   const host = await ctx(1180, 820)
   await host.goto(B + '/grimoire/?stay'); await host.waitForTimeout(1500)
   await setupBoard(host, sv)

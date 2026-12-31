@@ -2,8 +2,9 @@
 // 剧本库、角色总表从线上剧本库取（只读，fake.mjs 的 liveLibrary），账号喂假数据（fakeAccount），不碰站长后台。
 // ONLY=home,maker 只拍这几组
 import { chromium } from 'playwright-core'
+import { writeFileSync } from 'node:fs'
 import { useAppleLikeFonts } from './appleFonts.mjs'
-import { EN, me, statsPlays, fakeAccount, liveLibrary } from './fake.mjs'
+import { EN, me, statsPlays, fakeAccount, fakeCommunity, liveLibrary } from './fake.mjs'
 
 const B = process.env.WEB || 'http://localhost:5190'
 const D = EN ? 'shots-en/' : 'shots/'
@@ -42,6 +43,7 @@ async function open(w, h, { login = false, iphone = false, plays = [], chars = [
   await useAppleLikeFonts(c)
   await c.addInitScript(([en, user, shelf, ids, count]) => {
     try {
+      Object.defineProperty(Notification, 'permission', { get: () => 'granted' })
       localStorage.setItem('InstallTip', '1')
       localStorage.setItem('RoomFirstHint', '1'); localStorage.setItem('RoomIntroSeen', '1')
       if (en) localStorage.setItem('Language', 'en')
@@ -55,6 +57,7 @@ async function open(w, h, { login = false, iphone = false, plays = [], chars = [
   }, [EN, login ? me() : null, shelf, SHELF, catalog.length])
   await liveLibrary(c)
   await fakeAccount(c, { plays, chars })
+  await fakeCommunity(c)
   const p = await c.newPage()
   p.on('pageerror', (e) => console.log('pageerror', e.message))
   return p
@@ -172,13 +175,55 @@ await step('tour', async () => {
   await p.context().close()
 })
 
-// ——— “我的”：头像、战绩、好友、通知、加到主屏幕；还有加到主屏幕的教程 ———
+// ——— “我的”：头像、战绩、好友、通知、加到主屏幕；全部战绩和成就；还有加到主屏幕的教程 ———
 await step('me', async () => {
   const p = await open(390, 844, { ...login, iphone: true })
   await p.goto(B + '/me/'); await p.waitForTimeout(3000)
   await snap(p, 'me-phone.png')
   await p.evaluate(() => window.dispatchEvent(new Event('open-install-tip')))
   await p.waitForTimeout(1200); await snap(p, 'install.png')
+  await p.goto(B + '/me/'); await p.waitForTimeout(2500)
+  await p.getByText(T('全部战绩'), { exact: true }).first().click()
+  await p.waitForTimeout(1500); await snap(p, 'p-stats.png')
+  const all = T('全部 {n} 个成就').split('{n}')
+  await p.locator('button:visible', { hasText: new RegExp(`^${all[0]}\\d+${all[1]}`) }).first().click()
+  await p.waitForTimeout(1200); await snap(p, 'p-badges.png')
+  await p.context().close()
+})
+
+// ——— 装扮：装扮页（Q 版和像素）、抽卡 ———
+await step('look', async () => {
+  const p = await open(390, 844, login)
+  await p.goto(B + '/me/'); await p.waitForTimeout(2500)
+  await p.getByRole('button', { name: T('装扮'), exact: true }).first().click()
+  await p.waitForTimeout(2000); await snap(p, 'look-wardrobe.png')
+  await p.getByText(T('像素'), { exact: true }).first().click(); await p.waitForTimeout(1500); await snap(p, 'look-pixel.png')
+  await p.getByText(T('Q 版'), { exact: true }).first().click(); await p.waitForTimeout(600)
+  await p.locator('button:visible', { hasText: new RegExp(`^${T('抽卡')}`) }).last().click({ timeout: 8000 })
+  await p.waitForTimeout(2500); await snap(p, 'look-draw.png')
+  await p.context().close()
+})
+
+// ——— 社区：帖子列表和点开的一帖 ———
+await step('community', async () => {
+  const p = await open(390, 844, login)
+  await p.goto(B + '/community/'); await p.waitForTimeout(2500); await snap(p, 'community-list.png')
+  await p.goto(B + '/community/?post=p2'); await p.waitForTimeout(2500); await snap(p, 'community-post.png')
+  await p.context().close()
+})
+
+// ——— 年度总结：到点以后才能打开，把页面里的钟拨到那以后，保存那张图 ———
+await step('year', async () => {
+  const p = await open(390, 844, login)
+  await p.clock.setFixedTime(new Date(Date.UTC(2027, 0, 1, 4)))
+  await p.goto(B + '/'); await p.waitForTimeout(1500)
+  const png = await p.evaluate(async ([user, plays]) => {
+    document.getElementById('apple-like-fonts')?.remove() // 同 shots.mjs 的复盘长图
+    const { yearReview } = await import('/src/account/yearReview.ts'), { renderYearPoster } = await import('/src/account/YearPoster.tsx')
+    const blob = await renderYearPoster(user, yearReview(plays, []))
+    return await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob) })
+  }, [me(), plays])
+  writeFileSync(D + 'year.png', Buffer.from(png.split(',')[1], 'base64'))
   await p.context().close()
 })
 

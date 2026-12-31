@@ -17,6 +17,8 @@ const phone = (src, w = 380) => `<div class="phone"><img src="${dir}/${src}" sty
 const mac = (src, w = 1100) => `<div class="mac"><div class="bar"><i></i><i></i><i></i></div><img src="${dir}/${src}" style="width:${w}px"></div>`
 // 剧本图：没有设备框，纸张带阴影
 const sheet = (src, w = 470) => `<div class="sheet"><img src="${dir}/${src}" style="width:${w}px"></div>`
+// 长图（AI 复盘、年度总结）截一段：从 from（0 到 1，整张图的比例）开始
+const strip = (src, from, w = 470, h = 860) => `<div class="strip" style="width:${w}px;height:${h}px"><img src="${dir}/${src}" data-from="${from}" style="width:${w}px"></div>`
 
 // 英文版的标题和说明，按文件名对上
 const english = {
@@ -26,7 +28,7 @@ const english = {
   'sheets.jpg': ['Script sheets', 'Classic style in seven color palettes and nine title styles, from any script JSON'],
   'learn.jpg': ['Beginner rules', 'Nine chapters with interactive examples and a short quiz at the end'],
   'tutorial.jpg': ['Interactive walkthrough', 'Practice step by step in a demo room, on the real player screens'],
-  'grimoire.jpg': ['Mobile Grimoire', 'Run the whole game one-handed, with seats as cards, a circle, or a list'],
+  'grimoire.jpg': ['Mobile Grimoire', 'Run the whole game one-handed, with seats as cards, a circle, a list, or official-style tokens'],
   'start.jpg': ['Setup and drawing', 'Pick a script, choose the characters, and pass the phone around to draw'],
   'night.jpg': ['Night phase', 'Only in-play characters; tap a row to wake them, with first-night info written for you'],
   'tablet.jpg': ['Tablet and desktop', 'Seats, night order, and nominations side by side on one screen'],
@@ -36,6 +38,12 @@ const english = {
   'record.jpg': ['Recording to text', 'Table talk is transcribed during the day, for review and for the AI recap'],
   'player-night.jpg': ['Information and choices', 'Choose players, read your info, and hold to see your character'],
   'player-day.jpg': ['Player notes', 'Free-form text and seat markers, a lock for your character, and every ability at hand'],
+  'town.jpg': ['Town square', 'Everyone stands in a circle in their own outfit, by day, at a nomination, and at night'],
+  'look.jpg': ['Outfits', 'Two art styles, unlocked by playing, by achievements, or from free draws'],
+  'aist.jpg': ['AI Storyteller', 'No human Storyteller needed: the AI runs the night, and nominations and votes happen on phones'],
+  'recap.jpg': ['AI recap', 'The story of each night and day, key nominations, MVPs, and a line for every player'],
+  'year.jpg': ['Year in review', 'Your title of the year, every game, achievements, outfits, and best tablemate'],
+  'community.jpg': ['Community', 'Find a game, show an outfit, and share games and scripts'],
   'ending.jpg': ['Results and recaps', 'The result, an MVP vote, a Storyteller rating, and the recap on every phone'],
   'perf.jpg': ['Performance summary', 'Choices, info, nominations, and votes by night and day, with the whole table on one chart'],
   'stats.jpg': ['Player stats', 'Sign in to record win rate, votes, MVPs, and achievements for every game'],
@@ -49,7 +57,7 @@ const slides = [
   ['sheets.jpg', '剧本图', '经典版式，七种配色与九种标题样式，任意剧本 JSON 均可生成', sheet('sheet-a.png') + sheet('sheet-b.png') + sheet('sheet-c.png')],
   ['learn.jpg', '新手规则', '共九章，每章配有可交互示例，最后附小测验', mac('rules-wide.png', 1060) + phone('rules-phone.png', 330)],
   ['tutorial.jpg', '互动教程', '在演示房间中，按真实界面逐步操作', phone('tut-picker.png') + phone('tour-06.png') + phone('tour-07.png')],
-  ['grimoire.jpg', '移动端魔典', '单手完成带局，座位支持卡片、圆桌与名册三种视图', phone('phone-cards.png') + phone('phone-ring.png') + phone('phone-ledger.png')],
+  ['grimoire.jpg', '移动端魔典', '单手完成带局，座位支持卡片、圆桌、名册与官方魔典四种摆法', phone('phone-cards.png', 310) + phone('phone-ring.png', 310) + phone('phone-ledger.png', 310) + phone('phone-token.png', 310)],
   ['start.jpg', '开局与配板', '选择剧本并完成配板，再传递手机供玩家抽牌', phone('lib-start.png') + phone('phone-setup.png')],
   ['night.jpg', '夜晚流程', '仅展示在场角色，点击即可唤醒，首夜信息自动生成', phone('phone-mark.png') + phone('phone-draft.png')],
   ['tablet.jpg', '平板与电脑', '座位、夜晚顺序与提名投票同屏展示', ipad('ipad-night.png')],
@@ -59,6 +67,12 @@ const slides = [
   ['record.jpg', '录音转文字', '白天公聊自动转写为文字，供复盘查阅与 AI 参考', phone('phone-record.png') + phone('phone-talk.png')],
   ['player-night.jpg', '接收信息', '夜间在手机上选择目标、接收信息，长按查看自身角色', phone('p-choose.png') + phone('p-info.png') + phone('p-role.png')],
   ['player-day.jpg', '玩家笔记', '文字记录与座位圆盘标记，身份可锁定，角色能力随时查阅', phone('p-day-locked.png', 310) + phone('p-notes.png', 310) + phone('p-notes-circle.png', 310) + phone('p-script.png', 310)],
+  ['town.jpg', '小镇', '玩家穿着各自的装扮围成一圈，白天、提名与夜晚同步变化', phone('p-town.png') + phone('p-trial.png') + phone('p-town-night.png')],
+  ['look.jpg', '装扮', 'Q 版与像素两种画风，通过对局、成就与免费抽卡解锁', phone('look-wardrobe.png') + phone('look-pixel.png') + phone('look-draw.png')],
+  ['aist.jpg', 'AI 说书', '无需真人说书，夜晚由 AI 主持，提名与投票在手机上完成', phone('aist-lobby.png') + phone('aist-nominate.png') + phone('aist-vote.png')],
+  ['recap.jpg', 'AI 复盘', '逐日逐夜讲述经过，附关键提名、双方 MVP 与玩家点评', strip('recap.png', 0) + strip('recap.png', 0.36) + strip('recap.png', 0.72)],
+  ['year.jpg', '年度总结', '年度称号、全部对局、成就、装扮与最佳同桌', strip('year.png', 0) + strip('year.png', 0.55)],
+  ['community.jpg', '社区', '发起组局，展示装扮，分享对局与剧本', phone('community-list.png') + phone('community-post.png')],
   ['ending.jpg', '结算与复盘', '同步公布胜负，评选 MVP、评价说书人，复盘发送至每位玩家', phone('phone-review.png') + phone('p-win.png') + phone('p-lose.png')],
   ['perf.jpg', '结算表现', '逐日逐夜回顾选择、信息、提名与投票，全场表现一图呈现', phone('p-perf-mine.png') + phone('p-perf-all.png')],
   ['stats.jpg', '个人战绩', '登录后自动记录胜率、提名投票与 MVP，并解锁成就', phone('p-stats.png') + phone('p-badges.png') + phone('p-end-badges.png')],
@@ -88,6 +102,7 @@ const page = (title, sub, devices) => `<!doctype html><html><head><meta charset=
   .mac .bar { height: 34px; display: flex; align-items: center; gap: 9px; padding-left: 6px; }
   .mac .bar i { width: 12px; height: 12px; border-radius: 50%; background: #5a5a5e; }
   .mac img { display: block; border-radius: 8px; }
+  .strip { overflow: hidden; border-radius: 26px; box-shadow: 0 24px 60px rgba(0,0,0,.2); } .strip img { display: block; }
   .sheet img { display: block; border-radius: 10px; box-shadow: 0 24px 60px rgba(0,0,0,.2); }
 ${WIN ? winCSS() : ''}</style></head><body>${heading(title)}<p>${sub}</p><div class="row">${devices}</div></body></html>`
 
@@ -101,6 +116,7 @@ for (const [name, zhTitle, zhSub, devices] of slides.filter(([n]) => only.length
   writeFileSync(file, page(title, sub, devices))
   await p.goto(pathToFileURL(file).href)
   await p.evaluate(async () => { await document.fonts.ready })
+  await p.evaluate(() => { for (const i of document.querySelectorAll('img[data-from]')) i.style.marginTop = `${-Math.min(i.height - i.parentElement.clientHeight, i.height * i.dataset.from)}px` })
   await p.waitForTimeout(300)
   await p.screenshot({ path: out + name, type: 'jpeg', quality: 82 })
   console.log('ok', name)

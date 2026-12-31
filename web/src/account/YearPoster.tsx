@@ -159,8 +159,8 @@ function TownSquare({ r }: { r: YearReview }) {
         })}
         <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, textAlign: 'center' }}>
           <span style={{ ...rounded(n <= 6 ? 96 : 120, 900), lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>{r.games}</span>
-          <span style={rounded(26, 900)}>{t('局 · 胜率 {p}%', { p: winRate(r) })}</span>
-          <span style={{ ...rounded(20, 800), color: SOFT, marginTop: 6 }}>{r.hours ? t('约 {h} 小时 · {s} 个剧本', { h: r.hours, s: r.scripts }) : t('{n} 个剧本', { n: r.scripts })}</span>
+          <span style={{ ...rounded(26, 900), whiteSpace: 'nowrap' }}>{t('局 · 胜率 {p}%', { p: winRate(r) })}</span>
+          <span style={{ ...rounded(20, 800), color: SOFT, marginTop: 6, whiteSpace: 'nowrap' }}>{r.hours ? t('约 {h} 小时 · {s} 个剧本', { h: r.hours, s: r.scripts }) : t('{n} 个剧本', { n: r.scripts })}</span>
         </div>
       </div>
       <div style={{ width: '100%', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px 26px', ...rounded(20, 800) }}>

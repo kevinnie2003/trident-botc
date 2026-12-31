@@ -153,7 +153,7 @@ export function RoundTown({ people, me = -1, picked, off, onPick, vote, children
             {hands ? <span className="ts-raised" style={{ top: now === p.seat ? -24 : -17, ...(size < 44 ? { scale: '.8' } : null), ...(strong ? { background: 'var(--ink)', color: 'var(--paper)' } : null) }}><Hand size={17} strokeWidth={2.6} />{hands > 1 ? <b style={{ ...rounded(14, 900), marginLeft: 2 }}>{hands}</b> : null}</span> : null}
             <NameTag p={p} width={cell} stack={stack} style={{ ...ON_TOP, marginTop: -4, ...(strong || (now === p.seat && !pass) ? { background: 'var(--ink)', color: 'var(--paper)' } : p.seat === me ? { background: '#fff', color: '#1d1a22' } : p.dead ? { background: 'rgba(90,92,104,.72)' } : null), ...(dim ? { opacity: 0.6 } : null) }}><GhostDot p={p} /></NameTag>
             {p.role ? <span style={{ ...crowdTag, ...rounded(11, 800), maxWidth: cell, lineHeight: '15px', background: 'var(--ink)', color: 'var(--paper)', marginTop: 1 }}>{p.role}</span> : null}
-            {onPick && !off?.(p.seat) ? <button data-seat={p.seat} aria-label={tagOf(p)} aria-pressed={picked === p.seat} onClick={() => onPick(p.seat)} style={{ position: 'absolute', inset: 0, padding: 0, background: 'none' }} /> : null}
+            {onPick && !off?.(p.seat) ? <button data-seat={p.seat} aria-label={tagOf(p)} aria-pressed={picked === p.seat} onClick={() => onPick(p.seat)} style={{ position: 'absolute', inset: 0, zIndex: 4, padding: 0, background: 'none' }} /> : null}
           </div>
         )
       }) : null}
