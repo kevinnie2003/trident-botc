@@ -12,7 +12,7 @@ export function HostMvp() {
   return (
     <MvpCard
       mvp={ended.mvp}
-      seats={(seats ?? []).map((s, i) => ({ nick: ended.names?.[i] || (s.taken ? s.name : ''), role: roles[i] }))}
+      seats={(seats ?? []).map((s, i) => ({ nick: ended.names?.[i] || (s.taken ? s.name : ''), role: roles[i], avatar: ended.avatars?.[i] ?? s.avatar }))}
       onReveal={ended.mvp.winners ? undefined : revealMvp}
     />
   )

@@ -1590,6 +1590,9 @@ describe('好友', () => {
     }
     // 还没一起玩完一局：不是好友
     expect(await friends(alice.token)).toEqual([])
+    await call('/me/prefs', { token: alice.token, body: { avatar: 'owl' } })
+    players[0].send({ type: 'account', token: alice.token })
+    await h.waitFor('room', (m) => m.room.seats[0].avatar === 'owl')
     // 用的是剧本库里的剧本：结束后说书人和登录了的玩家都能给它打分
     const script = Array.from({ length: 6 }, (_, i) => ({ id: `rate${i}`, name: `评分角色${i}`, team: i === 5 ? 'demon' : 'townsfolk', ability: `能力${i}` }))
     const { id: scriptId } = (await call<{ id: string }>('/me/library', { token: host.token, body: { name: '评分剧本', author: '', items: script } })).body
@@ -1603,6 +1606,16 @@ describe('好友', () => {
     }
     await exports.default.fetch(`${BASE}/rooms/${code}/final`, { method: 'POST', headers: { Authorization: `Bearer ${hostToken}` }, body: JSON.stringify(final) })
     await until(async () => (await friends(alice.token)).length === 2)
+    // 结束那一刻的头像留在这一局里（合影、结算图用），之后换头像、离座都不变
+    const wore = ['owl', '', '']
+    expect((await h.waitFor('room', (m) => !!m.room.ended)).room.ended?.avatars).toEqual(wore)
+    await call('/me/prefs', { token: alice.token, body: { avatar: 'cat' } })
+    players[0].send({ type: 'account', token: alice.token })
+    expect((await h.waitFor('room', (m) => m.room.seats[0].avatar === 'cat')).room.ended?.avatars).toEqual(wore)
+    expect(((await call<{ avatars?: string[] }>('/me/plays/friends-1', { token: bob.token })).body).avatars).toEqual(wore)
+    await call('/me/prefs', { token: alice.token, body: { avatar: null } })
+    players[0].send({ type: 'account', token: alice.token })
+    await h.waitFor('room', (m) => !!m.room.ended && !m.room.seats[0].avatar)
     for (const who of [host, alice, bob]) expect(await played(who.token)).toEqual([scriptId])
     const fa = await friends(alice.token)
     expect(fa.find((f) => f.id === host.user.id)).toMatchObject({ name: host.username, room: { code, role: 'host' } })

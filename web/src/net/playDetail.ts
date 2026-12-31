@@ -105,6 +105,7 @@ export function slimFinal(final: FinalInfo): FinalInfo {
     // 玩家评选 MVP、座位昵称（战绩里点开一局显示谁当选）
     ...(final.mvp ? { mvp: { counts: nums(final.mvp.counts), winners: mvpWinners(nums(final.mvp.counts)) } } : {}),
     ...(final.names ? { names: list(final.names).map((n) => String(n ?? '').slice(0, 40)) } : {}),
+    ...(final.avatars ? { avatars: list(final.avatars).map((a) => String(a ?? '').slice(0, 80)) } : {}),
     // 录下来转成的文字（公聊、私聊）：战绩里点开一局的“录音”分页
     ...(final.talk?.length ? { talk: slimTalk(final.talk) } : {}),
     ...(final.aist ? { aist: true } : {}),

@@ -682,7 +682,7 @@ function keepEndSummary(room: RoomInfo | null) {
   // 昵称按结束那一刻的；以前的中转没有就看现在坐着谁，离座空出来的不盖掉已经存下的
   const names = ended.names ?? room.seats.map((x, i) => (x.taken ? x.name : s.endSummary?.names[i] ?? ''))
   const summary: EndSummary = {
-    names, ...(mvp ? { mvp } : {}), ...(achievements ? { achievements } : {}), ...(rating ? { rating } : {}),
+    names, ...(ended.avatars ? { avatars: ended.avatars } : {}), ...(mvp ? { mvp } : {}), ...(achievements ? { achievements } : {}), ...(rating ? { rating } : {}),
     ...(ended.playId ? { playId: ended.playId } : {}),
   }
   if (JSON.stringify(summary) === JSON.stringify(s.endSummary ?? null)) return

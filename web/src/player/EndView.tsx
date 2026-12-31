@@ -8,6 +8,7 @@ import { usePlayer, voteMvp, sendAchievements, leaveRoom, rateHost, voteCount } 
 import { PLAYER_DEMO_CODE } from '../net/playerDemo'
 import type { CountInfo } from '../net/protocol'
 import { MvpCard } from '../online/MvpCard'
+import { WinPhoto, winnersOf } from '../online/WinPhoto'
 import { showAlert } from '../ui/Alert'
 import { Confetti } from '../ui/Confetti'
 import { rounded, STChoice } from '../ui/kit'
@@ -50,6 +51,7 @@ export function EndView({ ai }: { ai?: AIEnd } = {}) {
   // 结束那一刻各座位的昵称：之后有人离座、换人，还是写这一局的人（以前的中转没发，按现在坐的）
   const frozen = ended.names ?? (fresh ? final?.names : undefined)
   const names = (seats ?? []).map((s, i) => frozen?.[i] || s.name)
+  const avatars = ended.avatars ?? (seats ?? []).map((s) => s.avatar ?? '')
   const won = seat >= 0 && seat < ended.results.length ? ended.results[seat] : null
   // AI 说书的局：投票定了计入才有战绩和成就
   const held = !!ended.count && ended.count.result !== true
@@ -71,8 +73,9 @@ export function EndView({ ai }: { ai?: AIEnd } = {}) {
         <span style={rounded(won === null ? 30 : 44, 900)}>{won === null ? winnerText(ended.winner) : won ? <HangingMark text={t('胜利！')} /> : t('失败')}</span>
         <span style={{ ...rounded(16, 800), color: 'color-mix(in srgb, currentColor 85%, transparent)' }}>{won === null ? t('游戏结束') : winnerText(ended.winner)}</span>
       </button>
+      <WinPhoto winner={ended.winner} people={winnersOf(ended.winner, ended.results, final?.roles, names, avatars)} />
       {ai && final && game ? <Suspense fallback={null}><ShareEnd
-        playName={game.playName ?? ''} winner={ended.winner} final={final} names={names} startedAt={game.startedAt ?? 0} endedAt={game.endedAt ?? 0}
+        playName={game.playName ?? ''} winner={ended.winner} final={final} results={ended.results} names={names} avatars={avatars} startedAt={game.startedAt ?? 0} endedAt={game.endedAt ?? 0}
         mvp={ended.mvp?.winners ? ended.mvp : undefined} rating={ended.ratingClosed ? ended.rating : undefined}
         playId={ai.owner && !held ? gameId : undefined} note={ai.owner && ended.count && ended.count.result === undefined ? t('计入战绩后，图中会显示全场成就') : undefined}
       /></Suspense> : null}
@@ -81,7 +84,7 @@ export function EndView({ ai }: { ai?: AIEnd } = {}) {
       {ended.mvp && (ended.mvp.total > 0 || ended.mvp.winners) ? (<div data-tour="mvp">
         <MvpCard
           mvp={ended.mvp}
-          seats={names.map((nick, i) => ({ nick, role: final?.roles?.[i] }))}
+          seats={names.map((nick, i) => ({ nick, role: final?.roles?.[i], avatar: avatars[i] }))}
           mine={mine}
           me={seat}
           onPick={seat >= 0 && !ended.mvp.winners ? (i) => sent(voteMvp(i)) : undefined}

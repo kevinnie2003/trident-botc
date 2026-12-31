@@ -379,7 +379,7 @@ export default {
 /** at：什么时候坐下的（坐回来、换座位接着算原来的），中途退出时看他是不是真的在玩 */
 interface SeatData { token: string | null; name: string; push?: PushSub; userId?: string; avatar?: string; at?: number; mates?: SeatData[] }
 /** 结算前自己离开座位的人（2026-12-18 用户要的：说书人迟迟不点结束，大家先退出了，战绩就没记上） */
-interface Leaver { seat: number; token: string; name: string; userId?: string; at?: number }
+interface Leaver { seat: number; token: string; name: string; userId?: string; avatar?: string; at?: number }
 /** 坐下不到这么久就离开的不算在玩（旁观的人点错入座又退出来） */
 const PLAYED_MS = 10 * 60 * 1000
 /** 网页发来的阶段名（game/phase.ts 的 phaseLabel）：配板时还没开始 */
@@ -395,6 +395,11 @@ function seatNameOf(s: SeatData): string {
   const ps = peopleOf(s)
   return ps.length > 1 ? ps.map((p) => p.name).join('、') : s.name
 }
+/** 结束那一刻各座位的头像（合影用）：之后有人离座、换装扮，画的还是这一局的样子。都没有就不写 */
+function avatarsOf(seats: SeatData[]): { avatars?: string[] } {
+  const avatars = seats.map((s) => peopleOf(s).find((p) => p.avatar)?.avatar ?? '')
+  return avatars.some(Boolean) ? { avatars } : {}
+}
 /** 一个座位几个人的新成就合成一份（同一个成就留级别高的），说书人的成就统计按座位显示 */
 function mergeNotes(lists: (AchievementNote[] | undefined)[]): AchievementNote[] | null {
   const have = lists.filter((x): x is AchievementNote[] => !!x)
@@ -403,12 +408,10 @@ function mergeNotes(lists: (AchievementNote[] | undefined)[]): AchievementNote[]
   for (const n of have.flat()) { const o = byId.get(n.id); if (!o || n.level > o.level) byId.set(n.id, n) }
   return [...byId.values()]
 }
-/** 存结束名单用：只留口令、昵称、账号 */
+/** 存结束名单用：只留口令、昵称、账号、头像 */
 function endPerson(s: SeatData): SeatData {
-  return {
-    token: s.token, name: s.name, ...(s.userId ? { userId: s.userId } : {}),
-    ...(s.mates?.length ? { mates: s.mates.map((m) => ({ token: m.token, name: m.name, ...(m.userId ? { userId: m.userId } : {}) })) } : {}),
-  }
+  const one = (p: SeatData): SeatData => ({ token: p.token, name: p.name, ...(p.userId ? { userId: p.userId } : {}), ...(p.avatar ? { avatar: p.avatar } : {}) })
+  return { ...one(s), ...(s.mates?.length ? { mates: s.mates.map(one) } : {}) }
 }
 interface RoomData {
   code: string
@@ -798,7 +801,7 @@ export class Room extends DurableObject<Env> {
     }
     // 结束那一刻各座位的昵称：复盘长图画在座位下面（之后大家离座、换人也还是这一局的人）
     const names = data.endSeats.seats.map(seatNameOf)
-    await this.ctx.storage.put('final', JSON.stringify({ ...final, results, names }))
+    await this.ctx.storage.put('final', JSON.stringify({ ...final, results, names, ...avatarsOf(data.endSeats.seats) }))
     await this.save()
     this.broadcastRoom(data)
     // 结束了：玩家、没被允许看魔典的旁观也看得到录音转的文字
@@ -948,7 +951,7 @@ export class Room extends DurableObject<Env> {
     const rating = data.ratingClosed ? data.ratingResult ?? this.countRatings(data) : undefined
     const talk = (await this.ctx.storage.get<TalkLine[]>('talkText')) ?? []
     return JSON.stringify(slimFinal({
-      ...final, results, names: (data.endSeats?.seats ?? data.seats).map((s) => (s.token !== null ? seatNameOf(s) ?? '' : '')),
+      ...final, results, names: (data.endSeats?.seats ?? data.seats).map((s) => (s.token !== null ? seatNameOf(s) ?? '' : '')), ...avatarsOf(data.endSeats?.seats ?? data.seats),
       ...(mvp ? { mvp } : {}), ...(talk.length ? { talk } : {}), ...(rating && rating.up + rating.down ? { rating } : {}),
       ...(data.count?.result !== undefined ? { count: { yes: data.count.yes ?? 0, no: data.count.no ?? 0 } } : {}),
       ...(data.aist ? { aist: true, rulings: (await this.aist.game())?.rulings } : {}), ...(data.hostUserId ? {} : { noHost: true }),
@@ -1142,7 +1145,7 @@ export class Room extends DurableObject<Env> {
         // 按结束时坐着的人：之后有人离座，他那份成就还在（成就按座位口令存，后来坐下的人拿不到）
         achievements: (data.endSeats?.seats ?? data.seats).map((s) => mergeNotes(peopleOf(s).map((p) => achievements[p.token!]))),
         rating: data.ratingResult ?? this.countRatings(data),
-        ...(data.endSeats ? { names: data.endSeats.seats.map((s) => (s.token !== null ? seatNameOf(s) : '')) } : {}),
+        ...(data.endSeats ? { names: data.endSeats.seats.map((s) => (s.token !== null ? seatNameOf(s) : '')), ...avatarsOf(data.endSeats.seats) } : {}),
         ...(data.ratingClosed ? { ratingClosed: true } : {}),
         ...(data.count ? { count: this.countInfo(data) } : {}),
       } : null,
@@ -2149,7 +2152,7 @@ export class Room extends DurableObject<Env> {
   private noteLeaver(data: RoomData, seat: number, p: SeatData | undefined) {
     if (!p?.token || data.ended || !data.phase || data.phase === SETUP_PHASE) return
     if (p.at && Date.now() - p.at < PLAYED_MS) return
-    const me: Leaver = { seat, token: p.token, name: p.name, ...(p.userId ? { userId: p.userId } : {}), ...(p.at ? { at: p.at } : {}) }
+    const me: Leaver = { seat, token: p.token, name: p.name, ...(p.userId ? { userId: p.userId } : {}), ...(p.avatar ? { avatar: p.avatar } : {}), ...(p.at ? { at: p.at } : {}) }
     data.leavers = [...(data.leavers ?? []).filter((l) => l.token !== me.token && !(me.userId && l.userId === me.userId)), me].slice(-MAX_SEATS * MAX_PER_SEAT)
   }
 
@@ -2160,7 +2163,7 @@ export class Room extends DurableObject<Env> {
     for (const l of data.leavers ?? []) {
       const s = seats[l.seat]
       if (!s || (l.userId && users.has(l.userId)) || peopleOf(s).length >= MAX_PER_SEAT) continue
-      const p: SeatData = { token: l.token, name: l.name, ...(l.userId ? { userId: l.userId } : {}) }
+      const p: SeatData = { token: l.token, name: l.name, ...(l.userId ? { userId: l.userId } : {}), ...(l.avatar ? { avatar: l.avatar } : {}) }
       if (s.token === null) seats[l.seat] = p
       else s.mates = [...(s.mates ?? []), p]
       if (l.userId) users.add(l.userId)

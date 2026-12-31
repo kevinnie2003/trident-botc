@@ -11,6 +11,7 @@ import { AccountView, RulesPage } from '../../player/lazyParts'
 import { NextRoomBar, PushPrompt, RecordingNotice, StatusDot, TalkBar } from '../../player/bars'
 import { ExitRoomButton } from '../../player/EndView'
 import { ScriptPage, SpectatorList } from '../../player/pages'
+import { TownSquare } from '../../player/TownSquare'
 import { bigButton, column, page, tabButton } from '../../player/styles'
 import { SetStepper } from '../../settings/SettingsKit'
 import { HOME } from '../../site'
@@ -245,6 +246,7 @@ function Lobby({ owner, onAccount }: { owner: boolean; onAccount: () => void }) 
                 <SetStepper text={n} onMinus={() => void run({ op: 'seats', count: n - 1 })} onPlus={() => void run({ op: 'seats', count: n + 1 })} minusOff={busy || n <= MIN_PLAYERS} plusOff={busy || n >= MAX_PLAYERS} />
               </div>
             ) : null}
+            <TownSquare />
             <div style={{ ...faint, textAlign: 'center' }}>{reading && !r?.stuck ? t('AI 正在读取剧本，约需 1 分钟，可先邀请玩家入座。') : t('讨论当面进行，夜晚信息和提名投票在手机上完成。')}</div>
             <SpectatorList />
           </>

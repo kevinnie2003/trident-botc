@@ -14,6 +14,9 @@ export const playerLabel = (seat: number) => {
   return name ? t('{n}号 {name}', { n: seat + 1, name }) : t('{n}号', { n: seat + 1 })
 }
 
+/** 被扔道具的人穿着什么 */
+export const playerAvatar = (seat: number) => usePlayer.getState().room?.seats[seat]?.avatar
+
 function RoomRulesPage({ text, onClose }: { text: string; onClose: () => void }) {
   useBackLayer(true, onClose)
   return (

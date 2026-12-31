@@ -1,5 +1,5 @@
 // 入夜、天亮的提示：说书人切换白天黑夜时，玩家手机上弹一张卡片。
-// 入夜写今天谁被处决（流放）、谁死了；天亮写昨晚谁死了，没人死是平安夜，第一个白天先写“说书人吊死在钟楼上”。
+// 入夜写今天谁被处决（流放）、谁死了；天亮写昨晚谁死了，没人死是平安夜，复活的也写，第一个白天先写“说书人吊死在钟楼上”。
 // 死亡跟着死活一起只在白天同步（夜里死的人天亮才知道），内容按房间里现在的死亡算，卡片开着时说书人再点死人也会跟着变。
 // 点“知道了”或者看到 10 秒后关掉；点卡片外面不关（容易误触，没看清就没了）。看过哪个阶段存在 localStorage 的 RoomPhaseSeen，刷新页面不会再弹；进了别的房间不弹
 import { useEffect, useState, type ReactNode } from 'react'
@@ -9,10 +9,15 @@ import { usePlayer } from '../net/player'
 import type { PublicDeath, RoomInfo } from '../net/protocol'
 import { phaseOrder, phaseText } from '../game/phase'
 import { rounded } from '../ui/kit'
+import { readDeadLog, revivedOf, trackDead, writeDeadLog } from './revived'
+import { LazyAvatar, lazyDeathScene, loadDeathScene } from '../account/LazyAvatar'
+import type { DeadPerson } from '../account/DeathScene'
 import { t } from '../i18n'
 
 const SEEN_KEY = 'RoomPhaseSeen'
 const AUTO_CLOSE_MS = 10_000
+/** 最多演几个人，再多只列名单 */
+const MAX_SCENE = 5
 // 房间信息还没到时用的空列表：选择器每次返回新的 [] 会让 React 无限重渲染
 const NO_DEATHS: PublicDeath[] = []
 const NO_SEATS: RoomInfo['seats'] = []
@@ -35,7 +40,15 @@ export function PhaseBanner() {
   const code = usePlayer((s) => s.code)
   const phase = usePlayer((s) => s.room?.phase ?? '')
   const ended = usePlayer((s) => !!s.room?.ended)
+  const alive = usePlayer((s) => s.room?.alive)
   const [shown, setShown] = useState('')
+
+  // 要排在弹卡片前面：卡片打开时已经比好了谁复活
+  useEffect(() => {
+    if (!code || !phase || !alive) return
+    const log = readDeadLog(), next = trackDead(log, code, phase, alive, Date.now())
+    if (next !== log) writeDeadLog(next)
+  }, [code, phase, alive])
 
   useEffect(() => {
     if (!code || !phase) return
@@ -53,6 +66,10 @@ export function PhaseBanner() {
     window.addEventListener(CLOSE_PHASE_BANNER, close)
     return () => window.removeEventListener(CLOSE_PHASE_BANNER, close)
   }, [])
+
+  // 对局开始了就先下载好，弹卡片时直接演
+  const playing = !!phaseOrder(phase) && !ended
+  useEffect(() => { if (playing) loadDeathScene().catch(() => { /* 到时候再下载，下载不了就看名单 */ }) }, [playing])
 
   // 换到下一个阶段、游戏结束了就收起
   const open = !!shown && shown === phase && !ended
@@ -77,14 +94,54 @@ export function useAutoClose(shown: string, setShown: (v: string) => void) {
   }, [shown, setShown])
 }
 
+/** 名单：死的人太多、动画没下载下来时 */
+function DeathList({ people }: { people: DeadPerson[]; night: boolean }) {
+  return (
+    <>
+      {people.map((d) => (
+        <div key={d.seat} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 14, border: '1px solid var(--line)' }}>
+          {/* 挑了头像的画他的头像，死了是灰的，座位号缩在右下角 */}
+          {d.avatar ? (
+            <span style={{ position: 'relative', flexShrink: 0, margin: '2px 6px 2px 2px' }}>
+              <span style={{ display: 'block', filter: d.cause === 'revived' ? undefined : 'grayscale(1)' }}><LazyAvatar avatar={d.avatar} name={d.name} size={48} /></span>
+              <span style={{
+                position: 'absolute', right: -6, bottom: -4, minWidth: 21, height: 21, boxSizing: 'border-box', borderRadius: 99, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                background: 'var(--ink)', color: 'var(--paper)', border: '1.5px solid var(--paper)', ...rounded(12, 900),
+              }}>{d.seat + 1}</span>
+            </span>
+          ) : <span style={{
+            width: 34, height: 34, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+            background: 'var(--ink)', color: 'var(--paper)', ...rounded(17, 900),
+          }}>{d.seat + 1}</span>}
+          <span style={{ ...rounded(17, 800), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {/* 座位号在左边圆圈里，这里只写昵称 */}
+            {d.name}
+          </span>
+          <span style={{
+            ...rounded(14, 900), flexShrink: 0, padding: '3px 10px', borderRadius: 999,
+            background: d.cause === 'died' || d.cause === 'revived' ? 'transparent' : 'var(--ink)', color: d.cause === 'died' || d.cause === 'revived' ? 'var(--ink)' : 'var(--paper)',
+            border: '1px solid var(--line)',
+          }}>{d.text}</span>
+        </div>
+      ))}
+    </>
+  )
+}
+const DeathScene = lazyDeathScene((p) => <DeathList {...p} />)
+
 function Banner({ phase, onClose }: { phase: string; onClose: () => void }) {
+  const code = usePlayer((s) => s.code)
   const deaths = usePlayer((s) => s.room?.deaths ?? NO_DEATHS)
+  const alive = usePlayer((s) => s.room?.alive)
   const seats = usePlayer((s) => s.room?.seats ?? NO_SEATS)
   const at = phaseOrder(phase)
   if (!at) return null
   const night = at.night
   // 入夜：刚过去的白天（第 n-1 天）死的；天亮：昨晚（第 n 夜）死的
   const list = deaths.filter((d) => (night ? d.night === false && d.n === at.n - 1 : d.night === true && d.n === at.n))
+  const back = revivedOf(readDeadLog(), code ?? '', phase, alive ?? [])
+  const person = (seat: number) => ({ seat, name: seats[seat]?.name ?? '', avatar: seats[seat]?.avatar })
+  const people: DeadPerson[] = [...list.map((d) => ({ ...person(d.seat), cause: d.cause, text: deathCauseText(d) })), ...back.map((s) => ({ ...person(s), cause: 'revived' as const, text: t('复活') }))]
   const lines: string[] = []
   if (!night && at.n === 1) lines.push(t('说书人吊死在钟楼上'))
   if (night && at.n > 1 && !list.some((d) => d.cause !== 'died')) lines.push(t('今天没有人被处决'))
@@ -94,26 +151,10 @@ function Banner({ phase, onClose }: { phase: string; onClose: () => void }) {
       {lines.map((l) => (
         <div key={l} style={{ ...rounded(18, 800), textAlign: 'center', lineHeight: 1.35 }}>{l}</div>
       ))}
-      {list.length ? (
+      {people.length ? (
         <div style={{ alignSelf: 'stretch', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ ...rounded(13, 800), opacity: 0.6 }}>{night ? t('今天') : t('昨晚')}</div>
-          {list.map((d) => (
-            <div key={d.seat} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '7px 10px', borderRadius: 14, border: '1px solid var(--line)' }}>
-              <span style={{
-                width: 34, height: 34, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-                background: 'var(--ink)', color: 'var(--paper)', ...rounded(17, 900),
-              }}>{d.seat + 1}</span>
-              <span style={{ ...rounded(17, 800), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {/* 座位号在左边圆圈里，这里只写昵称 */}
-                {seats[d.seat]?.name ?? ''}
-              </span>
-              <span style={{
-                ...rounded(14, 900), flexShrink: 0, padding: '3px 10px', borderRadius: 999,
-                background: d.cause === 'died' ? 'transparent' : 'var(--ink)', color: d.cause === 'died' ? 'var(--ink)' : 'var(--paper)',
-                border: '1px solid var(--line)',
-              }}>{deathCauseText(d)}</span>
-            </div>
-          ))}
+          {people.length > MAX_SCENE ? <DeathList people={people} night={night} /> : <DeathScene key={phase} people={people} night={night} />}
         </div>
       ) : null}
     </PopCard>

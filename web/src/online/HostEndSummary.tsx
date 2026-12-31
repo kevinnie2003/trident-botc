@@ -12,6 +12,7 @@ import { accountAvailable, fetchEndNotes, useAccount } from '../net/account'
 import { composePath } from '../net/community'
 import { HostMvp } from './HostMvp'
 import { MvpCard } from './MvpCard'
+import { WinPhoto, winnersOf } from './WinPhoto'
 import { PerfCard } from './PerfCard'
 import { RateScript } from './RateScript'
 import { rolesOf } from '../game/seatRoles'
@@ -41,6 +42,8 @@ export function HostEndSummary({ game, owner }: { game: GameSaveData; owner?: { 
   // 按打开的这一局算真实身份（以前用的是小镇里正开着的那一局，从说书记录打开别的局时对不上）
   const final = useMemo<FinalInfo>(() => owner?.final ?? { winner, results: [], recap: null, game, roles: rolesOf(game) }, [game, winner, owner?.final])
   const names = useMemo(() => (ended ? ended.names ?? (seats ?? []).map((s, i) => (s.taken ? s.name : saved?.names[i] ?? '')) : saved?.names ?? []), [ended, seats, saved])
+  const avatars = (ended ? ended.avatars : saved?.avatars) ?? owner?.final?.avatars
+  const results = ended?.results ?? owner?.final?.results
   const snapshot = ended?.achievements?.some((l) => l !== null) ? ended.achievements : saved?.achievements
   // 中转按登录了的玩家现在的战绩重算的：有的座位换掉结束时的快照
   const playId = ended?.playId ?? saved?.playId ?? game.gameID
@@ -75,10 +78,11 @@ export function HostEndSummary({ game, owner }: { game: GameSaveData; owner?: { 
   const canPost = !owner && signedIn && !!game.winner && !!game.gameID && game.gameID !== 'demo'
   return (
     <>
-      <ShareEnd playName={game.playName} winner={winner} final={final} names={names} mvp={mvp} achievements={lists} rating={rating} startedAt={startedAt} endedAt={endedAt} onPost={canPost ? () => { location.href = composePath('hosted', game.gameID!) } : undefined} />
+      <ShareEnd playName={game.playName} winner={winner} final={final} results={results} names={names} avatars={avatars} mvp={mvp} achievements={lists} rating={rating} startedAt={startedAt} endedAt={endedAt} onPost={canPost ? () => { location.href = composePath('hosted', game.gameID!) } : undefined} />
       {startedAt && endedAt > startedAt ? <TimeCard start={startedAt} end={endedAt} /> : null}
+      <WinPhoto winner={winner} people={winnersOf(winner, results, final.roles, names, avatars)} />
       {/* 房间里还在评选（或刚公布）就用能公布的那张；房间关了、看别的存档就画存下的结果 */}
-      {ended && !owner ? <HostMvp /> : ended?.mvp?.winners ? <MvpCard mvp={ended.mvp} seats={names.map((nick, i) => ({ nick, role: final.roles?.[i] }))} /> : savedMvp ? <MvpCard mvp={savedMvp} seats={names.map((nick, i) => ({ nick, role: final.roles?.[i] }))} /> : null}
+      {ended && !owner ? <HostMvp /> : ended?.mvp?.winners ? <MvpCard mvp={ended.mvp} seats={names.map((nick, i) => ({ nick, role: final.roles?.[i], avatar: avatars?.[i] }))} /> : savedMvp ? <MvpCard mvp={savedMvp} seats={names.map((nick, i) => ({ nick, role: final.roles?.[i], avatar: avatars?.[i] }))} /> : null}
       {rating ? <RatingCard rating={rating} closed={!!owner || !ended || !!ended.ratingClosed} /> : null}
       {game.winner && !owner && game.gameID !== 'demo' ? <RateScript characters={game.playableCharacters} /> : null}
       {hostedNow && !owner ? <HostEndAchievements game={hostedNow} /> : null}

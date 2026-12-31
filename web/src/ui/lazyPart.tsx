@@ -5,19 +5,19 @@ import { isDownloadError, quietly } from '../errorReport'
 import { showAlert } from './Alert'
 import { t } from '../i18n'
 
-interface Options {
+interface Options<P> {
   /** 打开魔典、空闲下来就先下载好（prefetchParts）：断网了也打得开 */
   ahead?: boolean
   /** 没下载下来就空着，不提示（头像这类） */
   silent?: boolean
   /** 没下载好时画什么（占住位置） */
-  fallback?: (props: { size?: number; radius?: number }) => React.ReactNode
+  fallback?: (props: P) => React.ReactNode
 }
 
 const ahead: (() => Promise<unknown>)[] = []
 
 /** load 返回那个组件。组件有 open 的，关着时不下载；提示里点“关闭”会调用它的 onClose */
-export function lazyPart<P extends object>(load: () => Promise<ComponentType<P>>, o: Options = {}) {
+export function lazyPart<P extends object>(load: () => Promise<ComponentType<P>>, o: Options<P> = {}) {
   let Loaded: ComponentType<P> | null = null
   let loading: Promise<void> | null = null
   const get = () => {
@@ -59,7 +59,7 @@ export function lazyPart<P extends object>(load: () => Promise<ComponentType<P>>
     }, [open])
     if (broken) throw broken
     if (Loaded) return <Loaded {...props} />
-    return o.fallback?.(props as { size?: number }) ?? null
+    return o.fallback?.(props) ?? null
   }
 }
 

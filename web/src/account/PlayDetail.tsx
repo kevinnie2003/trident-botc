@@ -10,6 +10,7 @@ import { mvpWinners } from '../net/mvpVotes'
 import { PastReview } from '../ai/PastReview'
 import { PerfCard } from '../online/PerfCard'
 import { MvpCard } from '../online/MvpCard'
+import { WinPhoto, winnersOf } from '../online/WinPhoto'
 import { ShareEnd } from '../online/ShareEnd'
 import { gameAchievements } from './achievements'
 import { GameAchievementGrid, type OpenPlay } from './StatsView'
@@ -66,6 +67,7 @@ export function PlayDetail({ open, onBack }: { open: OpenPlay; onBack: () => voi
           {play.winner === 'evil' ? t('邪恶阵营胜利') : t('善良阵营胜利')} · {t('{n}号', { n: play.seat + 1 })} {play.role || t('未知角色')} · {date}
         </span>
       </div>
+      {final?.names ? <WinPhoto winner={final.winner} people={winnersOf(final.winner, final.results, final.roles, final.names, final.avatars)} /> : null}
       {final?.names ? <ShareFinal final={final} playName={play.playName} gameId={play.gameId} endedAt={play.endedAt} /> : null}
       {/* 我的表现（记战绩时算好存下的，旧战绩没有）/ 全场表现（复盘下载好了才有） */}
       <PlayMvp play={play} final={final} />
@@ -92,7 +94,7 @@ function mvpOfFinal(final: FinalInfo | null): (MvpInfo & { counts: number[] }) |
 /** 存图分享：和说书人存的一样有全场成就 */
 function ShareFinal({ final, playName, gameId, endedAt }: { final: FinalInfo; playName: string; gameId: string; endedAt: number }) {
   const game = final.game as { startedAt?: number; endedAt?: number } | null
-  return <ShareEnd playName={playName} winner={final.winner} final={final} names={final.names ?? []} mvp={mvpOfFinal(final)} rating={final.rating} startedAt={game?.startedAt} endedAt={game?.endedAt ?? endedAt} playId={gameId} />
+  return <ShareEnd playName={playName} winner={final.winner} final={final} results={final.results} names={final.names ?? []} avatars={final.avatars} mvp={mvpOfFinal(final)} rating={final.rating} startedAt={game?.startedAt} endedAt={game?.endedAt ?? endedAt} playId={gameId} />
 }
 
 /**
@@ -105,7 +107,7 @@ function PlayMvp({ play, final }: { play: PlayRecord; final: FinalInfo | null })
     return (
       <MvpCard
         mvp={mvp}
-        seats={mvp.counts.map((_, i) => ({ nick: final?.names?.[i] ?? '', role: final?.roles?.[i] }))}
+        seats={mvp.counts.map((_, i) => ({ nick: final?.names?.[i] ?? '', role: final?.roles?.[i], avatar: final?.avatars?.[i] }))}
         me={play.seat}
       />
     )

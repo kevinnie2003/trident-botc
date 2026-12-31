@@ -20,7 +20,7 @@ import { GiftIcon } from '../ui/GiftArt'
 import { giftName } from '../ui/GiftLayer'
 import { isTextChoose, chooseWhat, chooseResult } from '../net/choose'
 import { SFIcon } from '../ui/SFIcon'
-import { LazyAvatar } from '../account/LazyAvatar'
+import { LazyAvatar, LazyZoom } from '../account/LazyAvatar'
 import { defaultSetup } from '../game/defaultSetup'
 import { deathCauseText } from './PhaseBanner'
 import { makeCharacter, type Team } from '../game/types'
@@ -209,6 +209,9 @@ export function PlayersList() {
   const night = usePlayer((s) => !!s.room?.night && !s.room.ended)
   const canGift = mySeat >= 0 && !night && !isPlayerDemo() && seats.some((s, i) => s.taken && i !== mySeat)
   const [giftTo, setGiftTo] = useState(-1)
+  // 点头像看全身；说书人是 -1
+  const [zoom, setZoom] = useState<number | null>(null)
+  const zoomed = zoom === null ? undefined : zoom < 0 ? room?.host : seats[zoom]
   return (
     <>
       <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
@@ -236,7 +239,7 @@ export function PlayersList() {
         {/* 最上面一行是说书人（登录了账号才知道是谁） */}
         {room?.host ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 43, padding: '5px 14px 5px 10px' }}>
-            <LazyAvatar avatar={room.host.avatar} name={room.host.name} size={32} />
+            {room.host.avatar ? <button aria-label={t('查看 {name} 的头像', { name: room.host.name })} onClick={() => setZoom(-1)} style={{ flexShrink: 0 }}><LazyAvatar avatar={room.host.avatar} name={room.host.name} size={32} /></button> : <LazyAvatar name={room.host.name} size={32} />}
             <span style={{ ...rounded(16.5, 800), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{room.host.name}</span>
             <span style={{ ...rounded(13.5, 700), flexShrink: 0, color: 'var(--muted)' }}>{t('说书人')}</span>
           </div>
@@ -261,7 +264,11 @@ export function PlayersList() {
                 ...rounded(16, 900),
               }}>{i + 1}</span>
               {/* 登录了、挑了头像的人，名字前面放他的头像 */}
-              {s.taken && s.avatar ? <LazyAvatar avatar={s.avatar} name={s.name} size={28} /> : null}
+              {s.taken && s.avatar ? (
+                <button aria-label={t('查看 {name} 的头像', { name: s.name })} onClick={(e) => { e.stopPropagation(); setZoom(i) }} style={{ flexShrink: 0, margin: -4, padding: 4, filter: dead ? 'grayscale(1)' : undefined, opacity: dead ? 0.7 : 1 }}>
+                  <LazyAvatar avatar={s.avatar} name={s.name} size={32} />
+                </button>
+              ) : null}
               {s.taken ? (
                 <span style={{ ...rounded(16.5, 800), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: dead ? 'color-mix(in srgb, var(--ink) 50%, transparent)' : undefined }}>
                   {s.name || t('（没填昵称）')}{i === mySeat ? t('（我）') : ''}
@@ -276,6 +283,7 @@ export function PlayersList() {
           )
         })}
       </div>
+      {zoomed?.avatar ? <LazyZoom avatar={zoomed.avatar} name={zoomed.name} onClose={() => setZoom(null)} /> : null}
       {canGift ? <div style={{ ...rounded(13, 700), color: 'var(--muted)', textAlign: 'center', flexShrink: 0 }}>{t('点击玩家可扔道具，所有人可见')}</div> : null}
     </>
   )

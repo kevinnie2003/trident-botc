@@ -18,7 +18,9 @@ import { phaseText } from '../game/phase'
 import { PhaseBanner } from './PhaseBanner'
 import { NoticeBanner } from './NoticeBanner'
 import { GiftLayer } from '../ui/GiftLayer'
-import { playerLabel, RulesButton, RulesPageButton } from './RoomRules'
+import { dressed } from '../account/crowd'
+import { TownSquare } from './TownSquare'
+import { playerAvatar, playerLabel, RulesButton, RulesPageButton } from './RoomRules'
 import { isEnglish, t } from '../i18n'
 import { HOME } from '../site'
 import { bigButton, field, page, SETUP_PHASE, shownKind, tabButton } from './styles'
@@ -128,7 +130,7 @@ export function PlayerApp() {
       {!code ? <BackHome /> : seat >= 0 && ai ? <Suspense fallback={<div style={page} />}><OnlineTable /></Suspense> : seat >= 0 ? <SeatedScreen /> : watching ? <WatchScreen /> : <SeatScreen />}
       {code && (watching || (!ai && seat >= 0)) ? <><PhaseBanner /><NoticeBanner /></> : null}
       {code === PLAYER_DEMO_CODE ? <Suspense fallback={null}><PlayerTour /></Suspense> : null}
-      {seat >= 0 || watching ? <GiftLayer me={seat} nameOf={playerLabel} /> : null}
+      {seat >= 0 || watching ? <GiftLayer me={seat} nameOf={playerLabel} avatarOf={playerAvatar} /> : null}
       <YearReviewHost />
       <AlertHost />
       <ToastHost />
@@ -405,7 +407,7 @@ function SeatedScreen() {
       {asking && role ? <RoleHold role={role} lockable={!!room?.phase && room.phase !== SETUP_PHASE} /> : null}
       {!pending || ended ? <NextRoomBar /> : null}
       <div data-tour="player-main" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-        {ended ? <EndView /> : pending ? <PendingMessage key={pending.id} message={pending} /> : <Waiting night={!!room?.night} setup={!room?.phase || room.phase === SETUP_PHASE} />}
+        {ended ? <EndView /> : pending ? <PendingMessage key={pending.id} message={pending} /> : <Waiting night={!!room?.night} setup={!room?.phase || room.phase === SETUP_PHASE} dealt={!!role} />}
       </div>
 
       {!pending && !ended && role ? <RoleHold role={role} lockable={!!room?.phase && room.phase !== SETUP_PHASE} /> : null}
@@ -463,9 +465,23 @@ function SeatedScreen() {
   )
 }
 
-function Waiting({ night, setup }: { night: boolean; setup: boolean }) {
+function Waiting({ night, setup, dealt }: { night: boolean; setup: boolean; dealt: boolean }) {
   const countdown = useCountdown()
+  const seats = usePlayer((s) => s.room?.seats)
+  const taken = seats?.filter((s) => s.taken) ?? []
   if (countdown) return <BigCountdown {...countdown} />
+  if (setup && !night && !dealt && taken.some((s) => dressed(s.avatar))) {
+    return (
+      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexShrink: 0 }}>
+          <span style={{ ...rounded(24, 900), flex: 1 }}>{t('等待开局')}</span>
+          <span style={{ ...rounded(15, 800), color: 'color-mix(in srgb, currentColor 65%, transparent)' }}>{t('已入座 {a}/{b}', { a: taken.length, b: seats?.length ?? 0 })}</span>
+        </div>
+        <TownSquare fill />
+        <div style={{ ...rounded(14, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)', lineHeight: 1.4, textAlign: 'center', flexShrink: 0 }}>{t('对局开始后将在此显示角色与信息，请保持页面开启。')}</div>
+      </div>
+    )
+  }
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, textAlign: 'center' }}>
       <SFIcon name={night ? 'moon' : setup ? 'checkmark.circle.fill' : 'sun.min'} size={56} />

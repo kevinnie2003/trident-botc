@@ -13,6 +13,8 @@ import { PhaseBanner, PopCard } from '../../player/PhaseBanner'
 import { autoClearNotes, autoLock, useNotesEpoch } from '../../player/roleLock'
 import { SETUP_PHASE, bigButton, column, page, tabButton } from '../../player/styles'
 import { usePlayer } from '../../net/player'
+import { dressed, type CrowdPerson } from '../../account/crowd'
+import { LazyDuelists } from '../../account/LazyAvatar'
 import { showAlert } from '../../ui/Alert'
 import { rounded } from '../../ui/kit'
 import { SFIcon } from '../../ui/SFIcon'
@@ -454,6 +456,10 @@ const YesNo = ({ mine, me, send }: { mine?: boolean; me: number; send: (i: Input
 
 function Daytime({ view, script, names, me, send, talk, text, setText, onAct }: PartProps & Pick<TableProps, 'talk'> & { text: string; setText: (v: string) => void; onAct: () => void }) {
   const { talk: ready, speech } = view
+  const seats = usePlayer((s) => s.room?.seats)
+  const person = (seat: number): CrowdPerson => ({ seat, name: names[seat] ?? '', avatar: seats?.[seat]?.avatar })
+  // 提名的两个人有一个穿了装扮就面对面站着，不然照旧是一排座位
+  const staged = !!speech && [speech.from, speech.to].some((i) => dressed(seats?.[i]?.avatar))
   const say = () => { if (text.trim()) { talk?.say(text.trim()); setText('') } }
   const typing = talk?.typing ? <span style={{ ...rounded(13, 700), color: 'var(--muted)' }}>{t('有人正在发言…')}</span> : null
   const box = talk ? <SayBox value={text} onChange={setText} onSend={say} placeholder={t('输入要说的话')} /> : null
@@ -466,7 +472,7 @@ function Daytime({ view, script, names, me, send, talk, text, setText, onAct }: 
     const turn = speech.spoken.includes(speech.from) ? speech.to : speech.from
     return (
       <>
-        <SeatStrip view={view} names={names} me={me} lit={[turn]} />
+        {staged ? <LazyDuelists from={person(speech.from)} to={person(speech.to)} on={turn} /> : <SeatStrip view={view} names={names} me={me} lit={[turn]} />}
         <div style={{ textAlign: 'center', flexShrink: 0 }}>
           <div style={{ ...rounded(20, 900), lineHeight: 1.3 }}>{t('{a} 提名 {b}', { a: seatText(names, speech.from), b: seatText(names, speech.to) })}</div>
           <div style={faint}>{turn === me ? t('轮到你发言，说完后开始下一步') : t('{who} 发言中', { who: seatText(names, turn) })}</div>

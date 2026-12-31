@@ -5,6 +5,8 @@ import { Crown } from 'lucide-react'
 import type { MvpInfo, SeatRole } from '../net/protocol'
 import { CachedImage } from '../ui/CachedImage'
 import { rounded, STChoice } from '../ui/kit'
+import { dressed } from '../account/crowd'
+import { LazyMvpStage } from '../account/LazyAvatar'
 import { isEnglish, t } from '../i18n'
 
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
@@ -17,6 +19,8 @@ export interface MvpSeat {
   /** 昵称（没有就只写几号） */
   nick: string
   role?: SeatRole
+  /** 头像：当选的人穿了装扮就全身登场 */
+  avatar?: string
 }
 
 const seatName = (i: number, s?: MvpSeat) => (s?.nick ? t('{n}号 {name}', { n: i + 1, name: s.nick }) : t('{n}号', { n: i + 1 }))
@@ -114,10 +118,23 @@ function Result({ mvp, seats, me }: { mvp: MvpInfo; seats: MvpSeat[]; me: number
   const counts = mvp.counts ?? []
   if (!counts.some((c) => c > 0)) return <div style={{ ...rounded(15), color: dim(60) }}>{t('没有人投票')}</div>
   const others = counts.map((c, i) => ({ c, i })).filter(({ c, i }) => c > 0 && !winners.includes(i)).sort((a, b) => b.c - a.c)
+  const staged = winners.some((i) => dressed(seats[i]?.avatar))
   return (
     <>
       {winners.length ? null : <div style={rounded(16, 800)}>{t('没有人得到 2 票，本局没有 MVP')}</div>}
-      {winners.map((i) => (
+      {staged ? (
+        <LazyMvpStage people={winners.map((i) => ({ seat: i, name: seats[i]?.nick ?? '', avatar: seats[i]?.avatar }))} title={winners.length > 1 ? t('并列') : t('{n} 票', { n: counts[winners[0]] ?? 0 })}>
+          {winners.map((i) => (
+            <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+              {seats[i]?.role?.icon ? <CachedImage url={seats[i].role!.icon!} size={44} /> : null}
+              <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
+                <div style={{ ...rounded(winners.length > 1 ? 19 : 25, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{seatName(i, seats[i])}</div>
+                <div style={{ ...rounded(14, 700), color: 'rgba(255,255,255,.75)' }}>{[seats[i]?.role?.name, winners.length > 1 ? t('{n} 票', { n: counts[i] ?? 0 }) : ''].filter(Boolean).join(' · ')}</div>
+              </div>
+            </div>
+          ))}
+        </LazyMvpStage>
+      ) : winners.map((i) => (
         <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
           {seats[i]?.role?.icon ? <CachedImage url={seats[i].role!.icon!} size={52} /> : null}
           <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>

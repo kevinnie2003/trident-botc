@@ -1,0 +1,43 @@
+/* 天亮、入夜卡片里的死亡动画（DeathScene.tsx）。--d 是这个人晚多久开始，--s 往哪边倒（1 右，-1 左），停下来的样子就是最后一帧 */
+.dt { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.dt-room { position: relative; width: 100%; }
+.dt-body, .dt-ghost, .dt-front { position: absolute; left: 50%; bottom: 0; translate: -50% 0; }
+.dt-ghost { animation: dt-rise .9s calc(var(--d) + 1.35s) cubic-bezier(.2, .8, .3, 1) both; }
+.dt-ghost > div { filter: grayscale(1) brightness(1.22); opacity: .9; mask-image: linear-gradient(#000 62%, transparent 97%); -webkit-mask-image: linear-gradient(#000 62%, transparent 97%); animation: dt-bob 2.6s calc(var(--d) + 2.25s) ease-in-out infinite; }
+.dt-clip { clip-path: inset(-60px -60px 0 -60px); }
+/* 被处决：站在活板门上，门打开掉下去 */
+.dt-executed .dt-body > div { animation: dt-shake .5s calc(var(--d) + .3s) linear, dt-drop .42s calc(var(--d) + .85s) cubic-bezier(.5, 0, .9, .5) both; }
+.dt-doorL { transform-box: fill-box; transform-origin: left top; animation: dt-doorL .95s calc(var(--d) + .78s) both; }
+.dt-doorR { transform-box: fill-box; transform-origin: right top; animation: dt-doorR .95s calc(var(--d) + .78s) both; }
+/* 死亡：倒下，墓碑立起来 */
+.dt-died .dt-body > div { transform-origin: 50% 96%; animation: dt-fall .62s calc(var(--d) + .45s) cubic-bezier(.5, 0, .8, .6) both, dt-gone .3s calc(var(--d) + 1.1s) both; }
+.dt-died .dt-front { transform-origin: 50% 100%; animation: dt-tomb .4s calc(var(--d) + 1.15s) cubic-bezier(.3, 1.6, .5, 1) both; }
+/* 被流放：弹飞出去 */
+.dt-exiled .dt-body > div { animation: dt-fly .75s calc(var(--d) + .5s) cubic-bezier(.4, .1, .8, .6) both; }
+.dt-cause { animation: dt-cause .3s calc(var(--d) + 1.25s) ease-out both; }
+
+@keyframes dt-shake { 0%, 100% { translate: 0 0 } 20%, 60% { translate: -2px 0 } 40%, 80% { translate: 2px 0 } }
+@keyframes dt-drop { to { transform: translateY(112%) } }
+@keyframes dt-doorL { 0%, 100% { transform: rotate(0) } 14%, 68% { transform: rotate(82deg) } }
+@keyframes dt-doorR { 0%, 100% { transform: rotate(0) } 14%, 68% { transform: rotate(-82deg) } }
+@keyframes dt-fall { 0% { transform: translateX(0) rotate(0); filter: grayscale(0) } 70% { transform: translateX(calc(var(--s) * -45%)) rotate(calc(var(--s) * 86deg)); filter: grayscale(1) } 84% { transform: translateX(calc(var(--s) * -45%)) rotate(calc(var(--s) * 78deg)) } 100% { transform: translateX(calc(var(--s) * -45%)) rotate(calc(var(--s) * 86deg)); filter: grayscale(1) } }
+@keyframes dt-gone { to { opacity: 0 } }
+@keyframes dt-tomb { from { transform: scaleY(0) } to { transform: scaleY(1) } }
+@keyframes dt-fly { 0% { transform: translate(0, 0) rotate(0) } 100% { transform: translate(calc(var(--s) * 300px), -90px) rotate(calc(var(--s) * 560deg)) } }
+@keyframes dt-rise { from { transform: translateY(34%); opacity: 0 } to { transform: translateY(0); opacity: 1 } }
+@keyframes dt-bob { 0%, 100% { translate: 0 0 } 50% { translate: 0 -5px } }
+@keyframes dt-cause { from { opacity: 0; scale: .6 } to { opacity: 1; scale: 1 } }
+/* 复活：光照下来，墓碑沉下去，幽灵落地变回彩色，跳两下 */
+.dt-revived .dt-front { transform-origin: 50% 100%; animation: dt-sink .5s calc(var(--d) + .95s) ease-in both; }
+.dt-revived .dt-ghost { animation: dt-land .8s calc(var(--d) + .75s) ease-in both; }
+.dt-revived .dt-ghost > div { animation: none; }
+.dt-revived .dt-body > div { transform-origin: 50% 100%; animation: dt-alive .4s calc(var(--d) + 1.4s) cubic-bezier(.3, 1.5, .5, 1) both, dt-hop .42s calc(var(--d) + 1.95s) ease-out 2; }
+.dt-light { position: absolute; left: 50%; bottom: 0; translate: -50% 0; animation: dt-light 2.3s calc(var(--d) + .35s) ease-out both; }
+.dt-star { transform-box: fill-box; transform-origin: center; animation: dt-star .8s calc(var(--d) + 1.45s + var(--i) * .09s) ease-out both; }
+@keyframes dt-sink { 0% { transform: translateX(0) scaleY(1) } 20% { transform: translateX(-2px) scaleY(1) } 40% { transform: translateX(2px) scaleY(.9) } 100% { transform: scaleY(0) } }
+@keyframes dt-land { 0% { transform: translateY(0); opacity: 1 } 80% { opacity: 1 } 100% { transform: translateY(var(--up)); opacity: 0 } }
+@keyframes dt-alive { from { transform: scale(.8); opacity: 0 } to { transform: scale(1); opacity: 1 } }
+@keyframes dt-hop { 0%, 100% { translate: 0 0 } 45% { translate: 0 -11px } }
+@keyframes dt-light { 0% { opacity: 0 } 25%, 70% { opacity: 1 } 100% { opacity: .28 } }
+@keyframes dt-star { 0% { opacity: 0; scale: 0 } 45% { opacity: 1; scale: 1.2 } 100% { opacity: .85; scale: 1 } }
+@media (prefers-reduced-motion: reduce) { .dt * { animation-duration: .01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important } }

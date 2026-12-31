@@ -1,4 +1,5 @@
-// 有人扔了道具（net/gifts.ts）：说书人看着它从一个座位飞到另一个座位；被扔的人整个屏幕糊上一个，别人顶上写一行。
+// 有人扔了道具（net/gifts.ts）：说书人看着它从一个座位飞到另一个座位；玩家看着它砸在被扔的人身上（花拿在手里），被扔的人画得大。
+// 被扔的人没穿装扮：他自己整个屏幕糊上一个，别人只看到顶上一行字。
 // 盖在页面上，不挡点按。所有人都看得到同一件事，不会泄露什么
 import { createPortal } from 'react-dom'
 import { useLayoutEffect, useState } from 'react'
@@ -7,6 +8,8 @@ import type { Gift, GiftKind } from '../net/protocol'
 import { t } from '../i18n'
 import { rounded } from './kit'
 import { GiftIcon, GiftSplat } from './GiftArt'
+import { dressed } from '../account/crowd'
+import { LazyGiftTarget } from '../account/LazyAvatar'
 
 export const giftName: Record<GiftKind, string> = { egg: t('鸡蛋'), tomato: t('番茄'), flower: t('鲜花') }
 
@@ -21,11 +24,14 @@ const css = `
 @keyframes gift-fly { from { translate: var(--dx) var(--dy); rotate: -260deg; scale: .7 } to { translate: 0 0; rotate: 0deg; scale: 1 } }
 @keyframes gift-hide { to { visibility: hidden } }
 @keyframes gift-land { 0% { opacity: 0; scale: .3 } 12% { opacity: 1; scale: 1.12 } 20% { scale: 1 } 75% { opacity: 1; translate: 0 0 } 100% { opacity: 0; translate: 0 10px } }
+@keyframes gift-stick { from { opacity: 0; scale: .3 } to { opacity: 1; scale: 1 } }
+@keyframes gift-who { 0% { opacity: 0; scale: .7 } 9%, 86% { opacity: 1; scale: 1 } 100% { opacity: 0; scale: .96 } }
 @keyframes gift-line { 0% { opacity: 0; translate: 0 -8px } 8%, 80% { opacity: 1; translate: 0 0 } 100% { opacity: 0 } }
 `
 const FLY = 620
 
 type Names = (seat: number) => string
+type Avatars = (seat: number) => string | undefined
 
 /** 座位在屏幕上的正中，没画出来、滑到外面了是 null */
 function seatAt(seat: number): { x: number; y: number; r: number } | null {
@@ -53,13 +59,23 @@ const Line = ({ gift, text }: { gift: Gift; text: string }) => (
   }}><GiftIcon what={gift.what} size={22} /><span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{text}</span></div>
 )
 
-function Flying({ gift, me }: { gift: Gift; me: number }) {
+function Flying({ gift, me, avatar }: { gift: Gift; me: number; avatar?: string }) {
   // 扔出来那一刻座位在哪；之后滑动了也不追
   const [spots, setSpots] = useState<{ from: ReturnType<typeof seatAt>; to: ReturnType<typeof seatAt> } | null>(null)
   useLayoutEffect(() => { setSpots({ from: me < 0 ? seatAt(gift.from) : null, to: me < 0 ? seatAt(gift.to) : null }) }, [gift, me])
+  const n = parseInt(gift.id.slice(0, 4), 16) || 0
+  // 座位画在屏幕上的（说书人）看着它飞过去，不用再画人
+  if (dressed(avatar) && spots && !spots.to) {
+    const big = gift.to === me, size = big ? Math.min(230, innerWidth * 0.6) : 112
+    return (
+      <div style={{ position: 'absolute', left: '50%', top: big ? '50%' : 'calc(env(safe-area-inset-top) + 54px)', transform: big ? 'translate(-50%, -54%)' : 'translateX(-50%)' }}>
+        <div style={{ animation: `gift-who ${GIFT_MS}ms ease-out both`, filter: 'drop-shadow(0 6px 14px rgba(0,0,0,.35))' }}><LazyGiftTarget avatar={avatar} what={gift.what} size={size} n={n} ms={FLY} /></div>
+      </div>
+    )
+  }
   if (gift.to === me) {
     // 糊在屏幕中间偏上，每次歪一点
-    const n = parseInt(gift.id.slice(0, 4), 16) || 0, size = Math.min(230, innerWidth * 0.58)
+    const size = Math.min(230, innerWidth * 0.58)
     const to = { x: innerWidth * (0.36 + (n % 29) / 100), y: innerHeight * (0.3 + (n % 23) / 100) }
     return <Throw gift={gift} from={{ x: innerWidth * (n % 2 ? 0.95 : 0.05), y: innerHeight + 40 }} to={to} size={size} />
   }
@@ -68,13 +84,13 @@ function Flying({ gift, me }: { gift: Gift; me: number }) {
 }
 
 /** me：玩家页自己坐几号，说书人、旁观是 -1 */
-export function GiftLayer({ me, nameOf }: { me: number; nameOf: Names }) {
+export function GiftLayer({ me, nameOf, avatarOf }: { me: number; nameOf: Names; /** 玩家页给：画被扔的人 */ avatarOf?: Avatars }) {
   const list = useGifts((s) => s.list)
   if (!list.length) return null
   return createPortal(
     <div aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 2850, pointerEvents: 'none', overflow: 'hidden' }}>
       <style>{css}</style>
-      {list.map((g) => <Flying key={g.id} gift={g} me={me} />)}
+      {list.map((g) => <Flying key={g.id} gift={g} me={me} avatar={avatarOf?.(g.to)} />)}
       <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(env(safe-area-inset-top) + 10px)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
         {list.slice(-3).map((g) => (
           <Line key={g.id} gift={g} text={lineText(g, me, nameOf)} />

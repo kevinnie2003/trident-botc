@@ -11,6 +11,9 @@ import { tallyAchievements, TallyLine } from '../account/EndStats'
 import { isEnglish, locale, t } from '../i18n'
 import { clockText, lengthText } from './gameTime'
 import { SITE } from '../site'
+import { LookCrowd, Person } from '../account/LookCrowd'
+import { dressed } from '../account/crowd'
+import { winnersOf, winScene } from './WinPhoto'
 
 const W = 900
 const BG = '#efe8e6'
@@ -23,7 +26,11 @@ export interface EndPosterData {
   playName: string
   winner: 'good' | 'evil'
   final: FinalInfo
+  /** 每个座位赢没赢；说书人本机的存档没有，按角色的阵营算 */
+  results?: boolean[]
   names: string[]
+  /** 结束时各座位的头像：合影、MVP 画全身 */
+  avatars?: string[]
   mvp?: MvpInfo
   achievements?: (AchievementNote[] | null)[]
   /** 玩家给说书人的赞、踩 */
@@ -43,6 +50,7 @@ function EndPoster({ d, icons }: { d: EndPosterData; icons: Record<string, strin
   // 没当选但有票的，票多的在前（和结算页一样写在下面一行）
   const others = counts.map((c, i) => ({ c, i })).filter(({ c, i }) => c > 0 && !winners.includes(i)).sort((a, b) => b.c - a.c || a.i - b.i)
   const rows = tallyAchievements(d.achievements ?? [])
+  const photo = winnersOf(d.winner, d.results, d.final.roles, d.names, d.avatars)
   // 日期写这局结束的那天（以前的存档找不到就写今天），后面跟几点到几点、玩了多久
   // 跨过零点的写开始那天，和结算页的“游戏时间”一样
   const date = new Date(d.startedAt || d.endedAt || Date.now()).toLocaleDateString(locale, { year: 'numeric', month: isEnglish ? 'short' : 'long', day: 'numeric' })
@@ -60,6 +68,9 @@ function EndPoster({ d, icons }: { d: EndPosterData; icons: Record<string, strin
         </div>
       </div>
 
+      {/* 获胜方合影 */}
+      {photo.length ? <LookCrowd people={photo} bg={winScene(d.winner)} width={W - 72} max={176} /> : null}
+
       {/* 玩家评选的 MVP（公布了才画） */}
       {winners.length ? (
         <div style={{ ...card, background: '#2a1f21', color: '#fbf7f6', gap: 12 }}>
@@ -76,6 +87,7 @@ function EndPoster({ d, icons }: { d: EndPosterData; icons: Record<string, strin
                     {[role?.name, t('{n} 票', { n: counts[i] ?? 0 }), winners.length > 1 ? t('并列') : ''].filter(Boolean).join(' · ')}
                   </div>
                 </div>
+                {dressed(d.avatars?.[i]) ? <Person avatar={d.avatars![i]} size={132} /> : null}
               </div>
             )
           })}

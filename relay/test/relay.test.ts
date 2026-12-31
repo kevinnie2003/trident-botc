@@ -584,6 +584,8 @@ describe('赞踩自动公布', () => {
     const r = await host.waitFor('room', (m) => !m.room.seats[0].taken && !m.room.seats[1].taken, since)
     expect(r.room.ended?.rating).toEqual({ up: 3, down: 0 })
     expect(r.room.ended?.names).toEqual(['玩家1', '玩家2', '玩家3'])
+    // 没人用头像就不带
+    expect(r.room.ended?.avatars).toBeUndefined()
   })
 
   it('剩下没评、没投的人走了：其他人都评完投完了就自动公布', async () => {
