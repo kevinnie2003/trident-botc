@@ -3,8 +3,8 @@ import type { HostedGame, PlayRecord } from '../net/protocol'
 import { isRare } from './achievements'
 import type { LookSlot } from './look'
 import { rarityOf } from './lookRarity'
-import { partnerKind, yearRange, yearReview } from './yearReview'
-import { REVIEW_OPENS } from './yearReviewTime'
+import { partnerKind, yearReview } from './yearReview'
+import { REVIEW_OPENS, yearRange } from './yearReviewTime'
 import wrangler from '../../../relay/wrangler.jsonc?raw'
 
 const at = (m: number, d: number, h = 21, min = 0) => new Date(2026, m - 1, d, h, min).getTime()
@@ -26,6 +26,14 @@ describe('yearReview', () => {
     const [from, to] = yearRange(2026)
     const r = yearReview([play({ endedAt: from - 1 }), play({ endedAt: from }), play({ endedAt: to - 1 }), play({ endedAt: to })], [])
     expect(r.games).toBe(2)
+  })
+
+  it('开放那一刻就截止，之后到跨年的局算下一年', () => {
+    expect(yearRange(2026)[1]).toBeLessThanOrEqual(REVIEW_OPENS)
+    expect(yearRange(2027)[0]).toBe(yearRange(2026)[1])
+    const late = [play({}), play({ endedAt: REVIEW_OPENS })]
+    expect(yearReview(late, []).games).toBe(1)
+    expect(yearReview(late, [], undefined, 2027).games).toBe(1)
   })
 
   it('本命角色、恶魔爪牙次数、最长、人最多的一局、举手次数、最晚结束的一局（凌晨算最晚）', () => {

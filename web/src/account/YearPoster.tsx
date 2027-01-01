@@ -507,7 +507,7 @@ export function YearPosterView({ user, r }: { user: PosterUser; r: YearReview })
 }
 
 /** 画成图：放在屏幕外面渲染一次，截图，拿掉 */
-export async function renderYearPoster(user: AccountUser, r: YearReview): Promise<Blob | null> {
+export async function renderYearPoster(user: PosterUser, r: YearReview): Promise<Blob | null> {
   const urls = r.topRole?.icon ? [r.topRole.icon] : []
   // 到点那会儿看的人多，图标下得慢：没下来再试一次，别画成一个字
   for (let i = 0; i < 2 && Object.values(cachedIcons(urls)).some((x) => !x); i++) await fetchIcons(urls, 7000)

@@ -16,6 +16,7 @@ import { hostedStats } from '../../web/src/account/stats'
 import { gameAchievements, toNotes, withTimezone } from '../../web/src/account/achievements'
 import { decodeLook, isLook } from '../../web/src/account/look'
 import { OUTFIT_MAX, OUTFIT_NAME } from '../../web/src/net/protocol'
+import type { SavedYear } from '../../web/src/game/community'
 import { canWear, earnedLooks, lookRecord, myGifts } from '../../web/src/account/lookUnlock'
 import { type DrawReportRow, type DrawState, type Drawn, drawOne, PRICE, prizeOf, SHARDS, ticketsDue } from '../../web/src/account/drawPool'
 
@@ -871,7 +872,7 @@ function summaryEnded(json: string | null): { ended?: boolean } {
 /** 存档的旧版本每局留几份、留几天（见 UserData 的 game_versions） */
 const GAME_VERSIONS = 3
 const VERSION_DAYS = 7
-const USER_TABLES = ['games', 'recaps', 'plays', 'play_details', 'game_summaries', 'hidden_games', 'favorites', 'tickets', 'draws', 'outfits']
+const USER_TABLES = ['games', 'recaps', 'plays', 'play_details', 'game_summaries', 'hidden_games', 'favorites', 'tickets', 'draws', 'outfits', 'year_reviews']
 
 export class UserData extends DurableObject<object> {
   constructor(ctx: DurableObjectState, env: object) {
@@ -895,6 +896,8 @@ export class UserData extends DurableObject<object> {
     sql.exec(`CREATE TABLE IF NOT EXISTS draws (n INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, prize TEXT NOT NULL, paid INTEGER NOT NULL, shards INTEGER NOT NULL)`)
     // 存下来的搭配，按 n 的顺序排
     sql.exec(`CREATE TABLE IF NOT EXISTS outfits (n INTEGER PRIMARY KEY, name TEXT NOT NULL, look TEXT NOT NULL)`)
+    // 年度总结的定稿（web/src/account/yearSaved.ts）：第一次打开时存，存了就不再变
+    sql.exec(`CREATE TABLE IF NOT EXISTS year_reviews (year INTEGER PRIMARY KEY, at INTEGER NOT NULL, json TEXT NOT NULL)`)
     // 剧本库里收藏的剧本（library.ts 的编号），n 大的是新收藏的
     sql.exec(`CREATE TABLE IF NOT EXISTS favorites (n INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE)`)
     // 存档被换掉之前的旧版本（2026-12-12：冰与火之歌被旧页面盖掉，只能靠战绩拼回来）：每局最多留 GAME_VERSIONS 份、留 VERSION_DAYS 天，
@@ -1167,6 +1170,19 @@ export class UserData extends DurableObject<object> {
   /** 存下来的搭配 */
   outfits(): Outfit[] {
     return this.sql.exec<{ name: string; look: string }>('SELECT name, look FROM outfits ORDER BY n').toArray().map((r) => ({ name: r.name, look: r.look }))
+  }
+  yearReview(year: number): SavedYear | null {
+    const row = this.sql.exec<{ json: string }>('SELECT json FROM year_reviews WHERE year = ?', year).toArray()[0]
+    return row ? JSON.parse(row.json) as SavedYear : null
+  }
+  /** 只有第一次存得进去，返回存着的那份 */
+  keepYearReview(s: SavedYear): SavedYear | null {
+    this.sql.exec('INSERT OR IGNORE INTO year_reviews (year, at, json) VALUES (?, ?, ?)', s.card.year, Date.now(), JSON.stringify(s))
+    return this.yearReview(s.card.year)
+  }
+  /** 管理接口用：定稿算错了的删掉，他下次打开再算一份 */
+  dropYearReview(year: number): boolean {
+    return this.sql.exec('DELETE FROM year_reviews WHERE year = ? RETURNING year', year).toArray().length > 0
   }
   /** 整份换掉。里面有没有解锁的不管，穿的时候再核对 */
   setOutfits(list: unknown): Result<Outfit[]> {

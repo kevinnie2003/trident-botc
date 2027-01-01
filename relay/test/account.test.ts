@@ -2136,6 +2136,30 @@ describe('2026-12-22 检查出来的', () => {
     expect((await call('/me/draw')).status).toBe(401)
   })
 
+  it('年度总结定稿：开放以后才能存，只有第一次存得进去；名字、头像按账号的；管理接口能删掉重算', async () => {
+    const { REVIEW_OPENS, REVIEW_YEAR } = await import('../../web/src/account/yearReviewTime')
+    const { token, user } = await register(), look = encodeLook(DEFAULT_LOOK)
+    await call('/me/prefs', { token, body: { avatar: look } })
+    const card = (games: number) => ({ year: REVIEW_YEAR, title: 'villager', n: { games }, seats: '2', badges: [] })
+    const save = (body: unknown) => call<{ year: { card: { n: { games: number } }; name: string; avatar?: string; mate?: unknown } | null }>('/me/year', { token, body })
+    const clock = vi.spyOn(Date, 'now')
+    try {
+      const real = REVIEW_OPENS + 60_000
+      clock.mockReturnValue(REVIEW_OPENS - 1)
+      expect((await save({ card: card(3) })).status).toBe(400)
+      clock.mockReturnValue(real)
+      expect((await call('/me/year', { token })).body).toEqual({ year: null })
+      for (const bad of [null, {}, { card: card(0) }, { card: { ...card(3), year: REVIEW_YEAR + 1 } }]) expect((await save(bad)).status).toBe(400)
+      const first = (await save({ card: card(3), name: '冒充', avatar: 'x', mate: { name: '小红', games: 3, same: [2, 1], against: [1, 0], evilWins: 0 } })).body.year!
+      expect(first).toMatchObject({ card: { n: { games: 3 } }, name: user.username, avatar: look, mate: { name: '小红', games: 3, same: [2, 1] } })
+      expect((await save({ card: card(4) })).body.year).toEqual(first)
+      expect((await call('/me/year', { token })).body).toEqual({ year: first })
+      expect((await call('/me/year')).status).toBe(401)
+      expect((await call(`/admin/users/${user.id}/year`, { token: 'test-admin', method: 'DELETE' })).body).toEqual({ dropped: true })
+      expect((await save({ card: card(4) })).body.year!.card.n.games).toBe(4)
+    } finally { clock.mockRestore() }
+  })
+
   it('搭配：整份存、整份换，格式不对的不收；道具只列能扔的', async () => {
     const { token, user } = await register(), look = encodeLook(DEFAULT_LOOK)
     const save = (list: unknown) => call<{ name: string; look: string }[]>('/me/outfits', { token, body: { list } })

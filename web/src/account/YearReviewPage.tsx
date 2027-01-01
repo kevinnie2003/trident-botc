@@ -1,7 +1,7 @@
 // 年度总结页（2026-12-18 用户要的）：到点以前是大字倒计时，到点以后按战绩画一张图（YearPoster.tsx），能保存、分享。
 // 账号页的入口和推送通知（?review=）都打开这一页；要登录才有战绩
 import { useEffect, useState } from 'react'
-import { useAccount, fetchHosted, fetchPlays } from '../net/account'
+import { useAccount } from '../net/account'
 import { LoginOptions } from './EmailLogin'
 import { composePath } from '../net/community'
 import { Sheet } from '../ui/Sheet'
@@ -10,11 +10,11 @@ import { rounded, STPageHeader } from '../ui/kit'
 import { useCompact } from '../ui/compact'
 import { locale, t } from '../i18n'
 import { ImagePreview } from './ShareStats'
-import { lookCounts } from './achievementRates'
 import { yearReview } from './yearReview'
 import { reviewOpen } from './yearReviewOpen'
 import { REVIEW_OPENS, REVIEW_YEAR } from './yearReviewTime'
 import { renderYearPoster, Stars } from './YearPoster'
+import { fromSaved, loadYear } from './yearSaved'
 import { NIGHT_SKY } from './yearReviewSky'
 
 export default function YearReviewPage({ onClose }: { onClose: () => void }) {
@@ -89,7 +89,7 @@ function Unit({ n, label }: { n: string; label: string }) {
   )
 }
 
-/** 到点了：取战绩、画图；没登录的先登录 */
+/** 到点了：取定稿、画图；没登录的先登录 */
 function Review({ title, onClose }: { title: string; onClose: () => void }) {
   const compact = useCompact()
   const user = useAccount((s) => s.user)
@@ -105,13 +105,11 @@ function Review({ title, onClose }: { title: string; onClose: () => void }) {
     if (!userId || !me) return
     let alive = true
     setError('')
-    // 带的局没取到也算没取到：以前当成没带过，说书人的图就少了一半
-    Promise.all([fetchPlays(), fetchHosted(), lookCounts()])
-      .then(async ([plays, hosted, counts]) => {
-        const r = yearReview(plays, hosted, counts)
-        const blob = await renderYearPoster(me, r)
+    loadYear()
+      .then(async (saved) => {
+        const blob = saved ? await renderYearPoster({ username: saved.name, avatar: saved.avatar }, fromSaved(saved)) : await renderYearPoster(me, yearReview([], []))
         if (!alive) return
-        setEmpty(!r.games && !r.host)
+        setEmpty(!saved)
         if (blob) setImage(blob)
         else setError(t('图片生成失败，请重试。'))
       })

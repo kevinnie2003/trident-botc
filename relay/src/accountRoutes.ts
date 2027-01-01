@@ -15,6 +15,7 @@
 //   GET/POST /me/draw   {times: 1|10}               抽卡：有几张券、抽过什么 DrawState；抽 {got, state}（web/src/account/drawPool.ts）
 //   GET  /me/gifts                                 能扔的道具 string[]
 //   GET/POST /me/outfits {list: [{name, look}]}    存下来的搭配，存的时候整份换掉
+//   GET/POST /me/year {card, mate}                 年度总结的定稿 {year}：开放以后才能存，只有第一次存得进去
 //   POST /me/draw/exchange {prize}                  用碎片兑换一份
 //   GET  /me/friends                                好友列表（在哪个房间也在里面）
 //   POST /me/friends    {code}                      加好友（打开别人的好友链接，里面是随机码，不认账号编号），两边都加上
@@ -41,6 +42,8 @@
 //   GET  /me/ai、POST /me/ai/…                      用站长借出的 AI（lend.ts）
 // /me 开头的都要带请求头 Authorization: Bearer <登录口令>
 import { isLook } from '../../web/src/account/look'
+import { REVIEW_OPENS, REVIEW_YEAR } from '../../web/src/account/yearReviewTime'
+import { cleanSavedYear } from '../../web/src/game/community'
 import type { Env } from './index'
 import { verifyGoogleToken } from './google'
 import { achievementRates } from './achievementRates'
@@ -244,6 +247,14 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
   if (parts[1] === 'outfits' && parts.length === 2) {
     if (method === 'GET') return json(await data.outfits())
     if (method === 'POST') return reply(await data.setOutfits((await body<{ list?: unknown }>(request))?.list))
+  }
+  if (parts[1] === 'year' && parts.length === 2) {
+    if (method === 'GET') return json({ year: await data.yearReview(REVIEW_YEAR) })
+    if (method === 'POST') {
+      const s = cleanSavedYear(await body<unknown>(request))
+      if (!s || s.card.year !== REVIEW_YEAR || Date.now() < REVIEW_OPENS) return json({ error: '格式不正确' }, 400)
+      return json({ year: await data.keepYearReview({ ...s, name: user.username, ...(user.avatar ? { avatar: user.avatar } : {}) }) })
+    }
   }
   if (parts[1] === 'draw') {
     if (parts.length === 2 && method === 'GET') return json(await data.draws(tzOf(new URL(request.url).searchParams.get('tz'))))

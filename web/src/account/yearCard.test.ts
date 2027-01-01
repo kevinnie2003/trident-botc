@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { HostedGame, PlayRecord } from '../net/protocol'
-import { cleanPost, cleanYear } from '../game/community'
+import { cleanPost, cleanSavedYear, cleanYear } from '../game/community'
 import { fromYearCard, toYearCard } from './yearCard'
 import { yearReview } from './yearReview'
+import { fromSaved, toSaved } from './yearSaved'
 
 const mates = [{ id: 'u2', evil: false, name: '小红' }]
 const plays = Array.from({ length: 24 }, (_, i): PlayRecord => ({
@@ -25,6 +26,16 @@ describe('分享的年度总结', () => {
     expect(looks.length).toBe(r.lookCount)
     expect(shownLooks).toEqual(looks.slice(0, 5))
     expect(shown.map((a) => [a.id, a.level, a.levels])).toEqual(unlocked.slice(0, 10).map((a) => [a.id, a.level, a.levels]))
+  })
+
+  it('账号里存的定稿带最佳同桌，画出来和当时算的一样', () => {
+    const r = yearReview(plays, hosted), kept = cleanSavedYear(JSON.parse(JSON.stringify({ ...toSaved(r, 'owl'), name: '冒充' })))!
+    expect(kept).not.toHaveProperty('name')
+    const back = fromSaved({ ...kept, name: '我' })
+    expect(back.title).toEqual(r.title)
+    expect(back.partner).toMatchObject({ name: '小红', games: r.partner!.games, same: r.partner!.same, against: r.partner!.against, evilWins: r.partner!.evilWins })
+    expect([back.games, back.wins, back.unlockedCount, back.lookCount, back.host]).toEqual([r.games, r.wins, r.unlockedCount, r.lookCount, r.host])
+    expect(cleanSavedYear(toSaved(yearReview([], [])))).toBeNull()
   })
 
   it('只收认得的；一局都没有的不收', () => {

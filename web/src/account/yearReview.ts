@@ -2,17 +2,12 @@
 // 纯函数，测试在 yearReview.test.ts；页面在 YearReviewPage.tsx。时间按这台设备的本地时间
 import { t } from '../i18n/core'
 import type { HostedGame, PlayRecord } from '../net/protocol'
-import { REVIEW_YEAR } from './yearReviewTime'
+import { REVIEW_YEAR, yearRange } from './yearReviewTime'
 import { achievements, isRare, type Achievement } from './achievements'
 import type { LookSlot } from './look'
 import { rarityOf } from './lookRarity'
 import { earnedLooks, lookRecord } from './lookUnlock'
 import { hostedStats, playStats, type MateTally, type RoleTally, type Tally } from './stats'
-
-/** 某一年（本地时间）里的毫秒范围 */
-export function yearRange(year: number): [number, number] {
-  return [new Date(year, 0, 1).getTime(), new Date(year + 1, 0, 1).getTime()]
-}
 
 export interface YearTitle {
   id: string

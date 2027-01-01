@@ -6,6 +6,7 @@ import { playerPushEndpoint } from './push'
 import { lang, t } from '../i18n'
 import type { AccountUser, AchievementNote, AchievementRates, AuthResult, PlayRecord, FinalInfo, FriendInfo, FriendRequest, FriendStats, HostedGame, Outfit, RoomError } from './protocol'
 import type { Drawn, DrawState } from '../account/drawPool'
+import type { SavedYear } from '../game/community'
 import { HOME } from '../site'
 
 const TOKEN_KEY = 'AccountToken'
@@ -166,6 +167,9 @@ export const fetchDraw = () => accountAPI<DrawState>(`/me/draw?tz=${tz()}`)
 export const drawPrizes = (times: 1 | 10) => accountAPI<{ got: Drawn[]; state: DrawState }>('/me/draw', { body: { times, tz: tz() } })
 /** 能扔的道具。没登录就只有免费的，不用问 */
 export const fetchGifts = () => accountAPI<string[]>('/me/gifts')
+/** 年度总结的定稿（account/yearSaved.ts）：没存过是 null；已经存过的再存不会换掉，返回原来那份 */
+export const fetchYear = () => accountAPI<{ year: SavedYear | null }>('/me/year')
+export const saveYear = (s: Pick<SavedYear, 'card' | 'mate'>) => accountAPI<{ year: SavedYear | null }>('/me/year', { body: s })
 export const fetchOutfits = () => accountAPI<Outfit[]>('/me/outfits')
 export const saveOutfits = (list: Outfit[]) => accountAPI<Outfit[]>('/me/outfits', { body: { list } })
 export const exchangePrize = (prize: string) => accountAPI<DrawState>('/me/draw/exchange', { body: { prize } })

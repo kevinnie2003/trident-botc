@@ -35,6 +35,7 @@
 //   POST   /admin/plays/<gameId>/winner {winner}     改胜负（good、evil），每个人的输赢按座位的阵营重算（判错了时用）；房间还开着就连房间一起改，战绩按现在的写法重记
 //   GET    /admin/users                              所有账号的编号和名字（对昵称用）
 //   GET    /admin/draws                              每个账号穿着什么、抽了几次卡、剩几张券、有哪些抽卡装扮（drawReport.ts）；要问遍所有账号，别反复调
+//   DELETE /admin/users/<账号编号>/year             删掉年度总结的定稿（算错了的），他下次打开再算一份
 //   POST   /admin/users/<账号编号>/gift {prize}      送这个账号一份抽卡装扮（drawPool.ts 的编号，如 pet.cabbage），已经有了就不动
 //   DELETE /admin/users/<账号编号>                    删掉一个没人用的账号和它的存档（重复注册、登录不了的旧账号）；
 //                                                    站长、记了战绩的不删。改不回来，先问用户
@@ -44,6 +45,7 @@
 // 重算时角色、输赢、死活、个人表现、AI 复盘的 MVP、同桌按实际座位重新算；昵称、玩家评选 MVP 跟着人走不变；
 // 复盘里的座位昵称、评选票数也换到实际座位上（map 里没写的座位清空）；“看过魔典”按座位发的，对不上就去掉
 import { prizeOf } from '../../web/src/account/drawPool'
+import { REVIEW_YEAR } from '../../web/src/account/yearReviewTime'
 import { drawReport } from './drawReport'
 import { NEWS } from './news'
 import type { Env } from './index'
@@ -148,6 +150,11 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
     if (!(await accounts.allUsers()).some((u) => u.id === id)) return json({ error: '没有这个账号' }, 404)
     if (typeof b?.prize !== 'string' || !prizeOf(b.prize)) return json({ error: '没有这份装扮' }, 400)
     return json({ given: await env.USERDATA.get(env.USERDATA.idFromName(id)).givePrize(b.prize) })
+  }
+  if (parts[1] === 'users' && parts.length === 4 && parts[3] === 'year' && method === 'DELETE') {
+    const id = decodeURIComponent(parts[2])
+    if (!(await accounts.allUsers()).some((u) => u.id === id)) return json({ error: '没有这个账号' }, 404)
+    return json({ dropped: await env.USERDATA.get(env.USERDATA.idFromName(id)).dropYearReview(REVIEW_YEAR) })
   }
   if (parts[1] === 'users' && parts.length === 3 && method === 'DELETE') {
     const id = decodeURIComponent(parts[2])

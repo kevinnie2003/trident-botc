@@ -156,6 +156,24 @@ export function cleanYear(raw: unknown): YearCard | null {
   }
 }
 
+/** 账号里存的年度总结定稿：第一次打开时存，以后都照这个画。name、avatar 是那时候的，由中转填；mate 是最佳同桌 */
+export interface SavedYear {
+  card: YearCard
+  name: string
+  avatar?: string
+  mate?: { name: string; avatar?: string; games: number; same: [number, number]; against: [number, number]; evilWins: number }
+}
+/** 整理网页发来的定稿（name、avatar 不认网页的） */
+export function cleanSavedYear(raw: unknown): Pick<SavedYear, 'card' | 'mate'> | null {
+  const r = obj(raw), card = cleanYear(r.card), m = obj(r.mate), name = cleanLine(m.name, 40)
+  if (!card) return null
+  const pair = (v: unknown): [number, number] => { const a = Array.isArray(v) ? v : []; return [int(a[0], 0, 9999) ?? 0, int(a[1], 0, 9999) ?? 0] }
+  return { card, ...(name ? { mate: {
+    name, ...(typeof m.avatar === 'string' && /^[\w:.-]{1,80}$/.test(m.avatar) ? { avatar: m.avatar } : {}),
+    games: int(m.games, 0, 9999) ?? 0, same: pair(m.same), against: pair(m.against), evilWins: int(m.evilWins, 0, 9999) ?? 0,
+  } } : {}) }
+}
+
 /** 整理要发的帖子，不对的返回给用户看的原因 */
 export function cleanPost(raw: unknown, now: number): PostDraft | { error: string } {
   const r = obj(raw)
