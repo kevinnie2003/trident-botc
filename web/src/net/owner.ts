@@ -16,7 +16,7 @@ export interface OwnerStats {
 export interface ClientError { key: string; page: string; msg: string; stack: string; ua: string; ver: string; firstAt: number; lastAt: number; count: number }
 export interface OwnerHosted extends HostedGame { uid: string; host: string }
 export interface OwnerPlay { gameId: string; playName: string; endedAt: number; winner: Winner; players: number; aist?: boolean; /** 投了不计入战绩，只有站长这里有 */ uncounted?: boolean; people: { uid: string; name: string; seat: number }[] }
-export interface OwnerRoom { code: string; gameId: string; online: boolean; uid: string; host: string; phase: string; updatedAt: number; ended: { winner: Winner; recapBy?: unknown } | null; /** AI 说书的房间才有 */ aist?: Pick<NonNullable<RoomInfo['aist']>, 'stage' | 'stuck'>; playName?: string; seats: { name: string }[][]; leavers: { seat: number; name: string }[] }
+export interface OwnerRoom { code: string; gameId: string; online: boolean; uid: string; host: string; phase: string; updatedAt: number; /** 还有几台设备连着 */ inside?: number; ended: { winner: Winner; recapBy?: unknown } | null; /** AI 说书的房间才有 */ aist?: Pick<NonNullable<RoomInfo['aist']>, 'stage' | 'stuck'>; playName?: string; seats: { name: string }[][]; leavers: { seat: number; name: string }[] }
 export interface Feedback { n: number; id: string; name: string; author: string; kind: string; text: string; contact: string; at: number }
 
 /** 是不是站长：同一个账号只问一次。不是的在这个标签页里也记着，换一页不再问 */

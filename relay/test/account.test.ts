@@ -1490,6 +1490,14 @@ describe('好友', () => {
     expect((await call<{ room?: string }>('/me/owner/games/' + host.user.id + '/owner-1/recap', { token: owner.token, body: { recap } })).body.room).toBe(code)
     expect((await call<FinalInfo>('/me/plays/owner-1', { token: player.token })).body.recap).toMatchObject(recap)
     expect((await call<{ recap: unknown }>('/me/owner/games/' + host.user.id + '/owner-1', { token: owner.token })).body.recap).toMatchObject(recap)
+    // 结束了的也能关，有人还开着页面也一样：投了的 MVP 先公布、记进战绩，所有人退出，战绩还在
+    p.send({ type: 'mvpVote', seat: 0 })
+    await p.waitFor('room', (m) => m.room.ended?.mvp?.voted === 1)
+    expect((await rooms()).find((r) => r.code === code)).toMatchObject({ inside: 2 })
+    expect((await call(`/me/owner/rooms/${code}/close`, { token: owner.token, body: {} })).status).toBe(200)
+    expect(await p.waitFor('error')).toMatchObject({ code: 'closed', message: '管理员关闭了房间' })
+    expect((await rooms()).some((r) => r.code === code)).toBe(false)
+    expect((await call<FinalInfo>('/me/plays/owner-1', { token: player.token })).body.mvp).toMatchObject({ counts: [1, 0] })
     await call('/admin/owners', { token: 'test-admin', body: { id: owner.user.id, on: false } })
   })
 

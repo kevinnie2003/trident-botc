@@ -33,6 +33,8 @@ export default {
   '看记录': 'View log',
   '替他结束': 'End for them',
   '房间 {code} 尚未开局，关闭后所有人将退出。': 'Room {code} has not started. Closing it removes everyone.',
+  '房间 {code} 的对局已结束，关闭后所有人将退出，战绩保留。': 'The game in room {code} is over. Closing it removes everyone. Records are kept.',
+  '{n} 台设备在线': '{n:device|devices} connected',
   '关闭失败': 'Could not close',
   '搜剧本名、说书人、玩家': 'Search script, storyteller or player',
   '说书人 {n}': 'Storyteller {n}',

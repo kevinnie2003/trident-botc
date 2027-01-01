@@ -686,17 +686,21 @@ export class Room extends DurableObject<Env> {
     if (!room || !data) return null
     const person = (p: SeatData) => ({ name: p.name, ...(p.userId ? { userId: p.userId } : {}) })
     return {
-      ...room, phase: data.phase, ended: data.ended ?? null, updatedAt: data.updatedAt,
+      ...room, phase: data.phase, ended: data.ended ?? null, updatedAt: data.updatedAt, inside: this.sockets().length,
       seats: data.seats.map((s) => peopleOf(s).map(person)),
       leavers: (data.leavers ?? []).map((l) => ({ seat: l.seat, name: l.name, ...(l.userId ? { userId: l.userId } : {}) })),
     }
   }
 
-  /** 站长后台：关掉还没开局的房间（开着忘了关的测试房间）。开了局的只能结束，结束了的有记录要看，到时自己会过期 */
+  /**
+   * 站长后台：关掉还没开局的、已经结束的房间，正在进行的只能先结束。结束了的房间只要还有人连着、点东西，24 小时的过期就一直往后推，
+   * 所以不能只等它过期。关之前先把 MVP、赞踩、计不计入都定下来，记进战绩
+   */
   async closeIdle(): Promise<'ok' | RoomError> {
     const data = await this.load()
     if (!data) return { error: '房间不存在' }
-    if (data.ended || (data.aist ? data.aist.stage === 'play' || data.aist.stage === 'over' : data.phase && data.phase !== SETUP_PHASE)) return { error: '只能关闭尚未开局的房间' }
+    if (!data.ended && (data.aist ? data.aist.stage === 'play' || data.aist.stage === 'over' : data.phase && data.phase !== SETUP_PHASE)) return { error: '对局进行中，无法关闭' }
+    if (data.ended && data.revealAt) await this.autoReveal(data)
     await this.wipe(data.code, '管理员关闭了房间')
     return 'ok'
   }
@@ -997,7 +1001,7 @@ export class Room extends DurableObject<Env> {
     if (!data || (!r && data.hostUserId)) return null
     return {
       code: data.code, gameId: data.ended?.playId ?? data.ended?.gameId ?? r?.gameId ?? '', playName: data.script?.name ?? '', online: r ? this.seatedPlayers(data).length > 0 : this.sockets().some((ws) => this.who(ws).role === 'host'), phase: !r || r.stage === 'play' || r.stage === 'over' ? data.phase : '', updatedAt: data.updatedAt,
-      ended: data.ended ?? null, ...(r ? { aist: { stage: r.stage, ...(r.stuck ? { stuck: r.stuck } : {}) } } : {}), seats: data.seats.map((s) => peopleOf(s).map((p) => ({ name: p.name }))),
+      ended: data.ended ?? null, inside: this.sockets().length, ...(r ? { aist: { stage: r.stage, ...(r.stuck ? { stuck: r.stuck } : {}) } } : {}), seats: data.seats.map((s) => peopleOf(s).map((p) => ({ name: p.name }))),
       leavers: (data.leavers ?? []).map((l) => ({ seat: l.seat, name: l.name })),
     }
   }

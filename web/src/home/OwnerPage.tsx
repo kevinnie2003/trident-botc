@@ -173,10 +173,10 @@ function Rooms({ onOpen, onRoom, onEnded }: { onRoom: (r: OwnerRoom) => void; on
         : [{ label: t('善良阵营胜利'), action: () => send('good') }, { label: t('邪恶阵营胜利'), action: () => send('evil') }, { label: t('取消'), role: 'cancel' }],
     })
   }
-  /** 还没开局的（开着忘了关的测试房间）能直接关 */
-  const idle = (r: OwnerRoom) => !r.ended && (r.aist ? r.aist.stage !== 'play' && r.aist.stage !== 'over' : !r.phase || r.phase === '配版') // i18n-ignore 数据
+  /** 还没开局的、已经结束的能直接关：结束了的只要有人一直开着页面就不会过期，一直占额度 */
+  const idle = (r: OwnerRoom) => !!r.ended || (r.aist ? r.aist.stage !== 'play' && r.aist.stage !== 'over' : !r.phase || r.phase === '配版') // i18n-ignore 数据
   const close = (r: OwnerRoom) => showAlert({
-    title: t('关闭房间？'), message: t('房间 {code} 尚未开局，关闭后所有人将退出。', { code: r.code }),
+    title: t('关闭房间？'), message: r.ended ? t('房间 {code} 的对局已结束，关闭后所有人将退出，战绩保留。', { code: r.code }) : t('房间 {code} 尚未开局，关闭后所有人将退出。', { code: r.code }),
     buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('关闭'), role: 'destructive', action: () => {
       ownerClose(r.code).then(() => setRooms((list) => list?.filter((x) => x.code !== r.code) ?? null), fail(t('关闭失败')))
     } }],
@@ -198,7 +198,7 @@ function Rooms({ onOpen, onRoom, onEnded }: { onRoom: (r: OwnerRoom) => void; on
             {r.ended ? winText(r.ended.winner) : r.aist ? (r.aist.stuck ? t('已暂停') : r.aist.stage === 'play' ? t('进行中') : t('准备中')) : r.online ? t('说书人在线') : t('说书人不在线')}
           </span>
         </div>
-        <div style={muted}>{[r.uid ? '' : r.playName, r.phase ? phaseText(r.phase) : '', r.aist?.stuck && !r.ended ? stuckText(r.aist.stuck) : '', t('最近活跃：{time}', { time: listTimeText(r.updatedAt) })].filter(Boolean).join(' · ')}</div>
+        <div style={muted}>{[r.uid ? '' : r.playName, r.phase ? phaseText(r.phase) : '', r.aist?.stuck && !r.ended ? stuckText(r.aist.stuck) : '', r.inside ? t('{n} 台设备在线', { n: r.inside }) : '', t('最近活跃：{time}', { time: listTimeText(r.updatedAt) })].filter(Boolean).join(' · ')}</div>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 12px', ...rounded(13.5, 600), lineHeight: 1.5 }}>
           {r.seats.map((s, i) => (
             <span key={i} style={{ whiteSpace: 'nowrap', color: s.length ? 'var(--ink)' : 'var(--muted)' }}>
@@ -211,7 +211,7 @@ function Rooms({ onOpen, onRoom, onEnded }: { onRoom: (r: OwnerRoom) => void; on
           {!r.uid ? (r.ended ? <button style={pill} onClick={() => onRoom(r)}>{r.aist ? t('看记录、判定和复盘') : t('看记录和复盘')}</button>
             : r.aist?.stage === 'play' ? <button style={pill} onClick={() => peek(r)}>{t('看记录和判定')}</button> : null)
             : <button style={pill} onClick={() => onOpen(r.uid, r.gameId)}>{r.ended ? t('看记录和复盘') : t('看记录')}</button>}
-          {idle(r) ? <button style={dark} onClick={() => close(r)}>{t('关闭房间')}</button> : r.ended || !r.uid ? null : <button style={dark} onClick={() => { void end(r) }}>{t('替他结束')}</button>}
+          {idle(r) ? <button style={dark} onClick={() => close(r)}>{t('关闭房间')}</button> : !r.uid ? null : <button style={dark} onClick={() => { void end(r) }}>{t('替他结束')}</button>}
         </div> : null}
       </HomeCard>
     ))}

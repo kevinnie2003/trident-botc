@@ -29,7 +29,7 @@ export default {
   '缺少胜利方信息': 'Missing winner information.',
   '说书人关闭了房间': 'The Storyteller closed the room.',
   '管理员关闭了房间': 'An admin closed the room.',
-  '只能关闭尚未开局的房间': 'Only rooms that have not started can be closed',
+  '对局进行中，无法关闭': 'The game is still in progress',
   '你已被说书人移出座位，请重新选择': 'The Storyteller removed you from your seat. Please select a seat again.',
   '你在另一个页面离开了座位': 'You left your seat from another page.',
   '座位不存在': 'Seat does not exist.',
