@@ -159,7 +159,8 @@ export async function backupDays(bucket: R2Bucket): Promise<string[]> {
   let cursor: string | undefined
   do {
     const list = await bucket.list({ delimiter: '/', cursor })
-    out.push(...list.delimitedPrefixes.map((p) => p.replace(/\/$/, '')))
+    // 同一个桶里还有图标的小图（thumb/），不是备份
+    out.push(...list.delimitedPrefixes.map((p) => p.replace(/\/$/, '')).filter((p) => /^\d{4}-/.test(p)))
     cursor = list.truncated ? list.cursor : undefined
   } while (cursor)
   return out.sort().reverse()

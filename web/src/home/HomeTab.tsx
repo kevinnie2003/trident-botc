@@ -24,7 +24,7 @@ import { useDesktop } from '../ui/desktop'
 import { TAB_PAD } from './tabBar'
 
 // 徽章图标很大，画好首页再下载
-const StatsSummary = lazy(() => import('../account/StatsView').then((m) => ({ default: m.StatsSummary })))
+const StatsSummary = lazy(() => import('../account/StatsSummary').then((m) => ({ default: m.StatsSummary })))
 
 const readOpen = () => ({ room: myRoom(), game: openGame() })
 

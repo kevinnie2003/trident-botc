@@ -697,7 +697,7 @@ function watchGame() {
 }
 
 /**
- * 结束游戏后玩家评选的 MVP、这局的成就统计、座位昵称存进这一局的存档：房间一天后就删了，开了新的一局也会清掉，
+ * 结束游戏后玩家评选的 MVP、这局的成就统计、座位昵称存进这一局的存档：房间一小时后就关了，开了新的一局也会清掉，
  * 以后从存档打开复盘页还要看。只存房间里结束的那一局（ended.gameId 对得上；以前的中转没写，就看这一局结束了没有）
  */
 function keepEndSummary(room: RoomInfo | null) {
@@ -948,7 +948,7 @@ function movedAway(title: string) {
   showAlert({ title: t(title), message: t('当前设备已断开连接。如需切回，请在此打开本局并点击“接管”。'), buttons: [{ label: t('好'), action: go }] })
 }
 
-/** 离开小镇：断开，但房间留着（一天内回来还能接着用） */
+/** 离开小镇：断开，但房间留着（对局没结束的，一天内回来还能接着用） */
 export function stopHost() {
   // 刚发出去、还没等到回音就离开了小镇：多半送到了，记上
   for (const p of pending) if (p.connection === connection && p.gameID === game().gameID) p.confirm()

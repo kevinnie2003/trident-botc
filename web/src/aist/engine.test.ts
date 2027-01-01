@@ -394,7 +394,6 @@ test('小怪宝：爪牙各选各的，夜里没选好不算恶魔死了', async
   }, (g) => { g.extras = ['小怪宝'] })
   await d.t.start()
   expect(standing(d.g)).toBeNull()
-  // 互认以后有一个邪恶方的群，在里面商量
   expect(d.g.groups).toEqual([])
   expect(d.g.wait).toMatchObject({ t: 'answer', asks: [{ seat: 1 }, { seat: 4 }] })
   await d.reply(4, { seats: [1] })
@@ -406,20 +405,26 @@ test('小怪宝：爪牙各选各的，夜里没选好不算恶魔死了', async
   expect(d.g.over?.side).toBe('good')
 })
 
-test('互认以后邪恶方有群聊，别人看不到', async () => {
+test('说书人从不拉群：互认以后没有，AI 想拉也拉不了；邪恶玩家夜里自己拉，别人看不到', async () => {
   const d = desk(table8, (e) => (e.k === 'info' ? e.draft.map((x) => ({ do: 'tell', seat: x.seat + 1, text: x.text })) : []))
   await d.t.start()
-  expect(d.g.groups).toMatchObject([{ seats: [1, 4] }])
+  expect(d.g).toMatchObject({ phase: 'night', groups: [] })
+  expect(readOps({ why: '', ops: [{ do: 'group', seats: [2, 5], name: '' }] }, d.g, -1, '').bad).toHaveLength(1)
+  expect(await d.go({ t: 'group', seat: 4, name: '', seats: [1] })).toBeNull()
+  // 普通玩家拉的群，说的话不给 AI
+  expect(await d.go({ t: 'group', seat: 0, name: '', seats: [2] })).toBeNull()
+  expect(await d.go({ t: 'chat', seat: 0, group: '2', text: '我是占卜师' })).toBeNull()
   expect(await d.go({ t: 'chat', seat: 4, group: '1', text: '我跳猎手' })).toBeNull()
   expect(await d.go({ t: 'chat', seat: 0, group: '1', text: '让我看看' })).toBe('who')
-  const said = d.t.game.groups.find((x) => x.id === '1')!.messages[1]
+  const said = d.t.game.groups.find((x) => x.id === '1')!.messages[0]
   expect(await d.go({ t: 'react', seat: 0, group: '1', to: said.id, emoji: '👀' })).toBe('who')
   expect(await d.go({ t: 'react', seat: 4, group: '1', to: said.id, emoji: '👍' })).toBeNull()
   expect(said.reacts).toEqual([{ by: '4', emoji: '👍' }])
-  expect(viewOf(d.g, 1).groups[0].messages).toMatchObject([{ from: -1 }, { from: 4, text: '我跳猎手' }])
-  expect(viewOf(d.g, 0).groups).toEqual([])
+  expect(viewOf(d.g, 1).groups).toMatchObject([{ id: '1', messages: [{ from: 4, text: '我跳猎手' }] }])
+  expect(viewOf(d.g, 0).groups).toMatchObject([{ id: '2' }])
   await d.reply(1, { seats: [0] })
   expect(d.sent.at(-1)![0]).toContain('5号：我跳猎手')
+  expect(d.sent.at(-1)![0]).not.toContain('1号：我是占卜师')
   // 说书人自己说的那句不用给 AI 看
   expect(d.sent.at(-1)![0]).not.toContain('可在此商量')
 })
@@ -671,6 +676,31 @@ test('配板的起点每局随机抽，写给 AI；伪装的候选不在场', as
   expect(pool.filter((x) => table8.includes(x))).toEqual([])
 })
 
+test('恶魔伪装不用罂粟种植者：互认过就知道不在场；在场有人让他们不认识的才可以', async () => {
+  const poppy = { ...script.characters[0], name: '罂粟种植者', team: 'townsfolk' as const, ability: '爪牙和恶魔互相不认识。如果你死亡，当晚他们会互相认识。' }
+  const code = { ...poppy, name: '密码学家', ability: '爪牙和恶魔互相不认识。首个夜晚，他们会得知同一个关键词。' }
+  const two = { ...script, characters: [...script.characters, poppy, code] }
+  const deal = async (bag: string[], bluffs: string[]) => {
+    const asked: string[] = []
+    const g = await dealGame(async (q) => {
+      if (q.kind === 'bag') return JSON.stringify({ bag, extras: [], why: '' })
+      asked.push(q.messages.map((m) => m.text).join('\n'))
+      return JSON.stringify({ bluffs: asked.length === 1 ? bluffs : ['猎手', '贞洁者', '博学者'], marks: [], why: '' })
+    }, two, plans, 8, seeded(120))
+    return { g, asked }
+  }
+  const a = await deal(table8, ['罂粟种植者', '贞洁者', '博学者'])
+  expect(a.g.bluffs).toEqual(['猎手', '贞洁者', '博学者'])
+  expect(a.asked[1]).toContain('一看就知道“罂粟种植者”不在场')
+  const b = await deal(table8.map((x) => (x === '厨师' ? '密码学家' : x)), ['罂粟种植者', '贞洁者', '博学者'])
+  expect(b.g.bluffs).toContain('罂粟种植者')
+  // 随机抽的候选、代码配的都不会有
+  for (let i = 0; i < 30; i++) {
+    const g = await dealGame(async () => '我不知道', two, plans, 8, seeded(i))
+    if (!g.seats.some((s) => s.role === '密码学家' || s.role === '罂粟种植者')) expect(g.bluffs).not.toContain('罂粟种植者')
+  }
+})
+
 test('AI 定的开局：换座位、酒鬼、标记；伪装在场的要重写', async () => {
   let n = 0
   const ai: AI = async (q) => {
@@ -726,10 +756,10 @@ test('入夜就清掉白天的提名和投票，死亡和处决一直在，结�
   expect(viewOf(d.g, 0).log.filter((e) => e.k === 'vote').length).toBe(2)
 })
 
-test('玩家白天可以拉群：夜里不行，同样的人不重复建，别人看不到，也不混进说书人拉的群', async () => {
+test('玩家白天夜里都能拉群，不用批准：同样的人不重复建，别人看不到', async () => {
   const d = desk(table8)
   await d.t.start()
-  expect(await d.go({ t: 'group', seat: 0, name: '', seats: [2] })).toBe('late')
+  expect(await d.go({ t: 'group', seat: 0, name: '', seats: [2] })).toBeNull()
   await d.toDay()
   const had = d.g.groups.length
   expect(await d.go({ t: 'group', seat: 0, name: '', seats: [0] })).toBe('who')
@@ -742,7 +772,7 @@ test('玩家白天可以拉群：夜里不行，同样的人不重复建，别�
   await d.go({ t: 'chat', seat: 2, group: g.id, text: '我是厨师，1 对', id: 'a' })
   expect(viewOf(d.g, 5).groups.at(-1)!.messages.map((m) => m.text)).toEqual(['我是厨师，1 对'])
   expect(JSON.stringify(viewOf(d.g, 1))).not.toContain('1 对')
-  for (let i = 1; i < GROUPS_EACH; i++) expect(await d.go({ t: 'group', seat: 0, name: '', seats: [i === 1 ? 1 : i + 1, 7] })).toBeNull()
+  for (let i = 2; i < GROUPS_EACH; i++) expect(await d.go({ t: 'group', seat: 0, name: '', seats: [i, 7] })).toBeNull()
   expect(await d.go({ t: 'group', seat: 0, name: '', seats: [1] })).toBe('many')
 })
 
@@ -879,8 +909,8 @@ test('AI 判定时：群聊、自称马上收，别的操作马上回“晚了�
   const kept = withTalk({ ...steady, groups: [{ id: '1', name: '邪恶阵营', seats: [1, 4], messages: [] }] }, now)
   expect(kept.groups[0].messages.map((m) => m.text)).toEqual(['我跳士兵'])
   expect(kept.seats[1].claim).toBe('士兵')
-  // 说书人刚拉、还没停稳的群不带
-  expect(withTalk(steady, now).groups).toEqual([])
+  // 判定时玩家新拉的群也带上
+  expect(withTalk(steady, now).groups).toMatchObject([{ id: '1' }])
   go!()
 })
 
@@ -1040,9 +1070,6 @@ test('天亮前几个人一起问：说书人正在核对时照样收下，重�
 test('首夜从互认起至少留三分钟；最后一个人行动完再等一会儿才天亮，别人看不出来', async () => {
   const d = desk(table8, meets, undefined, undefined, { last: true, quiet: true })
   await d.t.start()
-  // 互认完就拉了群，说书人先说一句，群聊按钮上才有未读
-  const evil = d.g.groups[0]
-  expect(evil).toMatchObject({ seats: [1, 4], since: 1000, messages: [{ from: -1, text: expect.stringContaining('商量') }] })
   const asking = viewOf(d.g, 5)
   await d.reply(1, { seats: [6] }); await d.reply(0, { seats: [1, 2] })
   expect(d.g.wait).toMatchObject({ t: 'rest', until: 1000 + nightLeast(8, 1) })
@@ -1079,9 +1106,10 @@ test('以后的夜晚先留时间给邪恶方商量，再叫第一个人；叫�
   expect(e.g.wait?.t).toBe('last')
 })
 
-test('群里还在说话就多等一会儿，有上限；玩家自己拉的群不算', async () => {
+test('有群还在说话就多等一会儿，有上限，不分谁的群', async () => {
   const d = desk(table8, meets, undefined, undefined, { last: true, quiet: true })
   await d.t.start(); await d.reply(1, { seats: [6] }); await d.reply(0, { seats: [1, 2] })
+  await d.go({ t: 'group', seat: 4, name: '', seats: [1] })
   const { id } = d.g.groups[0], least = nightLeast(8, 1)
   await d.wait(least - 5000)
   await d.go({ t: 'chat', seat: 4, group: id, text: '我说自己是厨师' })

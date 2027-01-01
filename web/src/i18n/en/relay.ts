@@ -30,6 +30,7 @@ export default {
   '说书人关闭了房间': 'The Storyteller closed the room.',
   '管理员关闭了房间': 'An admin closed the room.',
   '对局进行中，无法关闭': 'The game is still in progress',
+  '对局已结束，房间已自动关闭': 'The game has ended and the room was closed.',
   '你已被说书人移出座位，请重新选择': 'The Storyteller removed you from your seat. Please select a seat again.',
   '你在另一个页面离开了座位': 'You left your seat from another page.',
   '座位不存在': 'Seat does not exist.',

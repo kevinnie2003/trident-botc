@@ -14,8 +14,8 @@ export function noteRoom(code: string, ended: boolean, now = Date.now()) {
   try { localStorage.setItem(STATE_KEY, JSON.stringify({ code, ended, at: now } satisfies RoomState)) } catch { /* 存不了就当没结束 */ }
 }
 
-/** 中转上的房间 24 小时没人用就删了 */
-const ROOM_TTL = 24 * 3600_000
+/** 中转上的房间 24 小时没人用就删了，结束了的 1 小时就关 */
+const ROOM_TTL = 24 * 3600_000, ENDED_TTL = 3600_000
 
 /** 现在在哪个房间（RoomWatch 是旁观，RoomPlayer 是座位，net/player.ts 存的），没有是 null。old：很久没连过，房间多半已经没了 */
 export function myRoom(now = Date.now()): { code: string; ended: boolean; old: boolean } | null {
@@ -23,5 +23,5 @@ export function myRoom(now = Date.now()): { code: string; ended: boolean; old: b
   if (typeof code !== 'string' || !code) return null
   const s = read(STATE_KEY) as RoomState | null
   const known = s?.code === code ? s : null
-  return { code, ended: !!known?.ended, old: !!known && now - known.at > ROOM_TTL }
+  return { code, ended: !!known?.ended, old: !!known && now - known.at > (known.ended ? ENDED_TTL : ROOM_TTL) }
 }

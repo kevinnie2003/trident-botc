@@ -709,7 +709,9 @@ describe('AI 说书：计不计入战绩', () => {
     expect(got).toMatchObject({ aist: true, live: true, winner: '', names: g.phones.map((_, k) => `玩家${k + 1}`) })
     expect(got.roles).toHaveLength(8)
     // 群聊、私信都看得到，结束后也在；发给玩家的那份没有群聊
-    const evil = await until(async () => g.phones.find((p) => p.view!.groups.length), '邪恶群聊')
+    const evil = g.phones[0]
+    await evil.act({ t: 'group', name: '', seats: [1] })
+    await evil.until(() => evil.view!.groups.length, '拉群')
     await evil.act({ t: 'chat', group: evil.view!.groups[0].id, text: '你是谁' })
     await g.phones[2].act({ t: 'dm', text: '能选死人吗' })
     const said = (f: FinalInfo) => (f.game as GameSaveData).groupChats?.[0].messages.find((m) => m.from === evil.seat)?.text

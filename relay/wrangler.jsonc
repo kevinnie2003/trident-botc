@@ -41,6 +41,8 @@
   "r2_buckets": [{ "binding": "BACKUP", "bucket_name": "storyteller-backup" }],
   // 说书人白天录的公聊转成文字（transcribe.ts）：Cloudflare 自带的 Whisper，每天有免费额度，自己再限一道
   "ai": { "binding": "AI" },
+  // 把剧本库的角色图标缩小（thumb.ts）：免费版每月 5,000 张，缩过的存在上面的 R2 里，次数在 library.ts 里再限一道
+  "images": { "binding": "IMAGES" },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Room"] },
     { "tag": "v2", "new_sqlite_classes": ["Accounts", "UserData"] },

@@ -2,6 +2,7 @@
 export function relayURL(): string | null {
   const env = (import.meta.env.VITE_RELAY_URL as string | undefined)?.replace(/\/$/, '')
   if (env) return env
+  if (typeof location === 'undefined') return null
   const host = location.hostname
   if (host === 'localhost' || host === '127.0.0.1' || /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.endsWith('.local')) {
     return `http://${host}:8787`

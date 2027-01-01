@@ -4,11 +4,6 @@ import { ANY_COUNT, CHOOSE_TEAMS } from '../net/choose'
 import { active, atheist, canAct, clock, deceived, impairs, isCannibal, isDemon, living, planOf, protects, roleOf, rowKey, showsFirst, standing, storytellerExecuted, swaps, teamOf, evilTeam } from './table'
 import { MARK_KINDS, TRIGGERS, type Ask, type Event, type Game, type MarkKind, type NightDo, type Op, type Reply, type RolePlan, type Script, type Seat, type Side } from './types'
 
-/** 互认以后自动拉的群 */
-export const EVIL_GROUP = '邪恶阵营' // i18n-ignore 存在局里的名字，界面显示时再翻
-/** 群里说书人先说的一句，群聊按钮上才有未读 */
-export const EVIL_HELLO = '邪恶阵营可在此商量伪装和战术。' // i18n-ignore 同上
-
 type Obj = Record<string, unknown>
 export const isObj = (v: unknown): v is Obj => v !== null && typeof v === 'object' && !Array.isArray(v)
 const str = (v: unknown, max: number) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, max) : '')
@@ -109,7 +104,7 @@ export function readOps(reply: unknown, g: Game, by: number, role: string): Read
     const say = (what: string) => { bad.push(`第 ${i + 1} 个动作：${what}`) }
     if (!isObj(x)) return say('不是对象')
     const seat = seatNo(x.seat, n)
-    const needSeat = !['say', 'votes', 'endNoms', 'noVote', 'win', 'group'].includes(String(x.do))
+    const needSeat = !['say', 'votes', 'endNoms', 'noVote', 'win'].includes(String(x.do))
     if (needSeat && seat < 0) return say(`座位号 ${str(x.seat, 10) || '没写'} 不对`)
     const roleName = str(x.role, 40)
     const known = () => !!roleOf(g.script, roleName) || (say(`剧本里没有角色“${roleName}”`), false)
@@ -156,12 +151,6 @@ export function readOps(reply: unknown, g: Game, by: number, role: string): Read
       case 'ask': { const ask = readAsk(x.ask); if (!ask) return say('ask 没有写要他选什么'); ops.push({ do: 'ask', seat, ask, open: x.open === true }); break }
       case 'say': { const text = str(x.text, 200); if (!text) return say('没有写宣布什么'); ops.push({ do: 'say', text }); break }
       case 'votes': { const count = Number(x.count); if (!Number.isInteger(count)) return say('count 要写整数'); ops.push({ do: 'votes', count }); break }
-      case 'group': {
-        const seats = [...new Set(list(x.seats).map((s) => seatNo(s, n)).filter((s) => s >= 0))]
-        if (seats.length < 2) return say('群里至少要两个人')
-        ops.push({ do: 'group', seats, name: str(x.name, 20) || EVIL_GROUP })
-        break
-      }
       case 'endNoms': case 'noVote': ops.push({ do: x.do }); break
       case 'win': {
         const side = sideNo(x.side)

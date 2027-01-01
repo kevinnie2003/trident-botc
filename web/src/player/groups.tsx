@@ -96,7 +96,7 @@ export function GroupAskPage({ onClose, direct = false, into }: { onClose: () =>
         <div style={{ ...rounded(22, 900), flex: 1 }}>{into ? t('申请加人') : t('拉群##申请')}</div>
         <CloseButton onClick={onClose} />
       </div>
-      <div style={{ ...rounded(14, 700), lineHeight: 1.45, opacity: 0.65 }}>{into ? t('经说书人批准后加入“{name}”，新成员可查看此前的消息。', { name: groupTitle(into) }) : direct ? t('群聊仅成员可见。') : t('选择成员并发起申请，经说书人批准后建群并对成员可见。')}</div>
+      <div style={{ ...rounded(14, 700), lineHeight: 1.45, opacity: 0.65 }}>{into ? t('经说书人批准后加入“{name}”，新成员可查看此前的消息。', { name: groupTitle(into) }) : direct ? t('群聊仅成员与说书人可见。') : t('选择成员并发起申请，经说书人批准后建群并对成员可见。')}</div>
       {into ? null : <PlainTextArea singleLine value={name} onChange={setName} maxLength={20} placeholder={t('群名（选填）')} style={field} />}
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
         <SeatPick picked={picked} onChange={setPicked} skip={into?.seats} />

@@ -71,6 +71,8 @@ export interface Env {
   ADMIN_TOKEN?: string
   /** 每天备份账号数据的 R2 存储桶（见 daily.ts）；没绑定就不备份 */
   BACKUP?: R2Bucket
+  /** 缩图标（thumb.ts） */
+  IMAGES?: ImagesBinding
   /** 开房间限流：每个 IP 每分钟最多开几个（wrangler.jsonc 的 ratelimits） */
   ROOM_LIMIT?: RateLimit
   /** Cloudflare 自带的 AI（录音转文字，transcribe.ts） */
@@ -116,6 +118,10 @@ const MAX_WATCH_MESSAGES = 300
 const EXPIRE_MS = 24 * 60 * 60 * 1000
 /** 游戏结束多久后自动公布 MVP 和给说书人的赞踩 */
 const REVEAL_MS = 10 * 60 * 1000
+/** 游戏结束多久后自动关房间（用户定的 1 小时）：页面一直开着的话，光等没人动的那 24 小时永远等不到，白占额度 */
+const CLOSE_MS = 60 * 60 * 1000
+/** 录音还没转完、说书人还没拿到评选结果：过这么久再看，最多等到结束后 24 小时 */
+const CLOSE_AGAIN_MS = 30 * 60 * 1000
 /** 这个房间已经沿用到新的一局：上一局的说书人页面不能再连 */
 const REUSED: ServerMessage = { type: 'error', code: 'reused', message: '该房间已开始新对局' }
 const SAW: ServerMessage = { type: 'error', code: 'bad-seat', message: '已旁观本局，无法入座' }
@@ -547,6 +553,8 @@ interface RoomData {
   groupAsks?: GroupAsk[]
   /** 游戏结束后玩家发来的这局新达成的成就：座位口令 → 列表（换了人的座位不算） */
   achievements?: Record<string, AchievementNote[]>
+  /** 自动关房间：这一局什么时候结束的、下次什么时候看能不能关；hostGot 是说书人的页面已经拿到评选结果（存进他的存档） */
+  autoClose?: { endedAt: number; at: number; hostGot?: true }
   updatedAt: number
 }
 
@@ -635,6 +643,8 @@ export class Room extends DurableObject<Env> {
     // 结束了、还没都公布的一定有自动公布的时刻（这个功能上线前就结束的局没有，从现在起算）
     const d = this.data
     if (d.ended && !d.revealAt && !(d.mvp?.result && d.ratingClosed && (!d.count || d.count.result !== undefined))) d.revealAt = Date.now() + REVEAL_MS
+    if (d.ended) d.autoClose ??= { endedAt: Date.now(), at: Date.now() + CLOSE_MS }
+    else delete d.autoClose
     await this.ctx.storage.put('room', this.data)
     await this.arm()
   }
@@ -643,7 +653,7 @@ export class Room extends DurableObject<Env> {
   private async arm() {
     const d = this.data
     if (!d) return
-    await this.ctx.storage.setAlarm(Math.min(d.updatedAt + EXPIRE_MS, d.revealAt ?? Infinity, d.talkRetryAt ?? Infinity, d.remote?.recall ?? Infinity, this.voice.wakeAt(d), (d.aist && this.aist.wakeAt()) ?? Infinity))
+    await this.ctx.storage.setAlarm(Math.min(d.updatedAt + EXPIRE_MS, d.autoClose?.at ?? Infinity, d.revealAt ?? Infinity, d.talkRetryAt ?? Infinity, d.remote?.recall ?? Infinity, this.voice.wakeAt(d), (d.aist && this.aist.wakeAt()) ?? Infinity))
   }
 
   /** 新开房间：已经有人用这个房间号就返回 null */
@@ -725,8 +735,7 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * 站长后台：关掉还没开局的、已经结束的房间，正在进行的只能先结束。结束了的房间只要还有人连着、点东西，24 小时的过期就一直往后推，
-   * 所以不能只等它过期。关之前先把 MVP、赞踩、计不计入都定下来，记进战绩
+   * 站长后台：关掉还没开局的、已经结束的房间，正在进行的只能先结束。结束了的 1 小时后也会自己关（closeEnded）。关之前先把 MVP、赞踩、计不计入都定下来，记进战绩
    */
   async closeIdle(): Promise<'ok' | RoomError> {
     const data = await this.load()
@@ -736,6 +745,22 @@ export class Room extends DurableObject<Env> {
     await this.wipe(data.code, '管理员关闭了房间')
     return 'ok'
   }
+
+  /**
+   * 结束 1 小时了：关掉房间，返回关了没有。战绩、AI 复盘都不靠房间（recapSpread.ts 会直接改战绩）。
+   * 录音还没转完的、说书人还没拿到评选结果的（他一结束就关了网页）先不关，最多等到结束后 24 小时
+   */
+  private async closeEnded(data: RoomData): Promise<boolean> {
+    const c = data.autoClose
+    if (!data.ended || !c || Date.now() < c.at) return false
+    if (data.revealAt) await this.autoReveal(data)
+    const waiting = (!data.aist && !c.hostGot && !this.hostHere()) || (await this.talkIndex()).length > 0
+    if (waiting && Date.now() < c.endedAt + EXPIRE_MS) { c.at = Date.now() + CLOSE_AGAIN_MS; return false }
+    await this.wipe(data.code, '对局已结束，房间已自动关闭')
+    return true
+  }
+
+  private hostHere() { return this.sockets().some((ws) => this.who(ws).role === 'host') }
 
   /** 管理接口：结束的结果没送到时替说书人补上，只认他正在带的这一局，已经结束了的不动 */
   async finalFor(userId: string, gameId: string, body: string): Promise<'ok' | RoomError> {
@@ -832,6 +857,7 @@ export class Room extends DurableObject<Env> {
         delete data.ratingResult
         delete data.achievements
         delete data.count
+        delete data.autoClose
       }
       if (data.aist) data.count = { votes: {} }
       const seats = this.withLeavers(data)
@@ -1083,7 +1109,7 @@ export class Room extends DurableObject<Env> {
   /** 有内容的群（AI 说书的群里总有一句说明，要玩家说过话才算）。结算时存的那份（final）去掉了群聊，要从对局、房间里拿 */
   private async saidGroups(data: RoomData): Promise<GroupInfo[]> {
     if (!data.aist) return (data.groups ?? []).filter((x) => x.messages.length)
-    return ((await this.aist.game())?.groups ?? []).filter((x) => x.messages.some((m) => m.from >= 0)).map(({ by: _by, since: _since, ...x }) => x)
+    return ((await this.aist.game())?.groups ?? []).filter((x) => x.messages.some((m) => m.from >= 0)).map(({ by: _by, ...x }) => x)
   }
 
   private async recordPlays(data: RoomData, final: FinalInfo, results: boolean[], only?: number) {
@@ -1095,7 +1121,7 @@ export class Room extends DurableObject<Env> {
     // 结束的结果可能晚到（当时没送到，后来补发的）：按存档里点结束的时刻记，离谱的（设备时钟不对）不用
     const at = Number(game.endedAt)
     const now = at > Date.now() - 3 * 24 * 60 * 60 * 1000 && at < Date.now() ? Math.round(at) : Date.now()
-    // 复盘也精简一份存到玩家账号里：房间一天后就删了，战绩里还能点开看（画出来和结算页一样）
+    // 复盘也精简一份存到玩家账号里：房间一小时后就关了，战绩里还能点开看（画出来和结算页一样）
     // 玩家评选 MVP 的结果（公布了才有，公布时会再记一遍）和座位昵称也存进去，战绩里点开一局能看到谁当选
     // 没人投票的（到点自动公布的）不记：不然大家都记成“没当选”，拉低 MVP 率
     const counted = data.mvp?.result?.counts
@@ -1183,6 +1209,7 @@ export class Room extends DurableObject<Env> {
   async alarm() {
     const data = await this.load()
     if (data && Date.now() - data.updatedAt < EXPIRE_MS) {
+      if (await this.closeEnded(data)) return
       if (data.revealAt && Date.now() >= data.revealAt) await this.autoReveal(data)
       if (data.talkRetryAt && Date.now() >= data.talkRetryAt) { delete data.talkRetryAt; await this.checkTalkLater(); this.kickTalk() }
       if (data.aist) await this.aist.wake()
@@ -3609,7 +3636,10 @@ export class Room extends DurableObject<Env> {
     this.closing = ws
     this.broadcastRoom(data, ws)
     this.closing = undefined
-    if (talking) await this.save(false)
+    // 公布以后说书人才走的：结果他已经有了，到点就能关房间
+    const got = !!data.autoClose && !data.autoClose.hostGot && !data.revealAt && this.who(ws).role === 'host'
+    if (got) data.autoClose!.hostGot = true
+    if (talking || got) await this.save(false)
   }
 
   async webSocketError(ws: WebSocket) { await this.gone(ws) }

@@ -742,7 +742,7 @@ describe('结束 1 小时后自动公布', () => {
   }
   const alarmIn = (code: string) => runInDurableObject(stub(code), async (_o, state) => Math.round(((await state.storage.getAlarm())! - Date.now()) / 60_000))
 
-  it('说书人没公布，到点公布 MVP 和赞踩；之后闹钟回到房间过期的时刻', async () => {
+  it('说书人没公布，到点公布 MVP 和赞踩；之后闹钟改到自动关房间的时刻', async () => {
     const { code, hostToken, host, players } = await openRoom(3)
     expect(await alarmIn(code)).toBe(24 * 60)
     await endGame(code, hostToken, 3)
@@ -760,7 +760,7 @@ describe('结束 1 小时后自动公布', () => {
     await pass(code)
     const r = await players[2].waitFor('room', (m) => !!m.room.ended?.mvp?.winners)
     expect(r.room.ended).toMatchObject({ mvp: { voted: 1, counts: [0, 1, 0], winners: [] }, ratingClosed: true, rating: { up: 1, down: 0 } })
-    expect(await alarmIn(code)).toBeGreaterThan(23 * 60)
+    expect(await alarmIn(code)).toBe(60)
   })
 
   it('没人投、没人评也到点公布，之后不能再投', async () => {
@@ -784,6 +784,68 @@ describe('结束 1 小时后自动公布', () => {
     players[0].send({ type: 'rateHost', up: true })
     await host.waitFor('room', (m) => m.room.ended?.rating?.up === 1)
     expect(await alarmIn(code)).toBe(10)
+  })
+})
+
+describe('结束 1 小时后自动关房间', () => {
+  const stub = (code: string) => env.ROOM.get(env.ROOM.idFromName(code))
+  type Inner = { data: { autoClose?: { endedAt: number; at: number; hostGot?: true }; revealAt?: number } | null; save(active: boolean): Promise<void> }
+  /** 结束的时刻往前拨，闹钟响一次；返回房间还在不在 */
+  const after = async (code: string, hours: number) => {
+    await runInDurableObject(stub(code), async (o) => {
+      const r = o as unknown as Inner, ago = hours * 3600_000 - (Date.now() - r.data!.autoClose!.endedAt)
+      r.data!.autoClose!.endedAt -= ago
+      r.data!.autoClose!.at -= ago
+      await r.save(false)
+    })
+    await runDurableObjectAlarm(stub(code))
+    return runInDurableObject(stub(code), async (o) => !!(o as unknown as Inner).data)
+  }
+
+  it('有人一直连着、点东西也照样关，先公布评选', async () => {
+    const { code, hostToken, host, players } = await openRoom(3)
+    await endGame(code, hostToken, 3)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    players[0].send({ type: 'mvpVote', seat: 1 })
+    await host.waitFor('room', (m) => m.room.ended?.mvp?.voted === 1)
+    expect(await after(code, 0.9)).toBe(true)
+    players[0].send({ type: 'rateHost', up: true })
+    await host.waitFor('room', (m) => m.room.ended?.rating?.up === 1)
+    expect(await after(code, 1.1)).toBe(false)
+    expect((await host.waitFor('room', (m) => !!m.room.ended?.mvp?.winners)).room.ended?.mvp?.counts).toEqual([0, 1, 0])
+    expect(await players[2].waitFor('error')).toMatchObject({ code: 'closed', message: '对局已结束，房间已自动关闭' })
+  })
+
+  it('说书人没拿到评选结果就先留着，回来看过再走就关；一直不回来满 24 小时关', async () => {
+    const a = await openRoom(2), b = await openRoom(2)
+    for (const { code, hostToken, host } of [a, b]) {
+      await endGame(code, hostToken, 2)
+      await host.waitFor('room', (m) => !!m.room.ended)
+      host.ws.close()
+      await new Promise((r) => setTimeout(r, 30))
+      expect(await after(code, 1.1)).toBe(true)
+    }
+    const back = await connect(a.code)
+    back.send({ type: 'hello', hostToken: a.hostToken })
+    await back.waitFor('room', (m) => !!m.room.ended?.mvp?.winners)
+    back.ws.close()
+    await new Promise((r) => setTimeout(r, 30))
+    expect(await after(a.code, 2)).toBe(false)
+    expect(await after(b.code, 23)).toBe(true)
+    expect(await after(b.code, 25)).toBe(false)
+  })
+
+  it('房间开了新的一局就不关，再结束时重新算', async () => {
+    const { code, hostToken, host } = await openRoom(2)
+    await endGame(code, hostToken, 2)
+    await host.waitFor('room', (m) => !!m.room.ended)
+    host.send({ type: 'reset' })
+    await host.waitFor('room', (m) => !m.room.ended, host.log.length)
+    const left = () => runInDurableObject(stub(code), async (o) => (o as unknown as Inner).data!.autoClose?.at)
+    expect(await left()).toBeUndefined()
+    await endGame(code, hostToken, 2)
+    await host.waitFor('room', (m) => !!m.room.ended, host.log.length - 1)
+    expect((await left())! - Date.now()).toBeGreaterThan(0.9 * 3600_000)
   })
 })
 

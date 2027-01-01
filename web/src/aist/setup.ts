@@ -135,9 +135,16 @@ export function starters(script: Script, players: number, rand: Rand): string[] 
   return [...some('demon', demons), ...some('minion', minions), ...some('outsider', Math.min(1, outsiders)), ...good.slice(0, 2)]
 }
 
+/** 让爪牙和恶魔互相不认识的能力（罂粟种植者、密码学家这类） */
+const STRANGERS = /(?:爪牙|恶魔|邪恶)[^。；]{0,8}(?:互相不|互不|不再互相|不会互相)认识|(?:do not|don['’]t) know each other/i // i18n-ignore 匹配能力文字
+const strangers = (script: Script, name: string) => STRANGERS.test(roleOf(script, name)?.ability ?? '')
+/** 首夜互认过，邪恶方就知道这个角色不在场，拿来当伪装没有用（用户 2027-01-01）。本来就有人让他们不认识的，看不出来，不算 */
+const seenThrough = (script: Script, used: readonly string[], name: string) =>
+  strangers(script, name) && !used.some((x) => strangers(script, x)) && !script.rules.some((r) => STRANGERS.test(r.text))
+
 /** 随机几个不在场的镇民，当恶魔伪装 */
 const absent = (script: Script, used: readonly string[], n: number, rand: Rand): string[] =>
-  shuffled(inTeam(script, 'townsfolk').filter((c) => !used.includes(c.name)), rand).slice(0, n).map((c) => c.name)
+  shuffled(inTeam(script, 'townsfolk').filter((c) => !used.includes(c.name) && !seenThrough(script, used, c.name)), rand).slice(0, n).map((c) => c.name)
 
 /** 按 AI 定的布置桌子，返回不对的地方 */
 function arrange(g: Game, r: Record<string, unknown>): string[] {
@@ -185,6 +192,7 @@ function arrange(g: Game, r: Record<string, unknown>): string[] {
   g.bluffs = names(r.bluffs).slice(0, 3)
   if (g.seats.some((s) => s.side === 'evil') && new Set(g.bluffs).size < 3) bad.push('bluffs 要写三个不同的角色')
   for (const b of g.bluffs) if (!['townsfolk', 'outsider'].includes(teamOf(g.script, b)) || inPlay.has(b)) bad.push(`恶魔伪装“${b}”要是不在场的善良角色`)
+  for (const b of g.bluffs) if (seenThrough(g.script, [...inPlay, ...g.extras], b)) bad.push(`恶魔和爪牙首夜会互相认识，一看就知道“${b}”不在场，换一个伪装`)
   return bad
 }
 

@@ -19,6 +19,7 @@
 //   POST   /admin/library/<id>/played {users}  补记这几个账号玩过这份（能打分）
 //   GET    /admin/feedback、DELETE /admin/feedback/<n>   看反馈、处理完的删掉（tools/library/feedback.mjs）
 // 整理、查重、搜索的规则在 web/src/game/scriptLibrary.ts
+import { iconThumb } from './thumb'
 import { DurableObject } from 'cloudflare:workers'
 import { expandOfficialRoles } from '../../web/src/game/officialRoles'
 import deadIcons from './deadIcons.json'
@@ -77,6 +78,9 @@ const unableOf = (items: unknown[]) => cannotOpen(items.flatMap((x) => {
   return typeof r.name === 'string' && typeof r.team === 'string' && typeof r.ability === 'string' ? [{ name: r.name, team: r.team as Team, ability: r.ability }] : []
 }))
 
+/** 每月最多缩多少张图标：Cloudflare 免费版一个月 5,000 张，超了也不收钱，只是缩不了 */
+const THUMBS_PER_MONTH = 4500
+
 export class Library extends DurableObject<object> {
   constructor(ctx: DurableObjectState, env: object) {
     super(ctx, env)
@@ -91,6 +95,8 @@ export class Library extends DurableObject<object> {
     // 谁玩过哪份（结束了的局，说书人和玩家都算）：能打分的人。谁打了几分只给他自己看，目录里只有平均分和人数
     sql.exec('CREATE TABLE IF NOT EXISTS played_by (id TEXT NOT NULL, user_id TEXT NOT NULL, PRIMARY KEY (id, user_id))')
     sql.exec('CREATE TABLE IF NOT EXISTS ratings (id TEXT NOT NULL, user_id TEXT NOT NULL, stars INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (id, user_id))')
+    // 每个月缩了几张图标（thumb.ts）
+    sql.exec('CREATE TABLE IF NOT EXISTS thumbs (month TEXT PRIMARY KEY, n INTEGER NOT NULL)')
     sql.exec('CREATE INDEX IF NOT EXISTS scripts_key ON scripts(key)')
     sql.exec('CREATE INDEX IF NOT EXISTS scripts_user ON scripts(user_id)')
   }
@@ -100,6 +106,8 @@ export class Library extends DurableObject<object> {
   private indexCache: { text: string; tag: string } | null = null
   /** 角色总表的 JSON。要把每份剧本解压一遍，所以只在剧本变了以后第一次有人要时算 */
   private rolesCache: Record<'all' | 'common' | 'unable', { text: string; tag: string }> | null = null
+  /** 库里所有剧本用到的图标网址，和角色总表一起算 */
+  private icons = new Set<string>()
   /** 剧本的内容变了（不是玩了几局这类） */
   private changed() { this.indexCache = null; this.rolesCache = null }
 
@@ -109,10 +117,21 @@ export class Library extends DurableObject<object> {
       const scripts = []
       for (const r of rows) scripts.push({ id: r.id, items: expandOfficialRoles(JSON.parse(await gunzip(r.data))).items })
       const pack = async (what: RoleCatalog | { ids: string[] }) => { const text = JSON.stringify(what); return { text, tag: `"${(await hash(text)).slice(0, 16)}"` } }
+      this.icons = new Set(scripts.flatMap((s) => s.items.flatMap((x) => { const image = (x as { image?: unknown } | null)?.image; return Array.isArray(image) ? image : [image] })).filter((u): u is string => typeof u === 'string' && /^https?:/i.test(u)))
       const catalog = buildRoleCatalog(scripts, new Set(deadIcons))
       this.rolesCache = { all: await pack(catalog), common: await pack(commonCatalog(catalog)), unable: await pack({ ids: scripts.filter((s) => unableOf(s.items)).map((s) => s.id) }) }
     }
     return this.rolesCache[which]
+  }
+
+  /** 是不是库里的图标：只替它们缩图，不然谁都能拿中转去抓别的网站 */
+  async hasIcon(url: string): Promise<boolean> { await this.roles(); return this.icons.has(url) }
+  /** 要缩一张图标：这个月的次数还够就记一次 */
+  async useThumb(month: string): Promise<boolean> {
+    const n = this.sql.exec<{ n: number }>('SELECT n FROM thumbs WHERE month = ?', month).toArray()[0]?.n ?? 0
+    if (n >= THUMBS_PER_MONTH) return false
+    this.sql.exec('INSERT INTO thumbs (month, n) VALUES (?, 1) ON CONFLICT (month) DO UPDATE SET n = n + 1', month)
+    return true
   }
 
   async index(): Promise<{ text: string; tag: string }> {
@@ -323,7 +342,7 @@ async function listing(url: string, what: Listing, read: () => Promise<{ text: s
 /** 上传、删除、打分以后：这一处的缓存马上作废，别处最多晚五分钟 */
 export const forgetListings = (url: string) => Promise.all(LISTINGS.map((what) => caches.default.delete(listingKey(url, what))))
 
-export async function handleLibrary(request: Request, env: { LIBRARY: DurableObjectNamespace<Library>; ROOM_LIMIT?: RateLimit }, parts: string[]): Promise<Response> {
+export async function handleLibrary(request: Request, env: { LIBRARY: DurableObjectNamespace<Library>; ROOM_LIMIT?: RateLimit; BACKUP?: R2Bucket; IMAGES?: ImagesBinding }, parts: string[]): Promise<Response> {
   const notFound = new Response(JSON.stringify({ error: '剧本库中已无此剧本' }), { status: 404, headers })
   const lib = libraryOf(env)
   if (request.method === 'POST' && parts.length === 3 && parts[2] === 'feedback') {
@@ -355,6 +374,7 @@ export async function handleLibrary(request: Request, env: { LIBRARY: DurableObj
   }
   if (parts.length === 3 && parts[1] === 'find') return new Response(JSON.stringify({ id: /^[0-9a-f]{64}$/.test(parts[2]) ? await lib.find(parts[2]) : '' }), { headers })
   if (parts.length === 2 && parts[1] === 'roles') { const which = new URL(request.url).searchParams.has('common') ? 'common' : 'all'; return cached(await listing(request.url, which, () => lib.roles(which))) }
+  if (parts.length === 2 && parts[1] === 'thumb') return iconThumb(request, env)
   if (parts.length === 2 && parts[1] === 'bulk') {
     const ids = (new URL(request.url).searchParams.get('ids') ?? '').split(',').filter(Boolean).slice(0, BULK_IDS).map((id) => id.slice(0, 40))
     return new Response(await lib.scripts(ids), { headers })

@@ -10,7 +10,7 @@ import { findPlaysOf } from './admin'
 export async function spreadRecap(env: Env, uid: string, gameId: string, text: string): Promise<{ room: string } | { plays: number }> {
   const accounts = env.ACCOUNTS.get(env.ACCOUNTS.idFromName('global'))
   const hosted = await accounts.playHosted(gameId, uid)
-  // 房间还在（一天内）：和说书人传的一样处理。开了下一局的，这一局的房间记在 playHosted 里
+  // 房间还在（结束后 1 小时内）：和说书人传的一样处理。开了下一局的，这一局的房间记在 playHosted 里
   const now = (await accounts.hostingNow()).find((h) => h.userId === uid)?.room
   for (const room of new Set([hosted?.room, now])) {
     if (room && (await env.ROOM.get(env.ROOM.idFromName(room)).ownerRecap(gameId, text)) === 'ok') return { room }

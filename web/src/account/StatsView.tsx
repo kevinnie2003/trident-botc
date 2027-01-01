@@ -13,7 +13,6 @@ import { Wardrobe } from './Wardrobe'
 import { useEffect, useRef, useState } from 'react'
 import { Crown, Eye, EyeOff, Star, Users } from 'lucide-react'
 import type { AchievementNote, HostedGame, PlayRecord } from '../net/protocol'
-import { checkLooks } from './freshLooks'
 import { counted, fetchHosted, fetchPlays, setHideStats, useAccount } from '../net/account'
 import { showAlert } from '../ui/Alert'
 import { ShareStatsButton } from './ShareStats'
@@ -28,25 +27,14 @@ import { loadRates, useRate } from './achievementRates'
 import { BadgeHistoryContext, HostedText, inkOf, PlayRow, RoleIcon, useHostedReview, type BadgeHistory } from './GameRow'
 import { LazyAvatar } from './LazyAvatar'
 import { badgeFace, rareRing, teamRank } from './badgeLook'
-import { achievements, ACHIEVEMENTS, BADGES, gameAchievements, hostGameAchievements, isRare, toNotes, type Achievement, type BadgeInfo, type Category } from './achievements'
+import { achievements, ACHIEVEMENTS, BADGES, gameAchievements, hostGameAchievements, isRare, toNotes, type Achievement, type Category } from './achievements'
 import { useCompact } from '../ui/compact'
 import { BadgeGlyph } from './badgeIcons'
+import { badgeOf, card, dim, label, Section, sortBadges, type OpenAchievements, type OpenPlay } from './StatsSummary'
 
-const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
-const card: React.CSSProperties = {
-  display: 'flex', flexDirection: 'column', gap: 12, padding: 14, minWidth: 0,
-  background: 'var(--paper)', borderRadius: 24, border: 'none',
-}
-const heading: React.CSSProperties = { ...rounded(20, 900) }
-const label: React.CSSProperties = { ...rounded(13, 700), color: dim(60) }
 const TEAM_NAMES: Record<string, string> = {
   townsfolk: '镇民', outsider: '外来者', minion: '爪牙', demon: '恶魔', traveler: '旅行者', // i18n-ignore 显示时再 t()
 }
-
-/** 战绩里点开的一局，带上全部战绩（算那一局达成的成就） */
-export interface OpenPlay { play: PlayRecord; plays: PlayRecord[]; hosted: HostedGame[] }
-/** 打开的全部成就，带上算它们的战绩（hosted 不含不计入的）；friend 是好友的，里面的对局不能点开 */
-export interface OpenAchievements { list: Achievement[]; plays: PlayRecord[]; hosted: HostedGame[]; friend?: boolean }
 
 /** 不想看战绩的人可以隐藏（记在账号上）：账号页只留一张“已隐藏”的卡片，结算页不显示这局的成就。战绩照样记，打开就能看 */
 export function StatsView({ onOpen, onAchievements, lists = true }: { onOpen: (o: OpenPlay) => void; onAchievements: (a: OpenAchievements) => void; /** 最下面列不列每一局（“对局”页上已经有了） */ lists?: boolean }) {
@@ -164,17 +152,6 @@ export function StatsBody({ plays, hosted, title, action, empty, onOpen, onAchie
       {lists && plays.length ? <Games plays={plays} onOpen={onOpen ? (play) => onOpen({ play, plays: mine, hosted: ran }) : undefined} /> : null}
       {review.node}
     </>
-  )
-}
-
-export function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
-      {action ? (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}><div style={heading}>{title}</div>{action}</div>
-      ) : <div style={heading}>{title}</div>}
-      {children}
-    </div>
   )
 }
 
@@ -400,14 +377,6 @@ const one = (n: number) => (Math.round(n * 10) / 10).toLocaleString(locale)
 /** 名字里有没有 11 个字母以上的英文单词 */
 export const longWord = (name: string) => name.split(/[\s-]+/).some((w) => w.length >= 11 && /^[A-Za-z]+$/.test(w))
 
-/** 这个成就现在显示哪一级（还没达成的显示第一级）；不分级的就是它自己 */
-export const badgeOf = (a: Achievement): { now: BadgeInfo; tiers: readonly BadgeInfo[] } | null => {
-  const b = BADGES[a.id]
-  if (!b) return null
-  const tiers = Array.isArray(b) ? b : [b]
-  return { now: tiers[Math.max(0, Math.min(a.level, tiers.length) - 1)], tiers }
-}
-
 /**
  * 一个成就徽章：达成的实心，没达成的虚线框；分级的名字下面有几个点表示到了第几级，后面写到下一级的进度；
  * 最下面是百分之几的玩家达成了（分级的看现在这一级）。note 写在名字下面（结算页用，换掉进度）。点一下看详情（AchievementDetail）
@@ -464,14 +433,6 @@ export function Badge({ a, note }: { a: Achievement; note?: string }) {
 }
 
 const SHOWN_BADGES = 8
-/** 成就按达成的在前（稀有的排最前，2026-12-12 用户要的）、没达成的按进度排 */
-const rareFirst = (x: Achievement, y: Achievement) => Number(isRare(y.id, y.level)) - Number(isRare(x.id, x.level))
-const sortBadges = (list: Achievement[]) => list
-  .map((a, i) => ({ a, i }))
-  .sort((x, y) => Number(y.a.done) - Number(x.a.done) || (x.a.done ? rareFirst(x.a, y.a) : y.a.have / y.a.need - x.a.have / x.a.need) || x.i - y.i)
-  .map((x) => x.a)
-  .filter((a) => BADGES[a.id])
-
 /** 账号页里的成就：只放两行，点“全部成就”单独打开一页（成就太多了，放在账号页里一长串） */
 function Badges({ list, onAll }: { list: Achievement[]; onAll: () => void }) {
   useEffect(loadRates, [])
@@ -509,74 +470,6 @@ const TEAM_PAGES: { rank: number; title: () => string; color?: string }[] = [
   { rank: 3, title: () => t('恶魔'), color: 'var(--demonInk)' },
   { rank: 4, title: () => t('旅行者'), color: 'var(--traveler)' },
 ]
-
-/** 主网站“我的”和首页里的摘要：几局、胜率、全场 MVP、带过几局，和几枚最好的成就。点开是全部战绩、全部成就。inCard：外面已经是一张卡片，标题也在里面 */
-export function StatsSummary({ onOpen, onAchievements, inCard = false }: { onOpen: () => void; onAchievements: (a: OpenAchievements) => void; inCard?: boolean }) {
-  const hidden = useAccount((s) => !!s.user?.hideStats), uid = useAccount((s) => s.user?.id)
-  const [data, setData] = useState<{ plays: PlayRecord[]; hosted: HostedGame[] } | null>(null)
-  const [error, setError] = useState('')
-  useEffect(() => {
-    if (hidden) return
-    let alive = true
-    Promise.all([fetchPlays(), fetchHosted().catch(() => [])])
-      .then(([plays, hosted]) => { if (alive) { setData({ plays, hosted: counted(hosted) }); if (uid) checkLooks(uid, plays, hosted) } })
-      .catch((e: Error) => { if (alive) setError(e.message) })
-    return () => { alive = false }
-  }, [hidden, uid])
-  const more = (
-    <button onClick={onOpen} style={{ ...rounded(14, 700), display: 'flex', alignItems: 'center', gap: 3, color: 'var(--muted)', padding: '4px 0 4px 10px' }}>
-      {t('全部战绩')}<SFIcon name="chevron.right" size={13} weight="bold" />
-    </button>
-  )
-  const box: React.CSSProperties = inCard ? { display: 'flex', flexDirection: 'column', minWidth: 0, paddingTop: 6 } : card
-  const line = (text: string) => <div style={box}><div style={{ ...rounded(15), color: dim(60), lineHeight: 1.5 }}>{text}</div></div>
-  if (hidden) return <Section title={t('我的战绩')} action={more}>{line(t('战绩已隐藏'))}</Section>
-  if (error) return <Section title={t('我的战绩')}>{line(error)}</Section>
-  if (!data) return <Section title={t('我的战绩')}>{line(t('正在读取…'))}</Section>
-  const { plays, hosted } = data
-  if (!plays.length && !hosted.length) return <Section title={t('我的战绩')}>{line(t('暂无战绩。登录后入座，对局结束时自动记录。'))}</Section>
-  const s = playStats(plays)
-  const h = hosted.length ? hostedStats(hosted) : null
-  const list = achievements(s, h, plays)
-  const done = sortBadges(list).filter((a) => a.done)
-  const fact = (value: React.ReactNode, name: string) => (
-    <div style={{ minWidth: 0 }}>
-      <div style={{ ...rounded(26, 900), lineHeight: 1.1 }}>{value}</div>
-      <div style={label}>{name}</div>
-    </div>
-  )
-  return (
-    <Section title={t('我的战绩')} action={more}>
-      <div style={{ ...box, gap: inCard ? 22 : 16 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-          {plays.length ? <>
-            {fact(s.games, t('总场次'))}
-            {fact(`${winRate(s)}%`, t('胜率'))}
-            {fact(s.peerMvp.mvp, t('全场 MVP'))}
-          </> : null}
-          {hosted.length ? fact(hosted.length, t('带过的局')) : null}
-        </div>
-        <button onClick={() => onAchievements({ list, plays, hosted })} style={{ display: 'flex', alignItems: 'center', gap: 9, color: 'var(--ink)', minWidth: 0 }}>
-          {/* 放不下的图标换到第二行，被裁掉，不会挤出卡片；四周留 4 给稀有的那一圈 */}
-          <span style={{ flex: '1 1 0', minWidth: 0, boxSizing: 'content-box', height: 38, padding: 4, margin: -4, overflow: 'hidden', display: 'flex', flexWrap: 'wrap', gap: 9 }}>
-            {done.slice(0, 5).map((a) => {
-              const ring = rareRing(a.id, a.level, true, 2, 2)
-              return (
-                <span key={a.id} style={{ position: 'relative', width: 38, height: 38, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', ...badgeFace(a.id, a.level, a.levels, true, 2) }}>
-                  {ring ? <span style={ring} /> : null}
-                  <BadgeGlyph name={badgeOf(a)!.now.icon} size={19} />
-                </span>
-              )
-            })}
-          </span>
-          <span style={{ ...rounded(14, 700), color: 'var(--muted)', flexShrink: 0, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 3 }}>
-            {t('成就 {done}/{all}', { done: done.length, all: list.filter((a) => BADGES[a.id]).length })}<SFIcon name="chevron.right" size={13} weight="bold" />
-          </span>
-        </button>
-      </div>
-    </Section>
-  )
-}
 
 /**
  * 全部成就单独一页（从账号页打开，左上角返回）：按分类分页，阵营和角色再按角色类型分页，每页里达成的在前；

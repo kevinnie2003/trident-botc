@@ -200,7 +200,7 @@ export function saveOf(g: Game, id: string, talk: readonly TranscriptLine[] = []
     selectNewReminder: false, selectedReminderIndex: -1, allLogs: logsOf(g), firstNightOrder: g.n === 1, currentlyAwakePlayerIndex: -1, selectedFabledCharacters: [], globalStates: [],
     gameID: id, winner: g.over?.side ?? '', startedAt: g.log[0]?.time, endedAt: g.log.findLast((e) => e.k === 'over')?.time,
     ...(talk.length ? { transcript: [...talk] } : {}),
-    ...(g.groups.some((x) => x.messages.some((m) => m.from >= 0)) ? { groupChats: g.groups.map(({ by: _by, since: _since, ...x }) => x) } : {}),
+    ...(g.groups.some((x) => x.messages.some((m) => m.from >= 0)) ? { groupChats: g.groups.map(({ by: _by, ...x }) => x) } : {}),
   }
 }
 

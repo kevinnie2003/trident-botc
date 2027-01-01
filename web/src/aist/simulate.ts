@@ -96,7 +96,7 @@ export function fakeAI(r: Rand, chaos = 0): AI {
     if (req.kind === 'dm') {
       const g = req.game!, said = req.messages[0].text.split('他刚发来：').at(-1)!, role = g.plans.find((p) => p.day !== 'no' && said.includes(p.role)) // i18n-ignore 测试用
       if (role) return JSON.stringify({ reply: role.day === 'public' ? `你要公开发动${role.role}的能力。` : '已收到。', mistake: '', do: req.messages.length > 1 ? [] : [{ do: 'ability', role: role.role, seats: role.dayAsk?.count ? pickN(living(g), role.dayAsk.count, r).map((s) => s + 1) : [], roles: [], text: said.trim() }] }) // i18n-ignore 测试用
-      if (r() < 0.3) return JSON.stringify({ reply: '已收到。', mistake: '', do: [pickN([{ do: 'missed' }, { do: 'ready' }, { do: 'confirm' }, { do: 'pick', seats: [1] }, { do: 'pick', skip: true }, { do: 'group', seats: [2, 99] }, { do: 'claim', role: g.script.characters[0].name }, { do: 'fly' }], 1, r)[0]] }) // i18n-ignore 测试用
+      if (r() < 0.3) return JSON.stringify({ reply: '已收到。', mistake: '', do: [pickN([{ do: 'missed' }, { do: 'ready' }, { do: 'confirm' }, { do: 'pick', seats: [1] }, { do: 'pick', skip: true }, { do: 'claim', role: g.script.characters[0].name }, { do: 'fly' }], 1, r)[0]] }) // i18n-ignore 测试用
     }
     if (req.kind === 'dm') return JSON.stringify(r() < 0.5 ? { reply: '核对过了，判定没有错误', mistake: '' } : { reply: '核对后确实有误，我会当众更正', mistake: '算错了' }) // i18n-ignore 测试用
     if (!req.game || !req.event || (req.kind !== 'judge' && req.kind !== 'night')) return '{}'

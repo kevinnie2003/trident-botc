@@ -86,7 +86,7 @@ export interface GameLogEntry {
 
 export type SentKind = 'text' | 'choose' | 'grimoire' | 'role'
 
-/** 联机时结束游戏后的结算（说书人复盘页的“结算”用；房间一天后就删了，所以存进存档）：座位昵称、玩家评选 MVP 的结果、这局玩家达成的成就 */
+/** 联机时结束游戏后的结算（说书人复盘页的“结算”用；房间一小时后就关了，所以存进存档）：座位昵称、玩家评选 MVP 的结果、这局玩家达成的成就 */
 export interface EndSummary {
   names: string[]
   /** 结束那一刻各座位的头像（没有的是 ''），合影用 */

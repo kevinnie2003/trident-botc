@@ -5,7 +5,7 @@ import { planOf, roleOf } from './table'
 import { noReply, type Ask, type Game, type Reply } from './types'
 
 /** deal：他用文字确认（取消）上一件问过他的事 */
-export type Deed = Extract<Input, { t: 'act' | 'consult' | 'reply' | 'missed' | 'ready' | 'group' | 'claim' | 'fiddle' | 'deal' }>
+export type Deed = Extract<Input, { t: 'act' | 'consult' | 'reply' | 'missed' | 'ready' | 'claim' | 'fiddle' | 'deal' }>
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
@@ -42,12 +42,6 @@ export function readDeeds(reply: Record<string, unknown>, g: Game, seat: number)
       }
       case 'missed': deeds.push({ t: 'missed', seat }); break
       case 'ready': deeds.push({ t: 'ready', seat, on: x.on !== false }); break
-      case 'group': {
-        const seats = list(x.seats).map((s) => seatNo(s, g.seats.length))
-        if (!seats.length || seats.some((s) => s < 0)) { bad.push('group 的 seats 要写拉哪几个座位'); break } // i18n-ignore 退给 AI 看的
-        deeds.push({ t: 'group', seat, name: str(x.name, 20), seats })
-        break
-      }
       case 'claim': deeds.push({ t: 'claim', seat, role: str(x.role, 40) }); break
       case 'fiddler': deeds.push({ t: 'fiddle', seat }); break
       case 'confirm': case 'cancel': {

@@ -5,7 +5,6 @@ import { phaseOf, publicState } from '../public'
 import { roleOf } from '../table'
 import type { Script } from '../types'
 import type { View } from '../view'
-import { EVIL_HELLO } from '../ops'
 import { groupName, picksText, privateText, replyText, type Names } from './words'
 export { inputOf, phaseOf, scriptInfo } from '../public'
 
@@ -18,10 +17,8 @@ export function roomInfo(view: View, code: string, names: Names, end: Pick<Ended
   }
 }
 
-/** 群聊。说书人拉的群，名字和开头那句存在局里是中文，显示时再翻 */
-export const groupsOf = (view: View): GroupInfo[] => view.groups.map((x) => ({
-  ...x, name: groupName(x.name), messages: x.messages.map((m) => (m.from < 0 && m.text === EVIL_HELLO ? { ...m, text: t('邪恶阵营可在此商量伪装和战术。') } : m)),
-}))
+/** 群聊。以前说书人拉的群，名字存在局里是中文，显示时再翻 */
+export const groupsOf = (view: View): GroupInfo[] => view.groups.map((x) => ({ ...x, name: groupName(x.name) }))
 
 /** 和说书人的全部往来：发来的角色和信息、问过的和我的回答、私信 */
 export function inboxOf(view: View, script: Script, seat: number): { messages: RoomMessage[]; sent: Whisper[] } {

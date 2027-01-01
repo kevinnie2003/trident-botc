@@ -134,7 +134,7 @@ export type Op =
   | { do: 'say'; text: string }
   /** 算票时把票数改成这个 */
   | { do: 'votes'; count: number }
-  /** 拉一个群，或者把人加进同名的群 */
+  /** 拉群：现在只由玩家自己拉，以前的局的记录里有 */
   | { do: 'group'; seats: number[]; name: string }
   /** 今天的提名到此为止 */
   | { do: 'endNoms' }
@@ -237,8 +237,8 @@ export type Wait =
   /** 从 start 起按座位一个个过，指到时举着手才算票，过了就锁定。一次能投两票的人在 hands 里出现两次 */
   | { t: 'vote'; from: number; to: number; start: number; hands: number[]; locked: number }
 
-/** by：玩家自己拉的群是谁拉的；说书人拉的没有，记着是几点拉的 */
-export type Group = GroupInfo & { by?: number; since?: number }
+/** by：谁拉的。以前说书人会给邪恶方拉，那种没有 */
+export type Group = GroupInfo & { by?: number }
 export interface Mail { id?: string; seat: number; from: 'me' | 'st'; text: string; at: string; time?: number; failed?: true; /** 说书人要替他做、先等他点头的事 */ offer?: { id: string; deed: Deed; done?: 'yes' | 'no' } }
 
 export interface Day {
@@ -310,7 +310,7 @@ export interface Game {
   heldAsks: { seat: number; role: string; ask: Ask; then: Event }[]
   log: Entry[]
   rulings: Ruling[]
-  /** 群聊：互认以后邪恶方有一个群，小怪宝由谁照看就在里面商量 */
+  /** 群聊，都是玩家自己拉的 */
   groups: Group[]
   /** 和说书人的私信，随时能发。from 是 'st' 的是说书人；failed 是没回成 */
   mail: Mail[]

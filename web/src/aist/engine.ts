@@ -1,7 +1,7 @@
 // AI 说书的流程：什么时候叫谁、问什么、什么时候交给 AI 判定、提名投票怎么走。
 // 整局的状态是 game（能存成 JSON），服务器重启后接着跑。玩家的操作一个个排队处理，AI 判定时进来的操作等它判完
 import { INFO_FROM, atheist, canJoin, canNominateStoryteller, clock, deceived, doomed, exileNeed, guessPlan, isDemon, isInfoRow, justLearns, lastChance, living, need, planOf, protects, readyNeed, rightsOf, roleOf, rowKey, secretVote, standing, teamOf, voteOrder, watching } from './table'
-import { EVIL_GROUP, EVIL_HELLO, abilityNow, apply, checkReply, expire, fallback, isObj, lastPicks, readOps, readPlans, review, type Read, type ReplyFault, illNow, onceADay } from './ops'
+import { abilityNow, apply, checkReply, expire, fallback, isObj, lastPicks, readOps, readPlans, review, type Read, type ReplyFault, illNow, onceADay } from './ops'
 import { arrange, readWakes, reviewMissed, reviewNight, reviewRest, slots, usualNight } from './night'
 import { mustAsk, openOffer, readDeeds, type Deed } from './deeds'
 import { deedFault, deedText, dmFix, dmPrompt, dmSystem, eventPrompt, fixPrompt, judgeSystem, understandPrompt, understandSystem } from './prompts'
@@ -14,7 +14,7 @@ import { noReply, type Entry, type Event, type Game, type Mail, type Op, type Pl
 export const NOMS_GAP = 15_000
 /**
  * 夜里的时间。AI 判得快，不留时间的话首夜半分钟就结束，大家猜得出少了哪些角色，邪恶方也来不及商量。
- * 每晚至少多久：首夜、其他夜晚。5、6 人的局不互认、没有邪恶群聊，短一些（人数大家都知道，看不出什么）
+ * 每晚至少多久：首夜、其他夜晚。5、6 人的局不互认，短一些（人数大家都知道，看不出什么）
  */
 export const NIGHT_LEAST = { full: [180_000, 120_000], small: [120_000, 60_000] } as const
 export const nightLeast = (players: number, n: number) => NIGHT_LEAST[players >= INFO_FROM ? 'full' : 'small'][n === 1 ? 0 : 1]
@@ -23,7 +23,7 @@ export const NIGHT_LEAD = 40_000
 /** 最后一个人行动完，至少再过多久，加上随机的一段：看不出最后一个行动的是谁 */
 export const NIGHT_TAIL = 30_000
 const TAIL_MORE = 15_000
-/** 说书人拉的群里还在说话就再等：最后一句过去多久才算说完，最多多等多久 */
+/** 有群还在说话就再等，不分是谁的群，免得看出邪恶方在商量：最后一句过去多久才算说完，最多多等多久 */
 export const TALK_GAP = 20_000
 export const TALK_MORE = 60_000
 /** 天亮前留多久，让没被叫醒的人问 */
@@ -80,7 +80,7 @@ export type Input =
   | { t: 'chat'; seat: number; group: string; text: string; id?: string }
   /** 给群里的一条消息加表情回应 */
   | { t: 'react'; seat: number; group: string; to: string; emoji: string }
-  /** 白天拉几个人进群私聊，说书人不拦 */
+  /** 拉几个人进群，白天夜里都行，说书人不拦也不替人拉（用户定的） */
   | { t: 'group'; seat: number; name: string; seats: number[] }
   /** 私信说书人，什么时候都能发 */
   | { t: 'dm'; seat: number; text: string; id?: string }
@@ -107,7 +107,7 @@ export function tickAt(g: Game): number | null {
 /** 夜里安静等着的到什么时候 */
 function restEnds(g: Game, w: Extract<Wait, { t: 'rest' }>): number {
   if (w.lead) return w.until
-  const said = g.groups.flatMap((x) => (x.by === undefined ? x.messages.flatMap((m) => (m.from >= 0 ? [m.at] : [])) : []))
+  const said = g.groups.flatMap((x) => x.messages.flatMap((m) => (m.from >= 0 ? [m.at] : [])))
   return Math.max(w.until, Math.min(Math.max(0, ...said) + TALK_GAP, w.until + TALK_MORE))
 }
 
@@ -125,8 +125,7 @@ export function withTalk(steady: Game, g: Game): Game {
     ...(steady.lastCall && g.lastCall ? { lastCall: { ...steady.lastCall, asked: g.lastCall.asked.map(({ seat }) => steady.lastCall!.asked.find((x) => x.seat === seat) ?? { seat }) } } : {}),
     fixes: [...steady.fixes, ...g.fixes.filter((f) => !steady.fixes.some((x) => x.seat === f.seat && x.wrong === f.wrong))],
     seats: steady.seats.map((s, i) => { const { claim: _, ...rest } = s, claim = g.seats[i].claim; return claim ? { ...rest, claim } : rest }),
-    // 说书人刚拉的群不算：接着跑时会再拉一次
-    groups: [...steady.groups.map((x) => now.get(x.id) ?? x), ...g.groups.filter((x) => x.by !== undefined && !steady.groups.some((y) => y.id === x.id))],
+    groups: [...steady.groups.map((x) => now.get(x.id) ?? x), ...g.groups.filter((x) => !steady.groups.some((y) => y.id === x.id))],
   }
 }
 const groupId = (g: Game) => String(Math.max(0, ...g.groups.map((x) => Number(x.id))) + 1)
@@ -266,8 +265,8 @@ export class Table {
     const g = this.game
     // 夜里还没到天亮前那一步就来问的：先记下，到时候第一个核对
     if (d.t === 'missed' && g.phase === 'night' && !g.lastCall) { g.early = { [d.seat]: this.woke(d.seat), ...g.early }; return Promise.resolve(null) }
-    // 申请小提琴手、拉群这些不用等
-    if (d.t === 'fiddle' || d.t === 'group' || d.t === 'claim' || d.t === 'missed') return new Promise((done) => { void this.input(d, done) })
+    // 申请小提琴手这些不用等
+    if (d.t === 'fiddle' || d.t === 'claim' || d.t === 'missed') return new Promise((done) => { void this.input(d, done) })
     return new Promise((done) => { void this.line(async () => { const no = this.take(d); done(no); if (!no) await this.run() }) })
   }
   /** 先看看行不行，不真的做 */
@@ -315,12 +314,10 @@ export class Table {
       }
       case 'group': {
         const seats = [...new Set([i.seat, ...i.seats])].filter((s) => g.seats[s]).sort((a, b) => a - b)
-        if (g.phase !== 'day') return 'late'
         if (!g.seats[i.seat] || seats.length < 2) return 'who'
-        const own = g.groups.filter((x) => x.by !== undefined)
         // 同样几个人已经有群了，不再建一个
-        if (own.some((x) => x.seats.join() === seats.join())) return null
-        if (own.filter((x) => x.by === i.seat).length >= GROUPS_EACH) return 'many'
+        if (g.groups.some((x) => x.seats.join() === seats.join())) return null
+        if (g.groups.filter((x) => x.by === i.seat).length >= GROUPS_EACH) return 'many'
         g.groups.push({ id: groupId(g), name: i.name.trim().slice(0, 20), seats, messages: [], by: i.seat })
         return null
       }
@@ -672,11 +669,10 @@ export class Table {
     g.wait = { t: 'rest', until, lead: true }
     return true
   }
-  /** 今晚最早什么时候能天亮：每晚至少多久、最后一个人行动完再留一会儿、刚拉的群有时间说话 */
+  /** 今晚最早什么时候能天亮：每晚至少多久、最后一个人行动完再留一会儿 */
   private restUntil(): number {
     const g = this.game, start = this.nightStart(), least = nightLeast(this.players(), g.n)
-    const met = g.groups.flatMap((x) => (x.by === undefined && x.since !== undefined && x.since >= start ? [x.since + least] : []))
-    return Math.max(this.time() + NIGHT_TAIL + Math.floor(Math.random() * TAIL_MORE), start + least, ...met)
+    return Math.max(this.time() + NIGHT_TAIL + Math.floor(Math.random() * TAIL_MORE), start + least)
   }
 
   /** 叫今晚的下一个，没有了返回 false */
@@ -951,7 +947,6 @@ export class Table {
         else if (!asks.some((a) => a.seat === op.seat)) asks.push({ seat: op.seat, role, ask: op.ask, ...(op.open ? { open: true } : {}) })
         continue
       }
-      if (op.do === 'group') this.group(op.name, op.seats)
       if (op.do === 'noVote') { const last = g.day.noms.at(-1); if (last && g.phase === 'day') last.skip = true; continue }
       if (op.do === 'say' && g.phase === 'night') { g.held.push({ text: op.text, ...(fixing ? { sorry: true } : {}) }); continue }
       if (op.do === 'say' && fixing) { this.note({ k: 'sorry', text: op.text }); continue }
@@ -964,8 +959,6 @@ export class Table {
     }
     if (event?.k === 'execute' && event.seat < 0 && win) this.note({ k: 'executed', seat: STORYTELLER })
     if (win) return this.finish(win.side, win.seats)
-    // 互认过的邪恶玩家拉一个群
-    if (event?.k === 'info') this.group(EVIL_GROUP, ops.flatMap((x) => (x.do === 'tell' && g.seats[x.seat].side === 'evil' ? [x.seat] : [])))
     if (asks.length && event) {
       // 白天追问时，讨论、提名和发言先停下，答完再接着
       if (g.wait?.t === 'talk' || g.wait?.t === 'noms' || g.wait?.t === 'speech') g.paused = g.wait
@@ -981,20 +974,6 @@ export class Table {
     for (const op of ops) {
       if (op.do === 'say') this.note({ k: 'sorry', text: op.text })
       if (op.do === 'win' && g.over && op.side !== g.over.side) g.over = { side: op.side, seats: op.seats ?? g.seats.flatMap((s, i) => (s.side === op.side ? [i] : [])) }
-    }
-  }
-
-  private group(name: string, seats: number[]) {
-    const g = this.game
-    // 玩家给自己的群起了一样的名字也不能混进去
-    const had = g.groups.find((x) => x.name === name && x.by === undefined)
-    const all = [...new Set([...(had?.seats ?? []), ...seats])].sort((a, b) => a - b)
-    if (all.length < 2) return
-    if (had) had.seats = all
-    else {
-      const id = groupId(g), at = this.time()
-      // 说书人先说一句：群聊按钮上有未读，才知道自己进了群
-      g.groups.push({ id, name, seats: all, since: at, messages: name === EVIL_GROUP ? [{ id: `st${id}`, at, from: -1, text: EVIL_HELLO }] : [] }) // 和说书人别的话一样存在局里
     }
   }
 

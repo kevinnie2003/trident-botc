@@ -189,7 +189,6 @@ const OPS = `【动作】写在 ops 里，按先后执行：
 {"do":"votes","count":5} 只在算票时用，把票数改成这个数
 {"do":"noVote"} 只在有人提名时用，这次提名不发言也不投票（暴乱这类“被提名的玩家立即死亡”），提名照常继续
 {"do":"endNoms"} 今天的提名到此为止
-{"do":"group","seats":[2,5],"name":"邪恶阵营"} 给几个人拉一个群聊，写已有的群名就是把人加进去
 {"do":"win","side":"good"} 游戏结束。有人的胜负和阵营不一样时，加 "seats": [获胜的座位号]
 没有事情要做，ops 就是空数组。
 
@@ -247,7 +246,7 @@ export function judgeSystem(g: Game): string {
 【邪恶方的伪装】写着“打算对外自称”的，是他自己填的。要给别人一个关于他的角色、又轮到你挑的（筑梦师看邪恶玩家时的那个善良角色、醉酒中毒的人看他时得到的角色、把他当作善良角色的送葬者和守鸦人），优先用他打算自称的那个，除非那样会和已经公开的事对不上。没有填的，用恶魔伪装，或者一个不容易被戳穿的不在场角色。不要把谁打算自称什么告诉任何人。
 
 ${atheistCraft(g.script)}${travelerRules(g.script)}
-【邪恶方商量】爪牙和恶魔互认以后有一个群聊，给你看的记录里有他们说的话。小怪宝这类要爪牙一起决定的，用 ask 同时问所有活着的爪牙，选的人不一样就按多数，一样多由你定。被选中的人挂 "demon" 标记，until 写 "dusk"。
+【邪恶方商量】玩家自己拉群商量，你不拉群，也不用提醒。只有邪恶玩家的群，给你看的记录里有他们说的话。小怪宝这类要爪牙一起决定的，用 ask 同时问所有活着的爪牙，选的人不一样就按多数，一样多由你定。被选中的人挂 "demon" 标记，until 写 "dusk"。
 
 ${MARKS}
 
@@ -537,9 +536,9 @@ ${againText(g, e.seat, e.role)}${consults(g, e.seat, e.role) !== 'no' && swapsRo
   }
 }
 
-/** 群里最近说的话：邪恶方在装什么，写假信息时要对得上 */
+/** 只有邪恶玩家的群里最近说的话：邪恶方在装什么，写假信息时要对得上 */
 function groupText(g: Game): string {
-  const lines = g.groups.filter((x) => x.by === undefined).flatMap((x) => x.messages.flatMap((m) => (m.from >= 0 ? [{ at: m.at, text: `${no(m.from)}：${m.text}` }] : []))).sort((a, b) => a.at - b.at).slice(-40)
+  const lines = g.groups.filter((x) => x.seats.every((s) => g.seats[s]?.side === 'evil')).flatMap((x) => x.messages.flatMap((m) => (m.from >= 0 ? [{ at: m.at, text: `${no(m.from)}：${m.text}` }] : []))).sort((a, b) => a.at - b.at).slice(-40)
   return lines.length ? `\n\n【邪恶方的群聊】最近说的\n${lines.map((l) => l.text).join('\n')}` : ''
 }
 
@@ -598,11 +597,11 @@ export const dmSystem = (g: Game, seat: number): string => `你是血染钟楼�
 {"do":"pick","seats":[3,5]} 回答下面【正在等他回答】的事，键和上面一样；他说不发动的写 {"do":"pick","skip":true}
 {"do":"missed"} 夜里他说今晚该叫醒他却没有叫
 {"do":"ready","on":true} 白天讨论时他同意开始提名；改主意了 on 写 false
-{"do":"group","seats":[3],"name":""} 白天拉他和这几个人进群私聊
 {"do":"claim","role":"占卜师"} 他告诉你打算对外自称什么角色
 {"do":"fiddler"} 申请小提琴手
 {"do":"confirm"}、{"do":"cancel"} 你上一条问他要不要做某件事，他答应了、不做了
 - 只做他这次明确要做的。只是在问规则、打听、随口一说的不做，正常回答；少了选谁、问什么这类内容的，先问清楚，do 空着。不要替他挑、替他改。
+- 他想拉群：告诉他在“群聊”里点“拉群”，你不替他拉，也不说该拉谁。
 - 什么角色都可以说自己要发动，是不是这个角色、有没有用都照写，不评论、不提醒，也不要在 reply 里露出你知道他是假的。
 - 有人要当众宣布的、整局只能用一次的，程序会在你的 reply 下面放“确认”和“取消”，他点了才算。这种 reply 只用一句话复述要做什么，例如“你要公开声称自己是哥布林。”，不说已经做了。
 - 别的马上就做。夜里选人、私下来问的，reply 说“已收到”就行，不说结果；能力的结果另外发给他，绝不写在 reply 里。夜里问为什么没叫他的，回天亮前会核对，不说该不该叫。
@@ -655,7 +654,6 @@ export function deedText(d: Deed): string {
     case 'reply': return `回答你问他的事：${replyText(d.reply)}`
     case 'missed': return '问今晚为什么没有叫醒他'
     case 'ready': return d.on ? '同意开始提名' : '不同意开始提名'
-    case 'group': return `拉群：${d.seats.map(no).join('、')}`
     case 'claim': return `打算对外自称${d.role || '（不填）'}`
     case 'fiddle': return '申请小提琴手'
     case 'deal': return d.ok ? '确认了刚才那件事' : '取消了刚才那件事'

@@ -2,8 +2,8 @@
 // 玩过的在账号里；带过的本机存档和账号里的合在一起（没登录也有本机的）。全部战绩、成就、一局盖在上面，左上角返回
 import { useEffect, useMemo, useState } from 'react'
 import { HostedText, PlayRow, useHostedReview } from '../account/GameRow'
-import { PlayDetail } from '../account/PlayDetail'
-import { AchievementsPage, StatsSummary, StatsView, type OpenAchievements, type OpenPlay } from '../account/StatsView'
+import type { OpenAchievements, OpenPlay } from '../account/StatsSummary'
+import { quietly } from '../errorReport'
 import { syncNow, useSync } from '../game/cloudSync'
 import { archiveDelete, archiveList, type ArchiveEntry } from '../game/persistence'
 import { phaseText } from '../game/phase'
@@ -15,6 +15,7 @@ import { ActionSheet, BackBar, RoundButton } from '../ui/ActionSheet'
 import { showAlert } from '../ui/Alert'
 import { useBackLayer } from '../ui/backLayer'
 import { useCompact } from '../ui/compact'
+import { lazyPart } from '../ui/lazyPart'
 import { LoadState } from '../ui/LoadState'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
@@ -22,6 +23,22 @@ import { locale, t } from '../i18n'
 import { openGame, resumeGame } from './launch'
 import { openSaved } from './openSaved'
 import { TAB_PAD, useCoverTabs } from './tabBar'
+
+// 先出对局列表；战绩、成就、复盘带着徽章和像素装扮（一共一兆多），单独下载
+const loadStats = () => import('../account/StatsView'), loadPlay = () => import('../account/PlayDetail')
+const wait = (title: string) => ({ onBack }: { onBack: () => void }) => <><BackBar title={title} onBack={onBack} /><LoadState /></>
+const StatsSummary = lazyPart(() => import('../account/StatsSummary').then((m) => m.StatsSummary), {
+  silent: true,
+  fallback: () => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={rounded(20, 900)}>{t('我的战绩')}</div>
+      <div style={{ background: 'var(--paper)', borderRadius: 24, height: 128 }} />
+    </div>
+  ),
+})
+const StatsView = lazyPart(() => loadStats().then((m) => m.StatsView), { fallback: () => <LoadState /> })
+const AchievementsPage = lazyPart(() => loadStats().then((m) => m.AchievementsPage), { fallback: wait(t('成就')) })
+const PlayDetail = lazyPart(() => loadPlay().then((m) => m.PlayDetail), { fallback: wait('') })
 
 type Kind = 'all' | 'play' | 'host'
 /** 带过的一局：local 是这台设备上有存档，hosted 是账号里的 */
@@ -107,6 +124,14 @@ export function GamesTab({ wide = false, onHome, onStart, onLogin }: { /** 横�
   }, [items, shown])
   const loading = !local || (!!uid && !plays && !error)
   const empty = !loading && !error && !items.length && !game
+
+  // 列表出来以后趁空闲先下载好，点开就不用等
+  const ready = !!plays?.length
+  useEffect(() => {
+    if (!ready) return
+    const timer = window.setTimeout(() => { void quietly(loadPlay).catch(() => { /* 点开时再下载 */ }); void quietly(loadStats).catch(() => { /* 同上 */ }) }, 3000)
+    return () => window.clearTimeout(timer)
+  }, [ready])
 
   const openPlay = (p: PlayRecord) => setPlay({ play: p, plays: mine, hosted: counted(hosted) })
   const openReview = (h: Host) => { void review.open({ id: h.id }) }
