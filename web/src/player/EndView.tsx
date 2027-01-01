@@ -8,6 +8,7 @@ import { usePlayer, voteMvp, sendAchievements, leaveRoom, rateHost, voteCount } 
 import { PLAYER_DEMO_CODE } from '../net/playerDemo'
 import type { CountInfo } from '../net/protocol'
 import { MvpCard } from '../online/MvpCard'
+import { GiftTallyCard } from '../online/GiftTallyCard'
 import { WinPhoto, winnersOf } from '../online/WinPhoto'
 import { showAlert } from '../ui/Alert'
 import { Confetti } from '../ui/Confetti'
@@ -97,6 +98,7 @@ export function EndView({ ai }: { ai?: AIEnd } = {}) {
       {/* 给剧本打星：登录了、剧本库里有这份才显示 */}
       {seat >= 0 && fresh && characters && code !== PLAYER_DEMO_CODE && !ai?.trial ? <Suspense fallback={null}><RateScript characters={characters} /></Suspense> : null}
       {seat >= 0 && !ai?.trial && ended.count?.result !== false ? <AccountLine when="end" held={held} /> : null}
+      <GiftTallyCard gifts={ended.gifts} names={names} avatars={avatars} />
       {/* 我的表现 / 全场表现：提名、投票、怎么死的（从复盘里算，和记战绩的算法一样）；旁观的人只有全场 */}
       {seat >= 0 && final?.game ? <Suspense fallback={null}><PerfFromFinal final={final} seat={seat} names={names} /></Suspense> : null}
       {seat < 0 && final?.game ? <Suspense fallback={null}><PerfCard final={final} seat={-1} names={names} /></Suspense> : null}

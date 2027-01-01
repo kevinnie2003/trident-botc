@@ -12,6 +12,7 @@ import { accountAvailable, fetchEndNotes, useAccount } from '../net/account'
 import { composePath } from '../net/community'
 import { HostMvp } from './HostMvp'
 import { MvpCard } from './MvpCard'
+import { GiftTallyCard } from './GiftTallyCard'
 import { WinPhoto, winnersOf } from './WinPhoto'
 import { PerfCard } from './PerfCard'
 import { RateScript } from './RateScript'
@@ -86,6 +87,7 @@ export function HostEndSummary({ game, owner }: { game: GameSaveData; owner?: { 
       {rating ? <RatingCard rating={rating} closed={!!owner || !ended || !!ended.ratingClosed} /> : null}
       {game.winner && !owner && game.gameID !== 'demo' ? <RateScript characters={game.playableCharacters} /> : null}
       {hostedNow && !owner ? <HostEndAchievements game={hostedNow} /> : null}
+      <GiftTallyCard gifts={ended ? ended.gifts : saved?.gifts ?? owner?.final?.gifts} names={names} avatars={avatars} />
       <PerfCard final={final} seat={-1} names={names} />
       {lists?.some((l) => l !== null) ? (
         <AchievementStats lists={lists} names={names} />

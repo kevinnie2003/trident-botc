@@ -37,6 +37,7 @@ import { cleanImage, IMAGE_TEXT, MAX_IMAGES } from '../../web/src/net/images'
 import { playIcon, slimFinal, slimParts, withWinner } from '../../web/src/net/playDetail'
 import { mvpOf, seatPerf } from '../../web/src/net/playMetrics'
 import { mvpWinners } from '../../web/src/net/mvpVotes'
+import { countDuel, countThrow, type GiftCount, type GiftTally, HOST_KEY, renameCount, tallyOf } from '../../web/src/net/giftTally'
 
 export { Accounts, Community, Library, UserData }
 
@@ -460,6 +461,9 @@ interface RoomData {
   ratingResult?: { up: number; down: number }
   /** AI 说书的局计不计入战绩：座位口令 → 计入还是不计入，定下来以后存结果和票数。没定、定了不计入时不记战绩（recordPlays） */
   count?: { votes: Record<string, boolean>; result?: boolean; yes?: number; no?: number; /** 剧本库的“开过 N 局”已经加过 */ listed?: true }
+  /** 这一局谁扔了几个道具、决斗赢了几次（giftTally.ts），结束时算成 tally、从头数 */
+  toss?: GiftCount
+  tally?: GiftTally
   /** 到这个时刻 MVP 和赞踩还没公布就自动公布（游戏结束后 10 分钟，用户 2026-12-31 从 1 小时改的） */
   revealAt?: number
   /** 说书人为下一局开的新房间：还停在这个房间的人点一下就过去 */
@@ -793,7 +797,10 @@ export class Room extends DurableObject<Env> {
         delete data.count
       }
       if (data.aist) data.count = { votes: {} }
-      data.endSeats = { key, seats: this.withLeavers(data) }
+      const seats = this.withLeavers(data)
+      data.endSeats = { key, seats }
+      data.tally = tallyOf(data.toss, (k) => (k === HOST_KEY ? 21 : seats.findIndex((s) => peopleOf(s).some((p) => p.token === k))))
+      delete data.toss
       delete data.leavers
       data.revealAt = Date.now() + REVEAL_MS
       data.talkUntil = Date.now() + TALK_LATE_MS
@@ -977,7 +984,7 @@ export class Room extends DurableObject<Env> {
     const talk = (await this.ctx.storage.get<TalkLine[]>('talkText')) ?? []
     return JSON.stringify(slimFinal({
       ...final, results, names: (data.endSeats?.seats ?? data.seats).map((s) => (s.token !== null ? seatNameOf(s) ?? '' : '')), ...avatarsOf(data.endSeats?.seats ?? data.seats),
-      ...(mvp ? { mvp } : {}), ...(talk.length ? { talk } : {}), ...(rating && rating.up + rating.down ? { rating } : {}),
+      ...(mvp ? { mvp } : {}), ...(data.tally ? { gifts: data.tally } : {}), ...(talk.length ? { talk } : {}), ...(rating && rating.up + rating.down ? { rating } : {}),
       ...(data.count?.result !== undefined ? { count: { yes: data.count.yes ?? 0, no: data.count.no ?? 0 } } : {}),
       ...(data.aist ? { aist: true, rulings: (await this.aist.game())?.rulings } : {}), ...(data.hostUserId ? {} : { noHost: true }),
     }))
@@ -1178,6 +1185,7 @@ export class Room extends DurableObject<Env> {
         rating: data.ratingResult ?? this.countRatings(data),
         ...(data.endSeats ? { names: data.endSeats.seats.map((s) => (s.token !== null ? seatNameOf(s) : '')), ...avatarsOf(data.endSeats.seats) } : {}),
         ...(data.ratingClosed ? { ratingClosed: true } : {}),
+        ...(data.tally ? { gifts: data.tally } : {}),
         ...(data.count ? { count: this.countInfo(data) } : {}),
       } : null,
       timer: data.timer ?? null,
@@ -1241,6 +1249,7 @@ export class Room extends DurableObject<Env> {
    * 以前没换，投过的票不算、换来的手机上又能投一次，结束后再登录也记不进这局（2026-12-22）
    */
   private renamePerson(data: RoomData, from: string | null | undefined, to: string) {
+    if (from) renameCount(data.toss, from, to)
     if (!data.ended || !from) return
     const p = data.endSeats?.seats.flatMap(peopleOf).find((x) => x.token === from)
     if (data.endSeats && !p) return
@@ -1832,6 +1841,14 @@ export class Room extends DurableObject<Env> {
     }
     return mine.list.includes(what)
   }
+  /** 记进“本局道具”。攒 5 秒存一次，不每扔一个都存 */
+  private tossSaving = false
+  private count(data: RoomData, add: (c: GiftCount) => void) {
+    add(data.toss ??= { by: {}, to: {}, duel: {} })
+    if (this.tossSaving) return
+    this.tossSaving = true
+    this.ctx.waitUntil(new Promise((done) => setTimeout(done, 5_000)).then(() => { this.tossSaving = false; return this.save(false) }))
+  }
   private showGift(gift: Gift) {
     for (const s of this.sockets()) if (this.who(s).role !== 'guest') this.send(s, { type: 'gift', gift })
   }
@@ -2348,6 +2365,8 @@ export class Room extends DurableObject<Env> {
     delete data.leavers
     delete data.mvp
     delete data.mvpDetail
+    delete data.toss
+    delete data.tally
     delete data.alive
     delete data.deadVote
     delete data.deaths
@@ -3023,7 +3042,7 @@ export class Room extends DurableObject<Env> {
         return
       }
 
-      // 扔道具：只在白天和配板、结束后，夜里手机不能亮。不存、不推送，刷屏的多出来的直接丢掉
+      // 扔道具：只在白天和配板、结束后，夜里手机不能亮。不推送，只记次数（结算页的“本局道具”），刷屏的多出来的直接丢掉
       case 'gift': {
         if (who.role !== 'player' || (data.night && !data.ended) || !GIFTS.includes(msg.what)) return
         const to = Number(msg.to), key = who.token ?? ''
@@ -3037,6 +3056,7 @@ export class Room extends DurableObject<Env> {
         const also = bounces(msg.what, who.seat, to, data.seats.flatMap((s, i) => (s.token ? [i] : [])))
         const gift: Gift = { id: crypto.randomUUID(), from: who.seat, to, what: msg.what, ...(also.length ? { also } : null) }
         if (INVITES.includes(gift.what)) this.asks.set(who.seat, { gift, at: now })
+        else this.count(data, (c) => countThrow(c, key, [to, ...also].map((s) => (s === 21 ? HOST_KEY : data.seats[s].token!)), gift.what))
         this.showGift(gift)
         return
       }
@@ -3050,7 +3070,9 @@ export class Room extends DurableObject<Env> {
         // 路上快慢不一，放宽一点
         if (Date.now() - ask.at > INVITE_MS + 1_500) return
         const { from, to, what } = ask.gift
-        this.showGift({ ...ask.gift, id: crypto.randomUUID(), met: true, ...(what === 'duel' ? { win: Math.random() < 0.5 ? from : to } : null) })
+        const win = what === 'duel' ? (Math.random() < 0.5 ? from : to) : undefined, token = win === undefined ? null : data.seats[win]?.token
+        if (token) this.count(data, (c) => countDuel(c, token))
+        this.showGift({ ...ask.gift, id: crypto.randomUUID(), met: true, ...(win === undefined ? null : { win }) })
         return
       }
 

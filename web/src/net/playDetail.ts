@@ -108,6 +108,7 @@ export function slimFinal(final: FinalInfo): FinalInfo {
     ...(final.avatars ? { avatars: list(final.avatars).map((a) => String(a ?? '').slice(0, 80)) } : {}),
     // 录下来转成的文字（公聊、私聊）：战绩里点开一局的“录音”分页
     ...(final.talk?.length ? { talk: slimTalk(final.talk) } : {}),
+    ...(final.gifts ? { gifts: final.gifts } : {}),
     ...(final.aist ? { aist: true } : {}),
     ...(final.rating ? { rating: { up: Number(final.rating.up) || 0, down: Number(final.rating.down) || 0 } } : {}),
     ...(final.count ? { count: { yes: Number(final.count.yes) || 0, no: Number(final.count.no) || 0 } } : {}),

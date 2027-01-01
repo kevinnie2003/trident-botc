@@ -695,6 +695,7 @@ function keepEndSummary(room: RoomInfo | null) {
   const names = ended.names ?? room.seats.map((x, i) => (x.taken ? x.name : s.endSummary?.names[i] ?? ''))
   const summary: EndSummary = {
     names, ...(ended.avatars ? { avatars: ended.avatars } : {}), ...(mvp ? { mvp } : {}), ...(achievements ? { achievements } : {}), ...(rating ? { rating } : {}),
+    ...(ended.gifts ?? s.endSummary?.gifts ? { gifts: ended.gifts ?? s.endSummary?.gifts } : {}),
     ...(ended.playId ? { playId: ended.playId } : {}),
   }
   if (JSON.stringify(summary) === JSON.stringify(s.endSummary ?? null)) return

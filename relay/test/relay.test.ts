@@ -1862,6 +1862,24 @@ describe('聊天图片、房间规则、道具', () => {
     await players[0].waitFor('room', (m) => !m.room.rules, players[0].log.length)
   })
 
+  it('本局道具：结束时告诉所有人谁扔得最多、被扔得最多，换了座位还算这个人的', async () => {
+    const { code, hostToken, host, players } = await openRoom(4, 3)
+    const hurl = async (i: number, to: number, what: 'egg' | 'tomato') => {
+      const seen = host.log.length
+      players[i].send({ type: 'gift', to, what })
+      await host.waitFor('gift', () => true, seen)
+      await new Promise((done) => setTimeout(done, GIFT_GAP_MS))
+    }
+    await hurl(0, 1, 'egg'); await hurl(0, 21, 'tomato'); await hurl(1, 21, 'egg')
+    // 0 号换到 3 号
+    players[0].send({ type: 'claim', seat: 3, name: '换了座位' })
+    await players[0].waitFor('seated', (m) => m.seat === 3)
+    await hurl(0, 1, 'egg')
+    await endGame(code, hostToken, 4)
+    const { room } = await players[2].waitFor('room', (m) => !!m.room.ended)
+    expect(room.ended?.gifts).toEqual({ by: { seats: [3], n: 3, what: 'egg' }, to: { seats: [1, 21], n: 2, what: 'egg' } })
+  }, 15_000)
+
   it('道具：在座的人都看得到；不能扔自己、空座位，不能连着扔，夜里不能扔，没入座的不能扔', async () => {
     const { code, host, players } = await openRoom(4, 3)
     const gifts = (c: Client) => c.log.filter((m) => m.type === 'gift').map((m) => (m as Extract<ServerMessage, { type: 'gift' }>).gift)

@@ -9,6 +9,7 @@ import { composePath } from '../net/community'
 import { mvpWinners } from '../net/mvpVotes'
 import { PastReview } from '../ai/PastReview'
 import { PerfCard } from '../online/PerfCard'
+import { GiftTallyCard } from '../online/GiftTallyCard'
 import { MvpCard } from '../online/MvpCard'
 import { WinPhoto, winnersOf } from '../online/WinPhoto'
 import { ShareEnd } from '../online/ShareEnd'
@@ -71,6 +72,7 @@ export function PlayDetail({ open, onBack }: { open: OpenPlay; onBack: () => voi
       {final?.names ? <ShareFinal final={final} playName={play.playName} gameId={play.gameId} endedAt={play.endedAt} /> : null}
       {/* 我的表现（记战绩时算好存下的，旧战绩没有）/ 全场表现（复盘下载好了才有） */}
       <PlayMvp play={play} final={final} />
+      <GiftTallyCard gifts={final?.gifts} names={final?.names ?? []} avatars={final?.avatars} />
       <PerfCard mine={play.perf} role={{ name: play.role, evil: play.evil, team: play.team, icon: play.icon }} final={final} seat={play.seat} names={final?.names} />
       <GameAchievementGrid list={got} />
       {error ? (

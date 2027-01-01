@@ -4,6 +4,7 @@ import type { AchievementNote } from '../net/protocol'
 import type { VoteDraft } from './voting'
 import type { TranscriptLine } from './transcript'
 import type { GroupInfo } from '../net/protocol'
+import type { GiftTally } from '../net/giftTally'
 
 export type Team = 'townsfolk' | 'outsider' | 'minion' | 'demon' | 'traveler' | 'fabled' | string
 
@@ -91,6 +92,8 @@ export interface EndSummary {
   /** 结束那一刻各座位的头像（没有的是 ''），合影用 */
   avatars?: string[]
   mvp?: { counts: number[]; winners: number[] }
+  /** 本局道具 */
+  gifts?: GiftTally
   achievements?: (AchievementNote[] | null)[]
   /** 玩家给说书人点的赞、踩（匿名，只有数量） */
   rating?: { up: number; down: number }

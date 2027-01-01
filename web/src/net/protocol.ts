@@ -4,6 +4,7 @@ import type { TableCount } from '../game/voting'
 import type { Input, Refused } from '../aist/engine'
 import type { RolePlan, Ruling, Script } from '../aist/types'
 import type { View } from '../aist/view'
+import type { GiftTally } from './giftTally'
 
 /** 发给玩家的一条东西 */
 export type MessageKind =
@@ -217,6 +218,8 @@ export interface EndedInfo {
   rating?: { up: number; down: number }
   /** 说书人公布了赞踩：玩家不能再改，也看得到数量 */
   ratingClosed?: boolean
+  /** 本局道具：谁扔得最多、被扔得最多、决斗赢得最多。没人扔过就没有 */
+  gifts?: GiftTally
   /** AI 说书的局：大家投票决定这局计不计入战绩（见 CountInfo）。别的局没有，一律计入 */
   count?: CountInfo
   /** 结束那一刻每个座位的昵称（空着是 ''）：之后有人离座、换人，结算页和存档照样写这一局的人。2026-12-21 以前的中转没有 */
@@ -346,6 +349,8 @@ export interface FinalInfo {
   recapBy?: RecapBy
   /** 玩家评选 MVP 的结果（公布了才有）：只有战绩里存的复盘有（中转记战绩时加上） */
   mvp?: { counts: number[]; winners: number[] }
+  /** 本局道具（中转记战绩时加上） */
+  gifts?: GiftTally
   /** 结束那一刻各座位的昵称（中转加上；复盘长图画在座位下面） */
   names?: string[]
   /** 结束那一刻各座位的头像（中转加上，没有的是 ''）：结算图里的合影 */
