@@ -206,7 +206,7 @@ const ring = '2px solid var(--paper)'
 const EXEC_RED = '#e5372c'
 
 /** 提名了谁：带座位号的小圆标；他被处决、流放了是红底；要流放的是虚线框 */
-function NomPill({ target, out, exile }: { target: number; out: string; exile: boolean }) {
+function NomPill({ target, out, exile }: { target: number | string; out: string; exile: boolean }) {
   const hit = out !== 'none'
   return (
     <span style={{
@@ -295,8 +295,8 @@ function Legend() {
   const line = (alive: boolean) => <span style={{ width: 16, height: 0, borderTop: alive ? '3px solid var(--townsfolk)' : `1.5px dashed ${dim(35)}` }} />
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', columnGap: 12, rowGap: 6, ...rounded(11.5, 700), color: dim(60) }}>
-      {item(<NomPill target={5} out="none" exile={false} />, t('提名 5号'))}
-      {item(<NomPill target={5} out="executed" exile={false} />, t('提名的人被处决'))}
+      {item(<NomPill target="N" out="none" exile={false} />, t('提名 N号'))}
+      {item(<NomPill target="N" out="executed" exile={false} />, t('提名的人被处决'))}
       {item(<DeathDot how="night" size={10} />, t('死亡'))}
       {item(<DeathDot how="executed" size={10} />, t('被处决'))}
       {item(<Diamond color="var(--traveler)" size={8} />, t('换角色'))}

@@ -498,7 +498,7 @@ export default {
   '收到': 'Told',
   '回答': 'Answered',
   '提名了自己': 'Nominated themselves',
-  '提名 5号': 'Nominated #5',
+  '提名 N号': 'Nominated #N',
   '提名的人被处决': 'Nominee executed',
   '换角色': 'Changed character',
   '旅行者入场': 'Traveler joined',
