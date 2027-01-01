@@ -1016,6 +1016,17 @@ export class Room extends DurableObject<Env> {
     return JSON.stringify({ ...slim, ...(raw ? {} : { live: true }), ...(groups.length ? { game: { ...(slim.game as object), groupChats: groups } } : {}) })
   }
 
+  /** 管理接口查 AI 说书的判定：结束了的才给，没计入战绩的也行。只有座位、角色和判定，不带聊天和录音 */
+  async aistRulings() {
+    const data = await this.load(), g = data?.aist && data.ended ? await this.aist.game() : null
+    if (!data || !g) return null
+    return {
+      code: data.code, playName: data.script?.name ?? '', winner: data.ended!.winner, bluffs: g.bluffs,
+      seats: this.withLeavers(data).map((s, i) => ({ seat: i + 1, name: s.token !== null ? seatNameOf(s) ?? '' : '', card: g.seats[i]?.card ?? '', role: g.seats[i]?.role ?? '', side: g.seats[i]?.side ?? '' })),
+      rulings: g.rulings,
+    }
+  }
+
   /** 有内容的群（AI 说书的群里总有一句说明，要玩家说过话才算）。结算时存的那份（final）去掉了群聊，要从对局、房间里拿 */
   private async saidGroups(data: RoomData): Promise<GroupInfo[]> {
     if (!data.aist) return (data.groups ?? []).filter((x) => x.messages.length)

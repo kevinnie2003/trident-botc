@@ -778,6 +778,12 @@ describe('AI 说书：计不计入战绩', () => {
     const got = (await api<FinalInfo>(`/me/owner/rooms/${g.code}/game`, boss.token)).body
     expect(got).toMatchObject({ aist: true, winner: 'evil', count: { yes: 0, no: 3 }, mvp: { winners: [1] } })
     expect(got.rulings!.length).toBeGreaterThan(0)
+    // 管理接口也查得到判定，只有座位、角色和判定；没有口令、对局没结束的不给
+    const path = `/admin/rooms/${g.code}/rulings`, info = (await api<Record<string, unknown>>(path, 'test-admin')).body
+    expect(Object.keys(info).sort()).toEqual(['bluffs', 'code', 'playName', 'rulings', 'seats', 'winner'])
+    expect(info).toMatchObject({ code: g.code, winner: 'evil', rulings: { length: got.rulings!.length }, seats: { length: 5 } })
+    expect((await api(path, boss.token)).status).toBeGreaterThanOrEqual(401)
+    await runInDurableObject(stub(g.code), async (room) => { const d = (room as unknown as { data: { ended?: unknown } }).data, was = d.ended; delete d.ended; expect(await (room as unknown as { aistRulings(): Promise<unknown> }).aistRulings()).toBeNull(); d.ended = was })
     await api('/admin/owners', 'test-admin', { id: boss.user.id, on: false })
   }, 30_000)
 
