@@ -17,13 +17,13 @@ import { useBackLayer } from '../ui/backLayer'
 import { phaseText } from '../game/phase'
 import { PhaseBanner } from './PhaseBanner'
 import { NoticeBanner } from './NoticeBanner'
-import { GiftLayer } from '../ui/GiftLayer'
+import { GiftAsks } from '../ui/GiftLayer'
 import { dressed } from '../account/crowd'
 import { SeatLine, SeatPage, SeatTab } from './SeatPage'
 import { RoomMenu } from './RoomMenu'
 import { TownSquare } from './TownSquare'
 import { DayView, NightView } from './DayView'
-import { playerAvatar, playerLabel, RulesButton, RulesPageButton } from './RoomRules'
+import { playerLabel, RulesButton, RulesPageButton } from './RoomRules'
 import { t } from '../i18n'
 import { HOME } from '../site'
 import { bigButton, field, page, SETUP_PHASE, shownKind } from './styles'
@@ -133,7 +133,7 @@ export function PlayerApp() {
       {!code ? <BackHome /> : seat >= 0 && ai ? <Suspense fallback={<div style={page} />}><OnlineTable /></Suspense> : seat >= 0 ? <SeatedScreen /> : watching ? <WatchScreen /> : <SeatScreen />}
       {code && (watching || (!ai && seat >= 0)) ? <><PhaseBanner /><NoticeBanner /></> : null}
       {code === PLAYER_DEMO_CODE ? <Suspense fallback={null}><PlayerTour /></Suspense> : null}
-      {seat >= 0 || watching ? <GiftLayer me={seat} nameOf={playerLabel} avatarOf={playerAvatar} deadOf={(i) => usePlayer.getState().room?.alive?.[i] === false} onAnswer={answerGift} /> : null}
+      {seat >= 0 ? <GiftAsks me={seat} nameOf={playerLabel} onAnswer={answerGift} /> : null}
       <YearReviewHost />
       <AlertHost />
       <ToastHost />

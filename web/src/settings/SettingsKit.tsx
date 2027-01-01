@@ -1,5 +1,8 @@
 // 设置页的小组件（2026-12-19 改版）：分组列表，一组一块，一行一项；开关是拨动开关，几个选项是一排分段按钮，选中的黑白
 import { rounded } from '../ui/kit'
+import { t } from '../i18n'
+import { muteGifts } from '../net/gifts'
+import { useSettings } from './store'
 import { SFIcon } from '../ui/SFIcon'
 
 /** 一组：上面小标题，下面一块圆角底，里面一行一项，行之间一条细线 */
@@ -130,4 +133,10 @@ export function SetButton({ children, onClick, disabled, danger = false }: { chi
       color: danger ? 'var(--warningRed)' : 'var(--ink)', opacity: disabled ? 0.4 : 1,
     }}>{children}</button>
   )
+}
+
+/** 屏蔽道具：魔典的设置和“我的”里都有 */
+export function MuteGiftsRow() {
+  const on = useSettings((s) => s.muteGifts)
+  return <SetRow title={t('屏蔽道具')} hint={t('不显示玩家互扔的道具，仅对本机生效')} right={<SetSwitch on={on} onChange={muteGifts} label={t('屏蔽道具')} />} />
 }

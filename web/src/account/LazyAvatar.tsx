@@ -6,7 +6,6 @@ import type { Sticker, StickerGrid } from './Sticker'
 import type { DayTown, HungTeller, MoveTray, NightTown, RoundTown, SleepTown } from './TownStage'
 import type { LookCrowd, MvpStage } from './LookCrowd'
 import type { Ducks, Fireworks, PairScene } from './GiftScenes'
-import type { GiftTarget } from './GiftTarget'
 
 export const LazyAvatar = lazyPart<{ avatar?: string; name: string; size: number }>(() => import('./avatars').then((m) => m.Avatar), {
   // 没下载下来就一直留着空位：不能因为一个头像刷新页面、换成出错页
@@ -28,7 +27,6 @@ const gifts = () => import('./GiftScenes')
 export const LazyFireworks = lazyPart<ComponentProps<typeof Fireworks>>(() => gifts().then((m) => m.Fireworks), { silent: true })
 export const LazyDucks = lazyPart<ComponentProps<typeof Ducks>>(() => gifts().then((m) => m.Ducks), { silent: true })
 export const LazyPairScene = lazyPart<ComponentProps<typeof PairScene>>(() => gifts().then((m) => m.PairScene), { silent: true })
-export const LazyGiftTarget = lazyPart<ComponentProps<typeof GiftTarget>>(() => import('./GiftTarget').then((m) => m.GiftTarget), { silent: true })
 /** 白天的小镇、提名投票、入夜睡觉（TownStage.tsx），表情包（Sticker.tsx） */
 const town = () => import('./TownStage')
 const blank = <div style={{ flex: 1, borderRadius: 20, background: 'var(--panel2)' }} />

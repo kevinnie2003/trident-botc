@@ -391,8 +391,9 @@ function Exile({ view, names, me, send }: PartProps) {
 
 /** 写在天上的一块：垫一层底，压着房子也看得清 */
 function SkyBox({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) {
-  const style: React.CSSProperties = { borderRadius: 14, background: 'color-mix(in srgb, var(--mainbg) 88%, transparent)', width: '100%', maxHeight: '100%', boxSizing: 'border-box', padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 12, overflow: 'hidden', pointerEvents: 'auto', color: 'var(--ink)', textAlign: 'left' }
-  return onClick ? <button onClick={onClick} style={style}>{children}</button> : <div style={style}>{children}</div>
+  const style: React.CSSProperties = { borderRadius: 14, background: 'color-mix(in srgb, var(--mainbg) 88%, transparent)', width: '100%', flex: '0 1 auto', minHeight: 0, boxSizing: 'border-box', padding: '6px 12px', display: 'flex', gap: 12, overflow: 'hidden', pointerEvents: 'auto', color: 'var(--ink)', textAlign: 'left' }
+  // 不用 button：有的浏览器在按钮里滑不动
+  return onClick ? <div role="button" tabIndex={0} onClick={onClick} onKeyDown={(e) => { if (e.key === 'Enter') onClick() }} style={{ ...style, cursor: 'pointer' }}>{children}</div> : <div style={style}>{children}</div>
 }
 /** 旅行者的角色，按座位 */
 const travelers = (view: View) => view.seats.map((s) => s.traveler)
@@ -430,7 +431,7 @@ function Daytime({ view, script, names, me, send, talk, text, setText, onAct, on
       {talk ? <Feed log={today(view.log)} lines={talk.lines} names={names} me={me} foot={typing ?? (ready && talk.more ? <button onClick={talk.more} style={{ ...rounded(13, 800), color: 'var(--muted)', alignSelf: 'center', padding: '6px 14px', borderRadius: 999, background: 'var(--panel2)' }}>{t('继续讨论')}</button> : null)} />
         : <TownDay hung={false} block={onBlock(view) ?? undefined} roles={travelers(view)} extra={(i) => (view.seats[me] && view.exiles?.includes(i) ? <button onClick={() => askExile(i, { view, script, names, me, send })} style={{ ...rounded(14, 800), flexShrink: 0, height: 42, padding: '0 14px', borderRadius: 12, background: 'var(--ink)', color: 'var(--paper)', whiteSpace: 'nowrap' }}>{t('流放 {who}', { who: seatText(names, i) })}</button> : null)} sky={news.length ? (
         // 今天公开的事写在天上，点开看全部
-        <SkyBox onClick={onLog}><Feed log={news} names={names} me={me} /></SkyBox>
+        <SkyBox onClick={onLog}><Feed brief log={news} names={names} me={me} /></SkyBox>
       ) : undefined} />}
       {ready && box}
       {ready ? (

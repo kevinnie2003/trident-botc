@@ -51,6 +51,8 @@ export interface Settings {
   confirmDeath: boolean
   /** 点票时念出累计几票（panels/VotingView） */
   sayVotes: boolean
+  /** AI 说书的房主：用语音播报公开的事 */
+  aistVoice: boolean
   undoEnabled: boolean
   /** 座位怎么排：卡片、圆桌、名册（2026-12-19 加的；以前只有网格、圆桌两种，存在 settings.circleLayout，没选过的照它） */
   seatLayout: SeatLayout
@@ -77,6 +79,8 @@ export interface Settings {
   hideTeamColors: boolean
   /** 群聊静音：不弹通知条、不推送 */
   muteGroups: boolean
+  /** 屏蔽道具：这台设备上不显示别人扔的道具，自己也不能扔（net/gifts.ts 的 muteGifts 改） */
+  muteGifts: boolean
   /** 私信里的词块展开着（默认收起，记住上次的） */
   chatWords: boolean
   tutorialSeen: boolean
@@ -90,6 +94,7 @@ const keys: Record<string, string> = {
   cardFontScale: 'settings.cardFontScale',
   confirmDeath: 'settings.confirmDeath',
   sayVotes: 'settings.sayVotes',
+  aistVoice: 'settings.aistVoice',
   undoEnabled: 'settings.undoEnabled',
   seatLayout: 'settings.seatLayout',
   ringToken: 'settings.ringToken',
@@ -107,6 +112,7 @@ const keys: Record<string, string> = {
   nightAI: 'settings.nightAI',
   hideTeamColors: 'hideTeamColors',
   muteGroups: 'settings.muteGroups',
+  muteGifts: 'settings.muteGifts',
   chatWords: 'settings.chatWords',
   tutorialSeen: 'tutorial.seen',
   countdownSeconds: 'timer.countdownSeconds',
@@ -119,6 +125,7 @@ export const useSettings = create<Settings>((set) => ({
   cardFontScale: read('settings.cardFontScale', 1.0),
   confirmDeath: read('settings.confirmDeath', true),
   sayVotes: read('settings.sayVotes', false),
+  aistVoice: read('settings.aistVoice', true),
   undoEnabled: read('settings.undoEnabled', true),
   seatLayout: read<SeatLayout>('settings.seatLayout', read('settings.circleLayout', false) ? 'ring' : 'cards'),
   ringToken: read('settings.ringToken', false),
@@ -136,6 +143,7 @@ export const useSettings = create<Settings>((set) => ({
   nightAI: read<Settings['nightAI']>('settings.nightAI', 'ask'),
   hideTeamColors: read('hideTeamColors', false),
   muteGroups: read('settings.muteGroups', false),
+  muteGifts: read('settings.muteGifts', false),
   chatWords: read('settings.chatWords', false),
   tutorialSeen: read('tutorial.seen', false),
   countdownSeconds: read('timer.countdownSeconds', 0),

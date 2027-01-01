@@ -7,7 +7,7 @@ import { SFIcon } from '../ui/SFIcon'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { useCompact } from '../ui/compact'
 import { rounded, STPageHeader } from '../ui/kit'
-import { SetButton, SetGroup, SetRow, SetSegments, SetStepper, SetSwitch } from './SettingsKit'
+import { MuteGiftsRow, SetButton, SetGroup, SetRow, SetSegments, SetStepper, SetSwitch } from './SettingsKit'
 import { AISettingsView } from '../ai/AISettingsView'
 import { useAISettings } from '../ai/providers'
 import { cardFontRange, defaultNotepadTags, seatMode, setSeatMode, useSettings, type SeatMode, seatScale, seatScaleRange, stepSeatScale } from './store'
@@ -193,6 +193,7 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
           <SetGroup title={t('带局习惯')}>
             <SetRow title={t('处决先确认')} hint={t('点击“处决”时弹出二次确认，防止误触')} right={<SetSwitch on={s.confirmDeath} onChange={(v) => set('confirmDeath', v)} label={t('处决先确认')} />} />
             <SetRow title={t('显示撤销')} hint={t('死亡、复活、移除标记后，底下显示“撤销”')} right={<SetSwitch on={s.undoEnabled} onChange={(v) => set('undoEnabled', v)} label={t('显示撤销')} />} />
+            {inMe ? null : <MuteGiftsRow />}
             <SetRow title={t('回车发送消息')} hint={s.enterSends ? t('Shift+回车换行') : t('回车换行，Ctrl（⌘）或 Shift+回车发送')} right={<SetSwitch on={s.enterSends} onChange={(v) => set('enterSends', v)} label={t('回车发送消息')} />} />
             <SetRow title={t('默认玩家人数')} right={
               <SetStepper

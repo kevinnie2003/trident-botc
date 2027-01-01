@@ -1,6 +1,6 @@
 // AI 说书的联机房间，入座以后看到的：等人、配板时是等待页，开始以后是 PlayTable。
 // 私信、群聊从 view 算好放回联机玩家页用的地方。房主也是玩家，多几个按钮（net/aistRoom.ts），看不到别人的身份
-import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { t } from '../../i18n'
 import { AISettingsView } from '../../ai/AISettingsView'
 import { aistKey, aistOrder, keepPlans, openAistRoom, ownsRoom } from '../../net/aistRoom'
@@ -32,6 +32,9 @@ import { PlayTable, rulingTags } from './PlayTable'
 import { groupsOf, inboxOf } from './room'
 import { stuckText } from './stuck'
 import { refusedText } from './words'
+import { useVoice } from './voice'
+import { canSpeak, speak } from '../../ui/speak'
+import { settings, useSettings } from '../../settings/store'
 
 
 /** 房主做一件事，不成功弹出来 */
@@ -110,9 +113,12 @@ export function OnlineTable() {
   useEffect(() => { setAccount(false) }, [stage])
 
   const waiting = stage === 'read' || stage === 'lobby'
+  const names = useMemo(() => room?.ended?.names ?? room?.seats.map((s) => s.name) ?? [], [room]), voice = useSettings((s) => s.aistVoice)
+  useVoice(code, owner, waiting || stage === 'deal', view, names)
   const ask = (title: string, label: string, action: () => void, message?: string) => showAlert({ title, message, buttons: [{ label: t('取消'), role: 'cancel' }, { label, role: 'destructive', action }] })
   const menu = stage === 'over' ? <ExitRoomButton /> : (
     <RoomMenu onSeat={waiting ? () => { changeSeat() } : undefined} host={owner ? [
+      ...(canSpeak() ? [{ label: voice ? t('关闭语音播报') : t('开启语音播报'), role: 'plain' as const, action: () => { settings().set('aistVoice', !voice); if (!voice) speak(t('语音播报已开启')) } }] : []),
       ...(stage === 'play' ? [
         { label: t('跳过等待'), role: 'plain' as const, action: () => ask(t('跳过等待？'), t('跳过'), () => { void run({ op: 'skip' }) }, t('未作答的玩家视为不发动能力。')) },
         { label: t('提前结束'), role: 'plain' as const, action: () => showAlert({
@@ -132,7 +138,6 @@ export function OnlineTable() {
 
   if (!room || waiting || stage === 'deal') return <><Lobby owner={owner} onAccount={() => setAccount(true)} corner={menu} />{accountPage}</>
   if (!view || !table) return <><div style={page}><LoadState /></div>{accountPage}</>
-  const names = room.ended?.names ?? room.seats.map((s) => s.name)
   return (
     <>
       <PlayTable

@@ -1,7 +1,6 @@
-// 有人扔了道具（net/gifts.ts）：说书人看着它从一个座位飞到另一个座位；玩家看着它砸在被扔的人身上（花拿在手里），被扔的人画得大。
-// 被扔的人没穿装扮：他自己整个屏幕糊上一个，别人只看到顶上一行字。
-// 盖在页面上，不挡点按。所有人都看得到同一件事，不会泄露什么
-import { createPortal } from 'react-dom'
+// 有人扔了道具（net/gifts.ts）：只在小镇里演，看着它从一个人那里飞过去砸在另一个人身上，只盖住那个小人，不弹字，自己被扔也一样。
+// 画在小镇那一层、裁到小镇的范围：顶栏、按钮、盖在上面的角色页都挡不住（用户 2027-01-01 要的，以前道具盖着板子看不清）。
+// 说书人的屏幕上只有一行字。不挡点按。所有人都看得到同一件事，不会泄露什么
 import { Fragment, useEffect, useMemo, useLayoutEffect, useState } from 'react'
 import { GIFT_FLY as FLY, GIFT_MS, giftMs, SPELLS, useGifts } from '../net/gifts'
 import { type Gift, type GiftKind, INVITE_MS, INVITES } from '../net/protocol'
@@ -9,8 +8,8 @@ import { t } from '../i18n'
 import { rounded } from './kit'
 import { GiftIcon, GiftSplat } from './GiftArt'
 import { GIFT_CSS } from './giftCss'
-import { dressed, HOST_SEAT } from '../account/crowd'
-import { LazyDucks, LazyFireworks, LazyGiftTarget, LazyPairScene } from '../account/LazyAvatar'
+import { HOST_SEAT } from '../account/crowd'
+import { LazyDucks, LazyFireworks, LazyPairScene } from '../account/LazyAvatar'
 
 const giftSaid: Record<GiftKind, string> = { bucket: t('水桶##句中'), egg: t('鸡蛋##句中'), tomato: t('番茄##句中'), flower: t('鲜花##句中'), pie: t('奶油派##句中'), confetti: t('彩带##句中'), pillow: t('枕头##句中'),
   bomb: t('炸弹##句中'), crown: t('王冠##句中'),
@@ -74,7 +73,7 @@ function Bounce({ what, stops, end }: { what: GiftKind; stops: Spot[]; end: bool
 
 /** 陨石斜着掉下来，砸中时旁边的人都震一下 */
 function Meteor({ to }: { to: Spot }) {
-  const big = hitSize(to), hit = big * 1.7, dx = innerWidth * 0.45, dy = -to.y - big
+  const big = hitSize(to), hit = big * 1.25, dx = innerWidth * 0.45, dy = -to.y - big
   useEffect(() => {
     const timer = window.setTimeout(() => {
       document.querySelectorAll<HTMLElement>('[data-seat]').forEach((el) => {
@@ -107,53 +106,39 @@ const Line = ({ gift, text, nameOf }: { gift: Gift; text: string; nameOf: Names 
   )
 }
 
-function Flying({ gift, me, avatarOf, deadOf }: { gift: Gift; me: number; avatarOf?: Avatars; deadOf?: (seat: number) => boolean }) {
-  const avatar = avatarOf?.(gift.to), what = gift.what
+/** 小镇在屏幕上从哪到哪 */
+type Stage = { top: number; bottom: number }
+
+function Flying({ gift, me, stage, avatarOf, deadOf }: { gift: Gift; me: number; stage: Stage; avatarOf: Avatars; deadOf: (seat: number) => boolean }) {
+  const what = gift.what
   // 扔出来那一刻座位在哪；之后滑动了也不追
   const [spots, setSpots] = useState<{ from: Spot | null; to: Spot | null; also: (Spot | null)[]; /** 所有看得到的人的正中间 */ mid: Spot | null } | null>(null)
   useLayoutEffect(() => {
-    // 说书人的魔典、玩家的小镇上看得到这个人，就从扔的人那里飞过去砸在他身上；被别的页面盖住不算
-    const seen = (seat: number) => { const p = seatAt(seat); return p && (me === HOST_SEAT || document.elementFromPoint(p.x, p.y)?.closest(`[data-seat="${seat}"]`)) ? p : null }
+    // 被别的页面盖住、滑到外面的人不算
+    const seen = (seat: number) => { const p = seatAt(seat); return p && document.elementFromPoint(p.x, p.y)?.closest(`[data-seat="${seat}"]`) ? p : null }
     const all = [...document.querySelectorAll<HTMLElement>('[data-seat]')].map((el) => Number(el.dataset.seat)).filter((n) => n !== HOST_SEAT).map(seen).filter((p) => !!p), xs = all.map((p) => p.x), ys = all.map((p) => p.y)
     setSpots({ from: seen(gift.from), to: seen(gift.to), also: (gift.also ?? []).map(seen), mid: all.length > 1 ? { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2, r: all[0].r } : null })
-  }, [gift, me])
-  const n = parseInt(gift.id.slice(0, 4), 16) || 0
-  const mine = gift.to === me || gift.from === me, whole = what === 'fireworks' || what === 'ducks'
-  // 铺满场面的：说书人那边只有一行字，不挡他的屏幕；不在小镇上的人，跟自己有关才画；手机设了减少动态效果的不画
-  if (whole || gift.met) {
-    if (!spots || me === HOST_SEAT || calm() || !(spots.mid || mine)) return null
-    if (what === 'fireworks') return <LazyFireworks w={innerWidth} h={innerHeight} from={spots.from ?? undefined} />
-    if (what === 'ducks') return <LazyDucks w={innerWidth} y={spots.to ? spots.to.y + spots.to.r * 0.55 : innerHeight * 0.72} size={Math.min(64, innerWidth * 0.14)} />
-    const size = Math.min(170, innerWidth * 0.34), pal = (seat: number) => ({ avatar: avatarOf?.(seat), dead: deadOf?.(seat), spell: useGifts.getState().spells.get(seat) }), mid = spots.mid ?? { x: innerWidth / 2, y: innerHeight * 0.45 }
+  }, [gift])
+  if (!spots) return null
+  const n = parseInt(gift.id.slice(0, 4), 16) || 0, { mid, from, to } = spots
+  // 铺满小镇的；手机设了减少动态效果的不画
+  if (what === 'fireworks' || what === 'ducks' || gift.met) {
+    if (calm() || !mid) return null
+    if (what === 'fireworks') return <div style={{ position: 'absolute', left: 0, right: 0, top: stage.top, height: stage.bottom - stage.top }}><LazyFireworks w={innerWidth} h={stage.bottom - stage.top} from={from ? { ...from, y: from.y - stage.top } : undefined} /></div>
+    if (what === 'ducks') return <LazyDucks w={innerWidth} y={to ? to.y + to.r * 0.55 : innerHeight * 0.72} size={Math.min(64, innerWidth * 0.14)} />
+    const size = Math.min(170, innerWidth * 0.34), pal = (seat: number) => ({ avatar: avatarOf(seat), dead: deadOf(seat), spell: useGifts.getState().spells.get(seat) })
     return <div style={{ position: 'absolute', left: mid.x, top: mid.y, transform: 'translate(-50%, -50%)' }}><div style={{ animation: `gift-who ${giftMs(what)}ms ease-out both`, filter: 'drop-shadow(0 6px 14px rgba(0,0,0,.4))' }}><LazyPairScene what={what} a={pal(gift.from)} b={pal(gift.to)} size={size} win={gift.win === gift.to ? 1 : 0} /></div></div>
   }
   // 邀请：被邀请的人看底下的按钮
-  if (INVITES.includes(what) && (gift.to === me || !spots?.to)) return null
-  // 会弹的、陨石：看得到小镇就在小镇里演，被砸的人也一样看
-  if (spots?.to && me !== HOST_SEAT && !calm()) {
-    if (what === 'meteor') return <Meteor to={spots.to} />
+  if (!to || (INVITES.includes(what) && gift.to === me)) return null
+  if (!calm()) {
+    if (what === 'meteor') return <Meteor to={to} />
     if (what === 'ball' || what === 'boomerang') {
-      const from = spots.from ?? { x: innerWidth / 2, y: innerHeight, r: 60 }
-      return <Bounce what={what} stops={[from, spots.to, ...(what === 'boomerang' ? [from] : spots.also.filter((p) => !!p))]} end={what === 'ball' || !!gift.also?.length} />
+      const start = from ?? { x: innerWidth / 2, y: innerHeight, r: 60 }
+      return <Bounce what={what} stops={[start, to, ...(what === 'boomerang' ? [start] : spots.also.filter((p) => !!p))]} end={what === 'ball' || !!gift.also?.length} />
     }
   }
-  // 座位画在屏幕上的（说书人）看着它飞过去，不用再画人
-  if (dressed(avatar) && spots && (!spots.to || gift.to === me)) {
-    const big = gift.to === me, size = big ? Math.min(230, innerWidth * 0.6) : 112
-    return (
-      <div style={{ position: 'absolute', left: '50%', top: big ? '50%' : 'calc(env(safe-area-inset-top) + 54px)', transform: big ? 'translate(-50%, -54%)' : 'translateX(-50%)' }}>
-        <div style={{ animation: `gift-who ${GIFT_MS}ms ease-out both`, filter: 'drop-shadow(0 6px 14px rgba(0,0,0,.35))' }}><LazyGiftTarget avatar={avatar} what={gift.what} size={size} n={n} ms={FLY} /></div>
-      </div>
-    )
-  }
-  if (gift.to === me) {
-    // 糊在屏幕中间偏上，每次歪一点
-    const size = Math.min(230, innerWidth * 0.58)
-    const to = { x: innerWidth * (0.36 + (n % 29) / 100), y: innerHeight * (0.3 + (n % 23) / 100) }
-    return <Throw gift={gift} from={{ x: innerWidth * (n % 2 ? 0.95 : 0.05), y: innerHeight + 40 }} to={to} size={size} />
-  }
-  if (!spots?.to) return null
-  return <Throw gift={gift} from={spots.from ?? (gift.to === HOST_SEAT ? { x: innerWidth * (n % 2 ? 0.9 : 0.1), y: innerHeight } : { x: innerWidth / 2, y: -40 })} to={spots.to} size={Math.max(56, Math.min(104, spots.to.r * 1.05))} />
+  return <Throw gift={gift} from={from ?? { x: innerWidth * (n % 2 ? 0.9 : 0.1), y: innerHeight }} to={to} size={hitSize(to)} />
 }
 
 /** 有人邀请自己击掌、干杯、决斗：点了就一起做，不点几秒后自己消失 */
@@ -161,39 +146,45 @@ function Flying({ gift, me, avatarOf, deadOf }: { gift: Gift; me: number; avatar
 function aboveButtons(me: number): number | undefined {
   const seat = document.querySelector(`[data-seat="${me}"]`)?.getBoundingClientRect().bottom
   if (seat === undefined) return undefined
-  const tops = [...document.querySelectorAll('button:not([data-seat])')].map((b) => b.getBoundingClientRect()).filter((r) => r.width && r.top >= seat - 4 && r.top < innerHeight).map((r) => r.top)
+  const tops = [...document.querySelectorAll('button:not([data-seat], [data-seat] *)')].map((b) => b.getBoundingClientRect()).filter((r) => r.width && r.top >= seat - 4 && r.top < innerHeight).map((r) => r.top)
   return tops.length ? innerHeight - Math.min(...tops) + 6 : undefined
 }
-function Asks({ me, nameOf, onAnswer }: { me: number; nameOf: Names; onAnswer: (id: string) => void }) {
+export function GiftAsks({ me, nameOf, onAnswer }: { me: number; nameOf: Names; onAnswer: (id: string) => void }) {
   const mine = useGifts((s) => s.asks.filter((g) => g.to === me).at(-1)), id = mine?.id
   const bottom = useMemo(() => (id ? aboveButtons(me) : undefined), [id, me])
   if (!mine) return null
-  return createPortal(
-    <div role="status" key={mine.id} className="st-raised" style={{ position: 'fixed', zIndex: 2851, left: 0, right: 0, margin: '0 auto', width: 'max-content', bottom: bottom ?? 'calc(env(safe-area-inset-bottom) + 156px)', maxWidth: 'calc(100vw - 24px)', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 8px 8px 12px', borderRadius: 18, background: 'var(--paper)', color: 'var(--ink)', boxShadow: '0 6px 22px rgba(0,0,0,.28)', animation: `gift-ask ${INVITE_MS}ms ease-out both` }}>
+  return (
+    <div role="status" key={mine.id} className="st-raised" style={{ position: 'fixed', zIndex: 20, left: 0, right: 0, margin: '0 auto', width: 'max-content', bottom: bottom ?? 'calc(env(safe-area-inset-bottom) + 156px)', maxWidth: 'calc(100vw - 24px)', boxSizing: 'border-box', display: 'flex', alignItems: 'center', gap: 10, padding: '8px 8px 8px 12px', borderRadius: 18, background: 'var(--paper)', color: 'var(--ink)', boxShadow: '0 6px 22px rgba(0,0,0,.28)', animation: `gift-ask ${INVITE_MS}ms ease-out both` }}>
       <style>{GIFT_CSS}</style>
       <GiftIcon what={mine.what} size={32} />
       <span style={{ ...rounded(15.5, 800), minWidth: 0, lineHeight: 1.25 }}>{lineText(mine, me, nameOf)}</span>
       <button onClick={() => onAnswer(mine.id)} style={{ ...rounded(16, 900), flexShrink: 0, height: 44, padding: '0 20px', borderRadius: 13, background: 'var(--ink)', color: 'var(--paper)' }}>{reply[mine.what]}</button>
-    </div>,
-    document.body,
+    </div>
   )
 }
 
-/** me：玩家页自己坐几号，说书人是 21（HOST_SEAT），旁观是 -1 */
-export function GiftLayer({ me, nameOf, avatarOf, deadOf, onAnswer }: { me: number; nameOf: Names; /** 玩家页给：画被扔的人 */ avatarOf?: Avatars; deadOf?: (seat: number) => boolean; /** 玩家页给：回应邀请 */ onAnswer?: (id: string) => void }) {
-  const list = useGifts((s) => s.list)
-  const flying = !list.length ? null : createPortal(
-    <div aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 2850, pointerEvents: 'none', overflow: 'hidden' }}>
+/** 最近一个道具写成一行字 */
+export function GiftLine({ me, nameOf, style }: { /** 自己坐几号，说书人是 21（HOST_SEAT），旁观是 -1 */ me: number; nameOf: Names; /** 放在哪 */ style: React.CSSProperties }) {
+  const g = useGifts((s) => s.list).filter((x) => x.met || x.to !== me || !INVITES.includes(x.what)).at(-1)
+  return g ? (
+    <div aria-hidden style={{ position: 'absolute', left: 0, right: 0, display: 'flex', justifyContent: 'center', pointerEvents: 'none', ...style }}>
       <style>{GIFT_CSS}</style>
-      {/* 扔给说书人的，他自己只看到顶上一行字，不挡他的屏幕（用户 2026-12-31 要的） */}
-      {list.filter((g) => me !== HOST_SEAT || g.to !== HOST_SEAT).map((g) => <Flying key={g.id} gift={g} me={me} avatarOf={avatarOf} deadOf={deadOf} />)}
-      <div style={{ position: 'absolute', left: 0, right: 0, top: 'calc(env(safe-area-inset-top) + 10px)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-        {list.filter((g) => g.met || g.to !== me || !INVITES.includes(g.what)).slice(-3).map((g) => (
-          <Line key={g.id} gift={g} text={lineText(g, me, nameOf)} nameOf={nameOf} />
-        ))}
-      </div>
-    </div>,
-    document.body,
+      <Line key={g.id} gift={g} text={lineText(g, me, nameOf)} nameOf={nameOf} />
+    </div>
+  ) : null
+}
+
+/** 白天的小镇上演的道具，和小镇放在同一层 */
+export function GiftLayer({ me, avatarOf, deadOf }: { me: number; avatarOf: Avatars; deadOf: (seat: number) => boolean }) {
+  const list = useGifts((s) => s.list), some = list.length > 0, [stage, setStage] = useState<Stage | null>(null)
+  useLayoutEffect(() => {
+    const b = some ? document.querySelector('[data-gift-stage]')?.getBoundingClientRect() : undefined
+    setStage(b ? { top: b.top, bottom: b.bottom } : null)
+  }, [some])
+  return (
+    stage && some ? <div aria-hidden style={{ position: 'fixed', inset: 0, zIndex: 3, pointerEvents: 'none', clipPath: `inset(${stage.top}px 0 calc(100% - ${stage.bottom}px) 0)` }}>
+      <style>{GIFT_CSS}</style>
+      {list.map((g) => <Flying key={g.id} gift={g} me={me} stage={stage} avatarOf={avatarOf} deadOf={deadOf} />)}
+    </div> : null
   )
-  return <>{flying}{onAnswer && me >= 0 ? <Asks me={me} nameOf={nameOf} onAnswer={onAnswer} /> : null}</>
 }

@@ -30,18 +30,35 @@ export function Bubble({ from, text, names, me }: { from: number; text: string; 
 /** 只留今天的：换了天，前面的就不显示了 */
 export const today = (log: PublicEntry[]) => log.slice(log.findLastIndex((e) => e.k === 'phase'))
 
-export function Feed({ log, lines = [], names, me, foot, stick = true }: { log: PublicEntry[]; lines?: readonly Line[]; names: Names; me: number; foot?: React.ReactNode; stick?: boolean }) {
+/** 上下还有没露出来的，那一头就淡出 */
+function fade(el: HTMLElement) {
+  const up = el.scrollTop > 2, more = el.scrollHeight - el.scrollTop - el.clientHeight > 2
+  el.style.maskImage = up || more ? `linear-gradient(${up ? 'transparent, #000 22px' : '#000, #000'}, ${more ? '#000 calc(100% - 22px), transparent' : '#000'})` : ''
+}
+
+export function Feed({ log, lines = [], names, me, foot, stick = true, brief }: { /** 地方小：提名和票数并成一行，谁投的看记录页 */ brief?: boolean; log: PublicEntry[]; lines?: readonly Line[]; names: Names; me: number; foot?: React.ReactNode; stick?: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   // 原来就在最底下的才跟着往下滚，往上翻的时候不打断
   const low = useRef(true)
-  useEffect(() => { const el = box.current; if (el && stick && low.current) el.scrollTop = el.scrollHeight })
+  useEffect(() => {
+    const el = box.current
+    if (!el || !stick) return
+    const down = () => { if (low.current) el.scrollTop = el.scrollHeight; if (brief) fade(el) }
+    down()
+    // 框变矮了也停在最新的一条
+    const seen = new ResizeObserver(down)
+    seen.observe(el)
+    return () => seen.disconnect()
+  })
   const said = (i: number) => lines.filter((l) => l.after === i).map((l) => <Bubble key={l.id} from={l.from} text={l.text} names={names} me={me} />)
   return (
-    <div ref={box} onScroll={(e) => { const el = e.currentTarget; low.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60 }}
-      className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
+    <div ref={box} onScroll={(e) => { const el = e.currentTarget; low.current = el.scrollHeight - el.scrollTop - el.clientHeight < (brief ? 8 : 60); if (brief) fade(el) }}
+      className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', display: 'flex', flexDirection: 'column', gap: brief ? 3 : 8 }}>
       {log.length === 0 && !lines.length ? <div style={{ ...rounded(15, 600), color: 'var(--muted)' }}>{t('暂无记录')}</div> : null}
       {log.map((e, i) => {
-        const x = publicText(e, names)
+        const full = publicText(e, names), vote = brief && e.k === 'nominate' ? log.slice(i + 1).find((v) => v.k === 'vote' && v.from === e.from && v.to === e.to) : undefined
+        if (brief && e.k === 'vote' && !e.secret) return null
+        const x = full && vote?.k === 'vote' && !vote.secret ? { ...full, text: t('{what}，{n} 票', { what: full.text, n: vote.count }) } : full
         return [
           // 这一夜没有公开的事就不写标题
           e.k === 'phase' && log[i + 1]?.k === 'phase' && !lines.some((l) => l.after === e.i + 1) ? null

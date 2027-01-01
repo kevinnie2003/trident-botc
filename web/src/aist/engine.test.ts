@@ -85,7 +85,7 @@ test('玩家看到的东西里没有别人的角色、标记和判定理由', as
   }
 })
 
-test('全体玩家过半同意才开始提名，二十秒没有人提名就入夜', async () => {
+test('全体玩家过半同意才开始提名，15 秒没有人提名就入夜', async () => {
   const d = desk(table8)
   await d.t.start(); await d.toDay()
   expect(readyNeed(d.g)).toBe(5)

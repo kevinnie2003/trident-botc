@@ -1868,9 +1868,9 @@ describe('聊天图片、房间规则、道具', () => {
       const seen = host.log.length
       players[i].send({ type: 'gift', to, what })
       await host.waitFor('gift', () => true, seen)
-      await new Promise((done) => setTimeout(done, GIFT_GAP_MS))
-    }
-    await hurl(0, 1, 'egg'); await hurl(0, 21, 'tomato'); await hurl(1, 21, 'egg')
+    }, rest = () => new Promise((done) => setTimeout(done, GIFT_GAP_MS))
+    await hurl(0, 1, 'egg'); await rest()
+    await hurl(0, 21, 'tomato'); await hurl(1, 21, 'egg'); await rest()
     // 0 号换到 3 号
     players[0].send({ type: 'claim', seat: 3, name: '换了座位' })
     await players[0].waitFor('seated', (m) => m.seat === 3)
@@ -1878,7 +1878,7 @@ describe('聊天图片、房间规则、道具', () => {
     await endGame(code, hostToken, 4)
     const { room } = await players[2].waitFor('room', (m) => !!m.room.ended)
     expect(room.ended?.gifts).toEqual({ by: { seats: [3], n: 3, what: 'egg' }, to: { seats: [1, 21], n: 2, what: 'egg' } })
-  }, 15_000)
+  }, 30_000)
 
   it('道具：在座的人都看得到；不能扔自己、空座位，不能连着扔，夜里不能扔，没入座的不能扔', async () => {
     const { code, host, players } = await openRoom(4, 3)
@@ -1896,7 +1896,7 @@ describe('聊天图片、房间规则、道具', () => {
     await players[2].waitFor('gift')
     await host.settle()
     for (const c of [host, ...players]) expect(gifts(c)).toMatchObject([{ from: 0, to: 1, what: 'tomato' }])
-    // 隔半秒就能再扔
+    // 隔够了就能再扔
     await new Promise((done) => setTimeout(done, GIFT_GAP_MS))
     players[0].send({ type: 'gift', to: 2, what: 'egg' })
     await vi.waitFor(() => expect(gifts(host)).toHaveLength(2))
@@ -1905,7 +1905,7 @@ describe('聊天图片、房间规则、道具', () => {
     players[1].send({ type: 'gift', to: 0, what: 'egg' })
     await host.settle()
     expect(gifts(host)).toHaveLength(2)
-  })
+  }, 20_000)
 
   it('击掌、干杯：只有被邀请的人能回应，回应一次，大家都看到；不能邀请说书人', async () => {
     const { host, players } = await openRoom(3, 3)

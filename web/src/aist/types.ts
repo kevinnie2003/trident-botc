@@ -220,7 +220,7 @@ export type Wait =
   | { t: 'last'; since: number }
   /** 自由讨论，ready 是同意开始提名的人 */
   | { t: 'talk'; ready: number[] }
-  /** 等人提名，since 起二十秒没有人提名就结束 */
+  /** 等人提名，since 起 15 秒没有人提名就结束 */
   | { t: 'noms'; since: number }
   /** 提名的人、被提名的人先后发言，spoken 是说完了的 */
   | { t: 'speech'; from: number; to: number; spoken: number[] }

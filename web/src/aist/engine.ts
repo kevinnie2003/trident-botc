@@ -9,7 +9,7 @@ import { isEmoji, putReaction } from '../game/emoji'
 import { noReply, type Entry, type Event, type Game, type Op, type Planned, type Reply, type RolePlan, type Side, type Wait, type Wake } from './types'
 
 /** 没有人提名，过多久结束今天的提名 */
-export const NOMS_GAP = 20_000
+export const NOMS_GAP = 15_000
 /**
  * 夜里的时间。AI 判得快，不留时间的话首夜半分钟就结束，大家猜得出少了哪些角色，邪恶方也来不及商量。
  * 每晚至少多久：首夜、其他夜晚。5、6 人的局不互认、没有邪恶群聊，短一些（人数大家都知道，看不出什么）

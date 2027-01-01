@@ -14,7 +14,7 @@ import { showAlert } from '../ui/Alert'
 import type { FriendInfo } from '../net/protocol'
 import { archiveLoad, saveLastGame } from '../game/persistence'
 import { ArchiveView } from '../settings/ArchiveView'
-import { SetGroup, SetRow, SetSegments } from '../settings/SettingsKit'
+import { MuteGiftsRow, SetGroup, SetRow, SetSegments } from '../settings/SettingsKit'
 import { SettingsView } from '../settings/SettingsView'
 import { useSettings } from '../settings/store'
 import { startAnyTutorial } from '../tutorial/ask'
@@ -165,6 +165,7 @@ function Settings({ room = false }: { room?: boolean }) {
         />
       </SetRow>}
       <NotifyRow />
+      <MuteGiftsRow />
       <SetRow title={t('说书设置')} hint={t('魔典座位、带局习惯、AI')} chevron onClick={() => setAll(true)} />
       <SettingsView inMe open={all} onClose={() => setAll(false)} />
       {/* 中英都写，看不懂当前语言的人也找得到 */}

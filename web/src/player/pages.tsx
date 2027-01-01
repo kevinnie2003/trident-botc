@@ -13,7 +13,8 @@ import { LazySticker } from '../account/LazyAvatar'
 import { useSendImage } from '../online/chatImage'
 import { emojiStyle, Reactable } from '../online/Reactions'
 import { useBackLayer } from '../ui/backLayer'
-import type { SeatMode } from '../settings/store'
+import { useSettings, type SeatMode } from '../settings/store'
+import { muteGifts } from '../net/gifts'
 import { rounded } from '../ui/kit'
 import { PhaseDivider } from '../online/PhaseDivider'
 import { chatStamps, chatTimeText } from '../online/gameTime'
@@ -196,7 +197,7 @@ export function PlayersList() {
   const canGift = mySeat >= 0 && !night && !isPlayerDemo() && seats.some((s, i) => s.taken && i !== mySeat)
   // 也能扔给说书人；AI 说书的房间没有说书人
   const hostGift = mySeat >= 0 && !night && !isPlayerDemo() && !room?.aist
-  const [giftTo, setGiftTo] = useState(-1)
+  const [giftTo, setGiftTo] = useState(-1), muted = useSettings((s) => s.muteGifts)
   // 点头像看全身；说书人是 -1
   const [zoom, setZoom] = useState<number | null>(null)
   const zoomed = zoom === null ? undefined : zoom < 0 ? room?.host : seats[zoom]
@@ -276,7 +277,10 @@ export function PlayersList() {
         })}
       </div>
       {zoomed?.avatar ? <LazyZoom avatar={zoomed.avatar} name={zoomed.name} onClose={() => setZoom(null)} /> : null}
-      {canGift ? <div style={{ ...rounded(13, 700), color: 'var(--muted)', textAlign: 'center', flexShrink: 0 }}>{t('点击玩家可扔道具，所有人可见')}</div> : null}
+      {canGift ? <div style={{ ...rounded(13, 700), color: 'var(--muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, flexShrink: 0 }}>
+        {muted ? t('已屏蔽道具') : t('点击玩家可扔道具，所有人可见')}
+        <button onClick={() => muteGifts(!muted)} style={{ ...rounded(13, 800), flexShrink: 0, height: 32, padding: '0 12px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)' }}>{muted ? t('取消屏蔽') : t('屏蔽道具')}</button>
+      </div> : null}
     </>
   )
 }

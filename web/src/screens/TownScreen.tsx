@@ -23,7 +23,7 @@ import { useCompact } from '../ui/compact'
 import { MobileTown } from '../mobile/MobileTown'
 import { BigTown } from '../town/BigTown'
 import { RoomPanel } from '../online/RoomPanel'
-import { GiftLayer } from '../ui/GiftLayer'
+import { GiftLine } from '../ui/GiftLayer'
 import { useOpened } from '../ui/useOpened'
 import { lazyPart } from '../ui/lazyPart'
 import { resendFinal, sendFinal } from '../online/endGame'
@@ -91,7 +91,8 @@ export function TownScreen() {
       <SettingsView open={showSettings} onClose={() => setGame({ showSettings: false, predefinedTags: settings().notepadTags })} />
       {demo ? <DemoTour /> : <TownShortcuts />}
       <RoomPanel />
-      <GiftLayer me={HOST_SEAT} nameOf={seatWho} />
+      {/* 说书人只看到底下一行字，不挡顶栏和魔典 */}
+      <GiftLine me={HOST_SEAT} nameOf={seatWho} style={{ bottom: 'calc(env(safe-area-inset-bottom) + 66px)', zIndex: 2850 }} />
       <EndReview />
       <ArchiveView open={showArchive} onClose={() => setGame({ showArchive: false })} currentGameID={gameID} onLoad={(id) => { void loadArchive(id) }} />
     </div>

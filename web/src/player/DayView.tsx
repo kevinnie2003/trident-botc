@@ -8,8 +8,9 @@ import { LazyDayTown, LazyHungTeller, LazyMoves, LazyNightTown, LazyRoundTown, L
 import { dressed, HOST_SEAT, type CrowdPerson } from '../account/crowd'
 import type { TownPerson } from '../account/TownStage'
 import { GiftRow } from './GiftRow'
-import { playerLabel } from './RoomRules'
+import { playerAvatar, playerLabel } from './RoomRules'
 import { tellerOf, useTellerAvatar } from './teller'
+import { GiftLayer } from '../ui/GiftLayer'
 import { mono, rounded } from '../ui/kit'
 import type { Countdown } from './bars'
 import { t } from '../i18n'
@@ -116,6 +117,7 @@ export function TownDay({ sky, hung = true, roles, extra, block }: { /** 处决�
           </GiftRow>
         ) : null}
       </LazyDayTown>
+      <GiftLayer me={me} avatarOf={playerAvatar} deadOf={(i) => usePlayer.getState().room?.alive?.[i] === false} />
       {zoom ? <LazyZoom avatar={zoom.avatar} name={zoom.name} onClose={() => setZoom(null)} /> : null}
     </>
   )

@@ -3,6 +3,8 @@ import { usePlayer } from '../net/player'
 import { LazyCrowd, LazyZoom } from '../account/LazyAvatar'
 import { dressed, type CrowdPerson } from '../account/crowd'
 import { tellerOf, useTellerAvatar } from './teller'
+import { GiftLayer } from '../ui/GiftLayer'
+import { playerAvatar } from './RoomRules'
 import { t } from '../i18n'
 
 // 每个座位上的人是什么时候看到的：刚来的演一遍登场特效，翻到别的页再回来不重演
@@ -29,7 +31,8 @@ export function TownSquare({ fill, bare, onSeat, onPerson, style }: { /** 空位
   const pick = (p: CrowdPerson) => { if (p.empty) onSeat?.(p.seat); else if (onPerson && p.seat !== me) onPerson(p, () => setZoom(p)); else setZoom(p) }
   return (
     <>
-      <LazyCrowd people={all} arrived={arrived} bg={bare ? undefined : 'dusk'} fill={fill} max={118} live onPick={pick} pickable={(p) => !!p.empty || dressed(p.avatar) || (!!onPerson && p.seat !== me)} style={style} />
+      <LazyCrowd stage people={all} arrived={arrived} bg={bare ? undefined : 'dusk'} fill={fill} max={118} live onPick={pick} pickable={(p) => !!p.empty || dressed(p.avatar) || (!!onPerson && p.seat !== me)} style={style} />
+      <GiftLayer me={me} avatarOf={playerAvatar} deadOf={() => false} />
       {zoom ? <LazyZoom avatar={zoom.avatar} name={zoom.name} onClose={() => setZoom(null)} /> : null}
     </>
   )

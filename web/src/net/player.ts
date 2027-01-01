@@ -643,8 +643,10 @@ export function sendWhisper(kind: WhisperKind, text: string, img?: ChatImage): b
 
 /** 扔道具给几号。扔出去就算，没连上、扔得太快就不扔 */
 let giftAt = 0
+/** 还要等多久才能再扔 */
+export const giftWait = () => Math.max(0, giftAt + GIFT_GAP_MS - Date.now())
 export function throwGift(to: number, what: GiftKind): boolean {
-  if (Date.now() - giftAt < GIFT_GAP_MS || !socket?.send({ type: 'gift', to, what })) return false
+  if (giftWait() || !socket?.send({ type: 'gift', to, what })) return false
   giftAt = Date.now()
   return true
 }

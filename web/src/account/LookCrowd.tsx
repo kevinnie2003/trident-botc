@@ -64,15 +64,15 @@ export function useBox() {
 }
 
 /** 站在同一个背景前。fill 占满外面剩下的高度，不然按人数要多高给多高；width 给了就不量（画成图片时）；onPick 点一个人，默认只有穿了装扮的能点，pickable 自己定；live 特效会动、做动作；arrived 是刚来的座位，演他选的登场特效 */
-export function LookCrowd({ people, bg, fill, width, max = 150, live, onPick, pickable = (p) => dressed(p.avatar), arrived, style }: {
-  people: CrowdPerson[]; /** 不给就没有底，人直接站在页面上 */ bg?: string; fill?: boolean; width?: number; max?: number; live?: boolean; onPick?: (p: CrowdPerson) => void; pickable?: (p: CrowdPerson) => boolean; arrived?: ReadonlySet<number>; style?: CSSProperties
+export function LookCrowd({ people, bg, fill, width, max = 150, live, stage, onPick, pickable = (p) => dressed(p.avatar), arrived, style }: {
+  people: CrowdPerson[]; /** 不给就没有底，人直接站在页面上 */ bg?: string; fill?: boolean; width?: number; max?: number; live?: boolean; /** 道具会扔在这些人身上（ui/GiftLayer.tsx） */ stage?: boolean; onPick?: (p: CrowdPerson) => void; pickable?: (p: CrowdPerson) => boolean; arrived?: ReadonlySet<number>; style?: CSSProperties
 }) {
   const { ref, w, h } = useBox()
   const { size: full, rows, height } = crowdLayout(people.length, width ?? w, fill ? h : undefined, max), cell = ((width ?? w) - 12) / (rows.at(-1) ?? 1) - 2, stack = stacks(people, cell), size = stack ? full - 6 : full
   let from = 0
   // 从前排排起，座位号小的在后排
   return (
-    <div ref={ref} style={{ position: 'relative', ...(bg ? { borderRadius: 20, overflow: 'hidden', background: '#2b2733' } : null), width, ...(fill ? { flex: 1, minHeight: 0 } : { height, flexShrink: 0 }), ...style }}>
+    <div ref={ref} data-gift-stage={stage || undefined} style={{ position: 'relative', ...(bg ? { borderRadius: 20, overflow: 'hidden', background: '#2b2733' } : null), width, ...(fill ? { flex: 1, minHeight: 0 } : { height, flexShrink: 0 }), ...style }}>
       {bg ? <div style={{ position: 'absolute', inset: 0 }}><LookScene code={scene(bg)} part="bg" /></div> : null}
       {/* 框太矮，人小得看不清就只留背景 */}
       {size < 34 ? null : (
@@ -90,7 +90,7 @@ export function LookCrowd({ people, bg, fill, width, max = 150, live, onPick, pi
                   const box: CSSProperties = { position: 'relative', flex: 1, minWidth: 0, padding: '0 1px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', animation: width ? undefined : 'st-pop .3s ease-out' }
                   // 点人的按钮垫在下面、铺满一格，宠物的按钮在它上面
                   return (
-                    <div key={p.seat} style={box}>
+                    <div key={p.seat} data-seat={stage ? p.seat : undefined} style={box}>
                       {pick ? <button aria-label={label} onClick={() => pick(p)} style={{ position: 'absolute', inset: 0, padding: 0, background: 'none' }} /> : null}
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', maxWidth: '100%', pointerEvents: 'none' }}>{body}</div>
                     </div>
