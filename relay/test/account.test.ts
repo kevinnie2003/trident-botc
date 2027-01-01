@@ -541,7 +541,7 @@ describe('玩家战绩', () => {
     expect((await call('/me/plays/detail-1', { token: bob.token })).status).toBe(404)
     expect((await call('/me/plays/nope', { token: alice.token })).status).toBe(404)
 
-    // 玩家这边不能设“不计入战绩”（说书人战绩才能）
+    // 玩家不能设“不计入战绩”
     expect((await call('/me/plays/detail-1/hidden', { method: 'POST', token: alice.token, body: { hidden: true } })).status).toBe(404)
   })
 
@@ -988,11 +988,8 @@ describe('说书人战绩', () => {
       { id: 'h2', savedAt: 20, playName: '暗流涌动', players: 7, days: 2, nights: 2, calmNights: 1, v: HOSTED_VERSION },
       { id: 'h1', savedAt: 10, playName: '暗流涌动', players: 7, winner: 'good', days: 2, nights: 2, calmNights: 1, v: HOSTED_VERSION },
     ])
-    // 别人发来查问题的存档：设成不计入说书人战绩
-    expect((await call('/me/hosted/h1/hidden', { method: 'POST', token: alice.token, body: { hidden: true } })).status).toBe(200)
-    expect((await call<{ id: string; hidden?: boolean }[]>('/me/hosted', { token: alice.token })).body.map((g) => [g.id, !!g.hidden])).toEqual([['h2', false], ['h1', true]])
-    await call('/me/hosted/h1/hidden', { method: 'POST', token: alice.token, body: { hidden: false } })
-    expect((await call<{ id: string; hidden?: boolean }[]>('/me/hosted', { token: alice.token })).body[1].hidden).toBeUndefined()
+    // 说书人也不能设“不计入战绩”了
+    expect((await call('/me/hosted/h1/hidden', { method: 'POST', token: alice.token, body: { hidden: true } })).status).toBe(404)
   })
   it('云端结束了的局，不收没结束的旧版本；同步计划留结束了的', async () => {
     const alice = await register()

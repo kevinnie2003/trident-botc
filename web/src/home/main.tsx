@@ -2,10 +2,12 @@
 import '../index.css'
 import { loadDictionary } from '../i18n'
 import { installErrorReport } from '../errorReport'
+import { installScrollGuard } from '../ui/scrollGuard'
 import { launchTarget } from './launch'
 
 // 出错时告诉站长（先装上，后面的程序文件下载不下来也能报）
 installErrorReport()
+installScrollGuard()
 
 const to = launchTarget(location.pathname, location.search)
 if (to) location.replace(to)

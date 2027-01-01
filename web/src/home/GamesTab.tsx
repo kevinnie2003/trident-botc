@@ -7,7 +7,7 @@ import { AchievementsPage, StatsSummary, StatsView, type OpenAchievements, type 
 import { syncNow, useSync } from '../game/cloudSync'
 import { archiveDelete, archiveList, type ArchiveEntry } from '../game/persistence'
 import { phaseText } from '../game/phase'
-import { accountAvailable, counted, fetchHosted, fetchPlays, setHostedHidden, useAccount } from '../net/account'
+import { accountAvailable, counted, fetchHosted, fetchPlays, useAccount } from '../net/account'
 import type { HostedGame, PlayRecord } from '../net/protocol'
 import { stageText } from '../settings/ArchiveView'
 import { useBackup, useSyncLine } from '../settings/backup'
@@ -83,13 +83,9 @@ export function GamesTab({ wide = false, onHome, onStart, onLogin }: { /** 横�
     setPlays(null); setHosted([]); setError('')
     if (!uid) return
     let alive = true
-    const load = () => {
-      fetchPlays().then((p) => { if (alive) setPlays(p) }).catch((e: Error) => { if (alive) setError(e.message) })
-      fetchHosted().then((h) => { if (alive) setHosted(h) }).catch(() => { /* 本机的照样列 */ })
-    }
-    load()
-    window.addEventListener('plays-changed', load)
-    return () => { alive = false; window.removeEventListener('plays-changed', load) }
+    fetchPlays().then((p) => { if (alive) setPlays(p) }).catch((e: Error) => { if (alive) setError(e.message) })
+    fetchHosted().then((h) => { if (alive) setHosted(h) }).catch(() => { /* 本机的照样列 */ })
+    return () => { alive = false }
   }, [uid, tries])
 
   const hosts = useMemo(() => mergeHosted(local ?? [], hosted).filter((h) => h.id !== game?.id), [local, hosted, game])
@@ -116,11 +112,6 @@ export function GamesTab({ wide = false, onHome, onStart, onLogin }: { /** 横�
   const openReview = (h: Host) => { void review.open({ id: h.id }) }
   const resume = (h: Host) => {
     void openSaved(h.id).then((ok) => { if (!ok) showAlert({ title: t('存档读取失败'), message: t('请检查网络后重试。'), buttons: [{ label: t('好') }] }) })
-  }
-  const toggleCounted = (h: Host) => {
-    setHostedHidden(h.id, !h.hosted?.hidden)
-      .then(() => window.dispatchEvent(new Event('plays-changed')))
-      .catch((e: Error) => showAlert({ title: t('修改失败'), message: e.message, buttons: [{ label: t('好') }] }))
   }
   const remove = (h: Host) => showAlert({
     title: t('删除“{name}”的存档吗？', { name: h.playName || t('无名剧本') }), message: t('删除后无法恢复。'),
@@ -214,7 +205,6 @@ export function GamesTab({ wide = false, onHome, onStart, onLogin }: { /** 横�
         <ActionSheet title={picked.playName || t('无名剧本')} sub={hostSub(picked)} onClose={() => setPicked(null)} actions={[
           { icon: 'list.bullet.clipboard', title: t('复盘'), onClick: () => openReview(picked) },
           { icon: 'play.fill', title: t('载入这一局'), sub: t('回到魔典继续'), onClick: () => resume(picked) },
-          ...(picked.hosted ? [{ icon: picked.hosted.hidden ? 'eye' : 'eye.slash', title: picked.hosted.hidden ? t('恢复计入说书人战绩') : t('不计入说书人战绩'), onClick: () => toggleCounted(picked) }] : []),
           ...(picked.local ? [{ icon: 'trash', title: t('删除存档'), danger: true, onClick: () => remove(picked) }] : []),
         ]} />
       ) : null}
@@ -226,11 +216,11 @@ const hostSub = (h: Host) => [t('{n} 人', { n: h.players }), h.local ? stageTex
 
 function HostRow({ h, busy, onOpen, onMore }: { h: Host; busy: boolean; onOpen: () => void; onMore: () => void }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 6, opacity: h.hosted?.hidden ? 0.5 : 1 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
       <button onClick={onOpen} disabled={busy} className="desk-link" style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 12, padding: '11px 0', color: 'var(--ink)', opacity: busy ? 0.5 : 1 }}>
         <span style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--panel2)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}><SFIcon name="list.bullet.clipboard" size={19} /></span>
         <HostedText g={{ playName: h.playName, players: h.players, savedAt: h.at, winner: h.winner }} stage={h.local && !h.winner ? stageText(h.local) : undefined} />
-        <span style={{ ...rounded(13, 700), color: 'var(--muted)', flexShrink: 0 }}>{h.hosted?.hidden ? t('不计入') : t('说书人')}</span>
+        <span style={{ ...rounded(13, 700), color: 'var(--muted)', flexShrink: 0 }}>{t('说书人')}</span>
       </button>
       <button aria-label={t('更多')} onClick={onMore} style={{ width: 34, height: 44, marginRight: -8, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--muted)', flexShrink: 0 }}><SFIcon name="ellipsis" size={18} weight="bold" /></button>
     </div>

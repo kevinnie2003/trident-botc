@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Crown, Eye, EyeOff, Star, Users } from 'lucide-react'
 import type { AchievementNote, HostedGame, PlayRecord } from '../net/protocol'
 import { checkLooks } from './freshLooks'
-import { counted, fetchHosted, fetchPlays, setHideStats, setHostedHidden, useAccount } from '../net/account'
+import { counted, fetchHosted, fetchPlays, setHideStats, useAccount } from '../net/account'
 import { showAlert } from '../ui/Alert'
 import { ShareStatsButton } from './ShareStats'
 import { rounded, STChoice } from '../ui/kit'
@@ -99,15 +99,10 @@ function ShownStats({ lists, onOpen, onAchievements }: { lists: boolean; onOpen:
   const [tries, setTries] = useState(0)
   useEffect(() => {
     let alive = true
-    const load = () => {
-      fetchPlays().then((p) => { if (alive) setPlays(p) }).catch((e: Error) => { if (alive) setError(e.message) })
-      // 说书人战绩取不到就不显示，不报错
-      fetchHosted().then((h) => { if (alive) setHosted(h) }).catch(() => { if (alive) setHosted([]) })
-    }
-    load()
-    // 设了不计入战绩、恢复计入：重新读
-    window.addEventListener('plays-changed', load)
-    return () => { alive = false; window.removeEventListener('plays-changed', load) }
+    fetchPlays().then((p) => { if (alive) setPlays(p) }).catch((e: Error) => { if (alive) setError(e.message) })
+    // 说书人战绩取不到就不显示，不报错
+    fetchHosted().then((h) => { if (alive) setHosted(h) }).catch(() => { if (alive) setHosted([]) })
+    return () => { alive = false }
   }, [tries])
   const box = (body: React.ReactNode) => (
     <Section title={t('我的战绩')} action={hide}><div style={card}>{body}</div></Section>
@@ -137,7 +132,7 @@ export function StatsBody({ plays, hosted, title, action, empty, onOpen, onAchie
   friend?: boolean
   lists?: boolean
 }) {
-  // 说书人战绩不算设了不计入的局
+  // 以前设了不计入的局不算
   const mine = plays, ran = counted(hosted)
   const s = mine.length ? playStats(mine) : null
   const h = ran.length ? hostedStats(ran) : null
@@ -366,44 +361,24 @@ function Games({ plays, onOpen }: { plays: PlayRecord[]; onOpen?: (p: PlayRecord
   )
 }
 
-/**
- * 说书人带过的局（同步上来的存档）：每局可以设成不计入说书人战绩，比如别人发来查问题的存档。
- * 默认收起，只写几局；展开后每行一个开关，点这一行看这一局的记录（和说书记录里的“复盘”一样，2026-12-20 用户要的）
- */
+/** 说书人带过的局（同步上来的存档）：默认收起，展开后点一行看这一局的记录（和说书记录里的“复盘”一样，2026-12-20 用户要的） */
 function HostedGames({ list, review }: { list: HostedGame[]; review: ReturnType<typeof useHostedReview> }) {
   const [open, setOpen] = useState(false)
-  const [busy, setBusy] = useState('')
   const { opening } = review
-  const toggle = async (g: HostedGame) => {
-    setBusy(g.id)
-    try {
-      await setHostedHidden(g.id, !g.hidden)
-      window.dispatchEvent(new Event('plays-changed'))
-    } catch (e) {
-      showAlert({ title: t('修改失败'), message: (e as Error).message, buttons: [{ label: t('好') }] })
-    }
-    setBusy('')
-  }
-  const hiddenCount = list.filter((g) => g.hidden).length
   return (
     <Section title={t('带过的局')}>
       <div style={{ ...card, gap: 0, padding: '4px 14px' }}>
         {open ? list.map((g, i) => (
-          <div key={g.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderTop: i ? `1.5px solid ${dim(14)}` : 'none', opacity: g.hidden ? 0.55 : 1 }}>
-            <button
-              onClick={() => { void review.open(g) }} disabled={!!opening} aria-label={t('看“{name}”的记录', { name: g.playName || t('无名剧本') })}
-              style={{ flex: 1, minWidth: 0, lineHeight: 1.3, display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left', color: 'var(--ink)', opacity: opening === g.id ? 0.5 : 1 }}
-            >
+          <button
+            key={g.id} onClick={() => { void review.open(g) }} disabled={!!opening} aria-label={t('看“{name}”的记录', { name: g.playName || t('无名剧本') })}
+            style={{ width: '100%', padding: '10px 0', borderTop: i ? `1.5px solid ${dim(14)}` : 'none', lineHeight: 1.3, display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left', color: 'var(--ink)', opacity: opening === g.id ? 0.5 : 1 }}
+          >
             <HostedText g={g} />
             <SFIcon name="chevron.right" size={14} weight="bold" color={dim(40)} />
-            </button>
-            <button disabled={busy === g.id} onClick={() => { void toggle(g) }} style={{ ...smallPill, opacity: busy === g.id ? 0.5 : 1 }}>
-              {g.hidden ? t('恢复计入') : t('不计入')}
-            </button>
-          </div>
+          </button>
         )) : null}
         <button onClick={() => setOpen(!open)} style={{ ...rounded(15, 800), padding: '12px 0', borderTop: open ? `1.5px solid ${dim(14)}` : 'none', color: 'var(--ink)' }}>
-          {open ? t('收起') : hiddenCount ? t('{n} 局，{h} 局不计入', { n: list.length, h: hiddenCount }) : t('{n} 局，点开看记录、设不计入', { n: list.length })}
+          {open ? t('收起') : t('全部 {n} 局', { n: list.length })}
         </button>
       </div>
     </Section>

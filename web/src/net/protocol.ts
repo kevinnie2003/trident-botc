@@ -988,7 +988,7 @@ export interface SeatPerf {
 /** 说书人带的一局（同步上来的存档算出的摘要） */
 export interface HostedGame {
   id: string
-  /** 说书人设了不计入说书人战绩（比如别人发来查问题的存档） */
+  /** 以前说书人设了不计入说书人战绩的（现在不能设了） */
   hidden?: boolean
   /** 结束了的是结束的时刻（存档的 endedAt），没结束的是保存时间 */
   savedAt: number

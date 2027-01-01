@@ -919,7 +919,7 @@ export class UserData extends DurableObject<object> {
     sql.exec(`CREATE TABLE IF NOT EXISTS play_details (game_id TEXT PRIMARY KEY, data BLOB NOT NULL)`)
     // 说书人同步上来的每一局的摘要（net/playMetrics.ts 的 hostedSummary），“说书人战绩”用，不用每次解压整个存档
     sql.exec(`CREATE TABLE IF NOT EXISTS game_summaries (id TEXT PRIMARY KEY, json TEXT NOT NULL)`)
-    // 说书人设成“不计入战绩”的存档（比如别人发来查问题的），存档照样同步
+    // 以前说书人设成“不计入战绩”的存档（2027-01 去掉了这个设置）：设过的照样不算
     sql.exec(`CREATE TABLE IF NOT EXISTS hidden_games (id TEXT PRIMARY KEY)`)
     // 抽卡（web/src/account/drawPool.ts）：tickets 是每一局给过几张券；draws 是抽过、兑换过的，paid 是用掉几张券，shards 是换来（正）或花掉（负）的碎片。还剩多少都从这两张表算
     sql.exec(`CREATE TABLE IF NOT EXISTS tickets (id TEXT PRIMARY KEY, at INTEGER NOT NULL, n INTEGER NOT NULL)`)
@@ -1030,12 +1030,6 @@ export class UserData extends DurableObject<object> {
     this.sql.exec('DELETE FROM game_summaries WHERE id = ?', id)
     this.sql.exec('DELETE FROM hidden_games WHERE id = ?', id)
     return true
-  }
-
-  /** 说书人战绩里不计入（或者恢复计入）这一局 */
-  async setHostedHidden(id: string, hidden: boolean): Promise<void> {
-    if (hidden) this.sql.exec('INSERT OR REPLACE INTO hidden_games (id) VALUES (?)', id)
-    else this.sql.exec('DELETE FROM hidden_games WHERE id = ?', id)
   }
 
   private summarize(id: string, savedAt: number, data: string) {

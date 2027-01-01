@@ -763,8 +763,6 @@ export default {
   '带过': 'Hosted',
   '对局存档': 'Saved games',
   '回到魔典继续': 'Continue in the grimoire',
-  '恢复计入说书人战绩': 'Count in Storyteller stats',
-  '不计入说书人战绩': 'Leave out of Storyteller stats',
   '删除存档': 'Delete save',
   '暂无对局': 'No games yet',
   '玩过和带过的对局自动记录在此': 'Games you play or host show up here',

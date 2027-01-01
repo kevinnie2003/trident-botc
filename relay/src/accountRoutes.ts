@@ -38,7 +38,6 @@
 //   GET  /me/hosted                                 说书人战绩：同步上来的每一局的摘要
 //   GET  /me/plays/<gameId>                         战绩里一局的复盘（精简过的 FinalInfo）
 //   GET/POST /me/plays/<gameId>/recap {recap}       没有说书人存着的局（AI 说书等）：用自己的 AI 补 AI 复盘，GET 先问能不能补（recapSpread.ts）。打过的人、站长
-//   POST /me/hosted/<id>/hidden     {hidden}        说书人战绩里不计入（或恢复）这一局
 //   GET  /plays/<gameId>/achievements?tz=<分钟>     一局里登录了的各座位按现在的规则新达成的成就 {seats: {座位: [...]}}，说书人结算页用，不用登录（局的编号只有同桌的人知道）；tz 是说书人设备的时差
 //   GET  /me/ai、POST /me/ai/…                      用站长借出的 AI（lend.ts）
 // /me 开头的都要带请求头 Authorization: Bearer <登录口令>
@@ -381,13 +380,6 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     const tz = tzOf(new URL(request.url).searchParams.get('tz'))
     if (tz !== null) await data.setTimezone(tz)
     return json(await achievementRates(env, tz))
-  }
-  if (parts[1] === 'hosted' && parts.length === 4 && parts[3] === 'hidden' && method === 'POST') {
-    const id = decodeURIComponent(parts[2])
-    const b = await body<{ hidden: boolean }>(request)
-    if (!b || typeof b.hidden !== 'boolean' || id.length > 80) return json({ error: '格式不正确' }, 400)
-    await data.setHostedHidden(id, b.hidden)
-    return json({ ok: true })
   }
   if (parts[1] === 'plays' && parts.length === 3 && method === 'GET') {
     const id = decodeURIComponent(parts[2])

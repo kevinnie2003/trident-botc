@@ -203,10 +203,8 @@ export const fetchPlays = () => accountAPI<PlayRecord[]>('/me/plays')
 /** 战绩里一局的复盘：和结算页一样的时间线和 AI 复盘 */
 /** 说书人战绩：同步上来的每一局的摘要 */
 export const fetchHosted = () => accountAPI<HostedGame[]>('/me/hosted')
-/** 算说书人战绩的统计、成就用的：去掉设了不计入的局 */
+/** 算说书人战绩的统计、成就用的：去掉以前设了不计入的局（2027-01 去掉了这个设置，设过的照样不算） */
 export const counted = <T extends { hidden?: boolean }>(list: T[]): T[] => list.filter((x) => !x.hidden)
-/** 不计入（或恢复计入）说书人战绩里的一局；改完发 plays-changed，账号页重新读 */
-export const setHostedHidden = (id: string, hidden: boolean) => accountAPI<{ ok: true }>(`/me/hosted/${encodeURIComponent(id)}/hidden`, { body: { hidden } })
 export const fetchPlayDetail = (gameId: string) => accountAPI<FinalInfo>(`/me/plays/${encodeURIComponent(gameId)}`)
 /** 退出房间以后给一局补 AI 复盘（没有说书人存着的局，FinalInfo.noHost）：不带 recap 先问能不能补。成功返回 null */
 export async function playRecap(gameId: string, recap?: unknown): Promise<RoomError | null> {
