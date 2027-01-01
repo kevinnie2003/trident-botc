@@ -60,7 +60,6 @@ export default {
   '未配置': 'Not configured',
 
   // 游戏存档页
-  '游戏存档': 'Saved games',
   '导出失败': 'Export failed',
   '无法导入': 'Cannot import',
   '导入 {n} 局存档？': 'Import {n:saved game|saved games}?',
@@ -88,8 +87,6 @@ export default {
   '{n} 人，存活 {alive} 人': '{n:player|players}, {alive} alive',
   '{stage}，{time} 保存': '{stage}, saved {time}',
   '{stage}，{time} 结束': '{stage}, finished {time}',
-  '当前这一局': 'Current game',
-  '正在进行': 'In progress',
   '载入这一局': 'Load this game',
   '无效的存档文件。': 'Invalid Storyteller save file.',
   '该存档由更新版本导出，请刷新页面至最新版后重试。': 'This save file was exported by a newer version. Reload to update, then try importing again.',

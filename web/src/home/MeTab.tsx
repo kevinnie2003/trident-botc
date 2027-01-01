@@ -1,4 +1,5 @@
-// 主网站的“我的”：账号、战绩和成就的摘要、好友、说书记录、新手教程、设置。点开的战绩、成就、好友、一局盖在上面，左上角返回
+// 主网站的“我的”：账号、好友、新手教程、设置。战绩、说书记录在“对局”页（GamesTab.tsx）；玩家页盖在房间上的这一份没有“对局”，都放在这里。
+// 点开的战绩、成就、好友、一局盖在上面，左上角返回
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { DeleteAccount, Profile, StoredNote } from '../account/AccountView'
 import { FriendPage, FriendsSection } from '../account/Friends'
@@ -12,7 +13,6 @@ import { askPermission, getSubscription, isIOS, pushState, type PushState } from
 import { ONLINE } from '../site'
 import { showAlert } from '../ui/Alert'
 import type { FriendInfo } from '../net/protocol'
-import { archiveLoad, saveLastGame } from '../game/persistence'
 import { ArchiveView } from '../settings/ArchiveView'
 import { MuteGiftsRow, SetGroup, SetRow, SetSegments } from '../settings/SettingsKit'
 import { SettingsView } from '../settings/SettingsView'
@@ -26,25 +26,19 @@ import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { useCanInstall } from './InstallTip'
 import { OPEN_INSTALL } from './install'
-import { joinOnline, resumeGame } from './launch'
+import { joinOnline } from './launch'
+import { openSaved } from './openSaved'
+import { TAB_PAD, useCoverTabs } from './tabBar'
+import { BackBar } from '../ui/ActionSheet'
 import { isOwner } from '../net/owner'
 
 // 站长后台：只有站长用，用到时才下载
 const OwnerPage = lazy(() => import('./OwnerPage').then((m) => ({ default: m.OwnerPage })))
 
-/** 说书记录里打开一局：记成最近的一局，到魔典里接着带、看复盘 */
-async function openGame(id: string) {
-  const data = await archiveLoad(id)
-  if (!data) return
-  saveLastGame(data)
-  resumeGame()
-}
-
 /** 玩家页盖在房间上打开的（player/MePage.tsx）：最上面的标题行；进好友的房间不用换页面；能邀请好友进来；教程换成使用说明和新手规则 */
 export interface MeRoom { header: React.ReactNode; onJoin: (code: string) => void; inviteCode?: string; onIntro?: () => void; onRules: () => void }
 
-/** records：打开就看说书记录（首页的“更多工具”过来的） */
-export function MeTab({ records: startRecords = false, onRecords, room }: { records?: boolean; onRecords?: () => void; room?: MeRoom }) {
+export function MeTab({ room }: { room?: MeRoom }) {
   const compact = useCompact()
   const desktop = useDesktop()
   const join = room?.onJoin ?? joinOnline
@@ -55,10 +49,10 @@ export function MeTab({ records: startRecords = false, onRecords, room }: { reco
   const [badges, setBadges] = useState<OpenAchievements | null>(null)
   const [friend, setFriend] = useState<FriendInfo | null>(null)
   const canInstall = useCanInstall()
-  const [archive, setArchive] = useState(startRecords)
+  const [archive, setArchive] = useState(false)
   const [owner, setOwner] = useState(false)
   const [backstage, setBackstage] = useState(false)
-  const closeArchive = () => { setArchive(false); onRecords?.() }
+  const closeArchive = () => setArchive(false)
   // 滑动返回和左上角的返回一样，一次退一层
   useBackLayer(archive, closeArchive)
   useBackLayer(!!user && stats, () => setStats(false))
@@ -72,11 +66,12 @@ export function MeTab({ records: startRecords = false, onRecords, room }: { reco
     if (uid) void isOwner(uid).then(setOwner)
   }, [uid])
   const covered = !!user && (stats || !!play || !!badges || !!friend || backstage)
-  const side = compact ? 18 : 28
+  useCoverTabs('me', covered)
+  const side = compact ? 20 : 28
   const layer = (hidden: boolean, body: React.ReactNode) => (
     <div style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: 760, margin: '0 auto', boxSizing: 'border-box', padding: `${compact ? 12 : 24}px ${side}px 0`, display: hidden ? 'none' : 'flex', flexDirection: 'column', gap: compact ? 12 : 18 }}>{body}</div>
   )
-  const column: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: compact ? 20 : 24, minWidth: 0 }
+  const column: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: compact ? 26 : 24, minWidth: 0 }
 
   const account = !accountAvailable() ? (
     <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('账号服务暂不可用')}</div>
@@ -91,10 +86,10 @@ export function MeTab({ records: startRecords = false, onRecords, room }: { reco
       <LoginOptions />
     </HomeCard>
   )
-  const summary = user ? <StatsSummary onOpen={() => setStats(true)} onAchievements={setBadges} /> : null
+  const summary = user && room ? <StatsSummary onOpen={() => setStats(true)} onAchievements={setBadges} /> : null
   const friends = user ? <FriendsSection onOpen={setFriend} onJoin={join} inviteCode={room?.inviteCode} /> : null
   const records = (
-    <HomeRows><HomeRow first icon="list.bullet.clipboard" title={t('说书记录')} sub={t('已带对局：继续、复盘、导出')} onClick={() => setArchive(true)} />
+    <HomeRows>{room ? <HomeRow icon="list.bullet.clipboard" title={t('说书记录')} sub={t('已带对局：继续、复盘、导出')} onClick={() => setArchive(true)} /> : null}
       {room?.onIntro ? <HomeRow icon="questionmark.circle" title={t('使用说明')} onClick={room.onIntro} /> : null}
       {room ? <HomeRow icon="books.vertical" title={t('新手规则')} onClick={room.onRules} />
         : <HomeRow icon="questionmark.circle" title={t('新手教程')} sub={t('基础规则、联机指南与带局演示')} onClick={startAnyTutorial} />}
@@ -112,8 +107,7 @@ export function MeTab({ records: startRecords = false, onRecords, room }: { reco
   return (
     <>
       <ArchiveView open={archive} onClose={closeArchive} onLoad={(id) => {
-        if (!room) { void openGame(id); return }
-        showAlert({ title: t('打开这一局？'), message: t('将离开联机页面，座位保留。'), buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('打开'), action: () => void openGame(id) }] })
+        showAlert({ title: t('打开这一局？'), message: t('将离开联机页面，座位保留。'), buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('打开'), action: () => void openSaved(id) }] })
       }} />
       {covered ? null : room?.header}
       {user && stats ? layer(!!play || !!badges, (<>
@@ -124,28 +118,17 @@ export function MeTab({ records: startRecords = false, onRecords, room }: { reco
       {user && badges ? layer(!!play, <AchievementsPage open={badges} onBack={() => setBadges(null)} onOpen={setPlay} />) : null}
       {user && play ? layer(false, <PlayDetail open={play} onBack={() => setPlay(null)} />) : null}
       {user && owner && backstage ? layer(false, <Suspense fallback={null}><OwnerPage onBack={() => setBackstage(false)} /></Suspense>) : null}
-      <div className="scroll-hidden scroll-y" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: covered ? 'none' : 'block', padding: `${compact ? 14 : 32}px ${side}px 30px` }}>
+      <div className="scroll-hidden scroll-y" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: covered ? 'none' : 'block', padding: `${compact ? 18 : 32}px ${side}px ${TAB_PAD}` }}>
         {compact || room || (!user && !desktop) ? (
           <div style={{ ...column, maxWidth: 560, margin: '0 auto' }}>{account}<NotifyCard />{summary}{friends}{records}<Settings room={!!room} />{foot}</div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 24, alignItems: 'start', maxWidth: 1200, margin: '0 auto' }}>
-            <div style={column}>{account}<NotifyCard />{friends}{user ? null : records}{user ? null : foot}</div>
-            <div style={column}>{summary}{user ? records : null}<Settings />{user ? foot : null}</div>
+            <div style={column}>{account}<NotifyCard />{friends}{user ? null : foot}</div>
+            <div style={column}>{records}<Settings />{user ? foot : null}</div>
           </div>
         )}
       </div>
     </>
-  )
-}
-
-function BackBar({ title, onBack }: { title: string; onBack: () => void }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
-      <button onClick={onBack} style={{ ...rounded(16, 900), display: 'flex', alignItems: 'center', gap: 4, height: 38, padding: '0 14px 0 10px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)', flexShrink: 0 }}>
-        <SFIcon name="chevron.left" size={16} weight="bold" />{t('返回')}
-      </button>
-      <div style={rounded(22, 900)}>{title}</div>
-    </div>
   )
 }
 

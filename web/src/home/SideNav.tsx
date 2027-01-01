@@ -8,7 +8,7 @@ import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { t } from '../i18n'
 import { SiteName } from './nightParts'
-import { PATHS, RECORDS, type Tab } from './SiteTopBar'
+import { PATHS, type Tab } from './SiteTopBar'
 import './desktop.css'
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform)
@@ -27,11 +27,10 @@ function Row({ href, icon, title, on = false, onClick }: { href: string; icon: s
   )
 }
 
-/** current：现在在哪一页。onGo、onRecords、onRules 没有的（剧本工坊那一页）就按网址打开 */
-export function SideNav({ current, onGo, onRecords, onRules, onSearch }: {
+/** current：现在在哪一页。onGo、onRules 没有的（剧本工坊那一页）就按网址打开 */
+export function SideNav({ current, onGo, onRules, onSearch }: {
   current: Tab | 'maker' | 'rules' | null
   onGo?: (t: Tab) => void
-  onRecords?: () => void
   onRules?: () => void
   onSearch: () => void
 }) {
@@ -63,10 +62,10 @@ export function SideNav({ current, onGo, onRecords, onRules, onSearch }: {
         <Row href={PATHS.home} icon="house" title={t('首页')} on={current === 'home'} onClick={go('home')} />
         <Row href={PATHS.library} icon="books.vertical" title={t('剧本库')} on={current === 'library'} onClick={go('library')} />
         <Row href={PATHS.roles} icon="person.2.crop.square.stack" title={t('角色大全')} on={current === 'roles'} onClick={go('roles')} />
+        <Row href={PATHS.games} icon="flag" title={t('对局')} on={current === 'games'} onClick={go('games')} />
         <Row href={PATHS.community} icon="bubble.left.and.bubble.right" title={t('社区')} on={current === 'community'} onClick={go('community')} />
         <Row href={MAKER} icon="pencil" title={t('剧本工坊')} on={current === 'maker'} />
         <span aria-hidden style={{ height: 1, background: 'var(--line)', margin: '10px 12px' }} />
-        <Row href={RECORDS} icon="list.bullet.clipboard" title={t('说书记录')} onClick={onRecords} />
         <Row href={RULES} icon="questionmark.circle" title={t('新手规则')} on={current === 'rules'} onClick={onRules} />
       </nav>
       <Me on={current === 'me'} onClick={go('me')} />

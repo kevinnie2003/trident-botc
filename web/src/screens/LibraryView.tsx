@@ -31,6 +31,9 @@ import { HOME } from '../site'
 import { t } from '../i18n'
 import { LibraryCover, sky } from './LibraryCover'
 import { askLogin } from './askLogin'
+import { ScriptRoleTitle } from '../home/ScriptRoleTitle'
+import { TAB_PAD, useCoverTabs } from '../home/tabBar'
+import { ActionSheet, BackBar } from '../ui/ActionSheet'
 
 type Item = Record<string, unknown>
 const dim = (n: number) => `color-mix(in srgb, var(--ink) ${n}%, transparent)`
@@ -115,7 +118,7 @@ function shareScript(entry: LibraryEntry) {
 const SORTS: [LibrarySort, string][] = [['default', t('默认')], ['new', t('最新')], ['hot', t('最热')], ['rating', t('评分')]]
 
 /** embedded：放在主网站的“剧本”一栏里，一直在，没有“关闭”；focusSearch：打开就停在搜索框里（点首页的搜索框过来的）；title：换掉“剧本库”这几个字；head：没搜、没选时放在列表最上面 */
-export function LibraryContent({ openId, startPicking, startQuery = '', startTeam = '', upload, embedded = false, focusSearch = false, title, head, ai = false, onClose, onUse, onLogin }: { openId: string; startPicking: boolean; /** 一打开就搜这个（从角色大全过来的） */ startQuery?: string; /** startQuery 是哪个类型的角色：只列用到他的，改了搜的字才照常搜 */ startTeam?: string; upload?: Item[]; embedded?: boolean; focusSearch?: boolean; title?: string; head?: React.ReactNode; /** 给 AI 说书选剧本 */ ai?: boolean; onClose: () => void; onUse: (items: Item[]) => void; onLogin: () => void }) {
+export function LibraryContent({ openId, startPicking, startQuery = '', startTeam = '', upload, embedded = false, focusSearch = false, title, head, onRoles, ai = false, onClose, onUse, onLogin }: { openId: string; startPicking: boolean; /** 一打开就搜这个（从角色大全过来的） */ startQuery?: string; /** startQuery 是哪个类型的角色：只列用到他的，改了搜的字才照常搜 */ startTeam?: string; upload?: Item[]; embedded?: boolean; focusSearch?: boolean; title?: string; /** 导入自己的剧本；upload：上传到剧本库 */ head?: (upload: () => void) => React.ReactNode; /** 手机上：标题里切到角色大全 */ onRoles?: () => void; /** 给 AI 说书选剧本 */ ai?: boolean; onClose: () => void; onUse: (items: Item[]) => void; onLogin: () => void }) {
   const compact = useCompact()
   // 主网站的电脑大屏：列表一直在左边，点开的剧本在右边
   const desktop = useDesktop() && embedded
@@ -132,6 +135,7 @@ export function LibraryContent({ openId, startPicking, startQuery = '', startTea
   const [set, setSet] = useState<ScriptSet | ''>('')
   const [sort, setSort] = useState<LibrarySort>('default')
   const [shown, setShown] = useState(PAGE)
+  const [filtering, setFiltering] = useState(false)
   const [openEntry, setOpenEntry] = useState<LibraryEntry | null>(null)
   const [picking, setPicking] = useState(startPicking)
   // 链接打开的：目录还没取回来，先不显示列表
@@ -150,6 +154,7 @@ export function LibraryContent({ openId, startPicking, startQuery = '', startTea
   useBackLayer(picking, () => setPicking(false))
   useBackLayer(!!openEntry, closeEntry, clearLinkedScript, embedded ? LIBRARY_PATH : undefined)
   useBackLayer(!!draft && !upload, () => setDraft(null))
+  useCoverTabs('library', embedded && (picking || !!openEntry || !!draft))
 
   const load = async () => {
     setError('')
@@ -240,11 +245,11 @@ export function LibraryContent({ openId, startPicking, startQuery = '', startTea
 
   if (draft) return <UploadForm draft={draft} onCancel={upload ? onClose : () => setDraft(null)} onDone={uploaded} />
 
-  const side = compact ? 16 : desktop ? 32 : 28
+  const side = compact ? 20 : desktop ? 32 : 28
   const chip = (value: string, label: string) => (
     <button key={value} onClick={() => change(() => setTag(value))} style={{
       ...rounded(desktop ? 14.5 : compact ? 15 : 16, tag === value ? 900 : 700), flexShrink: 0, whiteSpace: 'nowrap', padding: '7px 12px', borderRadius: 999,
-      color: tag === value ? 'var(--paper)' : dim(72), background: tag === value ? 'var(--ink)' : 'var(--panel2)',
+      color: tag === value ? 'var(--paper)' : dim(62), background: tag === value ? 'var(--ink)' : 'transparent',
     }}>{label}</button>
   )
   // 没搜、没选时，最上面放收藏的和最近用过的
@@ -252,11 +257,17 @@ export function LibraryContent({ openId, startPicking, startQuery = '', startTea
     { star: true, title: t('收藏'), entries: pick(list, stars) },
     { star: false, title: t('最近用过'), entries: pick(list, recent.filter((id) => !stars.includes(id))) },
   ].filter((s) => s.entries.length) : []
-  const heading: React.CSSProperties = { ...rounded(17, 900), margin: '0 0 8px' }
+  const heading: React.CSSProperties = { ...rounded(compact ? 20 : 17, 900), margin: '6px 0 12px' }
   const tags = TAGS.filter(([v]) => list?.some((e) => hasTag(e, v)))
 
   const sorts = tag === 'star' ? null : SORTS.map(([v, label]) => (
     <button key={v} aria-pressed={sort === v} onClick={() => { setSort(v); setShown(PAGE) }} style={{ ...rounded(15, sort === v ? 900 : 600), color: sort === v ? 'var(--ink)' : dim(60), padding: '8px 7px', marginRight: v === 'rating' ? -7 : 0 }}>{label}</button>
+  ))
+  const setChips = sets.map((s) => (
+    <button key={s} aria-pressed={only === s} onClick={() => change(() => setSet(only === s ? '' : s))} style={{
+      ...rounded(compact ? 15.5 : 14.5, only === s ? 900 : 700), flexShrink: 0, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 7, padding: compact ? '9px 15px 9px 9px' : '6px 12px 6px 7px', borderRadius: 999,
+      color: only === s ? 'var(--paper)' : 'var(--ink)', background: only === s ? 'var(--ink)' : 'var(--panel2)',
+    }}><span style={{ width: compact ? 20 : 18, height: compact ? 20 : 18, borderRadius: '50%', background: sky(s), flexShrink: 0 }} />{SETS[s]}</button>
   ))
   const wrap: React.CSSProperties = desktop ? { flexWrap: 'wrap' } : { overflowX: 'auto' }
 
@@ -264,27 +275,33 @@ export function LibraryContent({ openId, startPicking, startQuery = '', startTea
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: desktop ? 'row' : 'column' }}>
       {/* 看一份剧本时列表还在，返回时停在原来的位置 */}
       <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: (openEntry && !desktop) || picking ? 'none' : 'flex', flexDirection: 'column' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: desktop ? 'wrap' : undefined, padding: compact ? '12px 16px 12px' : desktop ? '26px 32px 16px' : '24px 28px 16px' }}>
-          <div style={{ ...rounded(compact ? 24 : desktop ? 28 : 34, 900), ...(desktop ? { flex: '1 0 auto', whiteSpace: 'nowrap' } : { flex: 1, minWidth: 0 }) }}>{title ?? t('剧本库')}</div>
-          {desktop ? <>{head}<BarButton icon="square.and.arrow.up" title={t('上传')} onClick={startUpload} /><BarButton icon="sparkles" title={t('AI 选')} disabled={!list} onClick={() => setPicking(true)} /></> : <button onClick={startUpload} style={{ ...rounded(16, 800), color: 'var(--ink)', height: 38, padding: '0 12px', display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: desktop ? 'wrap' : undefined, padding: compact ? '16px 20px 14px' : desktop ? '26px 32px 16px' : '24px 28px 16px' }}>
+          <div style={{ ...rounded(compact ? 30 : desktop ? 28 : 34, 900), ...(desktop ? { flex: '1 0 auto', whiteSpace: 'nowrap' } : { flex: 1, minWidth: 0 }) }}>{title ?? (onRoles ? <ScriptRoleTitle at="library" onSwitch={onRoles} /> : t('剧本库'))}</div>
+          {desktop ? <>{head?.(startUpload)}<BarButton icon="square.and.arrow.up" title={t('上传')} onClick={startUpload} /><BarButton icon="sparkles" title={t('AI 选')} disabled={!list} onClick={() => setPicking(true)} /></> : head ? head(startUpload) : <button onClick={startUpload} style={{ ...rounded(15, 800), color: 'var(--ink)', height: 40, padding: '0 16px 0 12px', borderRadius: 999, background: 'var(--panel2)', display: 'flex', alignItems: 'center', gap: 6 }}>
             <SFIcon name="square.and.arrow.up" size={17} weight="bold" />{t('上传')}
           </button>}
           {embedded ? null : <button onClick={onClose} style={{ ...rounded(16, 900), color: 'var(--paper)', background: 'var(--ink)', height: 38, padding: '0 18px', borderRadius: 999 }}>{t('关闭')}</button>}
           <input ref={fileRef} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={(e) => { const f = e.target.files?.[0]; if (f) void pickFile(f) }} />
         </div>
         <div style={{ display: 'flex', gap: 8, margin: `0 ${side}px`, flexShrink: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: desktop ? 44 : 48, boxSizing: 'border-box', padding: '0 14px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: desktop ? 13 : 999, flex: 1, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, height: desktop ? 44 : 48, boxSizing: 'border-box', padding: '0 14px', background: desktop ? 'var(--paper)' : 'var(--panel2)', border: desktop ? '1px solid var(--line)' : 'none', borderRadius: desktop ? 13 : 999, flex: 1, minWidth: 0 }}>
           <SFIcon name="magnifyingglass" size={18} weight="bold" />
           <PlainTextArea
             singleLine autoFocus={focusSearch} value={query} onChange={(v) => change(() => setQuery(v))} maxLength={40} enterKeyHint="search"
-            onEnter={() => (document.activeElement as HTMLElement | null)?.blur()} placeholder={t('搜剧本名、作者、角色')}
+            onEnter={() => (document.activeElement as HTMLElement | null)?.blur()} placeholder={compact ? t('搜剧本、角色') : t('搜剧本名、作者、角色')}
             style={{ ...rounded(desktop ? 16 : 17, 700), flex: 1, minWidth: 0 }}
           />
           {query ? <button aria-label={t('清空')} onClick={() => change(() => setQuery(''))} style={{ color: dim(60), padding: 8, marginRight: -8 }}><SFIcon name="xmark" size={16} weight="bold" /></button> : null}
         </div>
-          {desktop ? null : <button onClick={() => setPicking(true)} disabled={!list} style={{ ...rounded(16, 900), color: 'var(--ink)', background: 'var(--paper)', height: 48, boxSizing: 'border-box', padding: '0 13px', border: '1px solid var(--line)', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 5, opacity: list ? 1 : 0.4 }}>
+          {desktop ? null : <button onClick={() => setPicking(true)} disabled={!list} style={{ ...rounded(16, 900), color: 'var(--ink)', background: 'var(--panel2)', height: 48, boxSizing: 'border-box', padding: '0 16px', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 5, opacity: list ? 1 : 0.4 }}>
             <SFIcon name="sparkles" size={18} weight="bold" />{t('AI 选')}
           </button>}
+          {compact && sets.length > 1 ? (
+            <button aria-label={t('筛选')} aria-pressed={!!only} onClick={() => setFiltering(true)} style={{ width: 48, height: 48, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: only ? 'var(--ink)' : 'var(--panel2)', color: only ? 'var(--paper)' : 'var(--ink)' }}>
+              <SFIcon name="line.3.horizontal.decrease" size={20} weight="bold" />
+            </button>
+          ) : null}
+          {filtering ? <ActionSheet title={t('按角色筛选')} onClose={() => setFiltering(false)}><div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, paddingBottom: 6 }}>{setChips}</div></ActionSheet> : null}
         </div>
         <div className="scroll-hidden" style={{ display: 'flex', gap: 2, ...wrap, flexShrink: 0, padding: `10px ${side}px 4px`, minHeight: 48, boxSizing: 'border-box' }}>
           {list ? <>
@@ -294,22 +311,14 @@ export function LibraryContent({ openId, startPicking, startQuery = '', startTea
             {tags.map(([v, label]) => chip(v, label))}
           </> : null}
         </div>
-        {/* 用了哪一套角色：和上面那排一起算，再点一下取消。圆点的颜色就是封面的颜色 */}
-        <div className="scroll-hidden" style={{ display: 'flex', gap: 6, ...wrap, flexShrink: 0, padding: `4px ${side}px 10px`, minHeight: 46, boxSizing: 'border-box' }}>
-          {sets.length > 1 ? sets.map((s) => (
-            <button key={s} aria-pressed={only === s} onClick={() => change(() => setSet(only === s ? '' : s))} style={{
-              ...rounded(compact || desktop ? 14 : 15, only === s ? 900 : 700), flexShrink: 0, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6, padding: '4px 11px 4px 6px', borderRadius: 999,
-              color: only === s ? 'var(--paper)' : 'var(--ink)', background: only === s ? 'var(--ink)' : 'var(--paper)', border: `2px solid ${only === s ? 'var(--ink)' : dim(28)}`,
-            }}><span style={{ width: 18, height: 18, borderRadius: '50%', background: sky(s), flexShrink: 0 }} />{SETS[s]}</button>
-          )) : null}
-        </div>
+        {/* 用了哪一套角色：和上面那排一起算，再点一下取消。圆点的颜色就是封面的颜色。手机上收进搜索框旁边的筛选 */}
+        {compact || sets.length < 2 ? null : <div className="scroll-hidden" style={{ display: 'flex', gap: 6, ...wrap, flexShrink: 0, padding: `4px ${side}px 10px`, minHeight: 46, boxSizing: 'border-box' }}>{setChips}</div>}
         <div
           ref={scroller} className="scroll-y"
           onScroll={(e) => { const el = e.currentTarget; if (shown < found.length && el.scrollTop + el.clientHeight > el.scrollHeight - 900) setShown((n) => n + PAGE) }}
-          style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: `2px ${side}px 24px` }}
+          style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: `2px ${side}px ${embedded ? TAB_PAD : '28px'}` }}
         >
           {ai && all && list && all.length > list.length ? <div style={{ ...rounded(14, 700), color: dim(65), lineHeight: 1.5, marginBottom: 14 }}>{t('已隐藏 {n} 份 AI 说书无法开局的剧本。', { n: all.length - list.length })}</div> : null}
-          {!desktop && !tag && !only && !query.trim() ? head : null}
           {error && !list ? (
             <LoadState error={error} onRetry={() => { void loadLinked() }} />
           ) : !list || linking ? <LoadState /> : !found.length ? (
@@ -318,8 +327,8 @@ export function LibraryContent({ openId, startPicking, startQuery = '', startTea
             {shelf.map((s) => (
               <div key={s.title} style={{ marginBottom: 14 }}>
                 <div style={heading}>{s.title}{s.star && !user ? <span style={{ ...rounded(13), color: dim(62), marginLeft: 8 }}>{t('登录后换设备也在')}</span> : null}</div>
-                {desktop ? <div className="one-row" style={{ gridTemplateColumns: GRID }}>{s.entries.map((e) => <ScriptCard key={e.id} entry={e} big on={openEntry?.id === e.id} onClick={() => setOpenEntry(e)} />)}</div> : <div className="scroll-hidden" style={{ display: 'flex', gap: compact ? 8 : 14, overflowX: 'auto', margin: `0 -${side}px`, padding: `0 ${side}px` }}>
-                  {s.entries.map((e) => <div key={e.id} style={{ width: compact ? 108 : 150, flexShrink: 0, display: 'flex' }}><ScriptCard entry={e} onClick={() => setOpenEntry(e)} /></div>)}
+                {desktop ? <div className="one-row" style={{ gridTemplateColumns: GRID }}>{s.entries.map((e) => <ScriptCard key={e.id} entry={e} big on={openEntry?.id === e.id} onClick={() => setOpenEntry(e)} />)}</div> : <div className="scroll-hidden" style={{ display: 'flex', gap: compact ? 10 : 14, overflowX: 'auto', margin: `0 -${side}px`, padding: `0 ${side}px` }}>
+                  {s.entries.map((e) => <div key={e.id} style={{ width: compact ? 110 : 150, flexShrink: 0, display: 'flex' }}><ScriptCard entry={e} onClick={() => setOpenEntry(e)} /></div>)}
                 </div>}
               </div>
             ))}
@@ -327,7 +336,7 @@ export function LibraryContent({ openId, startPicking, startQuery = '', startTea
               <div style={{ ...heading, margin: 0, flex: 1, minWidth: 0 }}>{shelf.length ? t('全部剧本') : t('{n} 份', { n: found.length })}</div>
               {sorts}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: desktop ? GRID : `repeat(auto-fill, minmax(${compact ? 102 : 150}px, 1fr))`, gap: compact ? 8 : desktop ? 16 : 14 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: desktop ? GRID : `repeat(auto-fill, minmax(${compact ? 102 : 150}px, 1fr))`, gap: compact ? '18px 10px' : '22px 16px' }}>
               {found.slice(0, shown).map((e) => <ScriptCard key={e.id} entry={e} roles={query ? matchedRoles(e, query) : []} sort={tag === 'star' ? 'default' : sort} big={desktop} on={desktop && openEntry?.id === e.id} onClick={() => setOpenEntry(e)} />)}
             </div>
           </>)}
@@ -381,12 +390,11 @@ function ScriptCard({ entry: e, roles = [], sort = 'default', big = false, on = 
   return (
     <button data-script={e.id} aria-pressed={big ? on : undefined} onClick={onClick} disabled={!onClick} style={{
       ...(on ? { outline: '2.5px solid var(--ink)', outlineOffset: 1.5 } : null),
-      display: 'flex', flexDirection: 'column', textAlign: 'left', color: 'var(--ink)', background: 'var(--paper)', minWidth: 0, width: '100%',
-      border: '1px solid var(--line)', borderRadius: 13, overflow: 'hidden', padding: 0,
+      display: 'flex', flexDirection: 'column', textAlign: 'left', color: 'var(--ink)', minWidth: 0, width: '100%', borderRadius: 18, padding: 0,
     }}>
-      <LibraryCover entry={e} compact={compact} style={{ height: compact ? 54 : big ? 88 : 68, width: '100%', flexShrink: 0 }} />
-      <span style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: compact ? '6px 7px 7px' : '7px 10px 8px', width: '100%', boxSizing: 'border-box', flex: 1 }}>
-        <span style={{ ...rounded(compact ? 14 : 16, 900), lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }}>{e.name}</span>
+      <LibraryCover entry={e} compact={compact} style={{ borderRadius: 16, overflow: 'hidden', height: compact ? 74 : big ? 104 : 92, width: '100%', flexShrink: 0 }} />
+      <span style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '9px 3px 0', width: '100%', boxSizing: 'border-box', flex: 1 }}>
+        <span style={{ ...rounded(compact ? 14.5 : 16, 900), lineHeight: 1.25, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }}>{e.name}</span>
         <span style={{ ...rounded(compact ? 12 : 13), color: dim(62), ...oneLine }}>{e.author || t('无名作者')}</span>
         {sort === 'rating' && e.rating ? <span style={{ ...rounded(compact ? 12 : 13, 800), ...oneLine }}>{ratingText(e.rating)}</span> : null}
         {sort === 'hot' && e.plays ? <span style={{ ...rounded(compact ? 12 : 13, 800), ...oneLine }}>{t('开过 {n} 局', { n: e.plays })}</span> : null}
@@ -401,17 +409,6 @@ function Empty({ text, children }: { text: string; children?: React.ReactNode })
     <div style={{ height: '100%', minHeight: 200, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, textAlign: 'center' }}>
       <div style={{ ...rounded(17, 700), color: dim(65) }}>{text}</div>
       {children}
-    </div>
-  )
-}
-
-function BackHeader({ title, onBack }: { title: string; onBack: () => void }) {
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-      <button aria-label={t('返回')} onClick={onBack} style={{ color: 'var(--ink)', width: 40, height: 40, marginLeft: -8, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-        <SFIcon name="chevron.left" size={22} weight="bold" />
-      </button>
-      <div style={{ ...rounded(22, 900), flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</div>
     </div>
   )
 }
@@ -603,7 +600,7 @@ function FeedbackForm({ entry, onClose }: { entry: LibraryEntry; onClose: () => 
   const box: React.CSSProperties = { ...rounded(17, 700), padding: '10px 12px', background: 'var(--paper)', border: '1px solid var(--line)', borderRadius: 14 }
   return (
     <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 16px 0' }}>
-      <BackHeader title={t('反馈“{name}”', { name: entry.name })} onBack={onClose} />
+      <BackBar title={t('反馈“{name}”', { name: entry.name })} onBack={onClose} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18, maxWidth: 520, margin: '0 auto', padding: '14px 0 24px' }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {FEEDBACK_KINDS.map((k) => <STChoice key={k} selected={kind === k} onClick={() => setKind(k)}><span style={rounded(15, 700)}>{KIND_TEXT[k]}</span></STChoice>)}
@@ -664,7 +661,7 @@ function UploadForm({ draft, onCancel, onDone }: {
   )
   return (
     <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '12px 16px 0', display: 'flex', flexDirection: 'column', gap: 18 }}>
-      <BackHeader title={t('上传剧本')} onBack={onCancel} />
+      <BackBar title={t('上传剧本')} onBack={onCancel} />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 18, width: '100%', maxWidth: 520, margin: '0 auto', paddingBottom: 24 }}>
         {/* 别人在剧本库里看到的样子 */}
         <div style={{ width: compact ? 108 : 150, alignSelf: 'center' }}><ScriptCard entry={{ id: '', name: name.trim() || t('剧本名'), author: author.trim(), tags, at: 0, ...summary }} /></div>

@@ -261,7 +261,7 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
     ], prepare: () => closePanels() },
     { targets: ['menu.gear', 'gear.players'], title: t('先定人数'), lines: [
       t('点击右上角齿轮打开面板，使用 + − 调整人数（配板前亦可直接点击“配板”上方的 + −）。'),
-      t('演示局已设为 8 人，面板中同时提供隐藏阵营颜色、说书记录与设置。'),
+      t('演示局已设为 8 人，面板中同时提供隐藏阵营颜色与设置。'),
     ], prepare: () => closePanels(true) },
     { targets: ['setup.buttons'], title: t('开始配板'), lines: [
       t('点击卡片下方的“配板”，选定本局角色后供玩家抽取。'),
@@ -389,9 +389,9 @@ export function tourSteps(mode: 'hold' | 'phone' = 'hold'): TourStep[] {
       t('结束后自动打开复盘页。“结算”显示本局时长与全场表现，可存图分享，并可为剧本打分；“时间线”显示完整记录。'),
       t('“AI 复盘”根据本局记录生成长图，联机时同步至玩家手机。'),
     ], prepare: () => { closePanels(); ensureEnded() }, phoneCard: 'bottom', cardCorner: 'bottomLeading' },
-    { targets: ['menu.gear', 'menu.exit'], title: t('说书记录和离开'), lines: [
+    { targets: ['menu.gear', 'menu.exit'], title: t('存档和离开'), lines: [
       t('在卡片下方或右上角齿轮菜单点击“开联机房间”，玩家输入房间号入座后，夜间可通过“发信息”“让他选”直接向其手机发送。'),
-      t('可在右上角齿轮菜单“说书记录”中载入历史对局、查看复盘或生成 AI 复盘长图。'),
+      t('在首页的“对局”页可载入历史对局、查看复盘或生成 AI 复盘长图。'),
       t('点击左上角返回首页，已分配角色的对局均自动存档；多数操作后可通过底部“撤销”还原。'),
       t('主要流程已完成，可继续了解计时器、传奇角色、旅行者、座位摆法、AI 助手等功能。'),
     ], prepare: () => { reopenGame(); closePanels() }, branch: t('继续了解') },
@@ -572,9 +572,9 @@ function phoneRoute(base: TourStep[]): TourStep[] {
     } },
   ]
 
-  const end: TourStep = { targets: ['menu.gear', 'menu.exit'], title: t('说书记录和离开'), lines: [
+  const end: TourStep = { targets: ['menu.exit'], title: t('存档和离开'), lines: [
     t('开启新房间后，仍在旧房间的玩家端将提示“说书人开了新房间”，点击“进入”即可切换。'),
-    t('可在右上角齿轮菜单“说书记录”中载入历史对局、查看复盘或生成 AI 复盘长图。'),
+    t('在首页的“对局”页可载入历史对局、查看复盘或生成 AI 复盘长图。'),
     t('点击左上角返回首页，多数操作后可通过底部“撤销”还原。主要流程已完成，可继续了解其他功能。'),
   ], prepare: () => { reopenGame(); closePanels() }, branch: t('继续了解') }
 
@@ -585,7 +585,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
     ], prepare: () => { ensureSeated(); closePanels(); useHost.setState({ showPanel: true, chatList: true }) }, extra: true },
     { targets: ['room.watch'], title: t('旁观'), lines: [
       t('不参与本局的人可在加入房间时选择“旁观”，不占用座位。'),
-      t('旁观者可申请查看魔典。同意申请或选择“允许”后，所有旁观者可查看完整魔典、夜晚顺序与记录。请先确认对方不在本局中。'),
+      t('旁观者可申请查看魔典。同意申请或打开“旁观者查看魔典”后，所有旁观者可查看完整魔典、夜晚顺序与记录。请先确认对方不在本局中。'),
     ], prepare: () => { ensureSeated(); openRoomPanel('room.watch') }, extra: true },
   ]
 
@@ -594,7 +594,7 @@ function phoneRoute(base: TourStep[]): TourStep[] {
   for (const s of base) {
     if (s.title === t('给玩家看信息：打开记事本')) { steps.push(...night); continue }
     if (s.title === t('给玩家看信息：拼一句话')) continue
-    if (s.title === t('说书记录和离开')) { steps.push(end); continue }
+    if (s.title === t('存档和离开')) { steps.push(end); continue }
     steps.push(s)
     if (s.title === t('座位摆法')) steps.push(...more)
     if (s.title === t('恶魔伪装')) steps.push(...openPanel)
@@ -648,7 +648,7 @@ function applyPhone(steps: TourStep[]) {
     ] },
     [t('先定人数')]: { lines: [
       t('点击右上角齿轮打开面板，使用 + − 调整人数（配板前亦可直接点击“配板”上方的 + −）。'),
-      t('演示局已设为 8 人，面板中同时提供隐藏阵营颜色、说书记录与设置。'),
+      t('演示局已设为 8 人，面板中同时提供隐藏阵营颜色与设置。'),
     ] },
     [t('开始配板')]: { lines: [
       t('点击“配板”选定角色后供玩家抽取，或点击“AI 配板”自动生成（需先配置 AI Key）。全部分配后可使用“AI 补完配板”安排醉酒、干扰项与恶魔伪装。'),
@@ -736,9 +736,9 @@ function applyPhone(steps: TourStep[]) {
       t('查看后点击右上角 ✕ 关闭，教程自动继续。'),
     ] },
     [t('入夜')]: { lines: [t('白天结束时，点击面板底部“入夜”或上方月亮图标。')] },
-    [t('说书记录和离开')]: { lines: [
+    [t('存档和离开')]: { lines: [
       t('在卡片下方或齿轮菜单点击“开联机房间”，玩家凭房间号入座后，夜间可通过“发信息”“让他选”直接发送。'),
-      t('可在右上角齿轮菜单“说书记录”中载入历史对局、查看复盘或生成 AI 复盘长图。'),
+      t('在首页的“对局”页可载入历史对局、查看复盘或生成 AI 复盘长图。'),
       t('点击左上角返回首页，多数操作后可通过底部“撤销”还原。主要流程已完成，可继续了解其他功能。'),
     ] },
   }

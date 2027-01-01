@@ -36,7 +36,7 @@ describe('从主屏幕打开', () => {
   it('小镇里没带完：进魔典', () => { host(); expect(launch()).toBe('/grimoire/') })
   it('离开过城镇、或者结束了：停在首页', () => {
     host(undefined, false); expect(launch()).toBe('')
-    expect(openGame()).toEqual({ name: '暗流涌动', town: false, phase: '配版', seats: 0 })
+    expect(openGame()).toEqual({ id: '', name: '暗流涌动', town: false, phase: '配版', seats: 0 })
     host('good'); expect(launch()).toBe('')
     expect(openGame()).toBeNull()
   })

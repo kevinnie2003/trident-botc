@@ -42,7 +42,7 @@ export function HomeHeader({ title, right }: { title: string; right?: React.Reac
 }
 
 export function HomeCard({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
-  return <div style={{ background: 'var(--paper)', borderRadius: 18, padding: 14, flexShrink: 0, ...style }}>{children}</div>
+  return <div style={{ background: 'var(--paper)', borderRadius: 24, padding: 16, flexShrink: 0, ...style }}>{children}</div>
 }
 
 /** 强调色的主要按钮 */
@@ -50,7 +50,7 @@ export function AccentButton({ children, onClick, disabled = false, style }: { c
   return (
     <button onClick={onClick} disabled={disabled} style={{
       ...rounded(16, 800), display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, flexShrink: 0,
-      height: 44, padding: '0 18px', borderRadius: 13,
+      height: 44, padding: '0 18px', borderRadius: 999,
       ...(disabled ? { background: 'var(--panel2)', color: 'var(--muted)' } : { background: 'var(--accent)', color: 'var(--accentInk)' }), ...style,
     }}>
       {children}
@@ -58,20 +58,19 @@ export function AccentButton({ children, onClick, disabled = false, style }: { c
   )
 }
 
-/** 一列可以点的行（存档、设置这些），行之间一条细线 */
+/** 一列可以点的行（教程、设置这些） */
 export function HomeRows({ children }: { children: React.ReactNode }) {
-  return <div style={{ background: 'var(--paper)', borderRadius: 16, display: 'flex', flexDirection: 'column', overflow: 'hidden', flexShrink: 0 }}>{children}</div>
+  return <div style={{ background: 'var(--paper)', borderRadius: 24, display: 'flex', flexDirection: 'column', overflow: 'hidden', flexShrink: 0 }}>{children}</div>
 }
 
-export function HomeRow({ icon, title, sub, detail, onClick, first = false }: { icon: string; title: string; sub?: string; detail?: string; onClick: () => void; first?: boolean }) {
+export function HomeRow({ icon, title, sub, detail, onClick }: { icon: string; title: string; sub?: string; detail?: string; onClick: () => void }) {
   return (
     <button onClick={onClick} style={{
-      display: 'flex', alignItems: 'center', gap: 11, minHeight: 50, padding: '8px 14px', textAlign: 'left', color: 'var(--ink)',
-      boxShadow: first ? undefined : 'inset 0 1px 0 var(--line)',
+      display: 'flex', alignItems: 'center', gap: 14, minHeight: 60, padding: '10px 18px', textAlign: 'left', color: 'var(--ink)',
     }}>
       <SFIcon name={icon} size={20} />
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <span style={rounded(15.5, 700)}>{title}</span>
+        <span style={rounded(16, 700)}>{title}</span>
         {sub ? <span style={{ ...rounded(12.5, 600), color: 'var(--muted)' }}>{sub}</span> : null}
       </span>
       {detail ? <span style={{ ...rounded(13, 600), color: 'var(--muted)', flexShrink: 0 }}>{detail}</span> : null}
@@ -84,22 +83,8 @@ export function HomeRow({ icon, title, sub, detail, onClick, first = false }: { 
 export function BarButton({ icon, title, primary = false, disabled = false, onClick }: { icon: string; title: string; primary?: boolean; disabled?: boolean; onClick: () => void }) {
   return (
     <button onClick={onClick} disabled={disabled} style={{
-      ...rounded(14.5, 800), display: 'flex', alignItems: 'center', gap: 7, height: 38, padding: '0 14px', borderRadius: 11, flexShrink: 0, whiteSpace: 'nowrap',
+      ...rounded(14.5, 800), display: 'flex', alignItems: 'center', gap: 7, height: 38, padding: '0 15px', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap',
       background: primary ? 'var(--accent)' : 'var(--panel2)', color: primary ? 'var(--accentInk)' : 'var(--ink)',
     }}><SFIcon name={icon} size={16} weight="bold" />{title}</button>
-  )
-}
-
-/** 两块并排的方块按钮（导入剧本、图片生成剧本） */
-export function HomeTile({ icon, title, sub, onClick }: { icon: string; title: string; sub: string; onClick: () => void }) {
-  return (
-    <button onClick={onClick} style={{
-      flex: 1, minWidth: 0, background: 'var(--paper)', borderRadius: 16, padding: '12px 13px', color: 'var(--ink)',
-      display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, textAlign: 'left',
-    }}>
-      <SFIcon name={icon} size={21} />
-      <span style={rounded(15, 800)}>{title}</span>
-      <span style={{ ...rounded(12, 600), color: 'var(--muted)', marginTop: -2 }}>{sub}</span>
-    </button>
   )
 }

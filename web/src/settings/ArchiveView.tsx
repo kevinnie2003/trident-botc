@@ -1,10 +1,7 @@
-// 说书记录（以前叫游戏存档）：每一局一张卡片，可以载入继续或复盘
-import { useEffect, useRef, useState } from 'react'
-import { makeBackup, restoreBackup } from '../game/backup'
-import { backupFileName, parseBackup, type BackupFile } from '../game/backupFile'
-import { downloadBlob } from '../ai/common'
-import { useAccount } from '../net/account'
+// 玩家页“我的”里的说书记录：每一局一张卡片，可以载入继续或复盘。主网站上在“对局”页（home/GamesTab.tsx）
+import { useEffect, useState } from 'react'
 import { syncNow, useSync } from '../game/cloudSync'
+import { useBackup, useSyncLine } from './backup'
 import { Sheet } from '../ui/Sheet'
 import { showAlert } from '../ui/Alert'
 import { useBackLayer } from '../ui/backLayer'
@@ -44,99 +41,30 @@ export function SeatRing({ alive, size = 76 }: { alive: boolean[]; size?: number
   )
 }
 
-/**
- * 导出、导入全部存档：换手机、换浏览器、换网址时用（浏览器里的存档是按网址分开存的，换了网址就看不到了）。
- * 导出的文件里有存档、AI 复盘、继续上一局和设置，没有 AI Key
- */
 function BackupBar({ count }: { count: number }) {
   const compact = useCompact()
-  const fileRef = useRef<HTMLInputElement>(null)
-  const [busy, setBusy] = useState(false)
-  const user = useAccount((s) => s.user)
-  const syncing = useSync((s) => s.syncing)
-  const syncError = useSync((s) => s.error)
-  const syncSkipped = useSync((s) => s.skipped)
+  const { busy, exportAll, pick, input } = useBackup()
+  const line = useSyncLine()
   const chip: React.CSSProperties = {
     ...rounded(compact ? 14 : 15, 800), padding: compact ? '6px 12px' : '7px 14px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)',
     display: 'flex', alignItems: 'center', gap: 6, opacity: busy ? 0.4 : 1,
   }
-
-  const exportAll = async () => {
-    setBusy(true)
-    try {
-      const b = await makeBackup()
-      downloadBlob(new Blob([JSON.stringify(b)], { type: 'application/json' }), backupFileName())
-    } catch (e) {
-      showAlert({ title: t('导出失败'), message: (e as Error).message, buttons: [{ label: t('好') }] })
-    }
-    setBusy(false)
-  }
-
-  const importFile = async (file: File) => {
-    let b: BackupFile
-    try {
-      b = parseBackup(await file.text())
-    } catch (e) {
-      showAlert({ title: t('无法导入'), message: (e as Error).message, buttons: [{ label: t('好') }] })
-      return
-    }
-    showAlert({
-      title: t('导入 {n} 局存档？', { n: b.games.length }),
-      message: t('已有对局将保留，同局以较新版本为准；设置将替换为文件内容，AI Key 需重新填写。导入后页面自动刷新。'),
-      buttons: [
-        { label: t('取消'), role: 'cancel' },
-        {
-          label: t('导入'), action: () => {
-            setBusy(true)
-            void restoreBackup(b).then((r) => {
-              setBusy(false)
-              const parts = [t('导入了 {n} 局存档', { n: r.games })]
-              if (r.recaps) parts.push(t('{n} 份 AI 复盘', { n: r.recaps }))
-              if (r.keptLocal) parts.push(t('{n} 局本地已有较新版本，未覆盖', { n: r.keptLocal }))
-              showAlert({
-                title: t('导入完成'),
-                message: `${parts.join(t('，'))}${t('。')}`,
-                buttons: [{ label: t('好'), action: () => location.reload() }],
-              })
-            }).catch((e: Error) => {
-              setBusy(false)
-              showAlert({ title: t('导入失败'), message: e.message, buttons: [{ label: t('好') }] })
-            })
-          },
-        },
-      ],
-    })
-  }
-
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-      <button style={chip} disabled={busy} onClick={() => { void exportAll() }}>
+      <button style={chip} disabled={busy} onClick={exportAll}>
         <SFIcon name="square.and.arrow.up" size={15} weight="bold" />{count ? t('导出全部存档（{n} 局）', { n: count }) : t('导出全部存档')}
       </button>
-      <button style={chip} disabled={busy} onClick={() => fileRef.current?.click()}>
+      <button style={chip} disabled={busy} onClick={pick}>
         <SFIcon name="square.and.arrow.down" size={15} weight="bold" />{t('导入存档')}
       </button>
-      <input
-        ref={fileRef}
-        type="file"
-        accept="application/json,.json"
-        style={{ display: 'none' }}
-        onChange={(e) => {
-          const f = e.target.files?.[0]
-          e.target.value = ''
-          if (f) void importFile(f)
-        }}
-      />
-      <span style={{ ...rounded(13), color: 'color-mix(in srgb, currentColor 60%, transparent)', flexBasis: '100%' }}>
-        {user
-          ? syncing ? t('正在同步…') : syncError ? t('同步失败：{error}', { error: t(syncError) }) : syncSkipped ? syncSkipped : t('已登录 {name}，存档自动同步', { name: user.username })
-          : t('更换设备或浏览器时可通过导出与导入迁移存档，登录后自动同步。')}
-      </span>
+      {input}
+      <span style={{ ...rounded(13), color: 'color-mix(in srgb, currentColor 60%, transparent)', flexBasis: '100%' }}>{line.text}</span>
     </div>
   )
 }
 
-function stageText(entry: ArchiveEntry): string {
+/** 打到哪了：配板中、第几天、哪边赢 */
+export function stageText(entry: ArchiveEntry): string {
   if (entry.winner === 'good' || entry.winner === 'evil') return entry.winner === 'evil' ? t('已结束，邪恶阵营胜利') : t('已结束，善良阵营胜利')
   switch (entry.gameState) {
     case 1: return t('首夜')
@@ -154,23 +82,20 @@ function savedAtText(ms: number): string {
   return `${d.getMonth() + 1}月${d.getDate()}日 ${pad(d.getHours())}:${pad(d.getMinutes())}` // i18n-ignore 中文的日期格式
 }
 
-export function ArchiveView({ open, onClose, currentGameID, onLoad }: {
+export function ArchiveView({ open, onClose, onLoad }: {
   open: boolean
   onClose: () => void
-  /** 正在进行的那一局（从小镇里打开时），这一张不能载入和删除 */
-  currentGameID?: string
   onLoad: (id: string) => void
 }) {
   return (
     <Sheet open={open} onClose={onClose}>
-      {open ? <ArchiveContent onClose={onClose} currentGameID={currentGameID} onLoad={onLoad} /> : null}
+      {open ? <ArchiveContent onClose={onClose} onLoad={onLoad} /> : null}
     </Sheet>
   )
 }
 
-function ArchiveContent({ onClose, currentGameID, onLoad }: {
+function ArchiveContent({ onClose, onLoad }: {
   onClose: () => void
-  currentGameID?: string
   onLoad: (id: string) => void
 }) {
   const compact = useCompact()
@@ -217,14 +142,10 @@ function ArchiveContent({ onClose, currentGameID, onLoad }: {
             display: 'grid', gridTemplateColumns: compact ? 'minmax(0, 1fr)' : 'repeat(auto-fill, minmax(300px, 1fr))', gap: compact ? 14 : 18,
             padding: compact ? '4px 1px 24px' : '4px 4px 34px',
           }}>
-            {entries.map((entry) => {
-              const isCurrent = entry.id === currentGameID
-              return (
+            {entries.map((entry) => (
                 <div key={entry.id} style={{
                   display: 'flex', flexDirection: 'column', gap: compact ? 12 : 14, padding: compact ? 13 : 15,
                   background: 'var(--paper)', borderRadius: 18,
-                  // 正在进行的那一局：框一圈
-                  boxShadow: isCurrent ? 'inset 0 0 0 2px var(--ink)' : undefined,
                 }}>
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: compact ? 12 : 14 }}>
                     <SeatRing alive={entry.alive} size={compact ? 64 : undefined} />
@@ -244,23 +165,16 @@ function ArchiveContent({ onClose, currentGameID, onLoad }: {
                     <STChoice selected={false} onClick={() => setReviewing(entry)}>
                       <span style={rounded(17, 700)}>{t('复盘')}</span>
                     </STChoice>
-                    {isCurrent ? (
-                      <span style={{ ...rounded(17, 700), padding: '10px 0', color: 'color-mix(in srgb, var(--ink) 50%, transparent)' }}>{entry.winner ? t('当前这一局') : t('正在进行')}</span>
-                    ) : (
-                      <>
-                        <STChoice selected onClick={() => { onClose(); onLoad(entry.id) }}>
-                          <span style={rounded(17, 700)}>{t('载入这一局')}</span>
-                        </STChoice>
-                        <div style={{ flex: 1 }} />
-                        <button onClick={() => confirmDelete(entry)} style={{ padding: 10, color: 'var(--demonInk)' }} aria-label={t('删除')}>
-                          <SFIcon name="trash" size={18} weight="bold" />
-                        </button>
-                      </>
-                    )}
+                    <STChoice selected onClick={() => { onClose(); onLoad(entry.id) }}>
+                      <span style={rounded(17, 700)}>{t('载入这一局')}</span>
+                    </STChoice>
+                    <div style={{ flex: 1 }} />
+                    <button onClick={() => confirmDelete(entry)} style={{ padding: 10, color: 'var(--demonInk)' }} aria-label={t('删除')}>
+                      <SFIcon name="trash" size={18} weight="bold" />
+                    </button>
                   </div>
                 </div>
-              )
-            })}
+            ))}
           </div>
         </div>
       )}

@@ -94,6 +94,7 @@ describe('让他选：按能力预先选好', () => {
     expect(guessChoose('每个夜晚，你要选择至多三名玩家：你会得知今晚是否有邪恶玩家选择了他们。', '', true)).toMatchObject({ count: 3, fewer: true })
     expect(guessChoose('每个夜晚，你可以选择一到两名玩家：他们知道自己被猴选中。', '')).toMatchObject({ count: 2, fewer: true, canSkip: true })
     expect(guessChoose('每个夜晚*，你要选择任意名玩家：如果他们之中有多于一名邪恶玩家，你死亡。', '')).toMatchObject({ count: ANY_COUNT, fewer: true })
+    expect(guessChoose('首个夜晚，你要选择任意个镇民角色。', '')).toMatchObject({ count: 0, roles: ANY_COUNT, roleTeams: ['townsfolk'], fewer: true })
     expect(guessChoose('每个夜晚*，你要选择至少三名其他玩家，如果他们均是善良的，你死亡。', '')).toMatchObject({ count: ANY_COUNT, fewer: true, notSelf: true })
     expect(guessChoose('每个夜晚*，你可以选择三名玩家（所有玩家会得知你选择了谁）', '')).toMatchObject({ count: 3, fewer: false })
     expect(guessChoose('每局游戏限一次，在夜晚时，你可以选择最多五个角色：你会得知与你选择的在场邪恶角色相邻的玩家。', '')).toMatchObject({ count: 0, roles: 5, fewer: true })

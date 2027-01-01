@@ -239,8 +239,8 @@ describe('选人、选角色', () => {
   it('设置只留认识的；人和角色都不选就是只打字回答；选的角色、附带的话按设置收；说书人允许才能不发动', async () => {
     const { host, players } = await openRoom(3)
     send(host, [
-      // 麻脸巫婆：一名玩家和一个角色，不认识的阵营去掉，角色最多 5 个
-      { id: 'c1', seat: 0, kind: 'choose', text: '', count: 1, roles: 9, roleTeams: ['townsfolk', 'outsider', 'traveler'], notSelf: true, aliveOnly: 'yes' as never },
+      // 麻脸巫婆：一名玩家和一个角色，不认识的阵营去掉，角色最多 20 个（“任意个”就是 20 个、可以少选）
+      { id: 'c1', seat: 0, kind: 'choose', text: '', count: 1, roles: 99, fewer: true, roleTeams: ['townsfolk', 'outsider', 'traveler'], notSelf: true, aliveOnly: 'yes' as never },
       // 哲学家：只选角色，可以不发动、附带一句话
       { id: 'c2', seat: 0, kind: 'choose', text: '', count: 0, roles: 1, canSkip: true, withNote: true },
       // 人和角色都不选：只让他打字回答，一定收他写的话
@@ -251,14 +251,13 @@ describe('选人、选角色', () => {
     ])
     const inbox = await players[0].waitFor('inbox', (m) => m.messages.length === 5)
     const [c1, c2, c3, c4, c5] = inbox.messages
-    expect(c1).toMatchObject({ count: 1, roles: 5, roleTeams: ['townsfolk', 'outsider'], notSelf: true })
+    expect(c1).toMatchObject({ count: 1, roles: 20, fewer: true, roleTeams: ['townsfolk', 'outsider'], notSelf: true })
     expect(c1.aliveOnly).toBeUndefined()
     expect(c1.canSkip).toBeUndefined()
     expect(c2).toMatchObject({ count: 0, roles: 1, canSkip: true, withNote: true })
     expect(c2.roleTeams).toBeUndefined()
     expect(c3).toMatchObject({ count: 0, withNote: true })
     expect(c3.roles).toBeUndefined()
-    expect(c1.fewer).toBeUndefined()
     expect(c4).toMatchObject({ count: 3, fewer: true })
     expect(c4.oneEach).toBeUndefined()
     expect(c5).toMatchObject({ roles: 4, oneEach: true })

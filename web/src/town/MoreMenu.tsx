@@ -1,5 +1,5 @@
 // 顶栏“更多”弹下来的菜单：玩家人数，配板时的开始游戏（开始后换成结束游戏、结束后是看复盘），
-// 夜晚顺序表、隐藏阵营颜色、联机房间、说书记录、设置。手机和大屏一样
+// 夜晚顺序表、隐藏阵营颜色、联机房间、设置。手机和大屏一样
 import { setGame, useGame } from '../game/store'
 import { settings, useSettings } from '../settings/store'
 import { SFIcon } from '../ui/SFIcon'
@@ -99,7 +99,6 @@ export function MoreMenu() {
           onClick={() => settings().set('hideTeamColors', !hideColors)}
         />
         <Item icon="person.2" label={roomLabel} tour="gear.room" onClick={() => { close(); useHost.setState({ showPanel: true }) }} />
-        <Item icon="tray.full" label={t('说书记录')} onClick={() => setGame({ showMenu: false, showArchive: true })} />
         <Item icon="gearshape" label={t('设置')} tour="gear.settings" onClick={() => setGame({ showMenu: false, showSettings: true })} />
         <div className="mouse-only"><Item icon="keyboard" label={t('快捷键')} onClick={() => { close(); openShortcuts() }} /></div>
       </div>

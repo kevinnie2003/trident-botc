@@ -21,13 +21,14 @@ import { joinOnline, openGame, resumeGame } from './launch'
 import { CodeBoxes, NightButton, NightCard, NightLabel, NightRow, NightSky, SiteName } from './nightParts'
 import { TutorialCards } from '../tutorial/TutorialPicker'
 import { useDesktop } from '../ui/desktop'
+import { TAB_PAD } from './tabBar'
 
 // 徽章图标很大，画好首页再下载
 const StatsSummary = lazy(() => import('../account/StatsView').then((m) => ({ default: m.StatsSummary })))
 
 const readOpen = () => ({ room: myRoom(), game: openGame() })
 
-export function HomeTab({ narrow, right, onStart, onAist, onImage, onRecords, onLibrary, onPost, onMe }: { narrow: boolean; right: React.ReactNode; onStart: () => void; /** AI 说书：去选剧本 */ onAist: () => void; onImage: () => void; onRecords: () => void; onLibrary: (openId?: string, search?: boolean) => void; /** 社区；带编号就直接看这个帖子 */ onPost: (id?: string) => void; onMe: () => void }) {
+export function HomeTab({ narrow, right, onStart, onAist, onImage, onGames, onLibrary, onPost, onMe }: { narrow: boolean; right: React.ReactNode; onStart: () => void; /** AI 说书：去选剧本 */ onAist: () => void; onImage: () => void; onGames: () => void; onLibrary: (openId?: string, search?: boolean) => void; /** 社区；带编号就直接看这个帖子 */ onPost: (id?: string) => void; onMe: () => void }) {
   const desktop = useDesktop()
   const posts = (
     <Panel>
@@ -45,8 +46,8 @@ export function HomeTab({ narrow, right, onStart, onAist, onImage, onRecords, on
             {posts}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
-            <Panel><Mine onMe={onMe} /></Panel>
-            <Tools desktop onImage={onImage} onRecords={onRecords} />
+            <Panel><Mine onMe={onMe} onGames={onGames} /></Panel>
+            <Tools desktop onImage={onImage} onGames={onGames} />
           </div>
         </div>
         <section>
@@ -58,20 +59,20 @@ export function HomeTab({ narrow, right, onStart, onAist, onImage, onRecords, on
     </div>
   )
   return (
-    <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: narrow ? '10px 12px 22px' : '24px 28px 28px' }}>
-      <div style={{ maxWidth: narrow ? 560 : 1200, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: narrow ? 14 : 20 }}>
+    <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: narrow ? `0 0 ${TAB_PAD}` : '24px 28px 28px' }}>
+      <div style={{ maxWidth: narrow ? 560 : 1200, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: narrow ? 0 : 20, position: 'relative' }}>
         {narrow ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9, padding: '0 6px', flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px 0', flexShrink: 0, position: 'absolute', zIndex: 2, left: 0, right: 0, color: '#fff', ['--muted' as string]: 'rgba(255,255,255,.62)', ['--paper' as string]: 'rgba(255,255,255,.14)', ['--ink' as string]: '#fff' }}>
             <img src={APP_ICON} alt="" width={36} height={36} draggable={false} style={{ display: 'block', flexShrink: 0, borderRadius: 8 }} />
             <SiteName size={20} />
             {right}
           </div>
         ) : null}
         <Banner narrow={narrow} onStart={onStart} onAist={onAist} />
-        <div style={{ display: 'grid', gridTemplateColumns: narrow ? 'minmax(0, 1fr)' : 'minmax(0, 2.1fr) minmax(0, 1fr)', gap: narrow ? 14 : 20 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: narrow ? 'minmax(0, 1fr)' : 'minmax(0, 2.1fr) minmax(0, 1fr)', gap: narrow ? 14 : 20, ...(narrow ? { position: 'relative', marginTop: -28, paddingTop: 26, borderRadius: '28px 28px 0 0', background: 'var(--mainbg)' } : null) }}>
           {narrow ? <Scripts narrow onLibrary={onLibrary} /> : <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}><Scripts narrow={false} onLibrary={onLibrary} />{posts}</div>}
           {/* 手机首页不放社区（用户定过别再加东西），下面标签栏里有 */}
-          {narrow ? null : <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}><Panel><Mine onMe={onMe} /></Panel><Tools onImage={onImage} onRecords={onRecords} /></div>}
+          {narrow ? null : <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}><Panel><Mine onMe={onMe} onGames={onGames} /></Panel><Tools onImage={onImage} onGames={onGames} /></div>}
         </div>
         <Footer />
       </div>
@@ -134,7 +135,7 @@ function Banner({ narrow, desktop = false, onStart, onAist }: { narrow: boolean;
 
   // 月亮在下面、钟楼右边，不和钟楼叠在一起，也不被卡片挡住（2026-12-29 用户定的）
   if (narrow) return (
-    <NightSky moon={{ width: 48, height: 48, left: 'min(67% + 42px, 100% - 68px)', bottom: 'max(42px, 6.5vw)' }} skyline="auto" stars="100%" style={{ borderRadius: 28, padding: '14px 14px max(106px, 17vw)', display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <NightSky moon={{ width: 48, height: 48, left: 'min(67% + 42px, 100% - 68px)', bottom: 72 }} skyline="auto" lift={28} stars="100%" style={{ padding: '76px 14px 138px', display: 'flex', flexDirection: 'column', gap: 12 }}>
       {name}
       {player}
       {storyteller}
@@ -152,6 +153,7 @@ function Banner({ narrow, desktop = false, onStart, onAist }: { narrow: boolean;
   )
 }
 
+const Bare = ({ children }: { children: React.ReactNode }) => <div style={{ padding: '0 20px', minWidth: 0 }}>{children}</div>
 const Panel = ({ children }: { children: React.ReactNode }) => (
   <div style={{ background: 'var(--paper)', borderRadius: 22, padding: 20, minWidth: 0, display: 'flex', flexDirection: 'column' }}>{children}</div>
 )
@@ -159,8 +161,8 @@ const Panel = ({ children }: { children: React.ReactNode }) => (
 function PanelTitle({ title, detail, onClick }: { title: string; detail: string; onClick: () => void }) {
   return (
     <button onClick={onClick} style={{ display: 'flex', alignItems: 'center', gap: 9, width: '100%', color: 'var(--ink)', textAlign: 'left', marginBottom: 14 }}>
-      <span style={rounded(19, 900)}>{title}</span>
-      <span style={{ ...rounded(13.5, 600), color: 'var(--muted)', marginLeft: 'auto', whiteSpace: 'nowrap' }}>{detail}</span>
+      <span style={rounded(22, 900)}>{title}</span>
+      <span style={{ ...rounded(14, 600), color: 'var(--muted)', marginLeft: 'auto', whiteSpace: 'nowrap' }}>{detail}</span>
       <SFIcon name="chevron.right" size={13} weight="bold" color="var(--muted)" style={{ marginLeft: -4 }} />
     </button>
   )
@@ -174,7 +176,7 @@ function Scripts({ narrow, desktop = false, onLibrary }: { narrow: boolean; desk
   useEffect(() => { void refreshShelf().then((c) => { setShelf(c); setFailed(!c) }) }, [tries])
   const covers = shelfCovers(shelf, desktop ? 12 : 9)
   const label = { recent: t('最近用过'), star: t('收藏'), hot: t('最热'), top: t('官方剧本') }
-  const size = narrow ? 100 : 132
+  const size = narrow ? 138 : 132
   const empty = failed && !shelf ? <LoadState compact error={t('剧本库加载失败，请检查网络连接。')} onRetry={() => { setFailed(false); setTries((n) => n + 1) }} /> : null
   // 电脑大屏：封面排成两排，不用横着滑
   if (desktop) return (
@@ -200,8 +202,9 @@ function Scripts({ narrow, desktop = false, onLibrary }: { narrow: boolean; desk
       )}
     </section>
   )
+  const Box = narrow ? Bare : Panel
   return (
-    <Panel>
+    <Box>
       <PanelTitle title={t('剧本库')} detail={shelf ? t('全部 {n} 份', { n: shelf.count.toLocaleString() }) : t('全部')} onClick={() => onLibrary()} />
       {narrow ? null : (
         <button onClick={() => onLibrary('', true)} style={{ ...rounded(15, 600), display: 'flex', alignItems: 'center', gap: 9, height: 44, padding: '0 14px', borderRadius: 13, background: 'var(--panel2)', color: 'var(--muted)', marginBottom: 16 }}>
@@ -213,7 +216,7 @@ function Scripts({ narrow, desktop = false, onLibrary }: { narrow: boolean; desk
         <div className="scroll-hidden" style={{ display: 'flex', gap: narrow ? 12 : 16, overflowX: 'auto', margin: '0 -20px', padding: '0 20px' }}>
           {covers.length ? covers.map(({ entry, label: l }) => (
             <button key={entry.id} onClick={() => onLibrary(entry.id)} style={{ width: size, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 9, textAlign: 'left', color: 'var(--ink)' }}>
-              <LibraryCover compact entry={entry} style={{ width: size, height: size, borderRadius: narrow ? 18 : 22, overflow: 'hidden' }} />
+              <LibraryCover compact={!narrow} entry={entry} style={{ width: size, height: size, borderRadius: 24, overflow: 'hidden' }} />
               <span style={{ display: 'flex', flexDirection: 'column', gap: 2, width: '100%' }}>
                 <span style={{ ...rounded(14.5, 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{entry.name}</span>
                 <span style={{ ...rounded(12.5, 600), color: 'var(--muted)' }}>{label[l]}</span>
@@ -222,14 +225,14 @@ function Scripts({ narrow, desktop = false, onLibrary }: { narrow: boolean; desk
           )) : Array.from({ length: 6 }, (_, i) => <div key={i} style={{ width: size, height: size, flexShrink: 0, borderRadius: narrow ? 18 : 22, background: 'var(--panel2)', marginBottom: 46 }} />)}
         </div>
       )}
-    </Panel>
+    </Box>
   )
 }
 
 /** 战绩摘要；没登录时说登录有什么用 */
-function Mine({ onMe }: { onMe: () => void }) {
+function Mine({ onMe, onGames }: { onMe: () => void; onGames: () => void }) {
   const user = useAccount((s) => s.user)
-  if (user) return <Suspense fallback={<div style={rounded(19, 900)}>{t('我的战绩')}</div>}><StatsSummary inCard onOpen={onMe} onAchievements={onMe} /></Suspense>
+  if (user) return <Suspense fallback={<div style={rounded(19, 900)}>{t('我的战绩')}</div>}><StatsSummary inCard onOpen={onGames} onAchievements={onGames} /></Suspense>
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: 1 }}>
       <span style={rounded(19, 900)}>{t('我的战绩')}</span>
@@ -239,12 +242,12 @@ function Mine({ onMe }: { onMe: () => void }) {
   )
 }
 
-function Tools({ onImage, onRecords, desktop = false }: { onImage: () => void; onRecords: () => void; desktop?: boolean }) {
-  // 电脑大屏上说书记录、新手规则在左边的导航里，说书人教程在下面那一排
+function Tools({ onImage, onGames, desktop = false }: { onImage: () => void; onGames: () => void; desktop?: boolean }) {
+  // 电脑大屏上对局、新手规则在左边的导航里，说书人教程在下面那一排
   const tools = [
     { go: () => { location.href = MAKER }, icon: 'pencil', title: t('剧本工坊'), sub: t('做剧本、出图') },
     { go: onImage, icon: 'photo', title: t('图片生成剧本'), sub: t('拍一张剧本图') },
-    { go: onRecords, icon: 'list.bullet.clipboard', title: t('说书记录'), sub: t('继续、复盘') },
+    { go: onGames, icon: 'flag', title: t('对局'), sub: t('继续、复盘') },
     { go: openRules, icon: 'questionmark.circle', title: t('新手规则'), sub: t('第一次玩看这里') },
     { go: startTutorial, icon: 'play.fill', title: t('说书人教程'), sub: t('学会带一局') },
   ].slice(0, desktop ? 2 : undefined)

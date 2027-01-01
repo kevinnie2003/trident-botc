@@ -71,7 +71,6 @@ export interface GameState {
   showAllCharacterInfos: boolean
   showFabledCharactersSelection: boolean
   showSettings: boolean
-  showArchive: boolean
   showAIAdvisor: boolean
   showAIPostDraw: boolean
   /** 结束游戏后的复盘页 */
@@ -132,7 +131,6 @@ export const initialGameState: Omit<GameState, 'set'> = {
   showAllCharacterInfos: false,
   showFabledCharactersSelection: false,
   showSettings: false,
-  showArchive: false,
   showAIAdvisor: false,
   showAIPostDraw: false,
   showEndReview: false,

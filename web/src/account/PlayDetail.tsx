@@ -1,6 +1,7 @@
 // 战绩里点开的一局：上面是这局的输赢、玩家评选 MVP、我的表现、这局达成的成就，下面和结算页一样是“时间线”“AI 复盘”（ai/PastReview）。
 // 在账号页里打开，左上角返回账号页；不放礼炮（结算页那一下就够了）。
 // 没有说书人存着的局（AI 说书、说书人没登录）还没有 AI 复盘的，在这里也能用自己的 AI 补
+import { RoundButton } from '../ui/ActionSheet'
 import { useEffect, useMemo, useState } from 'react'
 import { Crown } from 'lucide-react'
 import type { FinalInfo, MvpInfo, PlayRecord } from '../net/protocol'
@@ -17,7 +18,6 @@ import { gameAchievements } from './achievements'
 import { GameAchievementGrid, type OpenPlay } from './StatsView'
 import { useCompact } from '../ui/compact'
 import { rounded } from '../ui/kit'
-import { SFIcon } from '../ui/SFIcon'
 import { LoadState } from '../ui/LoadState'
 import { locale, t } from '../i18n'
 
@@ -46,16 +46,11 @@ export function PlayDetail({ open, onBack }: { open: OpenPlay; onBack: () => voi
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flexShrink: 0 }}>
-        <button
-          onClick={onBack}
-          style={{ ...rounded(16, 900), display: 'flex', alignItems: 'center', gap: 4, height: 38, padding: '0 14px 0 10px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)', flexShrink: 0 }}
-        >
-          <SFIcon name="chevron.left" size={16} weight="bold" />{t('返回')}
-        </button>
+        <RoundButton icon="chevron.left" label={t('返回')} onClick={onBack} />
         <div style={{ ...rounded(compact ? 20 : 26, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {play.playName || t('无名剧本')}
         </div>
-        {final ? <button onClick={() => { location.href = composePath('game', play.gameId) }} style={{ ...rounded(15, 800), height: 38, padding: '0 14px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)', flexShrink: 0 }}>{t('发到社区')}</button> : null}
+        {final ? <button onClick={() => { location.href = composePath('game', play.gameId) }} style={{ ...rounded(15, 800), height: 40, padding: '0 16px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0 }}>{t('发到社区')}</button> : null}
       </div>
       {/* 下面整页一起滑：输赢、我的表现、时间线和 AI 复盘 */}
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 30 }}>

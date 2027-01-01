@@ -68,7 +68,7 @@ export async function finish(winner: Winner) {
     // 没存上（设备空间满了）也要接着发结果、打开复盘，不然玩家那边一直不结束
     try { await archiveSave(data) } catch (e) {
       console.error('archive failed', e)
-      showToast({ id: `archive-failed-${Date.now()}`, title: t('本局未保存至说书记录'), message: t('设备存储空间可能已满，清理后重新打开本局即可自动保存。') })
+      showToast({ id: `archive-failed-${Date.now()}`, title: t('本局存档保存失败'), message: t('设备存储空间可能已满，清理后重新打开本局即可自动保存。') })
     }
   }
   void sendFinal(null)

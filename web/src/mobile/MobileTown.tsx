@@ -115,7 +115,7 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
       data-tour="rightPanel"
       style={{
         flexShrink: 0, display: 'flex', flexDirection: 'column', background: 'var(--paper)',
-        borderRadius: '22px 22px 0 0', marginTop: -6,
+        borderRadius: '30px 30px 0 0', marginTop: -6,
         height: dragHeight ?? (expanded ? height : 54), transition: dragHeight === null ? 'height .28s cubic-bezier(.2,.8,.2,1)' : 'none', overflow: 'hidden',
         boxShadow: '0 -8px 24px rgba(0,0,0,0.14)', position: 'relative', zIndex: 2,
       }}
@@ -128,7 +128,7 @@ function PhaseSheet({ expanded, setExpanded }: { expanded: boolean; setExpanded:
       >
         {/* 顶上一小条：提示可以拉起、收起 */}
         <span style={{ position: 'absolute', top: 6, left: '50%', width: 36, height: 4, marginLeft: -18, borderRadius: 2, background: 'var(--line)' }} />
-        <span style={{ ...rounded(17, 800), lineHeight: 1.2 }}>{title}</span>
+        <span style={{ ...rounded(20, 900), lineHeight: 1.2 }}>{title}</span>
         <span style={{ ...rounded(13, 600), color: 'var(--muted)', flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', lineHeight: 1.2 }}>{hint}</span>
         <span style={{ transform: expanded ? 'rotate(180deg)' : 'none', transition: 'transform .28s', display: 'flex', color: 'var(--muted)' }}>
           <SFIcon name="chevron.up" size={20} weight="bold" />
@@ -158,7 +158,7 @@ function TabBar({ onInfo }: { onInfo: () => void }) {
   ]
   return (
     <div style={{
-      display: 'flex', flexShrink: 0, background: 'var(--paper)', borderTop: '1px solid var(--line)',
+      display: 'flex', flexShrink: 0, background: 'var(--paper)',
       paddingBottom: 'env(safe-area-inset-bottom)', position: 'relative', zIndex: 3,
     }}>
       {items.map((it) => (
@@ -225,17 +225,17 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
 
       {/* 状态条：昼夜切换、存活、计时 */}
       <div style={{
-        display: 'flex', alignItems: 'center', gap: 6, margin: '0 12px 8px', padding: '6px 8px 6px 6px', flexShrink: 0,
-        background: 'var(--paper)', borderRadius: 16,
+        display: 'flex', alignItems: 'center', gap: 6, margin: '0 12px 8px', padding: '4px 14px 4px 5px', flexShrink: 0,
+        background: 'var(--paper)', borderRadius: 999,
       }}>
-        <div style={{ display: 'flex', background: 'var(--panel2)', borderRadius: 12, padding: 3, flexShrink: 0 }}>
+        <div style={{ display: 'flex', background: 'var(--panel2)', borderRadius: 999, padding: 3, flexShrink: 0 }}>
           <button
             data-tour="menu.moon" aria-label={t('入夜')} onClick={askGoNight}
-            style={{ width: 40, height: 32, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', background: night ? 'var(--accent)' : 'transparent', color: night ? 'var(--accentInk)' : 'var(--muted)' }}
+            style={{ width: 42, height: 36, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: night ? 'var(--accent)' : 'transparent', color: night ? 'var(--accentInk)' : 'var(--muted)' }}
           ><SFIcon name={night ? 'moon.fill' : 'moon'} size={19} /></button>
           <button
             data-tour="menu.sun" aria-label={t('天亮')} onClick={askGoDay}
-            style={{ width: 40, height: 32, borderRadius: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', background: gameState === 2 ? 'var(--accent)' : 'transparent', color: gameState === 2 ? 'var(--accentInk)' : 'var(--muted)' }}
+            style={{ width: 42, height: 36, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', background: gameState === 2 ? 'var(--accent)' : 'transparent', color: gameState === 2 ? 'var(--accentInk)' : 'var(--muted)' }}
           ><SFIcon name={gameState === 2 ? 'sun.min.fill' : 'sun.min'} size={19} /></button>
         </div>
         <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.2 }}>
@@ -263,8 +263,9 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
       </div>
 
       <div style={{ position: 'relative', flexShrink: 0, height: 0, zIndex: overMenu ? 11 : 9 /* 齿轮面板是 10：在面板里加减人后盖在它上面，能直接点撤销；别的撤销条不挡面板 */ }}>
-        <div style={{ position: 'absolute', left: 0, right: 0, bottom: 14, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
-          <div style={{ pointerEvents: 'auto' }}>{info ? null /* “信息”页盖着，撤销条在那一页自己的底下 */ : <UndoToast />}</div>
+        {/* 盖在流程面板的标题栏上，不挡座位卡 */}
+        <div style={{ position: 'absolute', left: 12, right: 12, top: -2, display: 'flex', justifyContent: 'flex-end', pointerEvents: 'none' }}>
+          <div style={{ pointerEvents: 'auto', minWidth: 0 }}>{info ? null /* “信息”页盖着，撤销条在那一页自己的底下 */ : <UndoToast bar />}</div>
         </div>
       </div>
 

@@ -1,5 +1,7 @@
+import { SwitchRow } from '../settings/SettingsKit'
 // 好友：账号页里的“好友”一节（谁在哪个房间、能直接进去）和点开好友看他的战绩。
 // 一起玩过一局的人（说书人和登录了的玩家）自动互相加上；也能把自己的好友链接发给别人（me/?friend=<随机码>，见 friendLink.ts）
+import { RoundButton } from '../ui/ActionSheet'
 import { useEffect, useState } from 'react'
 import { DoorOpen, EyeOff, UserPlus, Maximize2 } from 'lucide-react'
 import type { FriendInfo, FriendRequest, FriendStats } from '../net/protocol'
@@ -19,11 +21,11 @@ import { t } from '../i18n'
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 const card: React.CSSProperties = {
   display: 'flex', flexDirection: 'column', gap: 12, padding: 14, minWidth: 0,
-  background: 'var(--paper)', borderRadius: 18, border: '1px solid var(--line)',
+  background: 'var(--paper)', borderRadius: 24, border: 'none',
 }
 const pill: React.CSSProperties = {
   ...rounded(13, 800), display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 11px', borderRadius: 999,
-  border: `2px solid ${dim(35)}`, color: dim(65), flexShrink: 0,
+  background: "var(--panel2)", color: "var(--ink)", flexShrink: 0,
 }
 const joinPill: React.CSSProperties = {
   ...rounded(14, 900), padding: '6px 12px', borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0,
@@ -227,13 +229,7 @@ function PrivacyRow() {
       .finally(() => setBusy(false))
   }
   return (
-    <button disabled={busy} onClick={toggle} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '2px 4px', color: 'var(--ink)', textAlign: 'left' }}>
-      <span style={{
-        width: 22, height: 22, borderRadius: 7, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: priv ? 'var(--ink)' : 'var(--panel2)', color: 'var(--paper)',
-      }}>{priv ? <SFIcon name="checkmark" size={13} weight="bold" /> : null}</span>
-      <span style={{ ...rounded(14, 700), color: dim(75) }}>{t('向好友隐藏战绩')}</span>
-    </button>
+    <div style={{ background: 'var(--paper)', borderRadius: 24, opacity: busy ? 0.6 : 1 }}><SwitchRow style={{ padding: '14px 16px' }} title={t('向好友隐藏战绩')} on={priv} onChange={() => { if (!busy) toggle() }} /></div>
   )
 }
 
@@ -278,12 +274,7 @@ export function FriendPage({ friend, onBack, onJoin, onAchievements }: {
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flexShrink: 0 }}>
-        <button
-          onClick={onBack}
-          style={{ ...rounded(16, 900), display: 'flex', alignItems: 'center', gap: 4, height: 38, padding: '0 14px 0 10px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)', flexShrink: 0 }}
-        >
-          <SFIcon name="chevron.left" size={16} weight="bold" />{t('返回')}
-        </button>
+        <RoundButton icon="chevron.left" label={t('返回')} onClick={onBack} />
         {isLook(friend.avatar) ? null : <button aria-label={t('全屏查看')} onClick={() => setBig(true)} style={{ padding: 0, borderRadius: '50%', flexShrink: 0, cursor: 'zoom-in' }}><Avatar avatar={friend.avatar} name={friend.name} size={34} /></button>}
         {big ? <AvatarZoom avatar={friend.avatar} name={friend.name} onClose={() => setBig(false)} /> : null}
         <div style={{ ...rounded(compact ? 20 : 26, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{friend.name}</div>

@@ -16,7 +16,7 @@ import { dressed } from '../account/crowd'
 import { winnersOf, winScene } from './WinPhoto'
 
 const W = 900
-const BG = '#efe8e6'
+const BG = '#f4f3f1'
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 const card: React.CSSProperties = {
   display: 'flex', flexDirection: 'column', gap: 16, padding: 22, minWidth: 0, boxSizing: 'border-box',
@@ -56,14 +56,14 @@ function EndPoster({ d, icons }: { d: EndPosterData; icons: Record<string, strin
   const date = new Date(d.startedAt || d.endedAt || Date.now()).toLocaleDateString(locale, { year: 'numeric', month: isEnglish ? 'short' : 'long', day: 'numeric' })
   const span = d.startedAt && d.endedAt && d.endedAt > d.startedAt ? `${clockText(d.startedAt)}–${clockText(d.endedAt)} · ${lengthText(d.endedAt - d.startedAt)}` : ''
   return (
-    <div style={{ ...lightVars, width: W, padding: 36, background: BG, color: '#2a1f21', display: 'flex', flexDirection: 'column', gap: 22, boxSizing: 'border-box', fontFamily: 'var(--font-rounded)' }}>
+    <div style={{ ...lightVars, width: W, padding: 36, background: BG, color: '#191817', display: 'flex', flexDirection: 'column', gap: 22, boxSizing: 'border-box', fontFamily: 'var(--font-rounded)' }}>
       {/* 剧本、日期、哪一方赢 */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
         <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
           <div style={{ ...rounded(44, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{d.playName || t('结算')}</div>
           <div style={{ ...rounded(18, 700), color: dim(60) }}>{[t('{date} · {n} 人', { date, n: players }), span].filter(Boolean).join(' · ')}</div>
         </div>
-        <div style={{ ...rounded(28, 900), padding: '12px 24px', borderRadius: 999, flexShrink: 0, color: evil ? 'var(--inkDemon)' : 'var(--inkTownsfolk)', background: `color-mix(in srgb, ${evil ? 'var(--inkDemon)' : 'var(--inkTownsfolk)'} 15%, #fbf7f6)` }}>
+        <div style={{ ...rounded(28, 900), padding: '12px 24px', borderRadius: 999, flexShrink: 0, color: evil ? 'var(--inkDemon)' : 'var(--inkTownsfolk)', background: `color-mix(in srgb, ${evil ? 'var(--inkDemon)' : 'var(--inkTownsfolk)'} 15%, #ffffff)` }}>
           {evil ? t('邪恶阵营胜利') : t('善良阵营胜利')}
         </div>
       </div>
@@ -73,7 +73,7 @@ function EndPoster({ d, icons }: { d: EndPosterData; icons: Record<string, strin
 
       {/* 玩家评选的 MVP（公布了才画） */}
       {winners.length ? (
-        <div style={{ ...card, background: '#2a1f21', color: '#fbf7f6', gap: 12 }}>
+        <div style={{ ...card, background: '#191817', color: '#ffffff', gap: 12 }}>
           <div style={{ ...rounded(20, 800), opacity: 0.75 }}>{t('本局 MVP')}</div>
           {winners.map((i) => {
             const role = d.final.roles?.[i]

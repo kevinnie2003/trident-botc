@@ -4,7 +4,7 @@ import { isEnglish, t } from '../i18n'
 import { page, field, bigButton, teamName } from './styles'
 import { teamInk } from '../game/teams'
 import { OffTableNote } from './messages'
-import { CloseButton } from './groups'
+import { CloseButton } from '../ui/ActionSheet'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { ChatInput } from '../online/ChatInput'
 import { ChatPicture } from '../online/ChatPicture'
@@ -154,9 +154,7 @@ export function PlayersPage({ onClose }: { onClose: () => void }) {
     <div data-tour="players-page" style={{ ...page, zIndex: 40, gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center' }}>
         <div style={{ ...rounded(22, 900), flex: 1 }}>{t('玩家列表')}</div>
-        <button aria-label={t('关闭')} onClick={onClose} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--paper)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <SFIcon name="xmark" size={22} weight="bold" />
-        </button>
+        <CloseButton onClick={onClose} />
       </div>
       <PlayersList />
       <SpectatorList />
@@ -396,9 +394,7 @@ export function NotesPage({ onClose }: { onClose: () => void }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ ...rounded(22, 900), flex: 1 }}>{t('笔记')}</div>
         {tab === 'text' ? <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 55%, transparent)' }}>{saved ? t('已自动保存') : t('存储空间已满')}</span> : <LayoutButton value={layout} onChange={setLayout} />}
-        <button aria-label={t('关闭')} onClick={onClose} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--paper)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <SFIcon name="xmark" size={22} weight="bold" />
-        </button>
+        <CloseButton onClick={onClose} />
       </div>
       {tab === 'grimoire' ? <Suspense fallback={<div style={{ flex: 1 }} />}><SeatNotes layout={layout} /></Suspense> : (<>
       <PlainTextArea

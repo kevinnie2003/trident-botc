@@ -27,7 +27,7 @@ const posterTeamColor = (team: string) => {
   }
 }
 
-const GOOD = '#fbf7f6'
+const GOOD = '#ffffff'
 // 2026-12-19 改版：胜方、转折的天数、善良方邪恶方都是浅浅的阵营色底配阵营色字，不再是整块饱和色
 const TOWN_INK = '#1f63b5'
 const DEMON_INK = '#741031'
@@ -45,7 +45,7 @@ function PosterIcon({ src }: { src: string | null }) {
   )
 }
 
-function Block({ title, fill = GOOD, ink = '#2a1f21', children }: { title: string; fill?: string; ink?: string; children: React.ReactNode }) {
+function Block({ title, fill = GOOD, ink = '#191817', children }: { title: string; fill?: string; ink?: string; children: React.ReactNode }) {
   return (
     <div style={{
       display: 'flex', flexDirection: 'column', gap: 10, padding: 20, flex: 1, minWidth: 0,
@@ -91,7 +91,7 @@ function OldPoster({ game, recap, icons, names }: { game: GameSaveData; recap: R
   const columns = Math.min(Math.max(seats.length, 1), 8)
   return (
     <div style={{
-      ...lightVars, width: 900, padding: 32, background: '#efe8e6', color: '#2a1f21',
+      ...lightVars, width: 900, padding: 32, background: '#f4f3f1', color: '#191817',
       display: 'flex', flexDirection: 'column', gap: 18, boxSizing: 'border-box', fontFamily: 'var(--font-rounded)',
     }}>
       {/* 标题 */}
@@ -102,8 +102,8 @@ function OldPoster({ game, recap, icons, names }: { game: GameSaveData; recap: R
         </div>
         <div style={{
           ...rounded(24, 900), padding: '12px 20px', borderRadius: 999, whiteSpace: 'nowrap', flexShrink: 0,
-          color: winnerIsGood === null ? '#2a1f21' : winnerIsGood ? TOWN_INK : DEMON_INK,
-          background: tint(winnerIsGood === null ? '#2a1f21' : winnerIsGood ? TOWN_INK : DEMON_INK),
+          color: winnerIsGood === null ? '#191817' : winnerIsGood ? TOWN_INK : DEMON_INK,
+          background: tint(winnerIsGood === null ? '#191817' : winnerIsGood ? TOWN_INK : DEMON_INK),
         }}>{winnerIsGood === null ? t('胜负未定') : winnerIsGood ? t('善良获胜') : t('邪恶获胜')}</div>
       </div>
 
@@ -125,7 +125,7 @@ function OldPoster({ game, recap, icons, names }: { game: GameSaveData; recap: R
                 <div style={{ position: 'absolute', inset: 0 }}><PosterIcon src={icons[c.imageURL] ?? null} /></div>
                 <div style={{ position: 'absolute', inset: -2, borderRadius: '50%', border: `4px solid ${posterTeamColor(c.team)}` }} />
                 <div style={{
-                  position: 'absolute', left: -6, top: -6, width: 24, height: 24, borderRadius: '50%', background: '#2a1f21',
+                  position: 'absolute', left: -6, top: -6, width: 24, height: 24, borderRadius: '50%', background: '#191817',
                   color: GOOD, ...rounded(14, 900), display: 'flex', alignItems: 'center', justifyContent: 'center',
                 }}>{i + 1}</div>
               </div>
@@ -149,7 +149,7 @@ function OldPoster({ game, recap, icons, names }: { game: GameSaveData; recap: R
             <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
               <span style={{
                 ...rounded(16, 900), padding: '4px 10px', borderRadius: 999, whiteSpace: 'nowrap', flexShrink: 0,
-                color: isNightLabel(p.when) ? '#2a1f21' : TOWN_INK, background: tint(isNightLabel(p.when) ? '#2a1f21' : TOWN_INK),
+                color: isNightLabel(p.when) ? '#191817' : TOWN_INK, background: tint(isNightLabel(p.when) ? '#191817' : TOWN_INK),
               }}>{p.when}</span>
               <div style={{ ...text(18), flex: 1, minWidth: 0 }}>{p.text}</div>
             </div>
@@ -275,7 +275,7 @@ export async function renderRecapPoster(game: GameSaveData, recap: RecapData, na
     if (!node) return null
     await Promise.all([...node.querySelectorAll('img')].map((img) => img.decode().catch(() => {})))
     if (document.fonts?.ready) await document.fonts.ready
-    return await snapshotBlob(node, { pixelRatio: posterRatio(width, node.offsetHeight), width, backgroundColor: '#efe8e6', skipFonts: true, cacheBust: false })
+    return await snapshotBlob(node, { pixelRatio: posterRatio(width, node.offsetHeight), width, backgroundColor: '#f4f3f1', skipFonts: true, cacheBust: false })
   } catch {
     return null
   } finally {

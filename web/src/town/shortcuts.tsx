@@ -52,7 +52,7 @@ function closeAll() {
 /** 配板、选角色、选标记这些页面开着：数字键不把它们换掉，免得选到一半丢了 */
 const picking = () => {
   const s = game()
-  return s.showSetup || s.selectNewCharacter || s.selectNewReminder || s.showBluffs || s.showFabledCharactersSelection || s.showEndReview || s.showArchive || s.showAIPostDraw
+  return s.showSetup || s.selectNewCharacter || s.selectNewReminder || s.showBluffs || s.showFabledCharactersSelection || s.showEndReview || s.showAIPostDraw
 }
 
 /** 点最上面那一页的关闭按钮：被别的页面盖住的不算 */

@@ -36,10 +36,10 @@ const ROOFS = [
 const H = 190
 
 /** pan：整排往左挪这么多（负数往右），钟楼跟着换位置，空出来的一头再接一排。height 是 auto 时按宽度整幅画，不裁掉塔尖，屏幕窄时最矮 80 */
-function Skyline({ height, pan = 0 }: { height: number | 'auto'; pan?: number }) {
+function Skyline({ height, pan = 0, lift = 0 }: { height: number | 'auto'; pan?: number; lift?: number }) {
   const path = ROOFS.map(([x, w, h, r]) => `M${x} ${H}V${H - h}L${x + w / 2} ${H - h - r}L${x + w} ${H - h}V${H}Z`).join('')
   return (
-    <svg aria-hidden viewBox={`${pan} 0 1200 ${H}`} preserveAspectRatio="xMidYMax slice" style={{ position: 'absolute', left: 0, bottom: -1, width: '100%', height, minHeight: height === 'auto' ? 80 : undefined, pointerEvents: 'none' }}>
+    <svg aria-hidden viewBox={`${pan} 0 1200 ${H}`} preserveAspectRatio="xMidYMax slice" style={{ position: 'absolute', left: 0, bottom: lift - 1, width: '100%', height, minHeight: height === 'auto' ? 80 : undefined, pointerEvents: 'none' }}>
       <g fill="#05070f">
         <path d={path} />
         {pan ? <path d={path} transform={`translate(${pan > 0 ? 1180 : -1180})`} /> : null}
@@ -56,18 +56,18 @@ function Skyline({ height, pan = 0 }: { height: number | 'auto'; pan?: number })
   )
 }
 
-/** stars：星星只画在上面这么高的地方，免得落在下面的字上像脏点 */
-export function NightSky({ moon, skyline, pan, stars, children, style }: { moon: React.CSSProperties; skyline: number | 'auto'; pan?: number; stars: string; children: React.ReactNode; style?: React.CSSProperties }) {
+/** stars：星星只画在上面这么高的地方，免得落在下面的字上像脏点；lift：下面有这么高被内容盖住，屋顶往上抬 */
+export function NightSky({ moon, skyline, pan, lift, stars, children, style }: { moon: React.CSSProperties; skyline: number | 'auto'; pan?: number; lift?: number; stars: string; children: React.ReactNode; style?: React.CSSProperties }) {
   return (
     <div style={{
       position: 'relative', overflow: 'hidden', isolation: 'isolate', flexShrink: 0, color: '#fff',
-      background: 'radial-gradient(90% 90% at 78% 8%, rgba(74,104,178,.5), transparent 70%), linear-gradient(180deg, #080b1b 0%, #121c40 46%, #24406f 100%)', ...style,
+      background: 'radial-gradient(90% 90% at 78% 8%, rgba(74,104,178,.5), transparent 70%), linear-gradient(180deg, #070a18 0%, #111a3c 44%, #2a4a80 100%)', ...style,
     }}>
       <svg aria-hidden width="100%" height={stars} style={{ position: 'absolute', left: 0, top: 0, zIndex: -1 }}>
         {STARS.map((s, i) => <circle key={i} cx={`${s.x}%`} cy={`${s.y}%`} r={s.r} fill="#fff" opacity={s.o} />)}
       </svg>
       <div aria-hidden style={{ position: 'absolute', zIndex: -1, borderRadius: '50%', background: 'radial-gradient(circle at 38% 34%, #fbfaf0, #e6e8ea 55%, #c3cbda)', boxShadow: '0 0 70px 14px rgba(178,200,246,.32)', ...moon }} />
-      <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: -1 }}><Skyline height={skyline} pan={pan} /></div>
+      <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: -1 }}><Skyline height={skyline} pan={pan} lift={lift} /></div>
       {children}
     </div>
   )
@@ -77,8 +77,8 @@ export function NightSky({ moon, skyline, pan, stars, children, style }: { moon:
 export function NightButton({ children, href, onClick, ghost = false, small = false, style }: { children: React.ReactNode; href?: string; onClick?: () => void; ghost?: boolean; small?: boolean; style?: React.CSSProperties }) {
   const look: React.CSSProperties = {
     ...rounded(small ? 14 : 16, 800), display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, textDecoration: 'none', whiteSpace: 'nowrap',
-    height: small ? 32 : 48, padding: small ? '0 13px' : '0 22px', borderRadius: small ? 10 : 14,
-    ...(ghost ? { color: '#fff', background: 'rgba(255,255,255,.1)', border: '1px solid rgba(255,255,255,.2)' } : { color: NIGHT_INK, background: '#fff' }), ...style,
+    height: small ? 32 : 50, padding: small ? '0 14px' : '0 22px', borderRadius: 999,
+    ...(ghost ? { color: '#fff', background: 'rgba(255,255,255,.14)' } : { color: NIGHT_INK, background: '#fff' }), ...style,
   }
   return href ? <a href={href} draggable={false} style={look}>{children}</a> : <button onClick={onClick} style={look}>{children}</button>
 }
@@ -98,8 +98,8 @@ export function CodeBoxes({ button, onJoin, row = false }: { button: string; onJ
       <div style={{ position: 'relative', flex: row ? 1 : undefined, display: 'grid', gridTemplateColumns: `repeat(${CODE_LENGTH}, 1fr)`, gap: row ? 6 : 8 }}>
         {Array.from({ length: CODE_LENGTH }, (_, i) => (
           <span key={i} aria-hidden style={{
-            ...rounded(row ? 22 : 25, 900), height: row ? 48 : 54, borderRadius: row ? 12 : 14, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255,255,255,.1)',
-            border: `1px solid ${focused && i === Math.min(value.length, CODE_LENGTH - 1) ? '#fff' : 'rgba(255,255,255,.2)'}`, color: value[i] ? '#fff' : 'rgba(255,255,255,.32)',
+            ...rounded(row ? 22 : 25, 900), height: row ? 48 : 58, borderRadius: row ? 14 : 18, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255,255,255,.1)',
+            border: `1px solid ${focused && i === Math.min(value.length, CODE_LENGTH - 1) ? '#fff' : 'transparent'}`, color: value[i] ? '#fff' : 'rgba(255,255,255,.32)',
           }}>{value[i] ?? (focused ? '' : <span style={{ width: 14, height: 3, borderRadius: 2, background: 'rgba(255,255,255,.22)' }} />)}</span>
         ))}
         <input
@@ -138,12 +138,12 @@ export const NightLabel = ({ children }: { children: React.ReactNode }) => <div 
 export function NightCard({ title, sub, right, narrow, children }: { title: string; sub: string; right?: React.ReactNode; narrow: boolean; children: React.ReactNode }) {
   return (
     <div style={{
-      display: 'flex', flexDirection: 'column', gap: narrow ? 12 : 14, padding: narrow ? 16 : '20px 22px 22px', borderRadius: narrow ? 20 : 24,
-      background: 'rgba(120,146,206,.16)', border: '1px solid rgba(255,255,255,.16)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)',
+      display: 'flex', flexDirection: 'column', gap: narrow ? 12 : 14, padding: narrow ? '18px 18px 18px' : '20px 22px 22px', borderRadius: 26,
+      background: 'rgba(150,172,228,.14)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)',
     }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={rounded(19, 900)}>{title}</div>
+          <div style={rounded(21, 900)}>{title}</div>
           <div style={{ ...rounded(13.5, 500), color: FAINT, marginTop: 3 }}>{sub}</div>
         </div>
         {right}

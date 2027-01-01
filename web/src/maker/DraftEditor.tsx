@@ -1,4 +1,5 @@
 // 一份剧本：上面一排分页（角色、夜晚顺序、规则和相克、剧本图），右上角“更多”里是开局、存成 JSON、上传到剧本库、复制、删除
+import { ActionSheet } from '../ui/ActionSheet'
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../i18n'
@@ -138,6 +139,7 @@ function RolesTab({ draft, set, onEdit, onPick }: { draft: Draft; set: (f: Parti
     updateDraft(draft.id, (d) => ({ ...d, roles: [...d.roles, role] }))
     onEdit(role.key)
   }
+  const [adding, setAdding] = useState<DraftRole['team'] | null>(null)
   const pickLogo = async () => { const url = await pickImage(false); if (url) set({ logo: url }) }
   // 镇民、外来者、爪牙、恶魔一直列着；旅行者、传奇角色、奇遇角色有了才列，没有的收在最下面一行
   const main = MAKER_TEAMS.slice(0, 4)
@@ -176,14 +178,16 @@ function RolesTab({ draft, set, onEdit, onPick }: { draft: Draft; set: (f: Parti
                   </span>
                 </span>} />
             ))}
-            <div className="set-sep" style={{ height: 1, background: 'var(--line)', marginLeft: 14 }} />
-            <div style={{ display: 'flex', gap: 8, padding: '10px 14px' }}>
-              <SmallButton onClick={() => onPick(team)}><SFIcon name="magnifyingglass" size={14} />{t('挑角色')}</SmallButton>
-              <SmallButton onClick={() => addCustom(team)}><SFIcon name="pencil" size={14} />{t('写原创角色')}</SmallButton>
-            </div>
+            <SetRow title={<span style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--muted)' }}><SFIcon name="plus" size={18} weight="bold" />{t('添加{team}', { team: teamTitle(team) })}</span>} onClick={() => setAdding(team)} />
           </SetGroup>
         )
       })}
+      {adding ? (
+        <ActionSheet title={t('添加{team}', { team: teamTitle(adding) })} onClose={() => setAdding(null)} actions={[
+          { icon: 'magnifyingglass', title: t('挑角色'), onClick: () => onPick(adding) },
+          { icon: 'pencil', title: t('写原创角色'), onClick: () => addCustom(adding) },
+        ]} />
+      ) : null}
       {hidden.length ? (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           <span style={{ ...rounded(13.5, 700), color: 'var(--muted)' }}>{t('还能加：')}</span>

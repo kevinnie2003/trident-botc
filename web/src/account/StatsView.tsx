@@ -1,5 +1,6 @@
 // 账号页里的战绩：总览（胜率圈、连胜、最近十局）、阵营和角色类型、成就、我的表现（提名投票、怎么死的、MVP）、
 // 常玩的角色、常一起玩的人、剧本、说书人战绩、对局列表（存了复盘的能点开）。统计在 stats.ts
+import { RoundButton } from '../ui/ActionSheet'
 import { YearReviewRow } from './YearReviewEntry'
 import { type AnyPart, DEFAULT_LOOK, decodeLook } from './look'
 import { PartThumb } from './FxParts'
@@ -34,7 +35,7 @@ import { BadgeGlyph } from './badgeIcons'
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 const card: React.CSSProperties = {
   display: 'flex', flexDirection: 'column', gap: 12, padding: 14, minWidth: 0,
-  background: 'var(--paper)', borderRadius: 18, border: '1px solid var(--line)',
+  background: 'var(--paper)', borderRadius: 24, border: 'none',
 }
 const heading: React.CSSProperties = { ...rounded(20, 900) }
 const label: React.CSSProperties = { ...rounded(13, 700), color: dim(60) }
@@ -48,9 +49,9 @@ export interface OpenPlay { play: PlayRecord; plays: PlayRecord[]; hosted: Hoste
 export interface OpenAchievements { list: Achievement[]; plays: PlayRecord[]; hosted: HostedGame[]; friend?: boolean }
 
 /** 不想看战绩的人可以隐藏（记在账号上）：账号页只留一张“已隐藏”的卡片，结算页不显示这局的成就。战绩照样记，打开就能看 */
-export function StatsView({ onOpen, onAchievements }: { onOpen: (o: OpenPlay) => void; onAchievements: (a: OpenAchievements) => void }) {
+export function StatsView({ onOpen, onAchievements, lists = true }: { onOpen: (o: OpenPlay) => void; onAchievements: (a: OpenAchievements) => void; /** 最下面列不列每一局（“对局”页上已经有了） */ lists?: boolean }) {
   const hidden = useAccount((s) => !!s.user?.hideStats)
-  return <>{hidden ? <HiddenStats /> : <ShownStats onOpen={onOpen} onAchievements={onAchievements} />}<YearReviewRow /></>
+  return <>{hidden ? <HiddenStats /> : <ShownStats lists={lists} onOpen={onOpen} onAchievements={onAchievements} />}<YearReviewRow /></>
 }
 
 function toggleHidden(hide: boolean, setBusy: (b: boolean) => void) {
@@ -62,7 +63,7 @@ function toggleHidden(hide: boolean, setBusy: (b: boolean) => void) {
 
 const smallPill: React.CSSProperties = {
   ...rounded(13, 800), display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 11px', borderRadius: 999,
-  border: `2px solid ${dim(35)}`, color: dim(65), flexShrink: 0,
+  background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0,
 }
 
 function HiddenStats() {
@@ -85,7 +86,7 @@ function HiddenStats() {
   )
 }
 
-function ShownStats({ onOpen, onAchievements }: { onOpen: (o: OpenPlay) => void; onAchievements: (a: OpenAchievements) => void }) {
+function ShownStats({ lists, onOpen, onAchievements }: { lists: boolean; onOpen: (o: OpenPlay) => void; onAchievements: (a: OpenAchievements) => void }) {
   const [busy, setBusy] = useState(false)
   const hide = (
     <button style={smallPill} disabled={busy} onClick={() => toggleHidden(true, setBusy)}>
@@ -114,7 +115,7 @@ function ShownStats({ onOpen, onAchievements }: { onOpen: (o: OpenPlay) => void;
   if (!plays || !hosted) return box(<LoadState compact error={plays ? '' : error} onRetry={() => { setError(''); setTries((n) => n + 1) }} />)
   return (
     <StatsBody
-      plays={plays} hosted={hosted} title={t('我的战绩')} onOpen={onOpen} onAchievements={onAchievements}
+      lists={lists} plays={plays} hosted={hosted} title={lists ? t('我的战绩') : t('总览')} onOpen={onOpen} onAchievements={onAchievements}
       action={(s, list) => <div style={{ display: 'flex', gap: 8 }}><ShareStatsButton s={s} list={list} style={smallPill} />{hide}</div>}
       empty={box(<div style={{ ...rounded(15), color: dim(60), lineHeight: 1.5 }}>{t('暂无战绩。登录后入座，对局结束时自动记录。')}</div>)}
     />
@@ -125,7 +126,7 @@ function ShownStats({ onOpen, onAchievements }: { onOpen: (o: OpenPlay) => void;
  * 战绩的各节：自己的（账号页）和好友的（好友页，friend）共用。
  * 好友的不列“常一起玩的人”、说书人的对局列表（能设不计入），对局也点不开
  */
-export function StatsBody({ plays, hosted, title, action, empty, onOpen, onAchievements, friend = false }: {
+export function StatsBody({ plays, hosted, title, action, empty, onOpen, onAchievements, friend = false, lists = true }: {
   plays: PlayRecord[]
   hosted: HostedGame[]
   title: string
@@ -134,6 +135,7 @@ export function StatsBody({ plays, hosted, title, action, empty, onOpen, onAchie
   onOpen?: (o: OpenPlay) => void
   onAchievements: (a: OpenAchievements) => void
   friend?: boolean
+  lists?: boolean
 }) {
   // 说书人战绩不算设了不计入的局
   const mine = plays, ran = counted(hosted)
@@ -163,8 +165,8 @@ export function StatsBody({ plays, hosted, title, action, empty, onOpen, onAchie
       {!friend && s?.mates.some((m) => m.name) ? <Mates mates={s.mates.filter((m) => m.name)} /> : null}
       {s && s.byScript.length > 1 ? <Scripts s={s} /> : null}
       {h ? <Hosted h={h} /> : null}
-      {!friend && hosted.length ? <HostedGames list={hosted} review={review} /> : null}
-      {plays.length ? <Games plays={plays} onOpen={onOpen ? (play) => onOpen({ play, plays: mine, hosted: ran }) : undefined} /> : null}
+      {lists && !friend && hosted.length ? <HostedGames list={hosted} review={review} /> : null}
+      {lists && plays.length ? <Games plays={plays} onOpen={onOpen ? (play) => onOpen({ play, plays: mine, hosted: ran }) : undefined} /> : null}
       {review.node}
     </>
   )
@@ -653,12 +655,7 @@ export function AchievementsPage({ open, onBack, onOpen }: { open: OpenAchieveme
   return (
     <BadgeHistoryContext.Provider value={history}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flexShrink: 0 }}>
-        <button
-          onClick={onBack}
-          style={{ ...rounded(16, 900), display: 'flex', alignItems: 'center', gap: 4, height: 38, padding: '0 14px 0 10px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)', flexShrink: 0 }}
-        >
-          <SFIcon name="chevron.left" size={16} weight="bold" />{t('返回')}
-        </button>
+        <RoundButton icon="chevron.left" label={t('返回')} onClick={onBack} />
         <div style={{ ...rounded(compact ? 20 : 26, 900), flex: 1, minWidth: 0 }}>{t('成就')}</div>
         <div style={{ ...rounded(15, 800), color: dim(60), flexShrink: 0 }}>{done}/{sorted.length}</div>
       </div>

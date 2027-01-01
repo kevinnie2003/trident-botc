@@ -10,7 +10,7 @@ export const wantsTutorial = () => new URLSearchParams(location.search).get('tut
 export interface AppNav {
   /** 0 不在小镇（正要进去，或者正要回主网站），1 小镇。主网站、剧本工坊里一直是 0 */
   viewNumber: number
-  /** 先别回主网站：离开小镇只是为了换一局（town/townLife.ts 的 loadArchive），或者还有话要说、有存档要传（net/host.ts 的 movedAway） */
+  /** 先别回主网站：离开小镇时还有话要说、有存档要传（net/host.ts 的 movedAway） */
   stay: boolean
   /** 进小镇时载入上一局存档，而不是读新剧本 */
   loadLast: boolean

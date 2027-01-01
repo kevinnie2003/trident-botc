@@ -153,11 +153,10 @@ function DrawEntry({ onOpen }: { onOpen: () => void }) {
   const state = useDrawState()
   useEffect(() => { loadDraw().catch(() => { /* 打开抽卡页时会再读，那里有重试 */ }) }, [])
   return (
-    <button onClick={onOpen} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 56, boxSizing: 'border-box', padding: '8px 14px 8px 12px', borderRadius: 16, background: 'var(--panel2)', color: 'var(--ink)', textAlign: 'left' }}>
+    <button onClick={onOpen} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 76, boxSizing: 'border-box', padding: '10px 14px', borderRadius: 24, background: 'var(--paper)', color: 'var(--ink)', textAlign: 'left' }}>
       <span style={{ width: 40, height: 44, flexShrink: 0 }}><Bag glow="#ffd46a" id="entry" /></span>
-      <span style={{ flex: 1, minWidth: 0, ...rounded(18, 900) }}>{t('抽卡')}</span>
-      {state ? <span style={{ ...rounded(14, 800), color: 'color-mix(in srgb, var(--ink) 65%, transparent)', whiteSpace: 'nowrap' }}>{t('抽卡券')} {state.tickets}</span> : null}
-      <SFIcon name="chevron.right" size={16} weight="bold" />
+      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}><span style={rounded(18, 900)}>{t('抽卡')}</span>
+      {state ? <span style={{ ...rounded(13, 600), color: 'var(--muted)', whiteSpace: 'nowrap' }}>{t('抽卡券')} {state.tickets}</span> : null}</span>
     </button>
   )
 }
@@ -166,15 +165,14 @@ function DrawEntry({ onOpen }: { onOpen: () => void }) {
 function LookEntry({ avatar, fresh, onOpen }: { avatar?: string; /** 有解锁了还没看过的 */ fresh: boolean; onOpen: () => void }) {
   const mine = decodeLook(avatar), list = mine ? [{ ...mine, style: 'q' as const }, { ...mine, style: 'p' as const }] : SAMPLES
   return (
-    <button onClick={onOpen} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 68, boxSizing: 'border-box', padding: '10px 14px 10px 12px', borderRadius: 16, background: 'var(--accent)', color: 'var(--accentInk)', textAlign: 'left' }}>
+    <button onClick={onOpen} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 76, boxSizing: 'border-box', padding: '10px 14px', borderRadius: 24, background: 'var(--paper)', color: 'var(--ink)', textAlign: 'left' }}>
       <span style={{ display: 'flex', flexShrink: 0 }}>
-        {list.map((l, i) => <span key={i} style={{ marginLeft: i ? -14 : 0, borderRadius: '50%', boxShadow: '0 0 0 2.5px var(--accent)' }}><LookFigure code={encodeLook(l)} size={48} crop="round" /></span>)}
+        {list.slice(0, 1).map((l, i) => <span key={i} style={{ borderRadius: '50%' }}><LookFigure code={encodeLook(l)} size={44} crop="round" /></span>)}
       </span>
       <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1, lineHeight: 1.3 }}>
         <span style={{ ...rounded(18, 900), display: 'flex', alignItems: 'center', gap: 7 }}>{t('装扮')}{fresh ? <span role="img" aria-label={t('有新解锁的装扮')} style={{ width: 9, height: 9, borderRadius: '50%', background: '#ff3b30' }} /> : null}</span>
-        <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 72%, transparent)' }}>{t('对局越多，解锁越多')}</span>
+        <span style={{ ...rounded(13, 600), color: 'var(--muted)' }}>{t('换装')}</span>
       </span>
-      <SFIcon name="chevron.right" size={16} weight="bold" />
     </button>
   )
 }
@@ -182,7 +180,7 @@ function LookEntry({ avatar, fresh, onOpen }: { avatar?: string; /** 有解锁�
 /** 头像（默认头像里挑的，没挑是用户名第一个字）、用户名、加入时间；换装扮、改用户名、退出登录。删除账号不放这里，在页面最下面（DeleteAccount） */
 export function Profile({ storyteller }: { storyteller: boolean }) {
   const user = useAccount((s) => s.user)!, fresh = useFreshLooks((s) => s.any && s.uid === user.id)
-  const [renaming, setRenaming] = useState(false)
+  const [renaming, setRenaming] = useState(false), [more, setMore] = useState(false)
   // “装扮系统已上线”的推送点开的（relay/src/news.ts）：直接打开装扮
   const [picking, setPicking] = useState<false | 'look' | 'draw'>(() => (new URLSearchParams(location.search).has('looks') ? 'look' : false))
   useEffect(() => { if (new URLSearchParams(location.search).has('looks')) history.replaceState(history.state, '', location.pathname) }, [])
@@ -191,24 +189,26 @@ export function Profile({ storyteller }: { storyteller: boolean }) {
   // 旧版中转不说绑没绑 Google：没有邮箱的就是用 Google 登录的
   const google = user.google || !user.email
   const joined = user.createdAt ? new Date(user.createdAt).toLocaleDateString(locale, { year: 'numeric', month: isEnglish ? 'short' : 'long' }) : ''
-  const pill: React.CSSProperties = { ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)' }
+  const pill: React.CSSProperties = { ...rounded(14, 800), padding: '6px 12px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)' }
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 14, background: 'var(--paper)', borderRadius: 18, border: '1px solid var(--line)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '4px 2px 0' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 16, minWidth: 0, marginBottom: 6 }}>
         {/* 穿了装扮的画全身，其他的是圆头像 */}
-        <button aria-label={t('装扮')} onClick={() => setPicking('look')} style={{ position: 'relative', borderRadius: isLook(user.avatar) ? 12 : '50%', flexShrink: 0, padding: 0 }}>
-          {isLook(user.avatar) ? <LookFigure code={user.avatar!} size={78} radius={12} /> : <Avatar avatar={user.avatar} name={user.username} size={58} filled />}
-          <span style={{ position: 'absolute', right: -6, bottom: -6, width: 26, height: 26, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'var(--accent)', color: 'var(--accentInk)', boxShadow: '0 0 0 2.5px var(--paper)' }}><SFIcon name="pencil" size={13} weight="bold" /></span>
+        <button aria-label={t('装扮')} onClick={() => setPicking('look')} style={{ position: 'relative', borderRadius: isLook(user.avatar) ? 22 : '50%', flexShrink: 0, padding: 0 }}>
+          {isLook(user.avatar) ? <LookFigure code={user.avatar!} size={92} radius={22} /> : <Avatar avatar={user.avatar} name={user.username} size={58} filled />}
+          <span style={{ position: 'absolute', right: -6, bottom: -6, width: 26, height: 26, borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'var(--accent)', color: 'var(--accentInk)', boxShadow: '0 0 0 3px var(--mainbg)' }}><SFIcon name="pencil" size={13} weight="bold" /></span>
         </button>
         <div style={{ flex: 1, minWidth: 0, lineHeight: 1.25 }}>
-          <div style={{ ...rounded(23, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.username}</div>
+          <div style={{ ...rounded(28, 900), marginBottom: 4, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.username}</div>
           <div style={{ ...rounded(13, 700), color: dim(60) }}>{[joined ? t('{date} 加入', { date: joined }) : '', google ? t('Google 账号') : ''].filter(Boolean).join(' · ')}</div>
           {user.email ? <div style={{ ...rounded(13, 700), color: dim(60), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.email}</div> : null}
         </div>
+        <button aria-label={t('账号')} onClick={() => setMore(!more)} style={{ width: 42, height: 42, borderRadius: '50%', background: 'var(--panel2)', display: 'grid', placeItems: 'center', flexShrink: 0, alignSelf: 'flex-start' }}><SFIcon name="gearshape" size={21} /></button>
       </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
       <LookEntry avatar={user.avatar} fresh={fresh} onOpen={() => setPicking('look')} />
-      <DrawEntry onOpen={() => setPicking('draw')} />
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <DrawEntry onOpen={() => setPicking('draw')} /></div>
+      <div style={{ display: more ? 'flex' : 'none', gap: 8, flexWrap: 'wrap' }}>
         <button style={pill} onClick={() => setRenaming(!renaming)}>{t('修改用户名')}</button>
         {emailOn ? <button style={pill} onClick={() => setBinding(binding === 'email' ? null : 'email')}>{user.email ? t('换邮箱') : t('绑定邮箱')}</button> : null}
         {google ? null : <button style={pill} onClick={() => setBinding(binding === 'google' ? null : 'google')}>{t('绑定 Google')}</button>}
@@ -232,7 +232,7 @@ export function Profile({ storyteller }: { storyteller: boolean }) {
         </div>
       ) : null}
       {binding === 'google' ? <GoogleButton bind onDone={() => setBinding(null)} /> : null}
-      {storyteller ? <SyncRow /> : null}
+      {storyteller && more ? <SyncRow /> : null}
     </div>
   )
 }

@@ -1,5 +1,6 @@
 // 社区（网址 /community/）：组局、分享对局和剧本、讨论。谁都能看，登录了能发帖、回复、报名。
 // ?post=<编号> 直接看这个帖子；?new=script|game|hosted|year&id=<编号> 打开就写帖子（net/community.ts 的 composePath）
+import { RoundButton } from '../ui/ActionSheet'
 import { useEffect, useRef, useState } from 'react'
 import { useAccount } from '../net/account'
 import { communityPath, deleteComment, deletePost, fetchPost, fetchPosts, joinMeet, reportPost, sendComment, votePost, type PostFilter } from '../net/community'
@@ -23,6 +24,7 @@ import { friendSheet, modSheet } from './communityActions'
 import { ModPage } from './ModPage'
 import { YearBlock } from './YearBlock'
 import { LookGrid, LookPeek, TryOn } from './LookPost'
+import { TAB_PAD, useCoverTabs } from './tabBar'
 import { VoteButtons, VoteCounts } from './Votes'
 
 const filters = (): [PostFilter, string][] => [['', t('全部')], ...openKinds().map((k): [PostFilter, string] => [k, KINDS[k].name])]
@@ -89,21 +91,22 @@ export function CommunityTab({ openId, onScript, onLogin }: { openId?: string; o
   useBackLayer(mod, closeMod)
   useBackLayer(!!open, close, () => history.replaceState(history.state, '', communityPath()))
   useBackLayer(!!compose, () => setCompose(null))
+  useCoverTabs('community', mod || !!open || !!compose)
   const list = page?.filter === filter ? page.list : null
-  const pad = compact ? 12 : 28
+  const pad = compact ? 16 : 28
 
   return (
     <>
-      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: open || mod ? 'none' : 'block', padding: `${compact ? 14 : 30}px ${pad}px 28px` }}>
+      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: open || mod ? 'none' : 'block', padding: `${compact ? 14 : 30}px ${pad}px ${TAB_PAD}` }}>
         <div style={{ ...column, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px' }}>
-            <span style={{ ...rounded(26, 900), flex: 1 }}>{t('社区')}</span>
+            <span style={{ ...rounded(compact ? 30 : 28, 900), flex: 1 }}>{t('社区')}</span>
             {admin && user ? <button aria-label={t('管理')} onClick={() => setMod(true)} style={{ ...rounded(15, 800), height: 40, minWidth: 40, padding: compact ? 0 : '0 14px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}><SFIcon name="checkmark.shield" size={compact ? 19 : 16} />{compact ? null : t('管理')}</button> : null}
             <AccentButton onClick={need(() => setCompose({ kind: filter === 'mine' || !filter ? 'talk' : filter, id: '' }))} style={{ height: 40, padding: '0 16px' }}><SFIcon name="pencil" size={16} weight="bold" />{t('发帖')}</AccentButton>
           </div>
           <div className="scroll-hidden" style={{ display: 'flex', gap: 6, overflowX: 'auto', flexShrink: 0, margin: `0 -${pad}px`, padding: `0 ${pad}px` }}>
             {[...filters(), ...(user ? [['mine', t('我的##社区')] as [PostFilter, string]] : [])].map(([f, name]) => (
-              <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)} style={{ ...rounded(14.5, filter === f ? 900 : 700), flexShrink: 0, padding: '8px 12px', borderRadius: 999, background: filter === f ? 'var(--ink)' : 'var(--panel2)', color: filter === f ? 'var(--paper)' : 'var(--ink)' }}>{name}</button>
+              <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)} style={{ ...rounded(14.5, filter === f ? 900 : 700), flexShrink: 0, padding: '8px 12px', borderRadius: 999, background: filter === f ? 'var(--ink)' : 'transparent', color: filter === f ? 'var(--paper)' : 'var(--muted)' }}>{name}</button>
             ))}
           </div>
           {list && filter === 'look' ? <LookGrid posts={list} onOpen={show} /> : list?.map((p) => <PostCard key={p.id} post={p} admin={admin} onOpen={() => show(p.id)} onPeek={() => setPeek(p.author)} />)}
@@ -131,7 +134,7 @@ export function CommunityTab({ openId, onScript, onLogin }: { openId?: string; o
 function PostCard({ post: p, admin, onOpen, onPeek }: { post: PostSummary; admin: boolean; onOpen: () => void; onPeek: () => void }) {
   const compact = useCompact()
   return (
-    <button onClick={onOpen} style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%', boxSizing: 'border-box', padding: 16, borderRadius: 20, background: 'var(--paper)', color: 'var(--ink)', textAlign: 'left' }}>
+    <button onClick={onOpen} style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%', boxSizing: 'border-box', padding: 16, borderRadius: 24, background: 'var(--paper)', color: 'var(--ink)', textAlign: 'left' }}>
       <span style={{ width: '100%' }}><Byline author={p.author} at={p.at} onAvatar={onPeek}>{p.pinned ? <GreyTag icon="pin" text={t('置顶##标签')} short={compact && isEnglish} /> : null}{p.hidden ? <GreyTag red text={admin ? t('已隐藏') : t('已隐藏，仅自己可见')} /> : null}<KindTag kind={p.kind} /></Byline></span>
       <span style={{ ...rounded(17.5, 900), lineHeight: 1.35, overflowWrap: 'anywhere' }}>{p.title}</span>
       {p.text ? <span style={{ ...rounded(15, 500), lineHeight: 1.55, color: 'var(--muted)', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>{p.text}</span> : null}
@@ -233,7 +236,7 @@ function PostPage({ id, onBack, onScript, askLogin }: { id: string; onBack: () =
     navigator.clipboard.writeText(url).then(() => showToast({ id: 'post-link', group: 'post-link', title: t('链接已复制') })).catch(() => showAlert({ title: t('帖子链接'), message: url, buttons: [{ label: t('好') }] }))
   }
 
-  const pad = compact ? 12 : 28
+  const pad = compact ? 16 : 28
   const over = !!post?.meet && post.meet.when < Date.now() - 3 * 3600_000
   const full = !!post?.meet && post.joined >= post.meet.need
   const small: React.CSSProperties = { ...rounded(13, 700), color: 'var(--muted)', padding: '4px 0' }
@@ -247,16 +250,16 @@ function PostPage({ id, onBack, onScript, askLogin }: { id: string; onBack: () =
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       <div style={{ flexShrink: 0, padding: `${compact ? 8 : 20}px ${pad}px 8px` }}>
-        <div style={{ ...column, display: 'flex', alignItems: 'center', gap: 4 }}>
-          <button aria-label={t('返回')} onClick={onBack} style={{ width: 40, height: 40, marginLeft: -8, color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><SFIcon name="chevron.left" size={21} weight="bold" /></button>
-          <span style={{ ...rounded(19, 900), flex: 1 }}>{post ? KINDS[post.kind].name : t('社区')}</span>
-          {post ? <button aria-label={t('分享')} onClick={share} style={{ width: 40, height: 40, color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><SFIcon name="square.and.arrow.up" size={19} weight="bold" /></button> : null}
+        <div style={{ ...column, display: 'flex', alignItems: 'center', gap: 12 }}>
+          <RoundButton icon="chevron.left" label={t('返回')} onClick={onBack} />
+          <span style={{ ...rounded(21, 900), flex: 1 }}>{post ? KINDS[post.kind].name : t('社区')}</span>
+          {post ? <RoundButton icon="square.and.arrow.up" label={t('分享')} onClick={share} /> : null}
         </div>
       </div>
       <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: `0 ${pad}px 20px` }}>
         <div style={{ ...column, display: 'flex', flexDirection: 'column', gap: 12 }}>
           {!post ? <LoadState error={error} onRetry={() => { void load() }} /> : (<>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 18, borderRadius: 20, background: 'var(--paper)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 18, borderRadius: 24, background: 'var(--paper)' }}>
               <Byline author={post.author} at={post.at} size={32} onName={post.mine ? (isLook(post.author.avatar) ? () => setPeek({ a: post.author, mine: true }) : undefined) : befriend(post.author)}>
                 {post.pinned ? <GreyTag icon="pin" text={t('置顶##标签')} /> : null}{post.hidden ? <GreyTag red text={post.mine ? t('已隐藏，仅自己可见') : t('已隐藏')} /> : null}
               </Byline>

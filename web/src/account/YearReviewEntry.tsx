@@ -16,7 +16,7 @@ export function YearReviewEntry() {
   const when = new Date(REVIEW_OPENS).toLocaleDateString(locale, { month: 'short', day: 'numeric' })
   return (
     <button onClick={openYearReview} style={{
-      display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', borderRadius: 18, border: '1px solid var(--line)',
+      display: 'flex', alignItems: 'center', gap: 12, padding: '18px 20px', borderRadius: 24, border: 'none',
       background: NIGHT_SKY, color: '#f6f1e2', textAlign: 'left',
     }}>
       <span style={{ ...rounded(30, 900), color: '#f0c98a', lineHeight: 1 }}>{REVIEW_YEAR}</span>
@@ -34,5 +34,5 @@ export function YearReviewEntry() {
 
 export function YearReviewRow() {
   if (!reviewTucked()) return null
-  return <HomeRows><HomeRow first icon="sparkles" title={t('{year} 年度总结', { year: REVIEW_YEAR })} onClick={openYearReview} /></HomeRows>
+  return <HomeRows><HomeRow icon="sparkles" title={t('{year} 年度总结', { year: REVIEW_YEAR })} onClick={openYearReview} /></HomeRows>
 }

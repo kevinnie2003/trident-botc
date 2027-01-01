@@ -11,6 +11,7 @@ paths:
 # 主网站、剧本库、剧本工坊、离线
 
 - `manifest.webmanifest` 的 `id` 不要改，改了装过的会变成另一个 app。
+- 手机底栏是首页、剧本、对局、社区、我的。角色大全在“剧本”的标题上切换，战绩和说书记录只在“对局”。加一页要同时改 `SiteTopBar` 的 `PATHS`、`vite.config.ts` 的 `HOME_PAGES`、`sw.js` 的 `PAGES`。剧本库手机上一行三个。
 - 根目录的 `sw.js` 范围盖住整个站，只处理主网站的路由，别的一律不碰。页面里用 `offline.ts` 的 `activeWorker(scope)`，不要用 `navigator.serviceWorker.ready`。
 - 图标全站只有一个，源文件 `docs/icon/h-site.svg`，用 `tools/readme-images/icons.mjs` 导出。
 - 首页的标题字体 `title.woff2` 切过字，改标题要重新切。

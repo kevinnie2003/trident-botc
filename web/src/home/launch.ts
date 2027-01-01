@@ -6,13 +6,13 @@ import { myRoom } from '../net/roomState'
 import { GRIMOIRE, HOME, MAKER, ONLINE } from '../site'
 
 /** 说书人没带完的那一局：本机最近的存档，没有胜负。town：关掉时还在小镇里（没点“离开城镇”），再打开魔典直接回到那里 */
-export function openGame(): { name: string; town: boolean; /** 中文阶段名，显示时用 phaseText */ phase: string; seats: number } | null {
+export function openGame(): { id: string; name: string; town: boolean; /** 中文阶段名，显示时用 phaseText */ phase: string; seats: number } | null {
   try {
     const raw = localStorage.getItem('SavedGameState')
     if (!raw) return null
-    const save = JSON.parse(raw) as { winner?: string; playName?: string; gameState?: number; allLogs?: GameLogEntry[]; playersAssignedCharacters?: unknown[] }
+    const save = JSON.parse(raw) as { winner?: string; gameID?: string; playName?: string; gameState?: number; allLogs?: GameLogEntry[]; playersAssignedCharacters?: unknown[] }
     if (save.winner === 'good' || save.winner === 'evil') return null
-    return { name: save.playName ?? '', town: localStorage.getItem('ResumeTown') === '1', phase: phaseLabel(save.gameState ?? 0, save.allLogs ?? []), seats: save.playersAssignedCharacters?.length ?? 0 }
+    return { id: save.gameID ?? '', name: save.playName ?? '', town: localStorage.getItem('ResumeTown') === '1', phase: phaseLabel(save.gameState ?? 0, save.allLogs ?? []), seats: save.playersAssignedCharacters?.length ?? 0 }
   } catch { return null }
 }
 

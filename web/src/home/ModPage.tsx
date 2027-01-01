@@ -1,5 +1,6 @@
 // 社区管理员的“待处理”：被举报的帖子和回复（3 个人举报的已经先藏起来）、封了的人、最近的管理记录。
 // 不带账号编号：处理帖子按帖子编号，解封按封禁的 key（relay/src/community.ts 的 adminView）
+import { RoundButton } from '../ui/ActionSheet'
 import { useEffect, useState } from 'react'
 import { fetchModView, moderate } from '../net/community'
 import type { ModAction, ModView } from '../game/community'
@@ -9,7 +10,6 @@ import { showAlert } from '../ui/Alert'
 import { useCompact } from '../ui/compact'
 import { rounded } from '../ui/kit'
 import { LoadState } from '../ui/LoadState'
-import { SFIcon } from '../ui/SFIcon'
 import { showToast } from '../ui/Toasts'
 import { t } from '../i18n'
 import { modSheet } from './communityActions'
@@ -45,13 +45,13 @@ export function ModPage({ onBack, onOpen }: { onBack: () => void; onOpen: (post:
     title: t('撤销 {name} 的管理员？', { name }), message: t('撤销后恢复为普通用户，操作将写入管理记录。'),
     buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('撤销'), role: 'destructive', action: () => { moderate('demote', key).then(done(t('已撤销管理员'))).catch((e: Error) => showAlert({ title: t('操作失败'), message: e.message, buttons: [{ label: t('好') }] })) } }],
   })
-  const pad = compact ? 12 : 28
+  const pad = compact ? 16 : 28
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
       <div style={{ flexShrink: 0, padding: `${compact ? 8 : 20}px ${pad}px 8px` }}>
-        <div style={{ ...column, display: 'flex', alignItems: 'center', gap: 4 }}>
-          <button aria-label={t('返回')} onClick={onBack} style={{ width: 40, height: 40, marginLeft: -8, color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><SFIcon name="chevron.left" size={21} weight="bold" /></button>
-          <span style={{ ...rounded(19, 900), flex: 1 }}>{t('社区管理')}</span>
+        <div style={{ ...column, display: 'flex', alignItems: 'center', gap: 12 }}>
+          <RoundButton icon="chevron.left" label={t('返回')} onClick={onBack} />
+          <span style={{ ...rounded(21, 900), flex: 1 }}>{t('社区管理')}</span>
         </div>
       </div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: `0 ${pad}px 28px` }}>

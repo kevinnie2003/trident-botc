@@ -6,9 +6,8 @@ import {
   Eye, EyeOff, Check, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Copy, Share, Send, Mic, Volume2,
   Pencil, RotateCcw, Users, Clock, Info, AlertTriangle, ArrowUp, ArrowDown, ArrowRight, ArrowUpRight, Search, Camera, type LucideIcon,
 } from 'lucide-react'
-import { Flag as FlagIcon } from 'lucide-react'
 import { Maximize2, Megaphone, PictureInPicture2, ShieldCheck, Pin, VolumeX, WifiOff } from 'lucide-react'
-import { Keyboard, Smile, Bell, BellOff, ChevronsUpDown, Compass, MapPin, Ellipsis, House, LibraryBig, SquarePlus, Lock, LockOpen, CircleUserRound, MessagesSquare, Heart, Shirt, LogOut } from 'lucide-react'
+import { Flag, Keyboard, ListFilter, Smile, Bell, BellOff, ChevronsUpDown, Compass, MapPin, Ellipsis, House, LibraryBig, SquarePlus, Lock, LockOpen, CircleUserRound, MessagesSquare, Heart, Shirt, LogOut } from 'lucide-react'
 
 const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
   'house': { icon: House },
@@ -96,7 +95,9 @@ const map: Record<string, { icon: LucideIcon; fill?: boolean }> = {
   'magnifyingglass': { icon: Search },
   'camera': { icon: Camera },
   'chevron.up.chevron.down': { icon: ChevronsUpDown },
-  'flag.fill': { icon: FlagIcon, fill: true },
+  'flag.fill': { icon: Flag, fill: true },
+  'flag': { icon: Flag },
+  'line.3.horizontal.decrease': { icon: ListFilter },
   'sun.max.fill': { icon: Sun, fill: true },
 }
 

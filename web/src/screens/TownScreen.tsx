@@ -18,7 +18,6 @@ import { AllCharacterInfos } from '../overlays/AllCharacterInfos'
 import { FabledSelection } from '../overlays/FabledSelection'
 import { SetupView } from '../setup/SetupView'
 import { SettingsView } from '../settings/SettingsView'
-import { ArchiveView } from '../settings/ArchiveView'
 import { useCompact } from '../ui/compact'
 import { MobileTown } from '../mobile/MobileTown'
 import { BigTown } from '../town/BigTown'
@@ -29,7 +28,7 @@ import { lazyPart } from '../ui/lazyPart'
 import { resendFinal, sendFinal } from '../online/endGame'
 import { seatWho, useHost } from '../net/host'
 import { HOST_SEAT } from '../account/crowd'
-import { confirmExit, loadArchive, runTown } from '../town/townLife'
+import { confirmExit, runTown } from '../town/townLife'
 
 // AI 的页面带着很长的提示词，复盘页里的说书人结算连着战绩、成就的代码：不放进首屏，打开小镇后空闲时再下载
 const AIAdvisor = lazyPart(() => import('../ai/AIAdvisor').then((m) => m.AIAdvisor), { ahead: true })
@@ -45,11 +44,9 @@ const townCSS = `
 `
 
 export function TownScreen() {
-  const gameID = useGame((s) => s.gameID)
   const demo = useNav((s) => s.demo)
   const showMenu = useGame((s) => s.showMenu)
   const showSettings = useGame((s) => s.showSettings)
-  const showArchive = useGame((s) => s.showArchive)
   const showAIAdvisor = useGame((s) => s.showAIAdvisor)
   const showAIPostDraw = useGame((s) => s.showAIPostDraw)
   const compact = useCompact()
@@ -94,15 +91,14 @@ export function TownScreen() {
       {/* 说书人只看到底下一行字，不挡顶栏和魔典 */}
       <GiftLine me={HOST_SEAT} nameOf={seatWho} style={{ bottom: 'calc(env(safe-area-inset-bottom) + 66px)', zIndex: 2850 }} />
       <EndReview />
-      <ArchiveView open={showArchive} onClose={() => setGame({ showArchive: false })} currentGameID={gameID} onLoad={(id) => { void loadArchive(id) }} />
     </div>
   )
 }
 
 /** 结束游戏后的复盘：刚结束时自动生成 AI 复盘，生成好了发到玩家手机上 */
 function EndReview() {
-  const open = useGame((s) => s.showEndReview)
   const gameID = useGame((s) => s.gameID)
+  const open = useGame((s) => s.showEndReview)
   if (!useOpened(open)) return null
   return (
     <ReviewView

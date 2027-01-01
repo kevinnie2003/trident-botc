@@ -345,16 +345,28 @@ export function VotingView() {
 
   let body: React.ReactNode
   if (votingPhase === 2) {
+    const to = day.block >= 0 ? day.votes[day.block].to : -1
+    const onBlock = to >= 0 && to !== STORYTELLER && to < realAlive.length && realAlive[to] && !ended ? to : -1
     body = (
       <>
         <Scroll style={{ padding: '0 5px' }}>
           <div style={title}>{blockText(day)}</div>
+          {/* 台上的人还活着：点这里处决（按设置先确认）。处决了也不死的情况（茶艺师这类）就不点。放在最上面，面板矮时也不会被底下的按钮挡住 */}
+          {onBlock >= 0 ? (
+            <button
+              onClick={() => requestExecute(onBlock)}
+              style={{
+                ...rounded(17, 900), alignSelf: 'stretch', minHeight: 46, borderRadius: 999, background: 'var(--ink)', color: 'var(--paper)',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, flexShrink: 0,
+              }}
+            >{t('处决 {who}', { who: seatName(onBlock) })}</button>
+          ) : null}
           {day.votes.map((v, i) => {
             const on = i === day.block
             return (
               <div key={v.ids[0]} style={{
-                width: '100%', borderRadius: 12, padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 8,
-                background: on ? 'var(--ink)' : 'var(--panel2)', color: on ? 'var(--paper)' : 'var(--ink)',
+                width: '100%', borderRadius: 20, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8,
+                background: on ? 'var(--panel2)' : 'color-mix(in srgb, var(--panel2) 50%, transparent)', color: 'var(--ink)',
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <div style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
@@ -378,16 +390,6 @@ export function VotingView() {
                       }}>{label}</div>
                     ))}
                   </div>
-                ) : null}
-                {/* 台上的人还活着：点这里处决（按设置先确认）。处决了也不死的情况（茶艺师这类）就不点 */}
-                {on && v.to !== STORYTELLER && v.to < realAlive.length && realAlive[v.to] && !ended ? (
-                  <button
-                    onClick={() => requestExecute(v.to)}
-                    style={{
-                      ...rounded(16, 900), alignSelf: 'stretch', minHeight: 42, borderRadius: 12, background: 'var(--mainbg)', color: 'var(--ink)',
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                    }}
-                  >{t('处决 {who}', { who: seatName(v.to) })}</button>
                 ) : null}
               </div>
             )

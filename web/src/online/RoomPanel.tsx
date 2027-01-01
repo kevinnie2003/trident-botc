@@ -21,6 +21,7 @@ import { showAlert } from '../ui/Alert'
 import { SFIcon } from '../ui/SFIcon'
 import { useCompact } from '../ui/compact'
 import { mono, rounded, STChoice, STPageHeader, STRow, STSection } from '../ui/kit'
+import { SwitchRow } from '../settings/SettingsKit'
 import { CachedImage } from '../ui/CachedImage'
 import { LazyAvatar } from '../account/LazyAvatar'
 import { useAccount } from '../net/account'
@@ -188,7 +189,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: compact ? 20 : 26, paddingBottom: 30 }}>
         {!code ? (
           <STSection title={t('线下联机')}>
-            <STRow title={t('夜里用手机发信息')} hint={t('玩家用手机打开联机网址，输入房间号，选座位。夜里在夜晚顺序里点“发信息”“让他选”，信息直接显示在他的手机上。')} />
+            <STRow title={t('夜里用手机发信息')} hint={t('玩家打开 {url}，输入房间号并入座。夜晚信息直接发送到玩家手机。', { url: SITE })} />
             {!relayURL() ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{t('联机功能暂不可用')}</div> : null}
             {error ? <div style={{ ...rounded(15, 700), color: 'var(--warningRed)' }}>{error}</div> : null}
             {elsewhere ? (
@@ -319,9 +320,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
 
             <RemoteSettings />
 
-            <ShareSeats />
-
-            <PrivateTalk />
+            <RoomSwitches />
 
             <Spectators />
 
@@ -1106,73 +1105,48 @@ function WatchChat({ onClose }: { onClose: () => void }) {
   )
 }
 
-/** 两个人坐同一个座位（人多时两个人玩同一个角色）：存在房间里，关掉后已经一起坐的不动 */
-function ShareSeats() {
-  const on = useHost((s) => !!s.room?.shareSeats)
-  return (
-    <STSection title={t('同座位')}>
-      <STRow title={t('允许两个人坐同一个座位')} hint={t('人多时两个人玩同一个角色。两个人的手机都收到这个座位的信息，谁回都算。')}>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <STChoice selected={on} onClick={() => setShareSeats(true)}><span style={rounded(16, 800)}>{t('允许')}</span></STChoice>
-          <STChoice selected={!on} onClick={() => setShareSeats(false)}><span style={rounded(16, 800)}>{t('不允许')}</span></STChoice>
-        </div>
-      </STRow>
-    </STSection>
-  )
-}
-
 /**
- * 玩家录私聊（2026-12-21 用户要的，默认允许）：玩家自己手机录，和说书人录的公聊一样传到房间由中转转，这一页关着也照样转（online/talkSync.ts）。
- * 有 GPT Key 用 GPT，没有用联机服务的免费额度（全站一天 200 分钟）
+ * 给玩家和旁观的人开的几样，都存在房间里。
+ * 同座位：人多时两个人玩同一个角色，两人的手机都收到信息，谁回都算；关掉后已经一起坐的不动。
+ * 录私聊（默认允许）：玩家自己手机录，和说书人录的公聊一样传到房间由中转转，这一页关着也照样转（online/talkSync.ts）；
+ * 有 GPT Key 用 GPT，没有用联机服务的免费额度（全站一天 200 分钟）。
+ * 旁观看魔典：允许后能一直看（说书人这边魔典一变就同步）
  */
-function PrivateTalk() {
+function RoomSwitches() {
   useAISettings((s) => s.version)
-  const on = useHost((s) => !!s.room?.privateTalk)
-  const talking = useHost((s) => s.room?.talking)
+  const room = useHost((s) => s.room)
   const queue = useHost((s) => s.talkQueue)
   const error = useHost((s) => s.talkError)
   const status = [
-    talking?.length ? t('正在录：{seats}', { seats: talking.map((n) => t('{n}号', { n: n + 1 })).join(t('、')) }) : '',
+    room?.talking?.length ? t('正在录：{seats}', { seats: room.talking.map((n) => t('{n}号', { n: n + 1 })).join(t('、')) }) : '',
     queue > 0 ? t('还有 {n} 段等待转写', { n: queue }) : '',
     error === 'badKey' ? t('OpenAI Key 无效，修正后自动继续转写') : error === 'noMoney' ? t('OpenAI 账户余额不足，充值后自动恢复转写')
       : error === 'quota' ? t('今日转写额度已用完，请明天再试') : error === 'down' && queue > 0 ? t('暂无法转写，稍后自动重试') : '',
   ].filter(Boolean).join('，')
   return (
-    <STSection title={t('私聊录音')}>
-      <STRow title={t('允许玩家录私聊')} hint={(VoiceSettings.usesGPT
-        ? t('使用你的 OpenAI Key 转写（约 0.45 美分/分钟）。Key 仅暂存于当前房间，不向任何人展示。')
-        : t('使用免费转写服务，全站共享每日 200 分钟额度（用尽后次日重置）。')) + ' ' +
-        t('由玩家主动点击“录私聊”开启。关闭本页仍会在后台转写；授权旁观者可实时查看，对局结束后在复盘“录音”中全员可见，并供 AI 复盘参考。')}>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <STChoice selected={on} onClick={() => allowPrivateTalk(true)}><span style={rounded(16, 800)}>{t('允许')}</span></STChoice>
-          <STChoice selected={!on} onClick={() => allowPrivateTalk(false)}><span style={rounded(16, 800)}>{t('不允许')}</span></STChoice>
-        </div>
-        {status ? <div style={{ ...rounded(14, 700), color: '#d23a3a', marginTop: 6 }}>{status}</div> : null}
-      </STRow>
+    <STSection title={t('房间设置')}>
+      <SwitchRow title={t('玩家录私聊')} on={!!room?.privateTalk} onChange={allowPrivateTalk} hint={VoiceSettings.usesGPT
+        ? t('使用你的 OpenAI Key 转写，约 0.45 美分/分钟，Key 仅暂存于当前房间。对局结束后全员可查看。')
+        : t('免费转写，全站每日共 200 分钟。对局结束后全员可查看。')} />
+      {status ? <div style={{ ...rounded(14, 700), color: 'var(--warningRed)', marginTop: -10 }}>{status}</div> : null}
+      <SwitchRow title={t('两人同坐一个座位')} on={!!room?.shareSeats} onChange={setShareSeats} hint={t('两人共用一个角色，手机都会收到信息。')} />
+      <SwitchRow tour="room.watch" title={t('旁观者查看魔典')} on={!!room?.watchGrimoire} onChange={setWatchGrimoire} hint={t('包括记录和录音文字。')} />
     </STSection>
   )
 }
 
-/** 旁观的人：不入座、不能发言投票；允许后能一直看魔典（说书人这边魔典一变就同步） */
+/** 旁观的人：不入座、不能发言投票。没有人旁观就不显示这一块 */
 // 没有旁观名单时（新手教程的演示房间不发）用的空列表：选择器每次返回新的 [] 会让 React 无限重渲染
 const NO_SPECTATORS: NonNullable<RoomInfo['spectators']> = []
 
 function Spectators() {
   const spectators = useHost((s) => s.room?.spectators ?? NO_SPECTATORS)
-  const allow = useHost((s) => !!s.room?.watchGrimoire)
+  if (!spectators.length) return null
   return (
     <STSection title={t('旁观')}>
-      <div data-tour="room.watch"><STRow title={t('允许旁观的人看魔典')} hint={t('开启后旁观者可查看完整魔典、夜晚顺序、当前唤醒状态、记录及录音转写文本。')}>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <STChoice selected={allow} onClick={() => setWatchGrimoire(true)}><span style={rounded(16, 800)}>{t('允许')}</span></STChoice>
-          <STChoice selected={!allow} onClick={() => setWatchGrimoire(false)}><span style={rounded(16, 800)}>{t('不允许')}</span></STChoice>
-        </div>
-      </STRow></div>
-      {spectators.length === 0 ? <div style={{ ...rounded(15), opacity: 0.6 }}>{t('暂无旁观者')}</div> : (
         <button onClick={openWatchChat} style={{ ...rounded(15, 800), alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 6, padding: '6px 14px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)' }}>
           <SFIcon name="bubble.left.and.bubble.right" size={15} />{t('旁观聊天')}
         </button>
-      )}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {spectators.map((s) => (
           <div key={s.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

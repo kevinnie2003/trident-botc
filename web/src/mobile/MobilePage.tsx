@@ -1,10 +1,10 @@
 // 手机上的全屏面板：顶上标题和关闭按钮，下面是内容。小镇里的弹出面板在手机上都套这个
+import { CloseButton } from '../ui/ActionSheet'
 import { createPortal } from 'react-dom'
 import { SFIcon } from '../ui/SFIcon'
 import { rounded } from '../ui/kit'
 import { keyboardMargins, useKeyboardInset } from '../ui/keyboard'
 import { useCompact } from '../ui/compact'
-import { t } from '../i18n'
 
 export function MobilePage({ title, onClose, zIndex = 100, right, children, scroll = true, background = 'var(--mainbg)', bodyStyle, typing = false }: {
   title: React.ReactNode
@@ -58,21 +58,6 @@ export function MobileHeader({ title, onClose, right }: { title: React.ReactNode
       {right}
       {onClose ? <CloseButton onClick={onClose} /> : null}
     </div>
-  )
-}
-
-export function CloseButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      data-close aria-label={t('关闭')}
-      onClick={onClick}
-      style={{
-        width: 38, height: 38, borderRadius: '50%', background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}
-    >
-      <SFIcon name="xmark" size={22} weight="bold" />
-    </button>
   )
 }
 

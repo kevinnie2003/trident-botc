@@ -88,7 +88,7 @@ function parse(object: string, after: string): Parsed {
   let rest = main.replace(roleRe, (all, n: string, middle: string, tail: string) => {
     // “一名爪牙”“一个与恶魔邻近的……”说的是玩家
     if (tail !== '角色' && (!/个/.test(all) || /[与和]/.test(middle))) return all // i18n-ignore 匹配能力文字
-    roles += /任意/.test(n) ? 4 : toNumber(n) // i18n-ignore 匹配能力文字
+    roles += /任意/.test(n) ? ANY_COUNT : toNumber(n) // i18n-ignore 匹配能力文字
     if (/任意/.test(n)) fewer = true // i18n-ignore 匹配能力文字
     teams.push(middle + tail)
     return ' '

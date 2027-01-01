@@ -40,6 +40,8 @@ describe('让他选：怎么写', () => {
     expect(chooseWhat({ count: 1, roles: 1 })).toBe('1 名玩家、1 个角色')
     expect(chooseWhat({ count: 0, roles: 1 })).toBe('1 个角色')
     expect(chooseWhat({ count: 2 })).toBe('2 名玩家')
+    expect(chooseWhat({ count: 0, roles: 20, fewer: true })).toBe('任意个角色')
+    expect(chooseWhat({ count: 1, roles: 20, fewer: true })).toBe('1 名玩家、任意个角色')
     expect(chooseWhat({})).toBe('1 名玩家')
   })
 

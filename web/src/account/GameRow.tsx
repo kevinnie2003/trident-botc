@@ -57,20 +57,20 @@ export function PlayRow({ p }: { p: PlayRecord }) {
       </div>
       <span style={{
         ...rounded(14, 900), minWidth: 34, padding: '3px 8px', borderRadius: 999, textAlign: 'center', flexShrink: 0,
-        background: p.win ? 'var(--ink)' : 'var(--panel2)', color: p.win ? 'var(--paper)' : dim(60), border: `2px solid ${p.win ? 'var(--ink)' : dim(30)}`,
+        background: p.win ? 'var(--ink)' : 'var(--panel2)', color: p.win ? 'var(--paper)' : dim(60), 
       }}>{p.win ? t('胜') : t('负')}</span>
     </>
   )
 }
 
-/** 带过的一局：剧本、人数、日期、哪边赢 */
-export function HostedText({ g }: { g: HostedGame }) {
+/** 带过的一局：剧本、人数、日期、哪边赢；stage 是没结束的打到哪了 */
+export function HostedText({ g, stage }: { g: Pick<HostedGame, 'playName' | 'players' | 'savedAt' | 'winner'>; stage?: string }) {
   return (
     <div style={{ flex: 1, minWidth: 0, textAlign: 'left', lineHeight: 1.3 }}>
       <div style={{ ...rounded(15.5, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{g.playName || t('无名剧本')}</div>
       <div style={{ ...rounded(12, 600), color: dim(60) }}>
         {t('{n} 人', { n: g.players })} · {shortDate(g.savedAt)}
-        {g.winner ? ` · ${g.winner === 'good' ? t('善良胜') : t('邪恶胜')}` : ` · ${t('没结束')}`}
+        {g.winner ? ` · ${g.winner === 'good' ? t('善良胜') : t('邪恶胜')}` : ` · ${stage ?? t('没结束')}`}
       </div>
     </div>
   )
@@ -82,7 +82,7 @@ export function useHostedReview() {
   useBackLayer(!!reviewing, () => setReviewing(''))
   const [opening, setOpening] = useState('')
   // 存档在本机（IndexedDB）里才看得了；这台设备还没同步下来的先同步一次
-  const open = async (g: HostedGame) => {
+  const open = async (g: Pick<HostedGame, 'id'>) => {
     setOpening(g.id)
     try {
       const { archiveLoad } = await import('../game/persistence')

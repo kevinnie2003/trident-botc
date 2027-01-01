@@ -28,7 +28,7 @@ import { useBackLayer } from '../ui/backLayer'
 import { SendingBubbles } from '../online/SendingBubbles'
 import { useDraft } from './drafts'
 import { publicRecorder } from './talkRecorder'
-import { CloseButton } from './groups'
+import { CloseButton } from '../ui/ActionSheet'
 import { showAlert } from '../ui/Alert'
 import { TranscriptView } from '../ai/TranscriptView'
 

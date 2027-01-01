@@ -7,7 +7,7 @@ import { useSetupFlow } from '../setup/flowState'
 import { initialGameState, setGame, useGame, type GameState } from '../game/store'
 import { defaultCharacter } from '../game/types'
 import { loadGameData } from '../game/loadScript'
-import { applySaveData, archiveLoad, loadLastGame, makeSaveData, markLoaded, saveGame, saveLastGame, shouldArchive } from '../game/persistence'
+import { applySaveData, loadLastGame, makeSaveData, markLoaded, saveGame, shouldArchive } from '../game/persistence'
 import { clearUndo } from '../game/undo'
 import { settings, useSettings } from '../settings/store'
 import { showAlert } from '../ui/Alert'
@@ -66,7 +66,7 @@ function prefetch(urls: string[]) {
 }
 
 /**
- * 小镇开着的时候：该存档时存档（换白天黑夜、发角色、记下一次投票、打开说书记录前、每分钟、切到后台），
+ * 小镇开着的时候：该存档时存档（换白天黑夜、发角色、记下一次投票、每分钟、切到后台），
  * 联机房间连回去，记事本的常用词记进设置。返回离开小镇时要调用的收尾
  */
 export function runTown(): () => void {
@@ -85,7 +85,7 @@ export function runTown(): () => void {
     const phase = s.gameState !== prev.gameState
     if (phase) settings().set('gameIsNight', isNight(s.gameState))
     const voted = s.allLogs !== prev.allLogs && s.allLogs.at(-1)?.type === 5
-    if (phase || seatKey(s) !== seatKey(prev) || voted || (s.showArchive && !prev.showArchive)) saveGame()
+    if (phase || seatKey(s) !== seatKey(prev) || voted) saveGame()
     if (s.characters !== prev.characters) {
       prefetch(s.characters.map((c) => c.imageURL))
       warmIcons(s.characters.map((c) => c.imageURL))
@@ -121,23 +121,10 @@ export function runTown(): () => void {
 export function confirmExit() {
   showAlert({
     title: t('离开小镇？'),
-    message: shouldArchive(makeSaveData()) ? t('对局已保存，可在“说书记录”中载入。') : t('尚未分配角色，本局不会保存。'),
+    message: shouldArchive(makeSaveData()) ? t('对局已保存，可在“对局”页载入。') : t('尚未分配角色，本局不会保存。'),
     buttons: [
       { label: t('取消'), role: 'cancel' },
       { label: t('确定'), role: 'destructive', action: () => { useSettings.getState().set('gameIsNight', false); useNav.setState({ viewNumber: 0, demo: false }) } },
     ],
   })
-}
-
-/** 在说书记录里载入另一局：先存好这一局，离开小镇再打开那一局 */
-export async function loadArchive(id: string) {
-  saveGame()
-  const data = await archiveLoad(id).catch(() => null)
-  if (!data) { errorAlert(t('读取存档失败。')); return }
-  useNav.setState({ loadLast: true, viewNumber: 0, stay: true })
-  // 离开小镇时还会存一次这一局，等它存完再写入要载入的那一局
-  window.setTimeout(() => {
-    saveLastGame(data)
-    useNav.setState({ viewNumber: 1, stay: false })
-  }, 600)
 }

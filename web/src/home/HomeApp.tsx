@@ -1,7 +1,7 @@
-// 主网站：首页、剧本（剧本库）、角色（角色大全）、社区、我的。手机上是底部的标签栏；横着的 iPad 是顶栏，多了去剧本工坊的链接，“我的”在最右边的账号（没登录是“登录”）里；
+// 主网站：首页、剧本（剧本库）、角色（角色大全）、对局、社区、我的。手机上是底部浮着的标签栏（角色大全和剧本库是同一栏，标题上切换）；横着的 iPad 是顶栏，多了去剧本工坊的链接，“我的”在最右边的账号（没登录是“登录”）里；
 // 电脑大屏是左边的导航（SideNav）加全站搜索（SearchPalette）。
 // 每块一个网址（打包时各放一份 index.html，vite.config.ts 的 HOME_PAGES），切换不刷新页面；首页以外的用到时才下载。
-// 全站只有这一个首页：说书人从这里选剧本开局、看说书记录，玩家从这里输房间号；魔典、联机不在局里、房间里就回到这里（launch.ts）
+// 全站只有这一个首页：说书人从这里选剧本开局，玩家从这里输房间号；魔典、联机不在局里、房间里就回到这里（launch.ts）
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { AccountChip } from '../account/AccountCard'
 import { takeFriendLink } from '../account/friendLink'
@@ -20,12 +20,13 @@ import { closeTopLayer, startBackLayers, syncBackLayers, useBackLayer } from '..
 import { useDesktop } from '../ui/desktop'
 import { UpdateBanner } from '../ui/UpdateBanner'
 import { t } from '../i18n'
-import { NavLink, SiteTopBar } from './SiteTopBar'
+import { NavLink, PATHS, SiteTopBar, type Tab } from './SiteTopBar'
 import { SideNav } from './SideNav'
 import { communityPath } from '../net/community'
 import { HomeTab } from './HomeTab'
 import { InstallTip } from './InstallTip'
 import { ImageScript, OwnScripts } from './OwnScripts'
+import { useCovered } from './tabBar'
 import { OPEN_IMPORT } from '../ai/openPick'
 import { OPEN_RULES } from '../tutorial/ask'
 import { TutorialPicker } from '../tutorial/TutorialPicker'
@@ -36,16 +37,15 @@ const CommunityTab = lazy(() => import('./CommunityTab').then((m) => ({ default:
 const MeTab = lazy(() => import('./MeTab').then((m) => ({ default: m.MeTab })))
 const RolesView = lazy(() => import('../roles/RolesView').then((m) => ({ default: m.RolesView })))
 const CreateAist = lazy(() => import('../aist/ui/Create').then((m) => ({ default: m.CreateAist })))
+const GamesTab = lazy(() => import('./GamesTab').then((m) => ({ default: m.GamesTab })))
 const RulesPage = lazy(() => import('../learn/RulesPage').then((m) => ({ default: m.RulesPage })))
 
-export type { Tab } from './SiteTopBar'
-import type { Tab } from './SiteTopBar'
-/** 加了新的网址，vite.config.ts 的 HOME_PAGES 和 public/sw.js 的 PAGES 也要加 */
-import { PATHS } from './SiteTopBar'
+export type { Tab }
+/** 手机底栏 */
 const TABS: { id: Tab; icon: string; title: string }[] = [
   { id: 'home', icon: 'house', title: t('首页') },
   { id: 'library', icon: 'books.vertical', title: t('剧本##导航') },
-  { id: 'roles', icon: 'person.2.crop.square.stack', title: t('角色##导航') },
+  { id: 'games', icon: 'flag', title: t('对局') },
   { id: 'community', icon: 'bubble.left.and.bubble.right', title: t('社区') },
   { id: 'me', icon: 'person.crop.circle', title: t('我的') },
 ]
@@ -55,7 +55,7 @@ const useNarrow = () => useSyncExternalStore((cb) => { mq.addEventListener('chan
 
 /** 新手规则（/rules/）不是一栏，盖在上面；关掉回到打开它的那一栏 */
 const rulesNow = () => location.pathname.replace(/\/$/, '') === RULES.replace(/\/$/, '')
-const tabNow = (): Tab => TABS.find((x) => PATHS[x.id].replace(/\/$/, '') === location.pathname.replace(/\/$/, ''))?.id ?? 'home'
+const tabNow = (): Tab => (Object.keys(PATHS) as Tab[]).find((x) => PATHS[x].replace(/\/$/, '') === location.pathname.replace(/\/$/, '')) ?? 'home'
 
 startBackLayers()
 
@@ -82,8 +82,6 @@ export function HomeApp() {
   const [aistScript, setAistScript] = useState<Record<string, unknown>[] | null>(null)
   const [library, setLibrary] = useState(() => ({ openId: linkedScript(), picking: false, search: false, starting: false, query: '', team: '', key: 0, ai: aistRoom !== '' }))
   const [image, setImage] = useState(false)
-  // 从剧本工坊的导航点“说书记录”过来的带着 ?records
-  const [records, setRecords] = useState(() => (new URLSearchParams(location.search).has('records') ? 1 : 0))
   const [searching, setSearching] = useState(false)
   useBackLayer(image, () => setImage(false))
 
@@ -138,8 +136,6 @@ export function HomeApp() {
     show('roles')
     syncBackLayers()
   }
-  const openRecords = () => { setRecords((n) => n + 1); go('me') }
-  useEffect(() => { if (new URLSearchParams(location.search).has('records')) history.replaceState(history.state, '', location.pathname) }, [])
   // Esc 和滑动返回一样，一次关一层。抢在各个弹框自己的 Esc 前面，不然一下关掉两层；弹着提示时交给提示
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -169,8 +165,12 @@ export function HomeApp() {
   })
 
   const login = accountAvailable() && !user ? (
-    <button onClick={() => go('me')} style={{ ...rounded(14.5, 800), height: 38, padding: '0 17px', borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0 }}>{t('登录')}</button>
+    <button onClick={() => go('me')} style={{ ...rounded(14.5, 800), height: 38, padding: '0 17px', borderRadius: 999, background: 'color-mix(in srgb, var(--ink) 14%, transparent)', color: 'var(--ink)', flexShrink: 0 }}>{t('登录')}</button>
   ) : <AccountChip onOpen={() => go('me')} />
+
+  // 点开一份剧本、一个帖子时底栏收起来
+  const covered = useCovered((s) => !!s[tab])
+  const bar = narrow && !covered
 
   const page = (id: Tab, body: React.ReactNode) => (seen.includes(id) ? (
     <div key={id} style={{ flex: 1, minHeight: 0, display: tab === id && !(rules && !narrow) ? 'flex' : 'none', flexDirection: 'column' }}>
@@ -180,37 +180,40 @@ export function HomeApp() {
 
   return (
     <div style={{
+      ...({ '--tabpad': bar ? 'calc(96px + env(safe-area-inset-bottom) * .5)' : undefined } as React.CSSProperties),
       position: 'fixed', inset: 0, display: 'flex', flexDirection: desktop ? 'row' : 'column', background: 'var(--mainbg)', color: 'var(--ink)',
       paddingTop: 'env(safe-area-inset-top)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)',
     }}>
-      {desktop ? <SideNav current={rules ? 'rules' : tab} onGo={go} onRecords={openRecords} onRules={openRules} onSearch={() => setSearching(true)} />
+      {desktop ? <SideNav current={rules ? 'rules' : tab} onGo={go} onRules={openRules} onSearch={() => setSearching(true)} />
         : narrow ? null : <SiteTopBar current={rules ? null : tab} onGo={go} right={login} />}
       <div className={desktop ? 'desk' : undefined} style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-      {page('home', <HomeTab key={tab === 'home' ? round : 'home'} narrow={narrow} right={login} onStart={() => openLibrary('', false, false, true)} onAist={() => openLibrary('', false, false, true, '', '', true)} onImage={() => setImage(true)} onRecords={openRecords} onLibrary={openLibrary} onPost={openPost} onMe={() => go('me')} />)}
+      {page('home', <HomeTab key={tab === 'home' ? round : 'home'} narrow={narrow} right={login} onStart={() => openLibrary('', false, false, true)} onAist={() => openLibrary('', false, false, true, '', '', true)} onImage={() => setImage(true)} onGames={() => go('games')} onLibrary={openLibrary} onPost={openPost} onMe={() => go('me')} />)}
       {page('library', (
         <div style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: desktop ? undefined : 1256, margin: '0 auto', display: 'flex', flexDirection: 'column', position: 'relative' }}>
           <LibraryContent
             key={library.key} embedded openId={library.openId} startPicking={library.picking} startQuery={library.query} startTeam={library.team} focusSearch={library.search}
             ai={library.ai}
-            title={library.ai ? t('选剧本，AI 说书') : library.starting ? t('选剧本开局') : undefined} head={<OwnScripts bar={desktop} onImage={() => setImage(true)} onUse={library.ai ? setAistScript : undefined} />}
+            title={library.ai ? t('选剧本，AI 说书') : library.starting ? t('选剧本开局') : undefined} head={(upload) => <OwnScripts bar={desktop} onImage={() => setImage(true)} onUpload={upload} onUse={library.ai ? setAistScript : undefined} />}
+            onRoles={narrow ? () => go('roles') : undefined}
             onClose={() => go('home')} onUse={library.ai ? setAistScript : (items) => { void playInGrimoire(items) }} onLogin={() => go('me')}
           />
         </div>
       ))}
       {page('roles', (
         <div style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: desktop ? undefined : 1256, margin: '0 auto', display: 'flex', flexDirection: 'column', position: 'relative' }}>
-          <RolesView key={rolesRound} onScript={(id) => openLibrary(id)} onScripts={(r) => openLibrary('', false, false, false, r.name, r.team)} />
+          <RolesView key={rolesRound} onLibrary={narrow ? () => go('library') : undefined} onScript={(id) => openLibrary(id)} onScripts={(r) => openLibrary('', false, false, false, r.name, r.team)} />
         </div>
       ))}
+      {page('games', <GamesTab key={tab === 'games' ? round : 'games'} wide={!narrow} onHome={() => go('home')} onStart={() => openLibrary('', false, false, true)} onLogin={() => go('me')} />)}
       {page('community', <CommunityTab key={community.key} openId={community.openId} onScript={openLibrary} onLogin={() => go('me')} />)}
-      {page('me', <MeTab key={tab === 'me' ? `${round}-${records}` : 'me'} records={records > 0} onRecords={() => setRecords(0)} />)}
+      {page('me', <MeTab key={tab === 'me' ? round : 'me'} />)}
       {rules ? (
         <div style={narrow ? { position: 'fixed', inset: 0, zIndex: 50 } : { flex: 1, minHeight: 0, position: 'relative' }}>
           <Suspense fallback={null}><RulesPage onClose={closeRules} overlay={narrow} /></Suspense>
         </div>
       ) : null}
       </div>
-      {narrow ? <TabBar tab={tab} onGo={go} /> : null}
+      {bar ? <TabBar tab={tab === 'roles' ? 'library' : tab} onGo={go} /> : null}
       {searching ? (
         <Suspense fallback={null}>
           <SearchPalette onClose={() => setSearching(false)} onScript={(id) => openLibrary(id)} onRole={openRole} onAllScripts={(q) => openLibrary('', false, false, false, q)} />
@@ -230,11 +233,11 @@ export function HomeApp() {
 
 function TabBar({ tab, onGo }: { tab: Tab; onGo: (t: Tab) => void }) {
   return (
-    <nav style={{ flexShrink: 0, display: 'flex', background: 'var(--paper)', borderTop: '1px solid var(--line)', paddingBottom: 'env(safe-area-inset-bottom)' }}>
+    <nav style={{ position: 'absolute', zIndex: 20, left: 16, right: 16, bottom: 'calc(14px + env(safe-area-inset-bottom) * .5)', padding: 5, borderRadius: 999, display: 'flex', background: 'color-mix(in srgb, var(--paper) 78%, transparent)', backdropFilter: 'blur(24px) saturate(1.8)', WebkitBackdropFilter: 'blur(24px) saturate(1.8)', boxShadow: '0 10px 34px rgba(0,0,0,.13), 0 0 0 .5px color-mix(in srgb, var(--ink) 10%, transparent)' }}>
       {TABS.map((x) => (
-        <NavLink key={x.id} id={x.id} on={tab === x.id} onGo={onGo} style={{ flex: '1 1 0', minWidth: 0, height: 54, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
+        <NavLink key={x.id} id={x.id} on={tab === x.id} onGo={onGo} style={{ flex: '1 1 0', minWidth: 0, height: 52, borderRadius: 999, background: tab === x.id ? 'color-mix(in srgb, var(--ink) 8%, transparent)' : undefined, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
           <SFIcon name={x.icon} size={23} weight={tab === x.id ? 'bold' : 'regular'} />
-          <span style={rounded(11, tab === x.id ? 900 : 700)}>{x.title}</span>
+          <span style={rounded(10.5, tab === x.id ? 900 : 700)}>{x.title}</span>
         </NavLink>
       ))}
     </nav>

@@ -1,6 +1,7 @@
 // 血染钟楼新手规则：主网站的 /rules/，玩家页也能打开（盖在房间上面）。
 // 先是目录，点一章看一章，底下上一章、下一章；大屏左边一直放着目录。看过的章节记在 localStorage 的 RulesRead，目录里打勾。
 // 打开哪一章写在网址的 # 后面，手机上的返回键回到目录
+import { RoundButton } from '../ui/ActionSheet'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { t } from '../i18n'
 import { rounded } from '../ui/kit'
@@ -71,12 +72,10 @@ export function RulesPage({ onClose, overlay = false }: { onClose: () => void; o
       position: overlay ? 'fixed' : 'absolute', inset: 0, zIndex: overlay ? 60 : undefined, display: 'flex', flexDirection: 'column',
       background: 'var(--mainbg)', color: 'var(--ink)', paddingTop: overlay ? safeTop : undefined,
     }}>
-      <div style={{ flexShrink: 0, borderBottom: '1px solid var(--line)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: desktop ? '22px 32px 18px' : wide ? '14px 28px' : '10px 14px', maxWidth: wide && !desktop ? 1256 : undefined, margin: '0 auto', boxSizing: 'border-box' }}>
-        {desktop ? null : <button onClick={chapter && !wide ? () => go('') : close} style={{ ...rounded(15.5, 800), display: 'flex', alignItems: 'center', gap: 3, height: 38, padding: '0 14px 0 9px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0 }}>
-          <SFIcon name="chevron.left" size={16} weight="bold" />{chapter && !wide ? t('目录') : t('返回')}
-        </button>}
-        <div style={{ ...rounded(desktop ? 24 : 17, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('血染钟楼新手规则')}</div>
+      <div style={{ flexShrink: 0 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: desktop ? '22px 32px 18px' : wide ? '14px 28px' : '10px 14px', maxWidth: wide && !desktop ? 1256 : undefined, margin: '0 auto', boxSizing: 'border-box' }}>
+        {desktop ? null : <RoundButton icon="chevron.left" label={chapter && !wide ? t('目录') : t('返回')} onClick={chapter && !wide ? () => go('') : close} />}
+        <div style={{ ...rounded(desktop ? 28 : 21, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{t('血染钟楼新手规则')}</div>
         <span style={{ ...rounded(13, 700), color: 'var(--muted)', flexShrink: 0 }}>{/* 只数那九章，小测验和名词解释不算 */}{t('看过 {n}/{all}', { n: list.filter((c) => c.numbered && read.includes(c.id)).length, all: list.filter((c) => c.numbered).length })}</span>
       </div>
       </div>

@@ -7,7 +7,7 @@ import { t } from '../i18n'
  * iPad 上 .rounded / .monospaced 的 .semibold 遇到汉字时，实际画出来只有苹方 Medium 那么粗
  * （和模拟器截图逐字比过），网页上直接用 600 会粗一截，所以 600 一律按 500 画
  */
-const cjkWeight = (weight: number | string) => (weight === 600 || weight === '600' ? 500 : weight) as React.CSSProperties['fontWeight']
+const cjkWeight = (weight: number | string) => (({ 900: 600, 800: 600, 700: 500, 600: 400, 500: 400 } as Record<string, number>)[String(weight)] ?? weight) as React.CSSProperties['fontWeight']
 
 /**
  * 字距和中文字的大小，都是对着模拟器截图逐字量出来的：

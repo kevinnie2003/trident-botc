@@ -107,7 +107,7 @@ export default {
   '读取存档失败。': 'Could not load the saved game.',
   '没有找到存档。': 'No saved game found.',
   "离开小镇？": "Leave the town?",
-  '对局已保存，可在“说书记录”中载入。': 'Game saved. Load it anytime from "Games I ran".',
+  '对局已保存，可在“对局”页载入。': 'Game saved. Load it anytime from "Games".',
   '尚未分配角色，本局不会保存。': 'Characters are not assigned yet; this game will not be saved.',
 
   // 选角色

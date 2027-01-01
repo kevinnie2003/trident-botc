@@ -9,8 +9,8 @@ import { SFIcon } from '../ui/SFIcon'
 export function SetGroup({ title, footer, children }: { title?: string; footer?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 7, minWidth: 0 }}>
-      {title ? <div style={{ ...rounded(13.5, 800), color: 'var(--muted)', padding: '0 4px' }}>{title}</div> : null}
-      <div className="set-group" style={{ background: 'var(--paper)', borderRadius: 16, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      {title ? <div style={{ ...rounded(20, 900), color: 'var(--ink)', padding: '0 4px 4px' }}>{title}</div> : null}
+      <div className="set-group" style={{ background: 'var(--paper)', borderRadius: 24, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
         {children}
       </div>
       {footer ? <div style={{ ...rounded(12.5, 600), color: 'var(--muted)', padding: '0 4px', lineHeight: 1.4 }}>{footer}</div> : null}
@@ -45,11 +45,11 @@ export function SetRow({ title, hint, right, children, onClick, chevron = false,
     </div>
   )
   const style: React.CSSProperties = {
-    display: 'flex', flexDirection: 'column', gap: 10, padding: '11px 14px', textAlign: 'left', color: 'var(--ink)', width: '100%', minWidth: 0,
+    display: 'flex', flexDirection: 'column', gap: 10, padding: '13px 18px', textAlign: 'left', color: 'var(--ink)', width: '100%', minWidth: 0,
   }
   return (
     <>
-      <div className="set-sep" style={{ height: 1, background: 'var(--line)', marginLeft: 14 }} />
+      <div className="set-sep" style={{ height: 0, background: 'var(--line)', marginLeft: 14 }} />
       {onClick ? <button onClick={onClick} style={style}>{head}{children}</button> : <div style={style}>{head}{children}</div>}
     </>
   )
@@ -63,15 +63,35 @@ export function SetSwitch({ on, onChange, label }: { on: boolean; onChange: (v: 
       aria-checked={on}
       aria-label={label}
       onClick={() => onChange(!on)}
-      style={{
-        position: 'relative', width: 50, height: 30, borderRadius: 15, flexShrink: 0,
-        background: on ? 'var(--ink)' : 'var(--panel2)', transition: 'background .2s',
-      }}
-    >
+      style={{ flexShrink: 0, borderRadius: 16 }}
+    ><SwitchFace on={on} /></button>
+  )
+}
+
+/** 拨动开关的样子，整行是一个按钮的直接放它。关着时钮是白的，深色时也看得清 */
+export function SwitchFace({ on }: { on: boolean }) {
+  return (
+    <span style={{
+      display: 'block', position: 'relative', width: 50, height: 30, borderRadius: 15, flexShrink: 0,
+      background: on ? 'var(--ink)' : 'color-mix(in srgb, var(--ink) 16%, transparent)', transition: 'background .2s',
+    }}>
       <span style={{
-        position: 'absolute', top: 3, left: on ? 23 : 3, width: 24, height: 24, borderRadius: '50%',
-        background: on ? 'var(--paper)' : 'var(--muted)', transition: 'left .2s, background .2s',
+        position: 'absolute', top: 3, left: on ? 23 : 3, width: 24, height: 24, borderRadius: '50%', boxShadow: '0 1px 4px rgba(0,0,0,.2)',
+        background: on ? 'var(--paper)' : '#fff', transition: 'left .2s, background .2s',
       }} />
+    </span>
+  )
+}
+
+/** 整行都能点的开关：左边标题和一句说明，右边拨动开关。放在 STSection、弹层里的卡片里 */
+export function SwitchRow({ title, hint, on, onChange, tour, style }: { title: string; hint?: string; on: boolean; onChange: (v: boolean) => void; tour?: string; style?: React.CSSProperties }) {
+  return (
+    <button role="switch" aria-checked={on} data-tour={tour} onClick={() => onChange(!on)} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left', color: 'var(--ink)', ...style }}>
+      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <span style={rounded(16, 700)}>{title}</span>
+        {hint ? <span style={{ ...rounded(13, 600), color: 'var(--muted)', lineHeight: 1.35 }}>{hint}</span> : null}
+      </span>
+      <SwitchFace on={on} />
     </button>
   )
 }
@@ -87,7 +107,7 @@ export function SetSegments<T>({ options, value, onChange, full = false }: {
   const many = full && options.length > 5
   return (
     <div style={{
-      display: 'flex', gap: 2, padding: 3, borderRadius: 11, background: 'var(--panel2)', flexShrink: 0,
+      display: 'flex', gap: 2, padding: 3, borderRadius: 999, background: 'var(--panel2)', flexShrink: 0,
       ...(full ? { width: '100%' } : { maxWidth: '100%' }),
     }}>
       {options.map(([v, label], i) => {
@@ -97,7 +117,7 @@ export function SetSegments<T>({ options, value, onChange, full = false }: {
             key={i}
             onClick={() => onChange(v)}
             style={{
-              ...rounded(14, 800), flex: !full ? '0 0 auto' : many ? '1 1 auto' : '1 1 0', minWidth: 0, padding: many ? '6px 4px' : '6px 12px', borderRadius: 8, whiteSpace: 'nowrap',
+              ...rounded(14, 800), flex: !full ? '0 0 auto' : many ? '1 1 auto' : '1 1 0', minWidth: 0, padding: many ? '6px 4px' : '6px 12px', borderRadius: 999, whiteSpace: 'nowrap',
               background: on ? 'var(--ink)' : 'transparent', color: on ? 'var(--paper)' : 'var(--ink)', transition: 'background .15s, color .15s',
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 5,
             }}

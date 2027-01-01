@@ -24,7 +24,7 @@ const sideNo = (v: unknown): Side | undefined => (v === 'good' || v === 'evil' ?
 export function readAsk(v: unknown): Ask | null {
   if (!isObj(v)) return null
   const count = Math.max(0, Math.min(ANY_COUNT, Math.floor(Number(v.seats) || 0)))
-  const roles = Math.max(0, Math.min(10, Math.floor(Number(v.roles) || 0)))
+  const roles = Math.max(0, Math.min(ANY_COUNT, Math.floor(Number(v.roles) || 0)))
   const options = list(v.options).map((x) => str(x, 30)).filter(Boolean).slice(0, 8)
   const withNote = v.text === true
   if (!count && !roles && !withNote && options.length < 2) return null

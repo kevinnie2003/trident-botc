@@ -2,6 +2,7 @@
 
 // ——— 群（说书人拉的） ———
 
+import { CloseButton } from '../ui/ActionSheet'
 import { useState, useEffect, useMemo, useRef, Fragment } from 'react'
 import { t } from '../i18n'
 import { askGroup, clearGroupAsk, groupsMuted, react, sayInGroup, setGroupsMuted, useCanSendImage, usePlayer } from '../net/player'
@@ -122,13 +123,6 @@ export function GroupAskStatus() {
         {ask.declined ? t('知道了') : t('撤回')}
       </button>
     </div>
-  )
-}
-export function CloseButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button aria-label={t('关闭')} onClick={onClick} style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--ink)', color: 'var(--paper)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-      <SFIcon name="xmark" size={22} weight="bold" />
-    </button>
   )
 }
 /** 群聊静音：只在开了通知的手机上有，有没有群都一样 */

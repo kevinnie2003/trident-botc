@@ -20,7 +20,7 @@ import { Bust, DuelStage, Figure, NightDeaths, Stage, type Actor } from './Recap
 export const STORY_WIDTH = 750
 const SIDE = 40
 
-const NIGHT = '#1e191a', DAY = '#efe8e6', PAPER = '#fbf7f6', INK = '#2a1f21', PALE = '#f2e9e6'
+const NIGHT = '#1e191a', DAY = '#f4f3f1', PAPER = '#ffffff', INK = '#191817', PALE = '#f2e9e6'
 const GOOD_INK = '#1f63b5', EVIL_INK = '#741031'
 /** 阵营色：[浅底上的, 黑底上的] */
 const TEAM: Record<string, [string, string]> = {
@@ -53,7 +53,7 @@ function Icon({ table, seat, size, dark = false }: { table: Table; seat: number;
   const src = c ? table.icons[c.imageURL] : null
   const ring = c ? TEAM[c.team]?.[dark ? 1 : 0] ?? '#b0701a' : '#8d7d7a'
   return (
-    <span style={{ position: 'relative', width: size, height: size, borderRadius: '50%', flexShrink: 0, background: '#f4eeec', border: `${size > 50 ? 3 : 2.5}px solid ${ring}`, boxSizing: 'border-box', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', color: INK }}>
+    <span style={{ position: 'relative', width: size, height: size, borderRadius: '50%', flexShrink: 0, background: '#f4f3f1', border: `${size > 50 ? 3 : 2.5}px solid ${ring}`, boxSizing: 'border-box', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center', color: INK }}>
       {src ? <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} /> : <span style={rounded(size * 0.42, 900)}>{c ? seat : t('说')}</span>}
     </span>
   )
@@ -165,7 +165,7 @@ function Duel({ table, vote, duel, legend }: { table: Table; vote: RecapVote; du
             <Face table={table} seat={vote.to} size={46} /><Who table={table} seat={vote.to} />
           </span>
         )}
-        <span style={{ ...rounded(18, 800), padding: '6px 15px', borderRadius: 99, whiteSpace: 'nowrap', flexShrink: 0, background: gone ? INK : '#e7dddb', color: gone ? PAPER : '#5d4e4c' }}>{speech ? t('仅发言，{n} 票', { n: vote.votes }) : voteEnd(vote)}</span>
+        <span style={{ ...rounded(18, 800), padding: '6px 15px', borderRadius: 99, whiteSpace: 'nowrap', flexShrink: 0, background: gone ? INK : '#e9e7e4', color: gone ? PAPER : '#5d4e4c' }}>{speech ? t('仅发言，{n} 票', { n: vote.votes }) : voteEnd(vote)}</span>
       </div>
       {stage ? <DuelStage from={actor(table, vote.from)} to={actor(table, vote.to)} end={vote.virgin || vote.instant ? 'executed' : vote.end === 'executed' || vote.end === 'exiled' ? vote.end : null} who={vote.virgin ? vote.from : vote.to} /> : null}
       {duel.attack ? <Bubble table={table} seat={vote.from} words={duel.attack} /> : null}
@@ -183,9 +183,9 @@ function Duel({ table, vote, duel, legend }: { table: Table; vote: RecapVote; du
             )
           })}
         </div>
-        <div style={{ ...txt(16, 600, 1.4), color: '#7f6f6d' }}>{notes.join(t('，'))}</div>
+        <div style={{ ...txt(16, 600, 1.4), color: '#78736d' }}>{notes.join(t('，'))}</div>
       </div>}
-      {duel.truth ? <div style={{ ...txt(20, 600, 1.55), color: '#5d4e4c', borderTop: '1px solid #ddd1ce', paddingTop: 15 }}>{duel.truth}</div> : null}
+      {duel.truth ? <div style={{ ...txt(20, 600, 1.55), color: '#5d4e4c', borderTop: '1px solid #e6e3df', paddingTop: 15 }}>{duel.truth}</div> : null}
     </div>
   )
 }

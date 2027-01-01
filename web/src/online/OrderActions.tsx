@@ -6,7 +6,7 @@ import { team2Int } from '../game/loadScript'
 import { bluffLine, firstNightInfo, hasBlankLine, NO_BLUFFS, seatIs } from '../game/rules'
 import { wakeIfTonight } from '../game/actions'
 import { rounded, STChoice, STPageHeader } from '../ui/kit'
-import { SFIcon } from '../ui/SFIcon'
+import { SetSegments, SwitchRow } from '../settings/SettingsKit'
 import { Sheet } from '../ui/Sheet'
 import { useCompact } from '../ui/compact'
 import { showAlert } from '../ui/Alert'
@@ -247,13 +247,14 @@ function ChooseSheet({ info, seat, name, guess, remembered, onClose }: { info: O
   const lastSeats = lastPicks(seat, !!opts.notUsed)
   // 最多选几个才有“少选”一说
   const many = count > 1 || roles > 1
+  const anyNumber = count >= ANY_COUNT || roles >= ANY_COUNT
   const ready = !roles || teams.length > 0
   const toggleTeam = (team: string) => {
     const next = teams.includes(team) ? teams.filter((x) => x !== team) : CHOOSE_TEAMS.filter((x) => x === team || teams.includes(x))
     update({ roleTeams: next.length === CHOOSE_TEAMS.length ? undefined : next })
   }
   const final: ChooseOptions = {
-    count, roles, fewer: many && (opts.fewer || count >= ANY_COUNT), oneEach: roles > 1 && opts.oneEach,
+    count, roles, fewer: many && (opts.fewer || anyNumber), oneEach: roles > 1 && opts.oneEach,
     roleTeams: roles ? opts.roleTeams : undefined,
     notSelf: count > 0 && opts.notSelf, aliveOnly: count > 0 && opts.aliveOnly, deadOnly: count > 0 && opts.deadOnly,
     notLast: count > 0 && opts.notLast, notUsed: count > 0 && opts.notUsed, canSkip: opts.canSkip, withNote: textOnly || opts.withNote,
@@ -300,11 +301,11 @@ function ChooseSheet({ info, seat, name, guess, remembered, onClose }: { info: O
           <div style={choosePanel}>
             <div style={chooseLine}>
               <span style={{ ...rounded(16, 800), flex: 1 }}>{t('玩家')}</span>
-              <Segments options={[[0, t('不选')], ...numbers(count), [ANY_COUNT, t('任意')]]} value={count} onChange={(n) => update({ count: n })} />
+              <SetSegments options={[[0, t('不选')], ...numbers(count), [ANY_COUNT, t('任意')]]} value={count} onChange={(n) => update({ count: n })} />
             </div>
             <div style={{ ...chooseLine, ...divider }}>
               <span style={{ ...rounded(16, 800), flex: 1 }}>{t('角色')}</span>
-              <Segments options={[[0, t('不选')], ...numbers(roles)]} value={roles} onChange={(n) => update({ roles: n })} />
+              <SetSegments options={[[0, t('不选')], ...numbers(roles), [ANY_COUNT, t('任意')]]} value={roles} onChange={(n) => update({ roles: n })} />
             </div>
             {roles ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '0 0 10px' }}>
@@ -321,7 +322,7 @@ function ChooseSheet({ info, seat, name, guess, remembered, onClose }: { info: O
             {roles > 1 ? (
               <CheckRow style={divider} on={!!opts.oneEach} title={t('每种类型只能选一个')} hint={t('再点同类型的会替换前一个')} onClick={() => update({ oneEach: !opts.oneEach })} />
             ) : null}
-            {many && count < ANY_COUNT ? (
+            {many && !anyNumber ? (
               <CheckRow style={divider} on={!!opts.fewer} title={t('可以少选')} hint={t('关闭时须选满指定数量')} onClick={() => update({ fewer: !opts.fewer })} />
             ) : null}
             {textOnly ? (
@@ -334,11 +335,11 @@ function ChooseSheet({ info, seat, name, guess, remembered, onClose }: { info: O
               {heading(t('能选谁'))}
               <div style={choosePanel}>
                 <div style={chooseLine}>
-                  <Segments
+                  <SetSegments
                     options={[['all', t('都能选')], ['alive', t('活着的')], ['dead', t('死了的')]]}
                     value={opts.aliveOnly ? 'alive' : opts.deadOnly ? 'dead' : 'all'}
                     onChange={(v) => update({ aliveOnly: v === 'alive', deadOnly: v === 'dead' })}
-                    stretch
+                    full
                   />
                 </div>
                 <CheckRow style={divider} on={!!opts.notSelf} title={t('不能选自己')} onClick={() => update({ notSelf: !opts.notSelf })} />
@@ -394,45 +395,9 @@ const choosePanel: React.CSSProperties = {
 }
 const chooseLine: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0' }
 
-/** 一排连在一起的分段按钮（选几个、能选谁）。stretch：占满一行 */
-function Segments<T>({ options, value, onChange, stretch }: { options: [T, string][]; value: T; onChange: (v: T) => void; stretch?: boolean }) {
-  return (
-    <div style={{ display: 'flex', borderRadius: 12, overflow: 'hidden', flexShrink: 0, ...(stretch ? { flex: 1 } : {}) }}>
-      {options.map(([v, label], i) => {
-        const on = v === value
-        return (
-          <button
-            key={i}
-            onClick={() => onChange(v)}
-            style={{
-              ...rounded(15, 800), flex: '1 0 auto', minWidth: 38, padding: '6px 8px', whiteSpace: 'nowrap',
-              background: on ? 'var(--ink)' : 'var(--panel2)', color: on ? 'var(--paper)' : 'var(--ink)',
-              borderLeft: i ? '1px solid var(--line)' : 'none', transition: 'background .15s, color .15s',
-            }}
-          >{label}</button>
-        )
-      })}
-    </div>
-  )
-}
-
-/** 一行开关：左边说明，右边圆圈打勾，整行都能点 */
-function CheckRow({ on, title, hint, onClick, style }: { on: boolean; title: string; hint?: string; onClick: () => void; style?: React.CSSProperties }) {
-  return (
-    <button onClick={onClick} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', textAlign: 'left', padding: '11px 0', color: 'var(--ink)', ...style }}>
-      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <span style={rounded(16, 700)}>{title}</span>
-        {hint ? <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)', lineHeight: 1.3 }}>{hint}</span> : null}
-      </span>
-      <span style={{
-        width: 26, height: 26, borderRadius: 999, boxSizing: 'border-box', border: on ? 'none' : '2px solid var(--muted)', flexShrink: 0,
-        background: on ? 'var(--ink)' : 'transparent', color: 'var(--paper)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-      }}>
-        {on ? <SFIcon name="checkmark" size={13} weight="bold" /> : null}
-      </span>
-    </button>
-  )
-}
+/** 一行开关，样子和设置里一样 */
+const CheckRow = ({ on, title, hint, onClick, style }: { on: boolean; title: string; hint?: string; onClick: () => void; style?: React.CSSProperties }) =>
+  <SwitchRow on={on} title={title} hint={hint} onChange={onClick} style={{ padding: '11px 0', ...style }} />
 
 /** 给间谍、寡妇看魔典：发错人就全漏了，先确认一次 */
 function confirmGrimoire(seat: number, info: OrderInfo) {

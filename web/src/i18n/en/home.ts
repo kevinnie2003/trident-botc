@@ -70,4 +70,10 @@ export default {
   'iPhone 需先将三叉戟添加到主屏幕，并从主屏幕打开后方可接收通知。': 'On iPhone, add Trident to your Home Screen and open it from there to receive notifications.',
   '开启后，说书人提醒、收到私信或好友邀请时将推送通知。': 'Enable to receive alerts for Storyteller notices, whispers, and friend invites.',
   '剧本库加载失败，请检查网络连接。': 'Failed to load the script library. Check your network connection.',
+  '剧本 JSON': 'Script JSON',
+  '导入后开局': 'Import and start a game',
+  '公开给所有用户': 'Public to everyone',
+  '搜剧本、角色': 'Search scripts, characters',
+  '筛选': 'Filter',
+  '按角色筛选': 'Filter by character',
 } satisfies Record<string, string>

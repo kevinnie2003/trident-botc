@@ -77,7 +77,7 @@ export function ReminderChipView({ effect, imageURL, color, number, reversed, fo
 export function PlusMark({ size = 26 }: { size?: number }) {
   return (
     <span style={{
-      width: size, height: size, borderRadius: '50%', color: 'var(--muted)', boxShadow: 'inset 0 0 0 1.5px var(--line)', flexShrink: 0,
+      width: size, height: size, borderRadius: '50%', color: 'var(--muted)', background: 'color-mix(in srgb, var(--ink) 7%, transparent)', flexShrink: 0,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}>
       <SFIcon name="plus" size={Math.round(size * 0.55)} weight="bold" />
@@ -96,7 +96,7 @@ export function Nickname({ name, color, size }: { name: string; color: string; s
 }
 
 /**
- * 手机版卡片的样子（2026-12-19 改版）：浅底卡片，顶上一道阵营色的线；一行角色图标、号码、角色名和昵称，有标签时下面一行标签，
+ * 手机版卡片的样子（2026-12-19 改版）：浅底卡片；一行角色图标、号码、角色名和昵称，有标签时下面一行标签，
  * 没有标签时 ⊕ 放在第一行右边（卡片高度和以前一样）。
  * 点哪里做什么由外面给：说书人能切死活、换角色、加标签，旁观的人只能点角色名看能力
  */
@@ -142,13 +142,12 @@ export function CompactSeatCard({ index, name, empty, nickname, team, imageURL, 
     <div
       data-tour={first ? 'card' : undefined}
       style={{
-        position: 'relative', display: 'flex', flexDirection: 'column', gap: big ? 8 : 6, width: '100%', padding: big ? '11px 10px 10px' : '6px 6px 6px 7px', borderRadius: big ? 18 : 14,
+        position: 'relative', display: 'flex', flexDirection: 'column', gap: big ? 8 : 6, width: '100%', padding: big ? '11px 10px 10px' : '6px 7px', borderRadius: big ? 22 : 20,
         // 死了的沉到底色里，活着的卡片一眼看得出
-        background: awake ? 'color-mix(in srgb, var(--accent) 9%, var(--paper))' : dead ? 'color-mix(in srgb, var(--paper) 40%, var(--mainbg))' : 'var(--paper)',
-        boxShadow: awake ? '0 0 0 2.5px var(--accent)' : undefined, transition: 'box-shadow .2s, background .2s',
+        background: awake ? 'color-mix(in srgb, var(--accent) 16%, var(--paper))' : dead ? 'color-mix(in srgb, var(--paper) 40%, var(--mainbg))' : 'var(--paper)',
+        boxShadow: awake ? '0 0 0 2px var(--accent)' : undefined, transition: 'box-shadow .2s, background .2s',
       }}
     >
-      <div style={{ position: 'absolute', left: 12, right: 12, top: 0, height: 3, borderRadius: '0 0 3px 3px', background: ink, opacity: dead ? 0.4 : 1 }} />
       <div style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: token }}>
         {/* 号码是最左边的一个大按钮（弹出能力和“死亡 / 复活”），点得到的地方一直到卡片边上（2026-12-22，以前是一个小灰字，说书人点不到、也看不出能点） */}
         {onNumber ? (
@@ -159,8 +158,8 @@ export function CompactSeatCard({ index, name, empty, nickname, team, imageURL, 
             style={{ flexShrink: 0, alignSelf: 'stretch', display: 'flex', alignItems: 'center', margin: big ? '-11px -4px -4px -10px' : '-6px -3px -3px -7px', padding: big ? '11px 4px 4px 10px' : '6px 3px 3px 7px' }}
           >
             <span style={{
-              ...rounded((big ? 21 : 17) * size, 900), width: box, height: token, borderRadius: big ? 12 : 10, display: 'flex', alignItems: 'center', justifyContent: 'center',
-              background: dead ? 'transparent' : 'var(--panel2)', boxShadow: dead ? 'inset 0 0 0 1.5px var(--line)' : undefined,
+              ...rounded((big ? 21 : 17) * size, 900), width: box - 6, height: token, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center',
+              background: 'transparent',
               color: dead ? 'var(--muted)' : 'var(--ink)', textDecoration: dead ? 'line-through' : undefined,
             }}>{index + 1}</span>
           </button>
@@ -170,7 +169,7 @@ export function CompactSeatCard({ index, name, empty, nickname, team, imageURL, 
           onClick={onIcon}
           data-tour={first ? 'card.icon' : undefined}
           style={{
-            width: token, height: token, flexShrink: 0, borderRadius: '50%', background: 'var(--disc)', boxShadow: `inset 0 0 0 ${big ? 3 : 2.5}px ${ink}`,
+            width: token, height: token, flexShrink: 0, borderRadius: '50%', background: `color-mix(in srgb, ${ink} 16%, var(--disc))`,
             display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: onIcon ? 'pointer' : undefined,
           }}
         >

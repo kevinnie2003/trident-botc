@@ -4,6 +4,7 @@
 // AI：把站长的 AI Key 借给别的说书人（OwnerLend.tsx）。
 // 数据：用户数、账号列表。反馈：剧本库里大家写的反馈，处理完删掉。
 // 删一局、按备份恢复、改座位重算这些改不回来的不放这里，照旧用管理口令（relay/src/admin.ts）
+import { RoundButton } from '../ui/ActionSheet'
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import type { FinalInfo, RoomInfo, Winner } from '../net/protocol'
 import type { GameSaveData } from '../game/types'
@@ -88,9 +89,7 @@ export function OwnerPage({ onBack }: { onBack: () => void }) {
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
-        <button onClick={onBack} style={{ ...rounded(16, 900), display: 'flex', alignItems: 'center', gap: 4, height: 38, padding: '0 14px 0 10px', borderRadius: 999, border: '1px solid var(--line)', color: 'var(--ink)', flexShrink: 0 }}>
-          <SFIcon name="chevron.left" size={16} weight="bold" />{t('返回')}
-        </button>
+        <RoundButton icon="chevron.left" label={t('返回')} onClick={onBack} />
         <div style={{ ...rounded(22, 900), flex: 1 }}>{t('站长后台')}</div>
       </div>
       <SetSegments full options={[['rooms', t('房间')], ['games', t('对局')], ['ai', 'AI'], ['stats', t('数据')], ['errors', t('出错')], ['feedback', t('反馈')]]} value={tab} onChange={setTab} />

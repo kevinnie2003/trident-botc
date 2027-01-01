@@ -149,5 +149,6 @@ const en: Record<string, string> = {
   '登录后将自动继续上传此剧本。': 'Upload will continue automatically after sign-in.',
   '草稿保存失败': 'Draft save failed',
   '设备存储空间可能已满，关闭页面后修改将丢失。请先导出剧本 JSON 备份。': 'Device storage may be full; closing this page may discard changes. Export script JSON to back up first.',
+  '添加{team}': 'Add {team}',
 }
 export default en

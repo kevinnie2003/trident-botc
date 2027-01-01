@@ -9,7 +9,8 @@ import { VOTE_LATE, VOTE_STEP, passedBy } from '../game/pointer'
 import type { ComponentProps } from 'react'
 import { SETUP_PHASE } from '../player/styles'
 import { lazyPart } from '../ui/lazyPart'
-import { rounded, STChoice, STRow, STSection } from '../ui/kit'
+import { rounded, STRow, STSection } from '../ui/kit'
+import { SetSegments, SwitchRow } from '../settings/SettingsKit'
 import { Sheet } from '../ui/Sheet'
 import { barButton } from '../setup/styles'
 import { HostJoin, HostMic } from '../remote/lazyVoice'
@@ -19,7 +20,6 @@ import { useClock } from '../remote/useRemote'
 import { t } from '../i18n'
 
 const LazyScene = lazyPart<ComponentProps<typeof PlaceScene>>(() => import('../remote/PlaceArt').then((m) => m.PlaceScene), { silent: true, fallback: ({ h }) => <div style={{ height: h, background: 'var(--panel2)' }} /> })
-const big = (x: string) => <span style={rounded(16, 800)}>{x}</span>
 
 /** 联机面板里的开关 */
 export function RemoteSettings() {
@@ -27,17 +27,9 @@ export function RemoteSettings() {
   return (
     <STSection title={t('线上游玩')}>
       <STRow title={t('游玩方式')} hint={t('线上：玩家在手机上前往不同地点私聊，自行提名和举手投票。')}>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <STChoice selected={!m} onClick={() => setRemotePlay(false, false)}>{big(t('线下'))}</STChoice>
-          <STChoice selected={!!m} onClick={() => setRemotePlay(true, !!m?.voice)}>{big(t('线上'))}</STChoice>
-        </div>
+        <SetSegments full options={[[false, t('线下')], [true, t('线上')]]} value={!!m} onChange={(on) => setRemotePlay(on, on && !!m?.voice)} />
       </STRow>
-      {m && canVoice ? <STRow title={t('内置语音')} hint={t('使用其他语音软件时请关闭。')}>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <STChoice selected={!!m.voice} onClick={() => setRemotePlay(true, true)}>{big(t('开启'))}</STChoice>
-          <STChoice selected={!m.voice} onClick={() => setRemotePlay(true, false)}>{big(t('关闭##语音'))}</STChoice>
-        </div>
-      </STRow> : null}
+      {m && canVoice ? <SwitchRow title={t('内置语音')} hint={t('使用其他语音软件时请关闭。')} on={!!m.voice} onChange={(on) => setRemotePlay(true, on)} /> : null}
       {m ? <TownButton /> : null}
     </STSection>
   )

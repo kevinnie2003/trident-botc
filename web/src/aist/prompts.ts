@@ -29,7 +29,7 @@ const JSON_ONLY = '只输出一个 JSON 对象，不要别的文字。字符串�
 
 /** 要玩家回答的写法，读剧本和判定共用 */
 const ASK_FORMAT = `要玩家回答时，用一个对象写清楚让他选什么：
-{"seats": 选几名玩家, "roles": 选几个角色, "teams": ["townsfolk","outsider","minion","demon"] 里能选的类型（不写就是都能选）, "may": true 表示可以不选, "fewer": true 表示可以少选（“至多两名”“任意名”，任意名 seats 写 20）, "notSelf": true 不能选自己, "only": "alive" 或 "dead" 只能选活着的或死了的, "notLast": true 不能和上一晚选的一样, "text": true 让他写一段话, "options": ["选项一","选项二"] 几个里挑一个, "line": "给他看的话"}
+{"seats": 选几名玩家, "roles": 选几个角色, "teams": ["townsfolk","outsider","minion","demon"] 里能选的类型（不写就是都能选）, "may": true 表示可以不选, "fewer": true 表示可以少选（“至多两名”“任意名”，任意名 seats 写 20，任意个角色 roles 写 20）, "notSelf": true 不能选自己, "only": "alive" 或 "dead" 只能选活着的或死了的, "notLast": true 不能和上一晚选的一样, "text": true 让他写一段话, "options": ["选项一","选项二"] 几个里挑一个, "line": "给他看的话"}
 用不到的键不写。能力写“你要选择”的不写 may，写“你可以选择”的写 may。选人和选角色能说清楚的就不要让他写字；规则复杂、点选说不清的才写 "text": true。line 写一句话，说清楚选什么、选了会怎样，例如“选择一名玩家，得知他的阵营”。`
 
 // MARK: 开局前读剧本
@@ -390,7 +390,7 @@ function doText(d: NightDo): string {
   if (d === 'judge') return '不用他选，由你判定'
   const a: Ask = d
   const limits = [a.aliveOnly ? ONLY.alive : '', a.deadOnly ? ONLY.dead : '', a.notSelf ? '不能选自己' : '', a.notLast ? '不能和上一晚一样' : '', a.fewer ? '可以少选' : '', a.canSkip ? '可以不选' : ''].filter(Boolean)
-  return `问他：${[a.count ? `选 ${a.count} 名玩家` : '', a.roles ? `选 ${a.roles} 个角色` : '', a.options ? `从“${a.options.join('”“')}”里选` : '', a.withNote ? '写一段话' : ''].filter(Boolean).join('，')}${limits.length ? `（${limits.join('，')}）` : ''}`
+  return `问他：${[a.count ? `选 ${a.count} 名玩家` : '', a.roles ? `选${a.roles >= 20 ? '任意' : ` ${a.roles} `}个角色` : '', a.options ? `从“${a.options.join('”“')}”里选` : '', a.withNote ? '写一段话' : ''].filter(Boolean).join('，')}${limits.length ? `（${limits.join('，')}）` : ''}`
 }
 /** 今晚后面可能要叫的，一人一行 */
 function slotLines(g: Game): string {
@@ -630,7 +630,7 @@ ${roleLines(g.script, (c) => { const note = planNote(g, c.name); return note && 
 
 /** 要填什么 */
 const fillText = (ask?: Ask): string => (ask ? [
-  ask.count ? `seats 写${ask.count >= 20 ? '任意名' : ask.fewer ? `最多 ${ask.count} 名` : ` ${ask.count} 名`}玩家` : '', ask.roles ? `roles 写 ${ask.roles} 个角色` : '',
+  ask.count ? `seats 写${ask.count >= 20 ? '任意名' : ask.fewer ? `最多 ${ask.count} 名` : ` ${ask.count} 名`}玩家` : '', ask.roles ? `roles 写${ask.roles >= 20 ? '任意' : ` ${ask.roles} `}个角色` : '',
   ask.options ? `option 写其中一个：${ask.options.join('、')}` : '', ask.withNote ? 'text 写他说的话' : '', ask.canSkip ? '可以不发动' : '',
 ].filter(Boolean).join('，') : '') || '什么都不用填'
 

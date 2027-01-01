@@ -1,7 +1,7 @@
 // 对局里点开的几页：记录、对外自称的角色、发动能力。玩家、角色、笔记、私信、群聊用联机玩家页的（player/）
 import { useState } from 'react'
 import { t } from '../../i18n'
-import { CloseButton } from '../../player/groups'
+import { CloseButton } from '../../ui/ActionSheet'
 import { bigButton, field, page } from '../../player/styles'
 import { CHOOSE_TEAMS } from '../../net/choose'
 import { togglePick } from '../../player/choose'

@@ -138,7 +138,7 @@ const CHOOSE_TEAMS = ['townsfolk', 'outsider', 'minion', 'demon']
 /** 让玩家选：选几个人、几个角色、能选哪些角色、不能选自己、只能选活着的、能不能不发动、能不能附带一句话。人和角色都不选就是只打字回答 */
 function chooseOptions(m: { count?: unknown; roles?: unknown; roleTeams?: unknown; fewer?: unknown; oneEach?: unknown; notSelf?: unknown; aliveOnly?: unknown; deadOnly?: unknown; notSeats?: unknown; canSkip?: unknown; withNote?: unknown }) {
   const num = (v: unknown, fallback: number, max: number) => Math.max(0, Math.min(max, Math.floor(Number(v ?? fallback)) || 0))
-  const roles = num(m.roles, 0, 5)
+  const roles = num(m.roles, 0, 20) // 20 是“任意个”（net/choose.ts 的 ANY_COUNT）
   const count = num(m.count, 1, MAX_SEATS)
   // 人和角色都不选：只让他打字回答（以前的“要他发动”），一定收他写的话
   const textOnly = !count && !roles
