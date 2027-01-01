@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { ACTS_A_DAY, GROUPS_EACH, LAST_GAP, MAIL_A_PHASE, NIGHT_LEAD, NIGHT_TAIL, NOMS_GAP, STORYTELLER, TALK_GAP, TALK_MORE, Table, nightLeast, tickAt, VOTE_LEAD, VOTE_STEP, withTalk, type AI } from './engine'
+import { ACTS_A_DAY, GROUPS_EACH, LAST_GAP, MAIL_A_PHASE, NIGHT_LEAD, NIGHT_TAIL, NOMS_GAP, STORYTELLER, TALK_GAP, TALK_MORE, Table, nightLeast, tickAt, VOTE_LEAD, VOTE_STEP, VOTE_TAIL, withTalk, type AI } from './engine'
 import { readOps } from './ops'
 import { blankGame, dealGame, makePlans, starters } from './setup'
 import { fakeAI, play, seeded, usualWakes } from './simulate'
@@ -103,26 +103,35 @@ test('全体玩家过半同意才开始提名，15 秒没有人提名就入夜',
   expect(d.g.log.some((e) => e.k === 'executed' && e.seat === null)).toBe(true)
 })
 
-test('投票：指到的时候手举着才算，指过了再举、再放都没用', async () => {
+test('投票：指着谁时他还能举、能放，指针离开才锁定', async () => {
   const d = desk(table8, kills)
   await d.t.start(); await d.toDay(); await d.open()
   // 提名自己：说完一次就开始投票，从下一位问起，自己最后
   await d.go({ t: 'nominate', from: 0, to: 0 }); await d.go({ t: 'spoken', seat: 0 })
   expect(d.g.wait).toMatchObject({ t: 'vote', from: 0, to: 0, locked: 0 })
-  await d.go({ t: 'hand', seat: 1, up: true }); await d.go({ t: 'hand', seat: 2, up: true }); await d.go({ t: 'hand', seat: 3, up: true })
-  // 指到 2号，3号还没到：3号这时放下，不算
+  await d.go({ t: 'hand', seat: 2, up: true }); await d.go({ t: 'hand', seat: 3, up: true })
+  // 指着 2号：他这时才举手也算，到离开前都能改。3号还没到，这时放下，不算
   await d.wait(VOTE_LEAD)
-  expect(await d.go({ t: 'hand', seat: 1, up: false })).toBe('late')
+  expect(d.g.wait).toMatchObject({ locked: 0 })
+  expect(tickAt(d.g)).toBe(1000 + VOTE_LEAD + VOTE_STEP)
+  expect(await d.go({ t: 'hand', seat: 1, up: true })).toBeNull()
+  expect(await d.go({ t: 'hand', seat: 1, up: false })).toBeNull()
+  await d.wait(VOTE_STEP - 1)
+  expect(await d.go({ t: 'hand', seat: 1, up: true })).toBeNull()
   expect(await d.go({ t: 'hand', seat: 2, up: false })).toBeNull()
-  await d.wait(VOTE_STEP)
+  // 离开了就锁定，路上慢了半秒以内的还算
+  await d.wait(VOTE_STEP + 1)
+  expect(d.g.wait).toMatchObject({ locked: 2 })
+  expect(await d.go({ t: 'hand', seat: 1, up: false })).toBe('late')
+  await d.wait(501)
   expect(await d.go({ t: 'hand', seat: 2, up: true })).toBe('late')
   await d.wait(VOTE_STEP * 5)
   expect(await d.go({ t: 'hand', seat: 0, up: true })).toBeNull()
   await d.wait(VOTE_STEP)
-  // 指到最后一个人：锁定了，过一下才算票
+  // 最后一个人也锁定了，停一下才公布
   expect(await d.go({ t: 'hand', seat: 0, up: false })).toBe('late')
-  expect(d.g.wait?.t).toBe('vote')
-  await d.wait(VOTE_STEP)
+  expect(d.g.wait).toMatchObject({ t: 'vote', locked: 8 })
+  await d.wait(VOTE_TAIL)
   expect(d.g.log.findLast((e) => e.k === 'vote')).toMatchObject({ voters: [1, 3, 0], count: 3, ghosts: [] })
 })
 
@@ -139,7 +148,7 @@ test('报丧女妖这类死后还能提名、投票的：不用死人票，一�
   await d.go({ t: 'nominate', from: 7, to: 2 }); await d.go({ t: 'spoken', seat: 7 }); await d.go({ t: 'spoken', seat: 2 })
   // 也可以只投一票
   await d.go({ t: 'hand', seat: 7, up: true, votes: 1 }); expect(await d.go({ t: 'hand', seat: 6, up: true })).toBe('dead')
-  await d.wait(VOTE_LEAD + VOTE_STEP * 8)
+  await d.wait(VOTE_LEAD + VOTE_STEP * 8 + VOTE_TAIL)
   expect(d.g.log.findLast((e) => e.k === 'vote')).toMatchObject({ voters: [7], count: 1 })
   expect(await d.go({ t: 'nominate', from: 7, to: 3 })).toBe('again')
   // AI 写的动作里带得出次数，没写次数的会被追问
@@ -165,7 +174,7 @@ test('提名和投票结果写进房间信息，旁观页的小镇用；夜里�
   await d.go({ t: 'spoken', seat: 0 }); await d.go({ t: 'spoken', seat: 2 })
   expect(pub().trial).toEqual({ from: 0, to: 2 })
   for (const seat of [0, 1, 3, 5]) await d.go({ t: 'hand', seat, up: true })
-  await d.wait(VOTE_LEAD + VOTE_STEP * 9)
+  await d.wait(VOTE_LEAD + VOTE_STEP * 9 + VOTE_TAIL)
   expect(pub()).toMatchObject({ block: 2, trial: { from: 0, to: 2, votes: [3, 5, 0, 1], count: 4, need: 4, result: 'up' } })
   await d.vote(1, 3, [0, 1])
   expect(pub()).toMatchObject({ block: 2, trial: { to: 3, count: 2, result: 'low' } })
@@ -185,11 +194,11 @@ test('投票：从被提名的人下一个开始，过了的改不了；死人�
   expect(d.g.wait?.t).toBe('speech')
   await d.go({ t: 'spoken', seat: 2 })
   for (const i of [3, 4, 7, 0]) expect(await d.go({ t: 'hand', seat: i, up: true })).toBeNull()
-  await d.wait(VOTE_LEAD + VOTE_STEP)
+  await d.wait(VOTE_LEAD + VOTE_STEP + 500)
   // 3号（4号座位）、4 已经过了
   expect(await d.go({ t: 'hand', seat: 3, up: false })).toBe('late')
   expect(await d.go({ t: 'hand', seat: 0, up: false })).toBeNull()
-  await d.wait(VOTE_STEP * 7)
+  await d.wait(VOTE_STEP * 7 + VOTE_TAIL)
   expect(d.g.log.findLast((e) => e.k === 'vote')).toMatchObject({ to: 2, count: 3, need: 4, voters: [3, 4, 7] })
   expect(d.g.day.block).toBeNull()
   expect(d.g.seats[7].ghost).toBe(false)
@@ -533,7 +542,7 @@ test('更正不打断发言和投票；AI 回不了的私信提示重发', async
   expect(d.g.fixes.length).toBe(1)
   expect(d.asked.some((e) => e.k === 'fix')).toBe(false)
   await d.go({ t: 'spoken', seat: 0 }); await d.go({ t: 'spoken', seat: 3 })
-  await d.wait(VOTE_LEAD + VOTE_STEP * 8)
+  await d.wait(VOTE_LEAD + VOTE_STEP * 8 + VOTE_TAIL)
   await d.settle()
   expect(d.g.fixes.length).toBe(0)
   expect(d.g.log.some((e) => e.k === 'sorry')).toBe(true)

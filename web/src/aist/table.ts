@@ -91,6 +91,15 @@ export const swapsRoles = (ability: string) => /互通角色/.test(ability) // i
 /** 要先看当晚的内容才能选的（女武神看死亡名单）：不能提前定好问题，轮到时由 AI 把内容写进去再问 */
 export const showsFirst = (ability: string, first: boolean) => ability.split(/[。；]/).some((x) => /死亡名单|向你展示.*选择|得知[^：]*，(?:然后|随后|再|并且?)?你?(?:可以|要|必须)?选择/.test(x) // i18n-ignore 匹配能力文字
   && !(first ? !/首个夜晚/.test(x) && /夜晚时?\*/.test(x) : /首个夜晚/.test(x) && !/夜晚时?\*/.test(x))) // i18n-ignore 同上
+const FIRST_DAY = /首个白天|第一个?白天|first day/i // i18n-ignore 匹配能力文字
+/** 今天是谁的首个白天、他自己知道有只能在首个白天用的能力。照他以为的角色来（酒鬼也提醒），没告诉他得到能力的（食人族）不算 */
+export function lastChance(g: Game): { seat: number; role: string }[] {
+  const since = [`N${g.n}`, `D${g.n - 1}`]
+  const fresh = (seat: number, role: string, how: 'role' | 'gain') => g.n === 1 || g.log.some((e) => since.includes(e.at) && e.k === 'op' && e.op.do === how && e.op.seat === seat && e.op.role === role)
+  return g.seats.flatMap((s, seat) => (s.seen && s.alive ? [
+    ...(fresh(seat, s.card, 'role') ? [s.card] : []), ...s.gains.filter((r) => !s.gained?.[r]?.unsaid && fresh(seat, r, 'gain')),
+  ] : []).filter((role) => (planOf(g, role)?.day ?? 'no') !== 'no' && FIRST_DAY.test(roleOf(g.script, role)?.ability ?? '') && !s.marks.some((m) => m.kind === 'used' && m.role === role)).map((role) => ({ seat, role })))
+}
 /** 没有邪恶玩家、由说书人装出一局的角色（无神论者） */
 export const noEvil = (ability: string) => /无邪恶角色在场|no evil characters/i.test(ability) // i18n-ignore 匹配能力文字
 /** 这一局有没有他，没有是空的。死了也算 */

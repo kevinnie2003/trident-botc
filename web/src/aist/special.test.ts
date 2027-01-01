@@ -1,6 +1,6 @@
 // 特殊的角色：没有恶魔的局、看魔典、中途换来的能力、不在场也有用的、暴乱、闭眼投票。能力文字照真实剧本写
 import { expect, test } from 'vitest'
-import { MAIL_A_PHASE, NOMS_GAP, VOTE_LEAD, VOTE_STEP, type AI } from './engine'
+import { MAIL_A_PHASE, NOMS_GAP, VOTE_LEAD, VOTE_STEP, VOTE_TAIL, type AI } from './engine'
 import { readWakes } from './night'
 import { apply, consults, expire, onceADay, plainList, readOps, readPlans, review, trial } from './ops'
 import { dealGame, readFabled, reviewBag, withFabled } from './setup'
@@ -207,7 +207,7 @@ test('街头风琴手：别人看不到谁举手、几票、谁在处决台上�
   for (const seat of [0, 1, 2, 5, 7]) await d.go({ t: 'hand', seat, up: true })
   expect(viewOf(d.g, 6).vote).toMatchObject({ hands: [], secret: true })
   expect(viewOf(d.g, 0).vote?.hands).toEqual([0])
-  await d.wait(VOTE_LEAD + VOTE_STEP * 8)
+  await d.wait(VOTE_LEAD + VOTE_STEP * 8 + VOTE_TAIL)
   const seen = viewOf(d.g, 6)
   expect(seen.block).toBe('secret')
   expect(seen.log.findLast((e) => e.k === 'vote')).toMatchObject({ voters: [], ghosts: [], count: 0, secret: true })
@@ -514,4 +514,37 @@ test('别的角色得到能力：告不告诉由 AI 定，漏写了打回去；�
   expect(act(d, { do: 'lose', seat: 1, role: '共情者' }).bad).toHaveLength(1)
   act(d, { do: 'lose', seat: 2, role: '占卜师', tell: true })
   expect(became(d, 1)).toMatchObject([{ gain: '占卜师' }, { lose: '占卜师' }])
+})
+
+test('死了的人每天只能公开发动一次，私下来问不算，活着的不受影响', async () => {
+  const on = more(c('杀手', 'townsfolk', 0, 0, '每局游戏限一次，你可以在白天时公开选择一名玩家：如果他是恶魔，他死亡。'))
+  const d = desk(table8, (e) => (e.k === 'act' ? [{ do: 'say', text: '没有事情发生' }] : e.k === 'consult' ? [{ do: 'tell', seat: e.seat + 1, text: '信息' }] : []), undefined, undefined, { on })
+  await d.t.start(); await d.toDay()
+  Object.assign(d.g.seats[3], { alive: false, seen: false })
+  const r = { ...noReply, seats: [4] }
+  expect(await d.go({ t: 'consult', seat: 3, role: '博学者', reply: noReply })).toBeNull()
+  expect(await d.go({ t: 'act', seat: 3, role: '猎手', reply: r })).toBeNull()
+  expect(await d.go({ t: 'act', seat: 3, role: '杀手', reply: r })).toBe('ghost')
+  expect(await d.go({ t: 'act', seat: 5, role: '猎手', reply: r })).toBeNull()
+  expect(await d.go({ t: 'act', seat: 5, role: '杀手', reply: r })).toBeNull()
+  // 每次判定都记下用了多久
+  expect(d.g.rulings.filter((x) => x.event.k !== 'setup').every((x) => typeof x.ms === 'number')).toBe(true)
+  // 第二天又能用一次
+  await d.open(); await d.wait(NOMS_GAP); await d.toDay()
+  expect(await d.go({ t: 'act', seat: 3, role: '杀手', reply: r })).toBeNull()
+})
+
+test('只有首个白天能用的能力，天亮时私下告诉本人：只说一次，中途变成的从第二天算，没告诉他的不说', async () => {
+  const juggle = '在你的首个白天，你可以公开猜测任意玩家的角色最多五次。在当晚，你会得知猜测正确的角色数量。'
+  const on = more(c('杂耍艺人', 'townsfolk', 0, 61, juggle), c('捣蛋鬼', 'outsider', 0, 0, '在你的首个夜晚与首个白天，镇民玩家的能力一定会产生错误信息。'))
+  // 1号是酒鬼，以为自己是杂耍艺人；第二夜 7号变成杂耍艺人，8号得到能力但没告诉他
+  const d = desk(['杂耍艺人', '投毒者', '捣蛋鬼', '僧侣', '小恶魔', '守鸦人', '士兵', '圣徒'], (e, g) => (e.k === 'wake' && e.role === '投毒者' && g.n === 2
+    ? [{ do: 'role', seat: 7, role: '杂耍艺人' }, { do: 'gain', seat: 8, role: '杂耍艺人', tell: false }] : []), (g) => { g.seats[0].role = '酒鬼' }, undefined, { on })
+  await d.t.start(); await d.toDay()
+  const told = (seat: number) => viewOf(d.g, seat).mine.flatMap((e) => (e.k === 'told' && e.text.includes('只能在今天') ? [`${e.at} ${e.text}`] : []))
+  const all = () => d.g.seats.map((_, i) => told(i))
+  expect(all()).toEqual([['D1 杂耍艺人的能力只能在今天使用'], [], [], [], [], [], [], []])
+  await d.open(); await d.wait(NOMS_GAP); await d.toDay()
+  expect(d.g.n).toBe(2)
+  expect(all()).toEqual([['D1 杂耍艺人的能力只能在今天使用'], [], [], [], [], [], ['D2 杂耍艺人的能力只能在今天使用'], []])
 })

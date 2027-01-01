@@ -309,28 +309,31 @@ function Nominate(p: PartProps) {
   )
 }
 
-/** 投票：从被提名的下一位开始往下过，指到时举着手才算票，过了就锁定 */
+/** 投票：从被提名的下一位开始往下过，指着谁时他还能举手、放下，指针离开才锁定 */
 function Voting({ view, names, me, send }: PartProps) {
   const now = useNow()
+  const [tight, setTight] = useState(false)
   const vote = view.vote!
   const mine = view.seats[me]
   const step = Math.floor((now - vote.start) / VOTE_STEP)
   const place = (i: number) => vote.order.indexOf(i)
-  const passed = (i: number) => place(i) < Math.max(vote.locked, now < vote.start ? 0 : step + 1)
+  const passed = (i: number) => place(i) < Math.max(vote.locked, step)
   const count = vote.hands.filter(passed).length
   const late = passed(me)
   const mineUp = vote.hands.filter((i) => i === me).length, up = mineUp > 0
   const may = view.rights?.votes ?? 0
   const no = !mine ? t('旁观') : !may ? (mine.alive ? t('不能投票') : t('死人票已使用')) : late ? (up ? t('已投票') : t('未投票')) : ''
-  const lead = Math.min(VOTE_LEAD / 1000, Math.ceil((vote.start - now) / 1000)), mineIn = Math.ceil((vote.start + place(me) * VOTE_STEP - now) / 1000)
-  const notes = [...(vote.secret ? [t('闭眼投票')] : []), ...(no ? [] : [t('{n} 秒后轮到你', { n: mineIn }), ...(may && !view.rights?.free ? [t('投票将使用死人票')] : [])])]
+  const lead = Math.min(VOTE_LEAD / 1000, Math.ceil((vote.start - now) / 1000)), mineIn = Math.ceil((vote.start + place(me) * VOTE_STEP - now) / 1000), mineLeft = Math.max(1, mineIn + VOTE_STEP / 1000)
+  const notes = [...(vote.secret ? [t('闭眼投票')] : []), ...(no ? [] : [mineIn > 0 ? t('{n} 秒后轮到你', { n: mineIn }) : t('轮到你，{n} 秒后锁定', { n: mineLeft }), ...(may && !view.rights?.free ? [t('投票将使用死人票')] : [])])]
+  // 矮屏上圆盘下半截会被自己的小人挡住，差几票、几秒后计票写到上面那行
+  const need = lead > 0 ? (tight ? t('{n} 秒后计票', { n: lead }) : t('秒后计票')) : vote.secret ? '' : count >= vote.goal ? t('票数够了##圆盘') : t('还差 {n} 票##圆盘', { n: vote.goal - count })
   const small: React.CSSProperties = { ...rounded(12.5, 800), color: 'var(--muted)', whiteSpace: 'nowrap' }
   return (
     <>
-      <div style={{ ...rounded(20, 900), alignSelf: 'center', textAlign: 'center', flexShrink: 0, padding: '3px 16px', borderRadius: 14, background: 'color-mix(in srgb, var(--mainbg) 88%, transparent)' }}>{t('处决 {who}？', { who: seatText(names, vote.to) })}</div>
-      <RoundTable roles={travelers(view)} to={vote.to} vote={{ hands: vote.hands, counted: passed, order: vote.order, step: Math.max(-1, step), to: vote.to, secret: vote.secret }}>
-        <span style={{ ...rounded(lead <= 0 && vote.secret ? 22 : 32, 900), fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}>{lead > 0 ? lead : vote.secret ? t('保密') : count}</span>
-        {lead > 0 || !vote.secret ? <span style={small}>{lead > 0 ? t('秒后计票') : count >= vote.goal ? t('票数够了##圆盘') : t('还差 {n} 票##圆盘', { n: vote.goal - count })}</span> : null}
+      <div style={{ ...rounded(20, 900), alignSelf: 'center', textAlign: 'center', flexShrink: 0, padding: '3px 16px', borderRadius: 14, background: 'color-mix(in srgb, var(--mainbg) 88%, transparent)' }}>{t('处决 {who}？', { who: seatText(names, vote.to) })}{tight && need ? <span style={{ ...small, fontSize: 15, marginLeft: 8 }}>{need}</span> : null}</div>
+      <RoundTable roles={travelers(view)} to={vote.to} onSeated={setTight} vote={{ hands: vote.hands, counted: passed, order: vote.order, step: Math.max(-1, step), to: vote.to, secret: vote.secret }}>
+        <span style={{ ...rounded(lead <= 0 && vote.secret ? 22 : 32, 900), fontVariantNumeric: 'tabular-nums', lineHeight: 1, marginBottom: tight ? 16 : 0 }}>{lead > 0 ? lead : vote.secret ? t('保密') : count}</span>
+        {need && !tight ? <span style={small}>{need}</span> : null}
       </RoundTable>
       {/* 没有字也占着一行：不然圆桌会跳一下 */}
       <div style={{ ...faint, textAlign: 'center', fontVariantNumeric: 'tabular-nums', minHeight: 22, flexShrink: 0 }}>{notes.join(isEnglish ? '. ' : '，')}</div>

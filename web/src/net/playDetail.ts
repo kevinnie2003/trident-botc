@@ -85,7 +85,7 @@ function slimTalk(v: unknown): TalkLine[] {
 
 /** AI 说书的判定：什么都没发生的不存，核对时的问答（asked）也不存 */
 const slimRulings = (v: unknown): Ruling[] => (list(v) as Ruling[]).filter((r) => r?.event?.k && (r.why || r.ops?.length || r.wakes?.length || r.failed)).slice(-600)
-  .map((r) => ({ at: r.at, event: r.event, why: r.why, ...(r.wakes ? { wakes: r.wakes } : {}), ops: r.ops ?? [], asked: [], ...(r.failed ? { failed: true } : {}) }))
+  .map((r) => ({ at: r.at, event: r.event, why: r.why, ...(r.wakes ? { wakes: r.wakes } : {}), ops: r.ops ?? [], asked: [], ...(r.failed ? { failed: true } : {}), ...(r.ms ? { ms: r.ms } : {}) }))
 
 /** 中途换掉的角色（现在没人拿着了）：复盘长图前面几夜要画它的图标 */
 function goneCards(g: Obj) {

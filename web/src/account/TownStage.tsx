@@ -1,6 +1,6 @@
 // 对局进行中的小镇：白天站在广场上（死了的是幽灵）、提名和投票的场面、入夜后睡觉。
 // 只用公开的东西（座位、昵称、头像、死活、谁举了手），不按角色、阵营换样子
-import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { Hand } from 'lucide-react'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
@@ -76,6 +76,9 @@ export function DayTown({ people, me = -1, picked, acts, onPick, block, hung = t
     const seen = new ResizeObserver(run); seen.observe(el)
     return () => seen.disconnect()
   }, [some])
+  // 屏幕矮、人多时，房子前面空着的那段也站人：不然人小得画不出来，广场上一个人都没有
+  const roomy = Math.max(top.gap, said ? said + 10 : 0), left = top.tall - roomy
+  const cramped = !hung && top.tall > 0 && w > 0 && !townRing(people.length, w, left - TRAY, max * top.k) && crowdLayout(people.length, w, left, max * top.k).size < 36
   // 底下固定留一条放道具、动作，点开时人不重排；人多屏小留不出来就让那一条盖在人上面，也不重排
   const less = crowdLayout(people.length, w, h - TRAY, max * top.k, true), flat = less.size < 40, grid = flat ? crowdLayout(people.length, w, h, max * top.k) : less
   // 大家围成一圈，自己在最下面；人多屏小围不下才一排排站
@@ -94,10 +97,10 @@ export function DayTown({ people, me = -1, picked, acts, onPick, block, hung = t
   )
   let from = 0
   return (
-    <div ref={top.ref} data-gift-stage style={{ position: 'relative', paddingTop: Math.max(top.gap, said ? said + 10 : 0), boxSizing: 'border-box', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', pointerEvents: 'none', ...style }}>
+    <div ref={top.ref} data-gift-stage style={{ position: 'relative', paddingTop: cramped ? said && said + 2 : roomy, boxSizing: 'border-box', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', pointerEvents: 'none', ...style }}>
       {sky ? <div ref={note} style={{ position: 'absolute', left: 0, right: 0, top: 4, maxHeight: skyMost, display: 'flex', flexDirection: 'column' }}>{sky}</div> : null}
       <div ref={ref} style={{ position: 'relative', flex: 1, minHeight: 0, padding: `6px 0 ${over ? 0 : TRAY}px`, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly' }}>
-        {ring ? ring.order.map((i) => <div key={people[i].seat} style={spot(ring, i)}>{one(people[i], ring.at[i].size, ring.tags[i], people[i].seat === block?.seat)}</div>) : size < 28 ? null : rows.map((n, k) => (
+        {ring ? ring.order.map((i) => <div key={people[i].seat} style={spot(ring, i)}>{one(people[i], ring.at[i].size, ring.tags[i], people[i].seat === block?.seat)}</div>) : size < 18 ? null : rows.map((n, k) => (
           <div key={k} style={{ display: 'flex' }}>
             {people.slice(from, from += n).map((p) => <div key={p.seat} style={{ position: 'relative', flex: 1, minWidth: 0, padding: '0 1px', boxSizing: 'border-box' }}>{one(p, size, cell)}</div>)}
           </div>
@@ -189,18 +192,39 @@ function Centre({ stage, box, picked, onPick, text = 0, children }: { /** 下面
   )
 }
 
+/** 屏幕矮时在后面站成一两排围观的人：多大、每排几个、一共多高 */
+function onlookers(n: number, w: number, h: number): { rows: number; each: number; cell: number; size: number; height: number } {
+  const all = [1, 2].map((rows) => lineUp(n, w, rows)), fit = all.filter((x) => h - x.height > 104)
+  return fit.sort((a, b) => b.size - a.size)[0] ?? { ...all[0], height: 0 }
+}
+function lineUp(n: number, w: number, rows: number) {
+  const each = Math.ceil(n / rows), cell = w / (each + (rows - 1) / 2 || 1), size = Math.floor(Math.min(42, cell * 1.08))
+  return { rows, each, cell, size, height: n ? Math.ceil(size * TALL + (rows - 1) * size * 0.62) : 0 }
+}
+/** 地平线挪到围观的人脚下，不然他们站在天上 */
+function useFloor(ref: RefObject<HTMLDivElement | null>, down: number) {
+  useLayoutEffect(() => {
+    const el = ref.current, root = document.documentElement
+    if (!el || !down) return
+    const run = () => { root.style.setProperty('--horizon', `${Math.round(el.getBoundingClientRect().top + down)}px`); root.style.setProperty('--town-k', '0.78') }
+    run()
+    const seen = new ResizeObserver(run); seen.observe(el)
+    return () => { seen.disconnect(); root.style.removeProperty('--horizon'); root.style.removeProperty('--town-k') }
+  }, [ref, down])
+}
+
 /** 提名、投票的圆桌：大家围成一圈，中间是倒计时、票数。站位和白天的小镇一样，自己在最下面。
  *  提名时点人（off 是不能点的）；投票时 vote 里写谁举了手（投几票写几次）、谁算过了、指针按什么顺序走到第几个（-1 还没开始） */
-export function RoundTown({ people, me = -1, picked, off, onPick, vote, stage, result, children }: {
+export function RoundTown({ people, me = -1, picked, off, onPick, vote, stage, result, onSeated, children }: {
   people: TownPerson[]; me?: number; picked?: number | null; off?: (seat: number) => boolean; onPick?: (seat: number) => void
   vote?: { hands: readonly number[]; counted: (seat: number) => boolean; order: readonly number[]; step: number; /** 被提名的人 */ to: number; /** 闭眼投票：看不到谁举了手，指到的人都画成一样 */ secret?: boolean }
-  /** 站在中间的人和处决台 */ stage?: CentreStage; /** 投完了：没有指针，字写在台子下面 */ result?: boolean; children?: ReactNode
+  /** 站在中间的人和处决台 */ stage?: CentreStage; /** 投完了：没有指针，字写在台子下面 */ result?: boolean; /** 屏幕矮，人都留在座位上，中间的字会被最下面的人挡住 */ onSeated?: (on: boolean) => void; children?: ReactNode
 }) {
   const { ref, w, h } = useBox(), mine = Math.max(0, people.findIndex((p) => p.seat === me))
   const whole = useMemo(() => townRing(people.length, w, h, Math.min(104, w * 0.19, h * 0.17), mine, 26, true), [people.length, w, h, mine])
-  // 屏幕矮，中间站不下人（用户 2027-01-01 说小屏看不到对峙的两个人）：提名时收起围着的一圈，只画中间的人；投票时人留在座位上，结果写到圆桌下面
+  // 屏幕矮，中间站不下人（用户 2027-01-01 说小屏看不到对峙的两个人）：提名时两个人站到前面放大，其他人在后面站成一两排围观（只剩两个人会像旧版）；投票、选提名对象时人留在座位上，结果写到圆桌下面
   const words = children ? 62 : 0, hole = whole ? middle(whole, w, h) : { left: 0, width: w, top: 0, height: h }, sizes = centreSizes(stage, hole, words)
-  const alone = !vote && !!stage?.to && sizes.lower < 60, seated = !!vote && (!!sizes.floor && sizes.lower < 32 || !!sizes.top && sizes.upper < 32 || !!result && hole.height < words + 30)
+  const alone = !vote && !!stage?.to && sizes.lower < 60, seated = !!vote && (!!sizes.floor && sizes.lower < 32 || !!sizes.top && sizes.upper < 32 || !!result && hole.height < words + 30) || !vote && !stage?.to && !!sizes.top && sizes.upper < 32
   const below = seated && result ? 38 : 0, low = useMemo(() => (below ? townRing(people.length, w, h - below, Math.min(104, w * 0.19, h * 0.17), mine, 26, true) : null), [below, people.length, w, h, mine])
   const ring = alone ? null : low ?? whole, centre = seated ? undefined : alone && stage?.block === null ? { ...stage, block: undefined } : stage
   const stack = stacks(people, ring?.tags ?? 0), now = vote && vote.step >= 0 ? vote.order[Math.min(vote.step, vote.order.length - 1)] : undefined
@@ -209,7 +233,10 @@ export function RoundTown({ people, me = -1, picked, off, onPick, vote, stage, r
     const p = ring!.at[i], x = Math.abs(p.x - w / 2), y = Math.abs(p.y - h / 2), far = Math.hypot(x, y) || 1
     return far - Math.min(ring!.cell / 2 / (x / far || 1e-6), (ring!.size * TALL + RING_TAG) / 2 / (y / far || 1e-6))
   }
-  const room = ring ? Math.min(...people.map((_, i) => reach(i))) : 0, hub = Math.max(38, Math.min(64, room - 30)), away = inCentre(centre), mid = ring ? hole : { left: 0, width: w, top: 0, height: h }
+  const room = ring ? Math.min(...people.map((_, i) => reach(i))) : 0, hub = Math.max(38, Math.min(64, room - 30)), away = inCentre(centre)
+  const fans = alone ? people.filter((p) => !inCentre(stage).includes(p.seat)) : [], rear = onlookers(fans.length, w, h), back = rear.height, mid = ring ? hole : { left: 0, width: w, top: back, height: h - back }
+  useFloor(ref, back)
+  useLayoutEffect(() => { if (w > 0) onSeated?.(seated) }, [seated, w, onSeated])
   return (
     <div ref={ref} style={{ position: 'relative', flex: 1, minHeight: 0 }}>
       {ring && vote && !result ? <Pointer aim={(seat) => { const i = Math.max(0, people.findIndex((p) => p.seat === seat)), q = ring.at[i]; return { deg: Math.atan2(q.y - h / 2, q.x - w / 2) * 180 / Math.PI, far: Math.max(hub + 22, reach(i) - 2) } }} order={vote.order} step={vote.step} /> : null}
@@ -224,10 +251,15 @@ export function RoundTown({ people, me = -1, picked, off, onPick, vote, stage, r
             </div>
             {hands ? <span className="ts-raised" style={{ top: now === p.seat ? -24 : -17, ...(size < 44 ? { scale: '.8' } : null), ...(strong ? { background: 'var(--ink)', color: 'var(--paper)' } : null) }}><Hand size={17} strokeWidth={2.6} />{hands > 1 ? <b style={{ ...rounded(14, 900), marginLeft: 2 }}>{hands}</b> : null}</span> : null}
             <NameTag p={p} width={cell} stack={stack} style={{ ...ON_TOP, marginTop: -4, ...(strong || (now === p.seat && !pass) ? { background: 'var(--ink)', color: 'var(--paper)' } : p.seat === me ? { background: '#fff', color: '#1d1a22' } : p.dead ? { background: 'rgba(90,92,104,.72)' } : null), ...(dim ? { opacity: 0.6 } : null) }}><GhostDot p={p} /></NameTag>
-            {p.role ? <span style={{ ...crowdTag, ...rounded(11, 800), maxWidth: cell, lineHeight: '15px', background: 'var(--ink)', color: 'var(--paper)', marginTop: 1 }}>{p.role}</span> : null}
+            {seated && !vote && stage?.block?.seat === p.seat ? <span style={{ ...crowdTag, ...rounded(11, 800), maxWidth: 'none', lineHeight: '15px', background: 'var(--ink)', color: 'var(--paper)', marginTop: 1, zIndex: 2 }}>{t('处决台')}{stage.votes ? ` ${t('{n} 票', { n: stage.votes })}` : ''}</span>
+              : p.role ? <span style={{ ...crowdTag, ...rounded(11, 800), maxWidth: cell, lineHeight: '15px', background: 'var(--ink)', color: 'var(--paper)', marginTop: 1 }}>{p.role}</span> : null}
             {onPick && !off?.(p.seat) ? <button data-seat={p.seat} aria-label={tagOf(p)} aria-pressed={picked === p.seat} onClick={() => onPick(p.seat)} style={{ position: 'absolute', inset: 0, zIndex: 4, padding: 0, background: 'none' }} /> : null}
           </div>
         )
+      }) : null}
+      {back ? fans.map((p, i) => {
+        const row = Math.floor(i / rear.each), col = i % rear.each, many = Math.min(rear.each, fans.length - row * rear.each), shift = rear.rows > 1 ? (row ? 0.25 : -0.25) : 0
+        return <div key={p.seat} aria-label={tagOf(p)} style={{ position: 'absolute', left: w / 2 + (col - (many - 1) / 2 + shift) * rear.cell - rear.size / 2, top: row * rear.size * 0.62, filter: 'brightness(.94)', opacity: 0.9 }}><Standing p={p} size={rear.size} /></div>
       }) : null}
       {below ? <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, textAlign: 'center' }}>{children}</div>
         : (centre || result) && w > 0 && (!vote || result || centre?.to) ? <Centre stage={centre} box={mid} text={words}>{children}</Centre> : ring ? <div style={{

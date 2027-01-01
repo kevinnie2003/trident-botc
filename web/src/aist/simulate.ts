@@ -1,6 +1,6 @@
 // 只给测试、试玩局、本地中转（relay 的 AI_FAKE）用：随便玩的玩家，和一个照能力文字乱判、还会故意出错的假 AI。线上不会用到
 import { ANY_COUNT } from '../net/choose'
-import { LAST_GAP, NOMS_GAP, Table, VOTE_LEAD, VOTE_STEP, tickAt, type AI, type Input } from './engine'
+import { LAST_GAP, NOMS_GAP, Table, VOTE_LEAD, VOTE_STEP, VOTE_TAIL, tickAt, type AI, type Input } from './engine'
 import { counts, deceived, impairs, isDemon, living, planOf, protects, roleOf, storytellerExecuted, teamOf } from './table'
 import { slots } from './night'
 import { trial, readOps } from './ops'
@@ -162,7 +162,7 @@ export async function play(game: Game, ai: AI, r: Rand, { step, reload, maxDays 
       for (const i of [w.from, w.to]) if (i >= 0) await send({ t: 'spoken', seat: i })
     } else {
       for (const i of seats) if (r() < 0.55) await send({ t: 'hand', seat: i, up: true })
-      now += VOTE_LEAD + VOTE_STEP * g.seats.length
+      now += VOTE_LEAD + VOTE_STEP * g.seats.length + VOTE_TAIL
       await send({ t: 'tick' })
     }
   }

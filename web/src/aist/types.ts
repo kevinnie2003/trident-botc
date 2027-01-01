@@ -210,7 +210,7 @@ export type Entry = { at: string; time?: number } & (
 export interface FabledState { name: string; on: boolean; say?: string }
 
 /** 一次判定：结束后所有人能看到，也能说哪条判错了。wakes 是 AI 安排今晚叫谁、不叫谁 */
-export interface Ruling { at: string; event: Event; why: string; wakes?: Wake[]; ops: Op[]; /** 代码核对时提过的问题 */ asked: string[]; failed?: boolean }
+export interface Ruling { at: string; event: Event; why: string; wakes?: Wake[]; ops: Op[]; /** 代码核对时提过的问题 */ asked: string[]; failed?: boolean; /** 从问 AI 到判完用了多少毫秒，重问、等 Key 修好的时间都算 */ ms?: number }
 
 /** 在等什么 */
 export type Wait =

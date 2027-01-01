@@ -662,7 +662,7 @@ export function deedText(d: Deed): string {
   }
 }
 const FAULT: Record<Refused, string> = {
-  late: '现在这个阶段不能做', asked: '他今天已经申请过', exiled: '今天已经发起过流放', side: '只能选对立阵营的玩家', who: '现在不能这样做', used: '他今天已经用过', dead: '已经死亡的玩家不能选、不能做',
+  late: '现在这个阶段不能做', asked: '他今天已经申请过', exiled: '今天已经发起过流放', side: '只能选对立阵营的玩家', who: '现在不能这样做', used: '他今天已经用过', ghost: '他已经死亡，每天只能公开发动一次，今天用过了', dead: '已经死亡的玩家不能选、不能做',
   many: '次数到上限了', again: '每人每天只能提名一次、被提名一次', self: '不能选自己', alive: '只能选存活的玩家', last: '不能和上一晚选一样的人', skip: '原文写的是必须选，不能不发动',
   count: '选的人数或角色数不对', same: '不能重复选同一个人', role: '剧本里没有这个角色', team: '不能选这种类型的角色', option: '要从给的几个选项里挑一个', text: '还没有写要说的话',
 }

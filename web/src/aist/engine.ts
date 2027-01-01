@@ -1,6 +1,6 @@
 // AI 说书的流程：什么时候叫谁、问什么、什么时候交给 AI 判定、提名投票怎么走。
 // 整局的状态是 game（能存成 JSON），服务器重启后接着跑。玩家的操作一个个排队处理，AI 判定时进来的操作等它判完
-import { INFO_FROM, atheist, canJoin, canNominateStoryteller, clock, deceived, doomed, exileNeed, guessPlan, isDemon, isInfoRow, justLearns, living, need, planOf, protects, readyNeed, rightsOf, roleOf, rowKey, secretVote, standing, teamOf, voteOrder, watching } from './table'
+import { INFO_FROM, atheist, canJoin, canNominateStoryteller, clock, deceived, doomed, exileNeed, guessPlan, isDemon, isInfoRow, justLearns, lastChance, living, need, planOf, protects, readyNeed, rightsOf, roleOf, rowKey, secretVote, standing, teamOf, voteOrder, watching } from './table'
 import { EVIL_GROUP, EVIL_HELLO, abilityNow, apply, checkReply, expire, fallback, isObj, lastPicks, readOps, readPlans, review, type Read, type ReplyFault, illNow, onceADay } from './ops'
 import { arrange, readWakes, reviewMissed, reviewNight, reviewRest, slots, usualNight } from './night'
 import { mustAsk, openOffer, readDeeds, type Deed } from './deeds'
@@ -30,8 +30,14 @@ export const LAST_GAP = 10_000
 /** 投票：开始前留几秒给大家举手（3 秒来不及），之后每个座位过多久 */
 export const VOTE_LEAD = 10_000
 export const VOTE_STEP = 2_000
+/** 最后一个人锁定以后停多久再公布 */
+export const VOTE_TAIL = 1_000
+/** 指针离开前最后一刻举的手，路上慢了这么多也算 */
+const VOTE_LATE = 500
 /** 一个人一天最多公开发动、来问几次（装别的角色也算） */
 export const ACTS_A_DAY = 3
+/** 死了的人每天能公开发动几次（用户定的：死人反复假发动，真消息被淹没，每次还要问一次 AI） */
+export const GHOST_ACTS = 1
 /** 每人每夜、每天最多私信几条 */
 export const MAIL_A_PHASE = 10
 /** 每人一局最多拉几个群 */
@@ -92,7 +98,7 @@ export type Input =
   /** 房主：不等了，没作答的当作不发动（有人中途离开、手机没电） */
   | { t: 'skip' }
 /** asked：今天已经申请过；exiled：今天已经对他发起过流放 */
-export type Refused = 'asked' | 'exiled' | 'late' | 'who' | 'used' | 'dead' | 'again' | 'many' | ReplyFault
+export type Refused = 'asked' | 'ghost' | 'exiled' | 'late' | 'who' | 'used' | 'dead' | 'again' | 'many' | ReplyFault
 
 /** 什么时候要叫一次 tick，不用等时间的返回 null。服务器照这个设闹钟 */
 export function tickAt(g: Game): number | null {
@@ -100,7 +106,7 @@ export function tickAt(g: Game): number | null {
   if (w?.t === 'noms') return w.since + NOMS_GAP
   if (w?.t === 'last') return w.since + LAST_GAP
   if (w?.t === 'rest') return restEnds(g, w)
-  return w?.t === 'vote' ? w.start + VOTE_STEP * Math.max(0, w.locked) : null
+  return w?.t !== 'vote' ? null : w.locked < g.seats.length ? w.start + VOTE_STEP * (w.locked + 1) : w.start + VOTE_STEP * g.seats.length + VOTE_TAIL
 }
 
 /** 夜里安静等着的到什么时候 */
@@ -357,6 +363,8 @@ export class Table {
         const mine = g.day.used.filter((x) => x.startsWith(`${i.seat}|`))
         if (mine.includes(key) ? onceADay(g.script, i.role) : new Set(mine).size >= ACTS_A_DAY) return 'used'
         if (mine.length >= MAIL_A_PHASE) return 'many'
+        // 真有这个能力的也一样，不然看得出谁是真的
+        if (i.t === 'act' && !g.seats[i.seat].seen && mine.filter((x) => planOf(g, x.slice(x.indexOf('|') + 1))?.day === 'public').length >= GHOST_ACTS) return 'ghost'
         const fault = plan.dayAsk ? checkReply(g, i.seat, plan.dayAsk, i.reply) : null
         if (fault) return fault
         g.day.used.push(key)
@@ -445,7 +453,7 @@ export class Table {
       case 'hand': {
         if (w?.t !== 'vote') return 'late'
         this.sweep()
-        if (!g.seats[i.seat] || voteOrder(g.seats.length, w.to).indexOf(i.seat) < w.locked) return 'late'
+        if (!g.seats[i.seat] || voteOrder(g.seats.length, w.to).indexOf(i.seat) < Math.floor((this.time() - VOTE_LATE - w.start) / VOTE_STEP)) return 'late'
         const { votes } = rightsOf(g, i.seat)
         if (!votes) return 'dead'
         w.hands = w.hands.filter((x) => x !== i.seat).concat(i.up ? Array.from({ length: Math.min(votes, Math.max(1, i.votes ?? votes)) }, () => i.seat) : [])
@@ -460,10 +468,10 @@ export class Table {
 
   private openVote({ from, to }: { from: number; to: number }) { this.game.wait = { t: 'vote', from, to, start: this.time() + VOTE_LEAD, hands: [], locked: 0 } }
 
-  /** 投票过到第几个座位了 */
+  /** 投票过到第几个座位了：指着谁时他还能改，离开了才锁定（用户 2027-01-01 定的） */
   private sweep() {
     const w = this.game.wait
-    if (w?.t === 'vote') w.locked = Math.max(w.locked, Math.min(this.game.seats.length, Math.floor((this.time() - w.start) / VOTE_STEP) + 1))
+    if (w?.t === 'vote') w.locked = Math.max(w.locked, Math.min(this.game.seats.length, Math.floor((this.time() - w.start) / VOTE_STEP)))
   }
 
   // MARK: 往下走
@@ -604,7 +612,7 @@ export class Table {
     if (!left.length) { delete g.joins; return }
     this.admitting = true
     const offer = left.map((c) => ({ c, at: Math.random() })).sort((a, b) => a.at - b.at).slice(0, 3).map((x) => x.c.name)
-    const event: Event = { k: 'join', seat, offer }
+    const event: Event = { k: 'join', seat, offer }, asking = this.time()
     const make = (role: string, side: Side, plan: RolePlan): Game => ({ ...g, plans: [...g.plans.filter((p) => p.role !== role), plan], seats: [...g.seats, { card: role, role, side, alive: true, seen: true, ghost: true, marks: [], gains: [], traveler: true }] })
     type Pick = { role: string; side: Side; plan: RolePlan; ops: Op[]; why: string }
     const got = await this.settle<Pick | null>('judge', event, (reply) => {
@@ -617,13 +625,14 @@ export class Table {
       return { value: { role: name, side, plan, ops: read.ops, why: read.why }, broken: false, problems: [...read.bad, ...review(then, event, read.ops)] }
     })
     const first = left.find((c) => c.name === offer[0])!
+    const ms = this.time() - asking
     const pick: Pick = got?.value ?? { role: first.name, side: 'good', plan: guessPlan(first), ops: [], why: '' }
     this.admitting = false
     const { plans, seats } = make(pick.role, pick.side, pick.plan)
     Object.assign(g, { plans, seats, dusk: [...g.dusk, true], fresh: [...(g.fresh ?? []), rowKey(seat, pick.role)] })
     if (g.joins && !--g.joins) delete g.joins
     this.note({ k: 'join', seat, role: pick.role, ability: roleOf(g.script, pick.role)?.ability ?? '', side: pick.side })
-    g.rulings.push({ at: clock(g), event, why: pick.why, ops: pick.ops, asked: got?.asked ?? [], ...(got ? {} : { failed: true }) })
+    g.rulings.push({ at: clock(g), event, why: pick.why, ops: pick.ops, asked: got?.asked ?? [], ms, ...(got ? {} : { failed: true }) })
     // 邪恶的旅行者知道恶魔是谁，不知道爪牙；恶魔不知道他
     const demons = g.seats.map((_, i) => i).filter((i) => isDemon(g, i))
     if (pick.side === 'evil') this.note({ k: 'op', op: { do: 'tell', seat, text: demons.length ? `恶魔是 ${demons.map((i) => `${i + 1}号`).join('、')}` : '没有恶魔在场', info: false, fake: false } }) // i18n-ignore 和 AI 写的话一样存在局里
@@ -644,7 +653,7 @@ export class Table {
   private async planNight() {
     const g = this.game, list = slots(g)
     if (!list.length) { g.tonight = []; return }
-    const event: Event = { k: 'night' }
+    const event: Event = { k: 'night' }, asking = this.time()
     const got = await this.settle('night', event, (reply) => {
       const { wakes, bad } = readWakes(isObj(reply) ? reply.wakes : null, g)
       return { value: wakes, broken: !wakes.length, problems: [...bad, ...reviewNight(g, list, wakes)] }
@@ -653,7 +662,7 @@ export class Table {
     const plan = got ? got.value.flatMap((w): Planned[] => arrange(g, [], [w])) : usualNight(g)
     g.tonight = plan
     g.declined = list.map((s) => rowKey(s.seat, s.role)).filter((k) => !plan.some((r) => rowKey(r.seat, r.role) === k))
-    g.rulings.push({ at: clock(g), event, why: '', ops: [], asked: got?.asked ?? [], ...(got ? { wakes: got.value } : { failed: true }) })
+    g.rulings.push({ at: clock(g), event, why: '', ops: [], asked: got?.asked ?? [], ms: this.time() - asking, ...(got ? { wakes: got.value } : { failed: true }) })
   }
 
   /** 今晚是几点开始的 */
@@ -745,6 +754,8 @@ export class Table {
     const { dead, back } = this.changes()
     this.note({ k: 'dawn', dead, back })
     for (const x of g.held.splice(0)) this.note(x.sorry ? { k: 'sorry', text: x.text } : { k: 'op', op: { do: 'say', text: x.text } })
+    // 只有首个白天能用的，天亮就告诉他：提名只等 15 秒，那时再说来不及
+    for (const { seat, role } of lastChance(g)) this.note({ k: 'op', op: { do: 'tell', seat, text: `${role}的能力只能在今天使用`, info: false, fake: false } }) // i18n-ignore 和 AI 写的话一样存在局里
     this.askHeld()
   }
   /** 天亮后一个个来，前一个答完、判完再问下一个 */
@@ -802,7 +813,7 @@ export class Table {
     if (w?.t === 'vote') {
       this.sweep()
       // 最后一个人也要停一下，看得到自己那票算没算
-      if (this.time() < w.start + VOTE_STEP * g.seats.length) return false
+      if (this.time() < w.start + VOTE_STEP * g.seats.length + VOTE_TAIL) return false
       await this.count(w)
       if (!g.wait && !this.done() && !g.day.ended) g.wait = { t: 'noms', since: this.time() }
       return true
@@ -900,7 +911,7 @@ export class Table {
     const act = event.k === 'answers' ? event.about : event
     const by = act.k === 'wake' || act.k === 'act' || act.k === 'consult' ? act.seat : -1
     const role = act.k === 'wake' || act.k === 'act' || act.k === 'consult' ? act.role : ''
-    const night = g.phase === 'night'
+    const night = g.phase === 'night', asking = this.time()
     const got = await this.settle<Read & { wakes: Wake[] }>('judge', event, (reply) => {
       const r = readOps(reply, g, by, role), w = night && isObj(reply) ? readWakes(reply.wakes, g) : { wakes: [], bad: [] }
       const value = { ...r, wakes: w.wakes }
@@ -908,7 +919,7 @@ export class Table {
     })
     const best = got?.value
     const plan = best ? { ops: best.ops, failed: -2 } : fallback(g, event)
-    g.rulings.push({ at: clock(g), event, why: best?.why ?? '', ...(best?.wakes.length ? { wakes: best.wakes } : {}), ops: plan.ops, asked: got?.asked ?? [], ...(best ? {} : { failed: true }) })
+    g.rulings.push({ at: clock(g), event, why: best?.why ?? '', ...(best?.wakes.length ? { wakes: best.wakes } : {}), ops: plan.ops, asked: got?.asked ?? [], ms: this.time() - asking, ...(best ? {} : { failed: true }) })
     if (!best && event.k === 'learn') for (const x of event.items) this.note({ k: 'failed', seat: x.seat })
     if (!best && plan.failed >= 0) {
       this.note({ k: 'failed', seat: plan.failed })

@@ -128,6 +128,7 @@ export function refusedText(r: Refused): string {
     case 'side': return t('只能选择对立阵营的玩家')
     case 'who': return t('当前无法进行此操作')
     case 'used': return t('今天已使用过')
+    case 'ghost': return t('死亡玩家每天只能公开发动一次能力')
     case 'dead': return t('死亡玩家无法进行此操作')
     case 'many': return t('次数已达上限，请稍后再试')
     case 'again': return t('每名玩家每天只能提名一次、被提名一次')

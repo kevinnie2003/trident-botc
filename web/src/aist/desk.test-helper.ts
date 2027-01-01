@@ -1,7 +1,7 @@
 // 测试用的一桌：假 AI 照测试里写的答，记下问过什么。只给 *.test.ts 用
 import { expect } from 'vitest'
 import { makeCharacter } from '../game/types'
-import { Table, VOTE_LEAD, VOTE_STEP, type AI, type Input } from './engine'
+import { Table, VOTE_LEAD, VOTE_STEP, VOTE_TAIL, type AI, type Input } from './engine'
 import { blankGame } from './setup'
 import { changedWakes, usualWakes } from './simulate'
 import { guessPlan, readyNeed } from './table'
@@ -91,7 +91,7 @@ export function desk(cards: string[], answer: (e: Event, g: Game, turn: number) 
       if (t.game.wait?.t !== 'speech') return
       await go({ t: 'spoken', seat: from }); if (to >= 0) await go({ t: 'spoken', seat: to })
       for (const seat of hands) await go({ t: 'hand', seat, up: true })
-      now += VOTE_LEAD + VOTE_STEP * t.game.seats.length
+      now += VOTE_LEAD + VOTE_STEP * t.game.seats.length + VOTE_TAIL
       await go({ t: 'tick' })
     },
   }
