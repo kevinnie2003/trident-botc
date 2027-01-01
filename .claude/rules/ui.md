@@ -18,3 +18,4 @@ paths:
 - 要输中文的框用 `ui/PlainTextArea`，截长度用它的 `maxLength`，别在 onChange 里改内容，iPhone 拼字会断。
 - 行内文字调淡用 `color-mix(in srgb, currentColor 60%, transparent)`，别用 `opacity`，Safari 会裁掉加粗字的最右一笔。
 - 中英文：变量 `t('{n}号', { n })`，单复数 `{n:game|games}`，同一句中文要两种英文写 `t('角色能力##顶栏')`，故意不翻的行尾写 `// i18n-ignore`。剧本 JSON、AI 提示词、`game/builtins.ts` 不翻，存下来或拿来比较的值只在显示时翻。中转的错误文字翻在 `en/relay.ts`。
+- 会存成图的界面（年度总结、结算图、战绩图、复盘长图）外圈和光晕不用 `box-shadow`，iPhone 存图会画偏，用真的圆环、渐变或 `outline`。

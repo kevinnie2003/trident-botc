@@ -200,8 +200,8 @@ function VoteDot({ dead, size = 5 }: { dead?: boolean; size?: number }) {
   return <span style={{ width: size, height: size, borderRadius: size, flexShrink: 0, boxSizing: 'border-box', background: dead ? 'var(--paper)' : dim(60), border: `1.3px solid ${dim(60)}` }} />
 }
 
-/** 生命线上的记号之间留一圈纸色，把线断开 */
-const ring = '0 0 0 2px var(--paper)'
+/** 生命线上的记号之间留一圈纸色，把线断开。不用 box-shadow：存图时 iPhone 会画偏 */
+const ring = '2px solid var(--paper)'
 /** 处决、流放：亮红，和普通死亡的黑点、邪恶阵营的深红线分得开（深浅模式都看得清） */
 const EXEC_RED = '#e5372c'
 
@@ -211,7 +211,7 @@ function NomPill({ target, out, exile }: { target: number; out: string; exile: b
   return (
     <span style={{
       ...rounded(10.5, 900), letterSpacing: 0, minWidth: 18, height: 18, padding: '0 4px', borderRadius: 9, boxSizing: 'border-box',
-      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1, boxShadow: ring,
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1, outline: ring,
       background: hit ? EXEC_RED : 'var(--paper)', color: hit ? 'var(--paper)' : 'var(--ink)',
       border: `1.8px ${exile ? 'dashed' : 'solid'} ${hit ? EXEC_RED : 'var(--ink)'}`,
     }}>{target}</span>
@@ -220,12 +220,12 @@ function NomPill({ target, out, exile }: { target: number; out: string; exile: b
 
 /** 死了：圆点，处决、流放是红的 */
 function DeathDot({ how, size = 12 }: { how: DeathHow; size?: number }) {
-  return <span style={{ width: size, height: size, borderRadius: size, flexShrink: 0, boxShadow: ring, background: how === 'executed' || how === 'exiled' ? EXEC_RED : 'var(--ink)' }} />
+  return <span style={{ width: size, height: size, borderRadius: size, flexShrink: 0, outline: ring, background: how === 'executed' || how === 'exiled' ? EXEC_RED : 'var(--ink)' }} />
 }
 
 /** 换了角色：新角色类型颜色的菱形 */
 function Diamond({ color, size = 9 }: { color: string; size?: number }) {
-  return <span style={{ width: size, height: size, flexShrink: 0, transform: 'rotate(45deg)', borderRadius: 2, boxShadow: ring, background: color, margin: '0 2px' }} />
+  return <span style={{ width: size, height: size, flexShrink: 0, transform: 'rotate(45deg)', borderRadius: 2, outline: ring, background: color, margin: '0 2px' }} />
 }
 
 /** 这件事之后是哪边：转阵营、换成另一边的角色 */
@@ -263,10 +263,10 @@ function Lane({ evs, alive, side, night, last, absent, entering, rel }: {
   const marks: React.ReactNode[] = []
   for (const e of evs) {
     if (e.k === 'nominate') marks.push(<NomPill target={e.target} out={e.out} exile={e.exile} />)
-    else if (e.k === 'role' && e.enter) marks.push(<span style={{ width: 9, height: 9, borderRadius: 9, flexShrink: 0, background: sideColor(evs.reduce((s, x) => sideAfter(x, s), side)), boxShadow: ring }} />)
+    else if (e.k === 'role' && e.enter) marks.push(<span style={{ width: 9, height: 9, borderRadius: 9, flexShrink: 0, background: sideColor(evs.reduce((s, x) => sideAfter(x, s), side)), outline: ring }} />)
     else if (e.k === 'role') marks.push(<Diamond color={e.team !== undefined ? teamIdColor(e.team) : 'var(--ink)'} />)
     else if (e.k === 'turned' && !evs.some((x) => x.k === 'role')) marks.push(<Diamond color={sideColor(e.side)} />)
-    else if (e.k === 'revived') marks.push(<span style={{ width: 11, height: 11, borderRadius: 11, boxSizing: 'border-box', border: `2.5px solid ${sideColor(after.side)}`, background: 'var(--paper)', boxShadow: ring }} />)
+    else if (e.k === 'revived') marks.push(<span style={{ width: 11, height: 11, borderRadius: 11, boxSizing: 'border-box', border: `2.5px solid ${sideColor(after.side)}`, background: 'var(--paper)', outline: ring }} />)
   }
   if (death) marks.push(<DeathDot how={death.how} />)
   return (

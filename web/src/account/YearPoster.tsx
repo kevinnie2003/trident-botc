@@ -36,8 +36,8 @@ const W = 900
 const LIGHT = '#f6f1e2'
 const SOFT = 'rgba(246,241,226,0.7)'
 const GOLD = '#f0c98a'
-const GOOD = '#4aa3ee'
-const EVIL = '#e5533f'
+const GOOD = '#4aa3ee', GOOD_RGB = '74,163,238'
+const EVIL = '#e5533f', EVIL_RGB = '229,83,63'
 const INK = '#2a2236'
 const SERIF = 'ui-serif, "Songti SC", STSong, "Noto Serif SC", "Source Han Serif SC", serif'
 
@@ -83,6 +83,24 @@ function Phase({ icon: Icon, name, sub }: { icon: IconType; name: string; sub: s
   )
 }
 
+/**
+ * 一圈圈的描边和光晕，垫在里面那一层的后面（外面的框要 position: relative）。
+ * 不能用 box-shadow：iPhone、Mac 的 Safari 把页面画成图时会把阴影画偏，还切成方块
+ */
+function Halo({ radius, rings = [], glow }: { radius: number | '50%'; rings?: [width: number, color: string][]; glow?: { size: number; rgb: string; alpha: number } }) {
+  const layer = (out: number, background: string, key: string) => (
+    <span key={key} style={{ position: 'absolute', inset: -out, borderRadius: radius === '50%' ? '50%' : radius + out, background }} />
+  )
+  // 光晕是很多层淡淡的底叠出来的，越往外越少
+  const steps = glow ? Math.max(6, Math.min(18, Math.round(glow.size / 2))) : 0
+  return (
+    <span aria-hidden style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+      {glow ? Array.from({ length: steps }, (_, i) => layer(glow.size * (1 - i / steps), `rgba(${glow.rgb},${(glow.alpha * 2 * (i + 1) / (steps * (steps + 1))).toFixed(4)})`, `g${i}`)) : null}
+      {[...rings].sort((a, b) => b[0] - a[0]).map(([w, c]) => layer(w, c, `r${w}`))}
+    </span>
+  )
+}
+
 /** 一枚角色 token：羊皮纸圆片，中间是图，底下沿着弧写名字 */
 function TitleToken({ id, name, size = 290 }: { id: string; name: string; size?: number }) {
   const Icon = TITLE_ICONS[id] ?? GiFarmer
@@ -92,10 +110,12 @@ function TitleToken({ id, name, size = 290 }: { id: string; name: string; size?:
   const units = [...name].reduce((n, c) => n + (/[　-鿿＀-￯]/.test(c) ? 1 : 0.58), 0) // i18n-ignore
   const fs = Math.min(size * 0.124, (Math.PI * arc * 0.8) / Math.max(units, 1))
   return (
+    <div style={{ position: 'relative', flexShrink: 0, width: size, height: size }}>
+    <Halo radius="50%" rings={[[3, '#141834']]} glow={{ size: 34, rgb: '240,201,138', alpha: 0.4 }} />
     <div style={{
-      width: size, height: size, flexShrink: 0, borderRadius: '50%', position: 'relative', boxSizing: 'border-box',
-      background: 'radial-gradient(circle at 40% 32%, #f7eed6 0%, #e6d4ac 58%, #c9ae7c 100%)',
-      border: `6px solid ${GOLD}`, boxShadow: '0 0 0 3px rgba(20,24,52,0.9), 0 0 46px rgba(240,201,138,0.45), inset 0 0 24px rgba(90,60,20,0.35)',
+      width: size, height: size, borderRadius: '50%', position: 'relative', boxSizing: 'border-box',
+      background: 'radial-gradient(circle closest-side, rgba(90,60,20,0) 80%, rgba(90,60,20,0.22) 100%), radial-gradient(circle at 40% 32%, #f7eed6 0%, #e6d4ac 58%, #c9ae7c 100%)',
+      border: `6px solid ${GOLD}`,
     }}>
       <div style={{ position: 'absolute', left: 0, right: 0, top: size * 0.14, display: 'flex', justifyContent: 'center' }}>
         <Icon size={size * 0.48} color={INK} />
@@ -108,6 +128,7 @@ function TitleToken({ id, name, size = 290 }: { id: string; name: string; size?:
           <textPath href={`#arc-${id}`} startOffset="50%">{name}</textPath>
         </text>
       </svg>
+    </div>
     </div>
   )
 }
@@ -185,14 +206,16 @@ function TownSquare({ r }: { r: YearReview }) {
 function Seat({ x, y, size, evil, win, star }: { x: number; y: number; size: number; evil: boolean; win: boolean; star: boolean }) {
   const c = evil ? EVIL : GOOD
   return (
+    <span style={{ position: 'absolute', left: x - size / 2, top: y - size / 2, width: size, height: size }}>
+    {star ? <Halo radius="50%" rings={[[Math.max(2, size * 0.06), c]]} glow={{ size: size * 0.45, rgb: '240,201,138', alpha: 0.75 }} /> : win ? <Halo radius="50%" glow={{ size: size * 0.3, rgb: evil ? EVIL_RGB : GOOD_RGB, alpha: 0.45 }} /> : null}
     <span style={{
-      position: 'absolute', left: x - size / 2, top: y - size / 2, width: size, height: size, borderRadius: '50%', boxSizing: 'border-box',
+      position: 'absolute', inset: 0, borderRadius: '50%', boxSizing: 'border-box',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
-      background: win ? c : 'rgba(20,24,52,0.75)',
+      background: win ? c : star ? '#1b1d3c' : 'rgba(20,24,52,0.75)',
       border: star ? `${Math.max(3, size * 0.12)}px solid ${GOLD}` : `${Math.max(2.5, size * 0.12)}px solid ${c}`,
-      boxShadow: star ? `0 0 0 ${Math.max(2, size * 0.06)}px ${c}, 0 0 ${size * 0.6}px rgba(240,201,138,0.85)` : win ? `0 0 ${size * 0.4}px ${c}88` : 'none',
     }}>
       {star ? <span style={{ fontSize: size * 0.62, lineHeight: 1, color: win ? '#fff8e6' : GOLD, marginTop: -size * 0.04 }}>★</span> : null}
+    </span>
     </span>
   )
 }
@@ -245,8 +268,9 @@ function RoleIcon({ r, src }: { r: NonNullable<YearReview['topRole']>; src: stri
 /** 头像画成一枚小 token */
 function AvatarToken({ avatar, name }: { avatar?: string; name: string }) {
   return (
-    <div style={{ borderRadius: '50%', boxShadow: `0 0 0 4px ${GOLD}, 0 0 22px rgba(240,201,138,0.4)`, flexShrink: 0 }}>
-      <Avatar avatar={avatar} name={name} size={96} filled />
+    <div style={{ position: 'relative', flexShrink: 0 }}>
+      <Halo radius="50%" rings={[[4, GOLD]]} glow={{ size: 18, rgb: '240,201,138', alpha: 0.35 }} />
+      <div style={{ position: 'relative' }}><Avatar avatar={avatar} name={name} size={96} filled /></div>
     </div>
   )
 }
@@ -319,8 +343,9 @@ export function YearPoster({ user, r, icons }: { user: PosterUser; r: YearReview
       <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 22 }}>
         {/* 头像、名字、年份 */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-          <div style={{ borderRadius: '50%', boxShadow: '0 0 0 4px rgba(246,241,226,0.85)', flexShrink: 0 }}>
-            <Avatar avatar={user.avatar} name={user.username} size={84} filled />
+          <div style={{ position: 'relative', flexShrink: 0 }}>
+            <Halo radius="50%" rings={[[4, '#d4d0c8']]} />
+            <div style={{ position: 'relative' }}><Avatar avatar={user.avatar} name={user.username} size={84} filled /></div>
           </div>
           <div style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
             <div style={{ ...rounded(34, 900), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{user.username}</div>
@@ -336,7 +361,10 @@ export function YearPoster({ user, r, icons }: { user: PosterUser; r: YearReview
           {isLook(user.avatar) ? (
             // 穿了装扮的画全身，年度称号的 token 压在脚边
             <div style={{ position: 'relative', flexShrink: 0, width: 300, paddingBottom: 46 }}>
-              <div style={{ borderRadius: 30, boxShadow: `0 0 0 6px ${GOLD}, 0 0 0 9px rgba(20,24,52,0.9), 0 0 50px rgba(240,201,138,0.45)`, width: 276 }}><LookFigure code={user.avatar!} size={276} radius={30} /></div>
+              <div style={{ position: 'relative', width: 276 }}>
+                <Halo radius={30} rings={[[6, GOLD], [9, '#141834']]} glow={{ size: 38, rgb: '240,201,138', alpha: 0.4 }} />
+                <div style={{ position: 'relative' }}><LookFigure code={user.avatar!} size={276} radius={30} /></div>
+              </div>
               <div style={{ position: 'absolute', right: -14, bottom: 0 }}><TitleToken id={r.title.id} name={r.title.name} size={164} /></div>
             </div>
           ) : <TitleToken id={r.title.id} name={r.title.name} />}
@@ -406,7 +434,7 @@ export function YearPoster({ user, r, icons }: { user: PosterUser; r: YearReview
             <div style={{ display: 'grid', gridTemplateColumns: `repeat(${YEAR_LOOKS}, 1fr)`, gap: 12 }}>
               {looks.map(({ slot, item }) => (
                 <div key={slot + item.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 9, minWidth: 0 }}>
-                  <div style={{ borderRadius: 24, boxShadow: `0 0 0 4px ${RARITY_COLOR[rarityOf(slot, item.id)]}` }}><LookFigure code={encodeLook({ ...base, ...(slot === 'hair' ? { hat: 'none' } : {}), [slot]: item.id })} slot={slot} size={126} radius={24} /></div>
+                  <div style={{ position: 'relative' }}><Halo radius={24} rings={[[4, RARITY_COLOR[rarityOf(slot, item.id)]]]} /><div style={{ position: 'relative' }}><LookFigure code={encodeLook({ ...base, ...(slot === 'hair' ? { hat: 'none' } : {}), [slot]: item.id })} slot={slot} size={126} radius={24} /></div></div>
                   <span style={{ ...rounded(19, 900), textAlign: 'center', lineHeight: 1.2 }}>{item.name()}</span>
                   <RarityTag rarity={rarityOf(slot, item.id)} size={15} />
                 </div>
@@ -481,7 +509,8 @@ export function YearPosterView({ user, r }: { user: PosterUser; r: YearReview })
 /** 画成图：放在屏幕外面渲染一次，截图，拿掉 */
 export async function renderYearPoster(user: AccountUser, r: YearReview): Promise<Blob | null> {
   const urls = r.topRole?.icon ? [r.topRole.icon] : []
-  await fetchIcons(urls, 6000)
+  // 到点那会儿看的人多，图标下得慢：没下来再试一次，别画成一个字
+  for (let i = 0; i < 2 && Object.values(cachedIcons(urls)).some((x) => !x); i++) await fetchIcons(urls, 7000)
   const host = document.createElement('div')
   host.style.cssText = `position:fixed;left:-10000px;top:0;width:${W}px;pointer-events:none;`
   document.body.appendChild(host)
