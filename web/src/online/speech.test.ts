@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { levelSpeech, pauseFinder, RATE, wavOf } from './speech'
+import { levelSpeech, pauseFinder, RATE, speechCutter, wavOf } from './speech'
 
 /** 一句一句的“人声”：响 0.6 秒停 0.4 秒，loud 是音量；底下一直有底噪 */
 function talk(seconds: number, loud: number, noise = 0.0005): Float32Array {
@@ -71,5 +71,41 @@ describe('在停顿的地方断开', () => {
     for (let i = 0; i < loud.length; i++) loud[i] *= 1 + i / loud.length
     expect(cutAt(loud)).toBeLessThanOrEqual(38.1)
     expect(cutAt(new Float32Array(60 * RATE))).toBeCloseTo(24, 0)
+  })
+})
+
+describe('自己的麦克风说完一句切一段', () => {
+  /** 一小块一小块喂进去，返回切下来的每段多少秒 */
+  const run = (...bits: Float32Array[]) => {
+    const c = speechCutter(RATE), out: number[] = []
+    for (const b of bits) for (let i = 0; i < b.length; i += 2048) { const d = c.push(b.slice(i, i + 2048)); if (d) out.push(d.pcm.length / RATE) }
+    const last = c.end()
+    return { out, last: last ? last.pcm.length / RATE : 0 }
+  }
+  const hush = (sec: number) => talk(sec, 0)
+
+  it('没说话的什么都不交，碰一下、咳一声也不交', () => {
+    expect(run(hush(120))).toEqual({ out: [], last: 0 })
+    expect(run(hush(5), talk(0.3, 0.1), hush(20))).toEqual({ out: [], last: 0 })
+  })
+
+  it('说完一句就切，只多留半秒空白', () => {
+    const { out, last } = run(hush(30), talk(4, 0.1), hush(40), talk(15, 0.1), hush(30))
+    expect(out).toHaveLength(2)
+    expect(out[0]).toBeGreaterThan(3.5); expect(out[0]).toBeLessThan(5.5)
+    expect(out[1]).toBeGreaterThan(14); expect(out[1]).toBeLessThan(16.6)
+    expect(last).toBe(0)
+  })
+
+  it('一直说不停的，不超过中转收的 40 秒；停录时手上那段照样交', () => {
+    const { out, last } = run(talk(50, 0.1))
+    expect(out.every((x) => x <= 37)).toBe(true)
+    expect(out.reduce((a, x) => a + x, 0) + last).toBeGreaterThan(48)
+  })
+
+  it('ago 是从多久以前开始的', () => {
+    const c = speechCutter(RATE)
+    c.push(talk(3, 0.1)); c.push(hush(2))
+    expect(c.end()!.ago).toBeCloseTo(5000, -1)
   })
 })

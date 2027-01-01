@@ -201,6 +201,7 @@ export class Accounts extends DurableObject<object> {
     // 好友申请（社区里点名字加的）：对方同意才加上。id 只给收到的人，不是账号编号；忽略了的留着，同一个人再申请不再推送。不备份
     sql.exec('CREATE TABLE IF NOT EXISTS friend_requests (id TEXT PRIMARY KEY, from_id TEXT NOT NULL, to_id TEXT NOT NULL, at INTEGER NOT NULL, ignored INTEGER NOT NULL DEFAULT 0, UNIQUE (from_id, to_id))')
     // 录音转文字用了多少秒（transcribe.ts）：按 UTC 的日子记，全站一行 key 是 '*'，每个说书人（账号或房间）一行。留几天，不备份
+    sql.exec('CREATE TABLE IF NOT EXISTS voice_usage (month TEXT PRIMARY KEY, seconds INTEGER NOT NULL)')
     sql.exec('CREATE TABLE IF NOT EXISTS asr_usage (day TEXT NOT NULL, key TEXT NOT NULL, seconds INTEGER NOT NULL, PRIMARY KEY (day, key))')
     // 网页出错的报告（errors.ts），同样的错只记一行、数次数；不备份，留 7 天、最多 300 种
     sql.exec('CREATE TABLE IF NOT EXISTS client_errors (key TEXT PRIMARY KEY, page TEXT NOT NULL, msg TEXT NOT NULL, stack TEXT NOT NULL, ua TEXT NOT NULL, ver TEXT NOT NULL, first_at INTEGER NOT NULL, last_at INTEGER NOT NULL, count INTEGER NOT NULL)')
@@ -267,6 +268,13 @@ export class Accounts extends DurableObject<object> {
   }
   /** 最近一次服务商回的错（0 是好了）：站长后台提示 Key 失效、额度用完 */
   async noteLendError(status: number): Promise<void> { this.sql.exec('UPDATE ai_lend SET error = ? WHERE id = 1 AND error != ?', status, status) }
+
+  /** 内置语音这个月一共送了几秒（每条声音各算各的），加上 seconds 以后的（voice.ts 到上限就不让加入） */
+  async voiceUse(seconds: number, now = Date.now()): Promise<number> {
+    const month = new Date(now).toISOString().slice(0, 7)
+    if (seconds > 0) this.sql.exec('INSERT INTO voice_usage (month, seconds) VALUES (?, ?) ON CONFLICT (month) DO UPDATE SET seconds = seconds + excluded.seconds', month, Math.round(seconds))
+    return this.sql.exec<{ s: number }>('SELECT seconds AS s FROM voice_usage WHERE month = ?', month).toArray()[0]?.s ?? 0
+  }
 
   /**
    * 录音转文字记账：先占上这一段的秒数，超过全站或这个人当天的上限就不给（返回 null）。

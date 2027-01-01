@@ -1,4 +1,5 @@
 // 联机系统的消息格式：网页（说书人、玩家）和中转服务（relay/）共用这一份
+import type { OpenNoms, Place, RemoteInfo, RemoteNo } from './remote'
 import type { TalkEdit, TalkPart } from '../game/transcript'
 import type { TableCount } from '../game/voting'
 import type { Input, Refused } from '../aist/engine'
@@ -1087,6 +1088,11 @@ export interface PublicDeath {
 /** 说书人点“发给所有人”那一刻的场上情况：活着几个、几票上处决台（game/voting.ts 的 tableCount）。at 是中转收到的时刻 */
 export interface TableNotice extends TableCount { id: string; at: number }
 
+/** 内置语音：网页请中转开会话、交换连接信息。sdp 是浏览器给的，中转原样转给转发服务 */
+export type RtcAsk = { op: 'join' } | { op: 'push'; sdp: string; mid: string; off?: boolean } | { op: 'pull'; ids: string[] } | { op: 'answer'; sdp: string } | { op: 'mute'; off: boolean } | { op: 'leave' }
+/** off 房间没开内置语音，full 人满了或这个月的用量到了，gone 中转已经不认这台设备（重新加入），fail 转发服务出错 */
+export interface RtcReply { type: 'rtc'; n: number; error?: 'off' | 'full' | 'gone' | 'fail'; vid?: string; ice?: unknown[]; sdp?: string; tracks?: { id: string; mid: string }[] }
+
 /** 白天的提名：谁提名谁（座位，21 是说书人；exile 是流放）；投完票多了举手的座位、票数和结果（登上处决台或流放、平票、票数不足、没超过最高票）。at 是中转收到的时刻 */
 export interface Trial { from: number; to: number; exile?: boolean; votes?: number[]; count?: number; need?: number; result?: 'up' | 'tie' | 'low' | 'less'; at?: number }
 
@@ -1138,6 +1144,12 @@ export interface RoomInfo {
   nextRoom?: string
   /** AI 说书的房间：没有说书人 */
   aist?: AistInfo
+  /** 线上局（net/remote.ts）：没写就是大家坐在一起 */
+  remote?: RemoteInfo
+  /** 加入了内置语音、开着麦克风的设备（同一座位可能有两台）；off 是自己静音 */
+  mics?: { id: string; seat: number; off?: true }[]
+  /** 中转设好了转发服务，能开内置语音 */
+  canVoice?: true
 }
 
 /** 玩家互相扔着玩的道具。哪几样要解锁在 account/look.ts 的 GIFT_ITEMS，中转收到时核对 */
@@ -1198,6 +1210,8 @@ export type AistOrder =
   | { op: 'skip' }
   /** 提前结束，宣布哪方获胜 */
   | { op: 'end'; side: 'good' | 'evil' }
+  /** 开关线上局、内置语音 */
+  | { op: 'remote'; on: boolean; voice: boolean; rec?: boolean }
   /** 结束后不等大家投完，先公布 MVP 或者说书人的赞踩 */
   | { op: 'reveal'; what: 'mvp' | 'rating' }
   | { op: 'close' }
@@ -1240,7 +1254,7 @@ export interface TalkLine {
   phase: string
   text: string
   /** with：录的人自己选的和谁私聊（从 0 开始，-1 是说书人），没选就没有 */
-  private?: { seat: number; name: string; with?: number[] }
+  private?: { seat: number; name: string; with?: number[]; own?: true }
   /** AI 校对改过的地方（game/transcript.ts），没校对过的没有 */
   fixes?: TalkEdit[]
   /** 说书人手动改过的（game/transcript.ts）：分成几句，写着谁说的、是不是重点 */
@@ -1262,6 +1276,8 @@ export interface TalkChunk {
   private?: true
   /** 私聊：和谁（从 0 开始，-1 是说书人） */
   with?: number[]
+  /** 线上局里他自己的麦克风录的：说话的就是 seat */
+  own?: true
   at: number
   phase: string
   seconds: number
@@ -1270,7 +1286,7 @@ export interface TalkChunk {
 }
 
 /**
- * 我录的几段怎么样了（2026-12-23 用户要的，录音条上写出来）：中转按录音的人记，只发给本人，不带文字。
+ * 我录的几段怎么样了（2026-12-23 用户要的）：中转按录音的人记，只发给本人，不带文字。
  * got 收到的段数，done 转出文字的，empty 没听到说话的，lost 转不出来、放弃了的；剩下的还在转。
  * ids 最近收到的几段的编号（录音的那台手机自己编的），它认得出正在传的那段是不是已经收到了
  */
@@ -1422,6 +1438,30 @@ export type ClientMessage =
   | { type: 'grimoireLive'; grimoire: GrimoireInfo | null; story?: LiveStory; logsFrom?: number; more?: true }
   | { type: 'unwatchKick'; id: string }
   | { type: 'close' }
+  // 线上局（net/remote.ts）
+  /** 开关线上局、内置语音（说书人；AI 说书的房主走 AistOrder） */
+  | { type: 'remote'; on: boolean; voice: boolean; /** 全员录音，不写就不变 */ rec?: boolean }
+  /** 去一个地点，null 是回广场。说书人不受门锁限制 */
+  | { type: 'go'; place: Place | null }
+  /** 锁上、打开我所在地点的门 */
+  | { type: 'lock'; on: boolean }
+  /** 召集所有人回广场（说书人） */
+  | { type: 'recall'; on: boolean }
+  /** 开放、结束玩家自己提名（说书人），带上今天提过名的、被提名过的 */
+  | { type: 'noms'; noms: OpenNoms | null }
+  /** 提名几号 */
+  | { type: 'nominate'; to: number }
+  /** 开始计票、停下（说书人），计的是 trial 里的那次 */
+  | { type: 'poll'; on: boolean; secret?: true; goal?: number }
+  | { type: 'hand'; up: boolean }
+  /** 全体静音（说书人） */
+  | { type: 'hush'; on: boolean }
+  /** 玩家申请发言；说书人同意、收回（seat） */
+  | { type: 'floor'; on: boolean; seat?: number }
+  /** 内置语音（net/voice.ts、relay/src/voice.ts）：n 对回音用 */
+  | ({ type: 'rtc'; n: number } & RtcAsk)
+  /** 说书人单独和一名玩家通话，null 是挂断 */
+  | { type: 'call'; seat: number | null }
   /** AI 说书的房间里玩家的操作（座位按连接算）。id 对上回音 aistDone */
   | { type: 'aist'; id: string; input: Input }
 
@@ -1468,6 +1508,14 @@ export type ServerMessage =
   | { type: 'talk'; lines: TalkLine[]; reset?: true }
   /** 我自己录的几段怎么样了（说书人、录私聊的玩家各收各的） */
   | { type: 'talkStat'; stat: TalkStat }
+  // 线上局
+  /** 刚才的操作不行 */
+  | { type: 'remoteNo'; why: RemoteNo }
+  /** 说书人正在和我单独通话 */
+  | { type: 'call'; on: boolean }
+  | RtcReply
+  /** 给说书人：几号要提名几号 */
+  | { type: 'nominate'; from: number; to: number }
   // AI 说书的房间
   /** 我看到的这一局 */
   | { type: 'view'; view: View }

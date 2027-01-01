@@ -7,6 +7,7 @@ import { mustAsk, openOffer, readDeeds, type Deed } from './deeds'
 import { deedFault, deedText, dmFix, dmPrompt, dmSystem, eventPrompt, fixPrompt, judgeSystem, understandPrompt, understandSystem } from './prompts'
 import { aiExtractJSON } from '../ai/json'
 import { isEmoji, putReaction } from '../game/emoji'
+import { VOTE_LATE, VOTE_LEAD, VOTE_STEP, VOTE_TAIL } from '../game/pointer'
 import { noReply, type Entry, type Event, type Game, type Mail, type Op, type Planned, type Reply, type RolePlan, type Side, type Wait, type Wake } from './types'
 
 /** 没有人提名，过多久结束今天的提名 */
@@ -27,13 +28,7 @@ export const TALK_GAP = 20_000
 export const TALK_MORE = 60_000
 /** 天亮前留多久，让没被叫醒的人问 */
 export const LAST_GAP = 10_000
-/** 投票：开始前留几秒给大家举手（3 秒来不及），之后每个座位过多久 */
-export const VOTE_LEAD = 10_000
-export const VOTE_STEP = 2_000
-/** 最后一个人锁定以后停多久再公布 */
-export const VOTE_TAIL = 1_000
-/** 指针离开前最后一刻举的手，路上慢了这么多也算 */
-const VOTE_LATE = 500
+export { VOTE_LEAD, VOTE_STEP, VOTE_TAIL }
 /** 一个人一天最多公开发动、来问几次（装别的角色也算） */
 export const ACTS_A_DAY = 3
 /** 死了的人每天能公开发动几次（用户定的：死人反复假发动，真消息被淹没，每次还要问一次 AI） */

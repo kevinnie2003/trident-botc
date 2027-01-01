@@ -6,7 +6,7 @@ import { AISettings, useAISettings } from '../../ai/providers'
 import { loadGameData } from '../../game/loadScript'
 import { joinOnline } from '../../home/launch'
 import { changeScript, openAistRoom } from '../../net/aistRoom'
-import { SetGroup, SetRow, SetStepper } from '../../settings/SettingsKit'
+import { SetGroup, SetRow, SetStepper, SetSwitch } from '../../settings/SettingsKit'
 import { showAlert } from '../../ui/Alert'
 import { useBackLayer } from '../../ui/backLayer'
 import { CloseButton } from '../../mobile/MobilePage'
@@ -23,7 +23,7 @@ export function CreateAist({ items, room, onClose }: { items: Record<string, unk
   useBackLayer(true, onClose)
   const compact = useCompact()
   const [script] = useState(() => toScript(loadGameData(items as Parameters<typeof loadGameData>[0])))
-  const [seats, setSeats] = useState(7)
+  const [seats, setSeats] = useState(7), [online, setOnline] = useState(false), [voice, setVoice] = useState(true)
   const [busy, setBusy] = useState(false)
   const [settings, setSettings] = useState(false)
   useAISettings((s) => s.version)
@@ -35,7 +35,7 @@ export function CreateAist({ items, room, onClose }: { items: Record<string, unk
     setBusy(true)
     let error: string | null
     if (room) { error = await changeScript(room, script); if (!error) joinOnline(room) }
-    else { const got = await openAistRoom(script, seats); error = 'error' in got ? got.error : null; if ('code' in got) joinOnline(got.code) }
+    else { const got = await openAistRoom(script, seats, undefined, online ? (voice ? { voice: true } : {}) : undefined); error = 'error' in got ? got.error : null; if ('code' in got) joinOnline(got.code) }
     if (error) { setBusy(false); showAlert({ title: error, buttons: [{ label: t('好') }] }) }
   }
   return (
@@ -49,8 +49,10 @@ export function CreateAist({ items, room, onClose }: { items: Record<string, unk
           <SetGroup title={t('剧本')} footer={cannot.length ? <>{t('AI 说书暂不支持以下角色，本局不会出现：{roles}', { roles: cannot.join(t('、')) })}{short ? <span style={{ display: 'block', color: 'var(--warningRed)' }}>{none ? t('其余角色不足以开局，请更换剧本。') : t('其余角色不足 {n} 人局，请减少人数或更换剧本。', { n: seats })}</span> : null}</> : undefined}>
             <SetRow title={script.name || t('无名剧本')} />
           </SetGroup>
-          {room ? null : <SetGroup title={t('对局##一局')} footer={t('讨论当面进行，夜晚信息和提名投票在手机上完成。')}>
+          {room ? null : <SetGroup title={t('对局##一局')} footer={!online ? t('讨论当面进行，夜晚信息和提名投票在手机上完成。') : voice ? t('玩家在手机上前往不同地点私聊，使用内置语音。') : t('玩家在手机上前往不同地点私聊，使用其他语音软件。')}>
             <SetRow title={t('人数')} right={<SetStepper text={seats} onMinus={() => setSeats(seats - 1)} onPlus={() => setSeats(seats + 1)} minusOff={seats <= MIN_PLAYERS} plusOff={seats >= MAX_PLAYERS} />} />
+            <SetRow title={t('线上游玩')} right={<SetSwitch on={online} onChange={setOnline} label={t('线上游玩')} />} />
+            {online ? <SetRow title={t('内置语音')} right={<SetSwitch on={voice} onChange={setVoice} label={t('内置语音')} />} /> : null}
           </SetGroup>}
           <SetGroup title={t('AI')} footer={!ready ? undefined : lent ? t('由 {name} 提供，计入每日借用次数。', { name: lent.from }) : t('7 人局约 30 至 60 次请求，结束后自动生成 AI 复盘，费用由你的 Key 承担。Key 暂存于房间，复盘完成后删除。')}>
             <SetRow title={ready ? provider.name : t('尚未配置 AI')} hint={ready ? model : undefined} detail={ready ? undefined : t('AI 设置')} chevron onClick={() => setSettings(true)} />

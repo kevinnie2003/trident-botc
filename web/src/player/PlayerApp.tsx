@@ -1,4 +1,5 @@
 // 三叉戟联机（玩家端）：选座位，夜里看手机收说书人的信息、选人回传
+import { PlayerMic } from '../remote/lazyVoice'
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { CODE_LENGTH, normalizeCode } from '../net/protocol'
 import { DEMO_PAGE, isPlayerDemo, PLAYER_DEMO_CODE, type DemoPage } from '../net/playerDemo'
@@ -23,6 +24,7 @@ import { SeatLine, SeatPage, SeatTab } from './SeatPage'
 import { RoomMenu } from './RoomMenu'
 import { TownSquare } from './TownSquare'
 import { DayView, NightView } from './DayView'
+import { RemoteNotice } from '../remote/RemoteBar'
 import { playerLabel, RulesButton, RulesPageButton } from './RoomRules'
 import { t } from '../i18n'
 import { HOME } from '../site'
@@ -32,7 +34,7 @@ import { CountDot, GroupPage } from './groups'
 import { WatchScreen } from './watch'
 import { PendingMessage, RoleHold } from './messages'
 import { FirstHint, IntroSheet, NotesPage, OPEN_PLAYER_RULES, PlayersPage, ScriptPage, WhisperPage } from './pages'
-import { AccountLine, BigCountdown, NextRoomBar, PushPrompt, RecordingNotice, StatusDot, TalkBar, TimerBar, useCountdown } from './bars'
+import { AccountLine, BigCountdown, NextRoomBar, PushPrompt, StatusDot, TimerBar, useCountdown } from './bars'
 import { ExitRoomButton, EndView } from './EndView'
 
 /** 屏幕保持常亮：入座以后一直开着，切回来时再要一次 */
@@ -380,7 +382,7 @@ function SeatedScreen() {
       // 正在选人、看信息时后面还排着别的信息，私信上有个点，可以先去看
       quick={ended ? null : pending ? 'top' : 'bottom'} fresh={!!pending && waiting.length > 1} mark={<CountDot n={unreadSent} />}
       onOpen={(what) => (what === 'whisper' ? setShowWhisper : what === 'group' ? setShowGroup : setShowNotes)(true)}
-      role={!pending && !ended && role ? <RoleHold role={role} lockable={!!room?.phase && room.phase !== SETUP_PHASE} /> : null}
+      role={!pending && !ended && role ? <RoleHold role={role} lockable={!!room?.phase && room.phase !== SETUP_PHASE} side={<PlayerMic />} /> : null}
       layers={<>
       {showNotes ? <NotesPage key={notesEpoch} onClose={() => setShowNotes(false)} /> : null}
       {showIntro ? <IntroSheet onClose={() => setShowIntro(false)} onRules={() => { setShowIntro(false); setShowRules(true) }} /> : null}
@@ -392,13 +394,12 @@ function SeatedScreen() {
       <MePage open={showAccount} onClose={() => setShowAccount(false)} onIntro={() => setShowIntro(true)} onRules={() => setShowRules(true)} />
       </>}
     >
-      {!ended ? <TimerBar /> : null}
+      {!ended ? <TimerBar mic={!role || (!!pending && !asking)} /> : null}
+      <RemoteNotice bare={!!ended} />
       {/* 演示房间里有教程的说明卡片，不再弹使用说明、开通知的提醒 */}
       {!pending && !ended && code !== PLAYER_DEMO_CODE ? <FirstHint /> : null}
       {!pending && !ended && code !== PLAYER_DEMO_CODE ? <PushPrompt /> : null}
-      {!ended ? <RecordingNotice /> : null}
-      {(!pending || asking) && !ended ? <TalkBar /> : null}
-      {asking && role ? <RoleHold role={role} lockable={!!room?.phase && room.phase !== SETUP_PHASE} /> : null}
+      {asking && role ? <RoleHold role={role} lockable={!!room?.phase && room.phase !== SETUP_PHASE} side={<PlayerMic />} /> : null}
       {!pending || ended ? <NextRoomBar /> : null}
       <div data-tour="player-main" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {ended ? <EndView /> : pending ? <PendingMessage key={pending.id} message={pending} /> : <Waiting night={!!room?.night} setup={!room?.phase || room.phase === SETUP_PHASE} dealt={!!role} />}

@@ -8,7 +8,7 @@ export interface TranscriptLine {
   phase: string
   text: string
   /** 私聊：哪个座位（从 0 开始，-1 是说书人）的手机录的、他的昵称、他选的和谁聊（也是 -1 是说书人；没选就没有）。没有 private 就是说书人录的公聊 */
-  private?: { seat: number; name: string; with?: number[] }
+  private?: { seat: number; name: string; with?: number[]; /** 线上局各录各的麦克风：文字像也不是同一段话 */ own?: true }
   /** AI 校对改过的地方（ai/talkFix.ts）：在 text 的第几个字、原来是什么、改成了什么。校对过、没有要改的是空的，没校对过的没有 */
   fixes?: TalkEdit[]
   /** 说书人自己改过（ai/TalkEditor.tsx）：拆成几句，每句可以写是谁说的、标重点。text 是这几句连起来的，raw 是改以前转出来的原文 */
@@ -112,10 +112,10 @@ const NEXT_MS = 50_000
 
 /**
  * 转这一段时交给 GPT 的说明：设好的那句，加上同一个人刚录的上一段的结尾，接着上半句话听得准一些。
- * private 是谁录的私聊（公聊没有）：公聊、私聊、不同人录的不混在一起
+ * seat 是谁录的私聊（公聊没有），who 是公聊里他自己的麦克风录的：公聊、私聊、不同人录的不混在一起
  */
-export function talkContext(prompt: string, lines: readonly TranscriptLine[], at: number, seat?: number): string {
-  const last = lines.filter((l) => l.private?.seat === seat && l.at < at && at - l.at < NEXT_MS).at(-1)
+export function talkContext(prompt: string, lines: readonly TranscriptLine[], at: number, seat?: number, who?: number): string {
+  const last = lines.filter((l) => l.private?.seat === seat && (who === undefined || l.parts?.[0]?.who?.[0] === who) && l.at < at && at - l.at < NEXT_MS).at(-1)
   return last ? `${prompt}\n上一段的结尾（只供参考，不要写出来）：${rawText(last).slice(-60)}`.trim() : prompt // i18n-ignore 给 GPT 的提示
 }
 
@@ -148,7 +148,7 @@ export function similarity(a: string, b: string): number {
  * 两个人都算在一起聊的人里
  */
 export function addLine(lines: TranscriptLine[], line: TranscriptLine): TranscriptLine[] {
-  if (line.private) {
+  if (line.private && !line.private.own) {
     const twin = lines.find((l) => l.private && l.private.seat !== line.private!.seat && Math.abs(l.at - line.at) < 60_000 && similarity(l.text, line.text) >= 0.5)
     if (twin) {
       const [kept, other] = twin.text.length >= line.text.length ? [twin, line] : [line, twin]

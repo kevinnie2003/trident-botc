@@ -1,4 +1,4 @@
-// 录音录了几段、转好几段、失败几段（2026-12-23 用户要的，录音条上写出来）：说书人（recorder.ts）和玩家（player/talkRecorder.ts）共用。
+// 录音录了几段、转好几段、失败几段（2026-12-23 用户要的）：说书人（recorder.ts）和玩家（player/talkRecorder.ts）共用。
 // 传到房间的由中转数（TalkStat，刷新页面也在），还在手机上的、没开房间时自己转的由这台手机数
 import type { TalkStat } from '../net/protocol'
 

@@ -5,6 +5,7 @@ import { Hand } from 'lucide-react'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
 import { useGifts } from '../net/gifts'
+import { useTalking } from '../remote/talking'
 import { CLOCK_UP, crowdLayout, dressed, HORIZON, HOST_SEAT, HUNG, RING_TAG, stacks, tagOf, townRing, TALL, TOWN_K, type CrowdPerson, type TownRing } from './crowd'
 import { Platform } from './DeathScene'
 import { COLORS, decodeLook, encodeLook, MOVE_ITEMS, type Look } from './look'
@@ -19,10 +20,10 @@ import './townStage.css'
 export interface TownPerson extends CrowdPerson { dead?: boolean; /** 死了，死人票还在 */ ghost?: boolean; /** 旅行者的角色，大家都知道 */ role?: string }
 
 /** 名字牌后面的小点：死人票还在 */
-const GhostDot = ({ p }: { p: TownPerson }) => (p.dead && p.ghost ? <span aria-label={t('还有死人票')} style={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', background: '#fff', marginLeft: 4, verticalAlign: 1 }} /> : null)
+export const GhostDot = ({ p }: { p: TownPerson }) => (p.dead && p.ghost ? <span aria-label={t('还有死人票')} style={{ display: 'inline-block', width: 7, height: 7, borderRadius: '50%', background: '#fff', marginLeft: 4, verticalAlign: 1 }} /> : null)
 
 /** 一个人站着：死了的是幽灵；move 是正在做的动作 */
-const Standing = memo(function Standing({ p, size, move, pets }: { p: TownPerson; size: number; move?: string; pets?: boolean }) {
+export const Standing = memo(function Standing({ p, size, move, pets }: { p: TownPerson; size: number; move?: string; pets?: boolean }) {
   // 中了药水：样子变了，名字、死活照旧
   const spell = useGifts((s) => s.spells.get(p.seat))
   const man = spell ? <Spelled spell={spell} avatar={p.avatar} size={size} move={move} pets={pets} /> : dressed(p.avatar) && (move || pets) ? <MoveFigure code={p.avatar} move={move ?? 'none'} size={size} pets={pets} /> : <Person avatar={p.avatar} size={size} />
@@ -53,7 +54,8 @@ function useHorizon(hung: boolean) {
   return { ref, gap, k, tall }
 }
 
-const PICKED = 'drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px #fff)'
+export const GLOW = 'drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 7px #fff)'
+export const PICKED = 'drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px #fff)'
 /** 写在天上的那块最高多少 */
 const SKY_MOST = 154
 /** 底下那一条多高 */
@@ -64,7 +66,7 @@ const spot = (ring: TownRing, i: number): CSSProperties => ({ position: 'absolut
 const ON_TOP: CSSProperties = { zIndex: 2, pointerEvents: 'none' }
 
 /** 白天的小镇。acts 是正在做动作的人；me 是自己；children 盖在画面底下（选动作的那一排） */
-export function DayTown({ people, me = -1, picked, acts, onPick, block, hung = true, max = 118, sky, children, style }: { /** 站在处决台上的人 */ block?: TownPerson; /** 钟楼上吊着说书人 */ hung?: boolean; /** 写在天上的 */ sky?: ReactNode; people: TownPerson[]; me?: number; /** 点中的人描一圈白 */ picked?: number; acts?: ReadonlyMap<number, string>; onPick?: (p: TownPerson) => void; max?: number; children?: ReactNode; style?: CSSProperties }) {
+export function DayTown({ people, me = -1, away, picked, acts, onPick, block, hung = true, max = 118, sky, children, style }: { /** 站在处决台上的人 */ block?: TownPerson; /** 钟楼上吊着说书人 */ hung?: boolean; /** 写在天上的 */ sky?: ReactNode; people: TownPerson[]; me?: number; /** 线上局：不在广场的人在哪 */ away?: Readonly<Record<number, string>>; /** 点中的人描一圈白 */ picked?: number; acts?: ReadonlyMap<number, string>; onPick?: (p: TownPerson) => void; max?: number; children?: ReactNode; style?: CSSProperties }) {
   const top = useHorizon(hung), { ref, w, h } = useBox()
   // 写在天上的字多时往下长，人给它让地方；最多四行左右，再多就在里面滑
   const note = useRef<HTMLDivElement>(null), [said, setSaid] = useState(0), some = !!sky, skyMost = Math.max(top.gap - 8, Math.min(SKY_MOST, top.tall - TRAY - 228), 0)
@@ -88,14 +90,16 @@ export function DayTown({ people, me = -1, picked, acts, onPick, block, hung = t
     <>
       {onPick && !left ? <button data-seat={p.seat} aria-label={tagOf(p)} onClick={() => onPick(p)} style={{ position: 'absolute', inset: 0, padding: 0, background: 'none', pointerEvents: 'auto' }} /> : null}
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', pointerEvents: 'none', filter: p.seat === picked && !left ? PICKED : undefined }}>
-        <div style={left ? LEFT : undefined}><Standing p={p} size={size} move={left ? undefined : acts?.get(p.seat)} pets={!left} /></div>
+        <div style={left || away?.[p.seat] ? LEFT : say.has(p.seat) ? { filter: GLOW } : undefined}><Standing p={p} size={size} move={left ? undefined : acts?.get(p.seat)} pets={!left && !away?.[p.seat]} /></div>
         <NameTag p={p} width={cell} stack={stack} style={{ ...ON_TOP, marginTop: -4, marginBottom: ring ? 0 : 8, ...(p.seat === me ? { background: '#fff', color: '#1d1a22' } : p.dead ? { background: 'rgba(90,92,104,.72)' } : null) }}><GhostDot p={p} /></NameTag>
+        {away?.[p.seat] && !left ? <span style={{ ...crowdTag, ...rounded(11, 800), ...ON_TOP, maxWidth: cell, lineHeight: '16px', background: 'rgba(255,255,255,.92)', color: '#1d1a22', marginTop: ring ? 1 : -7, marginBottom: ring ? 0 : 4 }}>{away[p.seat]}</span> : null}
         {!ring && p.seat === block?.seat ? <span style={{ ...crowdTag, ...rounded(11, 800), maxWidth: 'none', lineHeight: '16px', background: 'var(--ink)', color: 'var(--paper)', marginTop: -7, marginBottom: 4 }}>{t('处决台')}</span> : null}
         {p.role ? <span style={{ ...crowdTag, ...rounded(11, 800), maxWidth: cell, lineHeight: '16px', background: 'var(--ink)', color: 'var(--paper)', marginTop: ring ? 1 : -7, marginBottom: ring ? 0 : 4 }}>{p.role}</span> : null}
       </div>
     </>
   )
   let from = 0
+  const say = useTalking((s) => s.say)
   return (
     <div ref={top.ref} data-gift-stage style={{ position: 'relative', paddingTop: cramped ? said && said + 2 : roomy, boxSizing: 'border-box', flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', pointerEvents: 'none', ...style }}>
       {sky ? <div ref={note} style={{ position: 'absolute', left: 0, right: 0, top: 4, maxHeight: skyMost, display: 'flex', flexDirection: 'column' }}>{sky}</div> : null}

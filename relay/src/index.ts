@@ -29,6 +29,9 @@ import { handleAdmin } from './admin'
 import { Community, handleCommunity } from './community'
 import { handleLibrary, Library, noteScriptEnded, noteScriptPlayed } from './library'
 import { handleErrors } from './errors'
+import { publicRemote, remoteMsg, setRemote, tidy } from './remote'
+import { Voice, type VoiceState } from './voice'
+import { TELLER, type RemoteInfo } from '../../web/src/net/remote'
 import { handleTranscribe, gptTranscribe, whisperTranscribe } from './transcribe'
 import { applyFixes, cleanTranscript, dropEcho, editLine, talkContext } from '../../web/src/game/transcript'
 import { isEmoji, putReaction } from '../../web/src/game/emoji'
@@ -76,6 +79,14 @@ export interface Env {
   ASR_FAKE?: string
   /** 本机、测试时 AI 说书用假的 AI，不花钱；写大于 1 的数是把时间走快几倍（aist.ts） */
   AI_FAKE?: string
+  /** 内置语音用的 Cloudflare Realtime 应用（voice.ts）：编号和口令都用 wrangler secret put 设；没设就不能开 */
+  CALLS_APP_ID?: string
+  CALLS_APP_SECRET?: string
+  /** 测试用：换成假的转发服务 */
+  CALLS_URL?: string
+  /** 可选：网络拦了 UDP 的人走这个（Cloudflare TURN） */
+  TURN_KEY_ID?: string
+  TURN_KEY_TOKEN?: string
 }
 
 const MAX_SEATS = 20
@@ -181,6 +192,8 @@ const MAX_TALK_CHUNKS = 120
 const MAX_TALK_AUDIO = 1_800_000
 /** 同一个人两段之间至少隔多久（一段 30 秒，防止脚本狂传） */
 const TALK_GAP_MS = 8_000
+/** 线上局里各录各的：说完一句就传，短得多 */
+const OWN_GAP_MS = 1_500
 /** 同一个人连着发图片至少隔多久 */
 const IMAGE_GAP_MS = 1_500
 /** 发给旁观的人的公聊文字最多存几段 */
@@ -521,6 +534,12 @@ interface RoomData {
   talkUntil?: number
   /** AI 说书的房间：没有说书人，hostToken 是房主的口令，房主也坐在桌上（aist.ts） */
   aist?: AistRoom
+  /** 线上局（remote.ts）。写着 call 的只发给说书人 */
+  remote?: RemoteInfo
+  /** 全员录音什么时候停的（remote.ts） */
+  recOff?: number
+  /** 内置语音里有谁（voice.ts） */
+  voice?: VoiceState
   live?: GrimoireInfo | null
   /** 说书人拉的群 */
   groups?: GroupInfo[]
@@ -533,7 +552,8 @@ interface RoomData {
 
 /** 每条连接自己记着是谁 */
 /** 玩家的 token 是他自己的座位口令（一个座位坐了两个人时分得清是谁）；以前的连接没记，算坐下的那个 */
-type Who = { role: 'guest' } | { role: 'host'; hidden?: boolean } | { role: 'player'; seat: number; token?: string; hidden?: boolean } | { role: 'spectator'; id: string; hidden?: boolean }
+/** rtc 是这条连接加入内置语音的设备编号 */
+type Who = { role: 'guest' } | { role: 'host'; hidden?: boolean; rtc?: string } | { role: 'player'; seat: number; token?: string; hidden?: boolean; rtc?: string } | { role: 'spectator'; id: string; hidden?: boolean }
 type PlayerWho = Extract<Who, { role: 'player' }>
 
 /** 旁观的人的编号：从他设备上的口令和房间号算，同一台设备再来旁观还是这个编号（别人拿编号推不出口令） */
@@ -570,6 +590,8 @@ export class Room extends DurableObject<Env> {
   private liveData: { grimoire: GrimoireInfo; story: LiveStory | null } | null | undefined
   /** AI 说书的一局（data.aist 有才用得上） */
   private aist: Aist
+  /** 线上局的内置语音 */
+  private voice: Voice
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env)
@@ -585,7 +607,17 @@ export class Room extends DurableObject<Env> {
       recap: (recap) => this.aistRecap(recap),
       table: (script, plans) => { for (const ws of this.sockets()) if (this.who(ws).role === 'player') this.send(ws, { type: 'table', script, plans }) },
     } satisfies AistHost)
+    this.voice = new Voice(env, {
+      data: () => this.data ?? null,
+      live: () => new Map(this.sockets(this.closing).flatMap((ws) => { const w = this.who(ws); return (w.role === 'host' || w.role === 'player') && w.rtc ? [[w.rtc, w.role === 'host' ? TELLER : w.seat] as const] : [] })),
+      save: () => this.save(false),
+      tell: () => { if (this.data) this.broadcastRoom(this.data) },
+      use: (seconds) => this.accounts.voiceUse(seconds),
+      later: (p) => ctx.waitUntil(p),
+    })
   }
+  /** 正在断开的那条连接：已经不算在语音里 */
+  private closing?: WebSocket
 
   private async load(): Promise<RoomData | null> {
     if (this.data === undefined) this.data = (await this.ctx.storage.get<RoomData>('room')) ?? null
@@ -611,7 +643,7 @@ export class Room extends DurableObject<Env> {
   private async arm() {
     const d = this.data
     if (!d) return
-    await this.ctx.storage.setAlarm(Math.min(d.updatedAt + EXPIRE_MS, d.revealAt ?? Infinity, d.talkRetryAt ?? Infinity, (d.aist && this.aist.wakeAt()) ?? Infinity))
+    await this.ctx.storage.setAlarm(Math.min(d.updatedAt + EXPIRE_MS, d.revealAt ?? Infinity, d.talkRetryAt ?? Infinity, d.remote?.recall ?? Infinity, this.voice.wakeAt(d), (d.aist && this.aist.wakeAt()) ?? Infinity))
   }
 
   /** 新开房间：已经有人用这个房间号就返回 null */
@@ -1154,6 +1186,9 @@ export class Room extends DurableObject<Env> {
       if (data.revealAt && Date.now() >= data.revealAt) await this.autoReveal(data)
       if (data.talkRetryAt && Date.now() >= data.talkRetryAt) { delete data.talkRetryAt; await this.checkTalkLater(); this.kickTalk() }
       if (data.aist) await this.aist.wake()
+      await this.voice.wake()
+      // 召集到点了：所有人回广场
+      if (data.remote?.recall && Date.now() >= data.remote.recall) this.broadcastRoom(data)
       // 重新定闹钟：下一次自动公布、再试没转成的录音，或者房间过期
       await this.save(false)
       return
@@ -1203,7 +1238,13 @@ export class Room extends DurableObject<Env> {
       if (w.role === 'spectator') watching.add(w.id)
     }
     const achievements = data.achievements ?? {}
+    tidy(data)
+    this.voice.sweep(data)
+    const mics = this.voice.mics(data)
     return {
+      ...(data.remote ? { remote: data.remote } : {}),
+      ...(mics?.length ? { mics } : {}),
+      ...(this.voice.ready ? { canVoice: true } : {}),
       code: data.code,
       ...(data.icons ? { icons: data.icons } : {}),
       phase: data.phase,
@@ -1440,7 +1481,7 @@ export class Room extends DurableObject<Env> {
     // 旁观的人名单（AI 说书的房间除外）、成就统计只给说书人；赞踩在说书人公布以后才给大家看
     const ended = room.ended ? { ...room.ended, achievements: undefined, rating: room.ended.ratingClosed ? room.ended.rating : undefined } : room.ended
     const seats = room.seats.map(({ noPush: _, ...s }) => s)
-    const pub: RoomInfo = { ...room, ended, spectators: this.watchersFor(data, room), talking: undefined, seats }
+    const pub: RoomInfo = { ...room, ...(room.remote ? { remote: publicRemote(room.remote) } : {}), ended, spectators: this.watchersFor(data, room), talking: undefined, seats }
     const hidden: RoomInfo = { ...pub, seats: seats.map((s) => ({ ...s, online: s.taken })) }
     // 旁观的人看得到还有谁在旁观、在不在线（2026-12-18）；玩家在不在线照样看不到
     const watcher: RoomInfo = { ...hidden, spectators: room.spectators }
@@ -1462,7 +1503,12 @@ export class Room extends DurableObject<Env> {
     const room = this.roomInfo(data)
     const ended = room.ended ? { ...room.ended, achievements: undefined, rating: room.ended.ratingClosed ? room.ended.rating : undefined } : room.ended
     const seats = room.seats.map(({ noPush: _, ...s }) => s)
-    return { ...room, ended, spectators: this.watchersFor(data, room), talking: undefined, seats: hide ? seats.map((s) => ({ ...s, online: s.taken })) : seats }
+    return { ...room, ...(room.remote ? { remote: publicRemote(room.remote) } : {}), ended, spectators: this.watchersFor(data, room), talking: undefined, seats: hide ? seats.map((s) => ({ ...s, online: s.taken })) : seats }
+  }
+
+  /** 告诉一名玩家说书人是不是正在和他单独通话 */
+  private tellCall(data: RoomData, seat: number) {
+    for (const ws of this.sockets()) { const w = this.who(ws); if (w.role === 'player' && w.seat === seat) this.send(ws, { type: 'call', on: data.remote?.call === seat }) }
   }
 
   /** 某个座位所在的群（说书人是 -1，收到全部） */
@@ -1556,6 +1602,13 @@ export class Room extends DurableObject<Env> {
         return 'ok'
       }
       case 'retry': return (await this.aist.retry(b)) ?? 'ok'
+      case 'remote': {
+        if (data.ended) return { error: '对局已结束' }
+        setRemote(data, b.on, b.voice && this.voice.ready, b.rec)
+        await this.save()
+        this.broadcastRoom(data)
+        return 'ok'
+      }
       case 'skip': return r.stage === 'play' && !r.stuck && await this.aist.skip() ? 'ok' : { error: '当前无需等待' }
       case 'end': {
         if (r.stage !== 'play') return { error: '对局未在进行' }
@@ -1671,6 +1724,16 @@ export class Room extends DurableObject<Env> {
     // 入夜、天亮、开始提名（一天一次）：没在看页面的推送提醒。中转刚重启时不知道提醒过没有，先不提醒
     const at = `${g.phase}${g.n}`, was = this.staged, noms = g.wait?.t === 'noms' ? at : was?.noms ?? ''
     this.staged = { at, noms }
+    // 提名、投票要所有人都在广场；正在判定（busy）时不动，免得说到一半被叫回来
+    if (data.remote) {
+      const shut = ['noms', 'speech', 'vote', 'exile', 'duel'].includes(pub.stage)
+      if (shut !== !!data.remote.shut && (shut || ['talk', 'night', 'over'].includes(pub.stage))) {
+        if (shut) data.remote.shut = true
+        else delete data.remote.shut
+        await this.save()
+        this.broadcastRoom(data)
+      }
+    }
     const turn = !was || g.phase === 'over' ? null : was.at !== at ? g.phase : was.noms !== noms ? 'noms' : null
     if (turn) data.seats.forEach((_, seat) => this.notify(data, seat, turn))
     this.showWatchers()
@@ -1940,7 +2003,7 @@ export class Room extends DurableObject<Env> {
    * 传一段录音：说书人口令是公聊，座位口令是私聊（要说书人允许）。成功返回这个人录的几段怎么样了，不收的返回原因。
    * phase、ago 是开始录的那一刻是第几天、离现在多少毫秒（入夜时手上那段是入夜以后才传上来的，按传到的时候算就成了夜里说的）
    */
-  async putTalk(token: string, body: { audio?: unknown; type?: unknown; seconds?: unknown; phase?: unknown; ago?: unknown; with?: unknown; private?: unknown; public?: unknown; id?: unknown }): Promise<RoomError | TalkStat> {
+  async putTalk(token: string, body: { audio?: unknown; type?: unknown; seconds?: unknown; phase?: unknown; ago?: unknown; with?: unknown; private?: unknown; public?: unknown; own?: unknown; id?: unknown }): Promise<RoomError | TalkStat> {
     const data = await this.load()
     if (!data) return { error: '房间不存在' }
     const host = !!token && token === data.hostToken
@@ -1955,7 +2018,10 @@ export class Room extends DurableObject<Env> {
     // AI 说书的房间没有说书人的手机，公聊由一名玩家录；刚停下、刚入夜时手上那段也收
     const r = data.aist, open = !host && body.public === true
     if (open && !(r && (r.recorder === seat || (r.heard?.seat === seat && Date.now() - r.heard.at < TALK_LATE_MS)))) return { error: '另一名玩家正在录公聊', code: 'taken' }
-    if (!host && !open && !data.privateTalk) return { error: '说书人未开启私聊录音' }
+    // 线上局的全员录音：各录各的麦克风，square 是在广场说的
+    const own = body.own === 'square' || body.own === 'here' ? body.own : ''
+    if (own && !data.remote?.rec && Date.now() - (data.recOff ?? 0) > TALK_LATE_MS) return { error: '录音已停止' }
+    if (!host && !open && !own && !data.privateTalk) return { error: '说书人未开启私聊录音' }
     if (data.ended && Date.now() > (data.talkUntil ?? 0)) return { error: '对局已结束' }
     // 收到过的又传来一次（上次收到了、回音没送到，手机当没传上去）：不再转一遍，免得文字重复、额度算两次
     const sent = typeof body.id === 'string' && body.id ? body.id.slice(0, 40) : ''
@@ -1966,7 +2032,7 @@ export class Room extends DurableObject<Env> {
     const audio = typeof body.audio === 'string' ? body.audio : ''
     if (!audio || audio.length > MAX_TALK_AUDIO) return { error: '录音为空或文件过大，未能接收' }
     const now = Date.now()
-    if (now - (this.talkAt.get(token) ?? 0) < TALK_GAP_MS) return { error: '上传过于频繁', code: 'too-fast' }
+    if (now - (this.talkAt.get(token) ?? 0) < (own ? OWN_GAP_MS : TALK_GAP_MS)) return { error: '上传过于频繁', code: 'too-fast' }
     const index = await this.talkIndex()
     if (index.length >= MAX_TALK_CHUNKS) return { error: '待转写队列已满，请稍后重试', code: 'queue-full' }
     this.talkAt.set(token, now)
@@ -1974,10 +2040,10 @@ export class Room extends DurableObject<Env> {
     const id = crypto.randomUUID().slice(0, 8)
     const ago = Math.max(seconds * 1000, Math.min(15 * 60_000, Number(body.ago) || 0))
     // 私聊（玩家录的都是，说书人录的看 private）：录的人选的和几号聊（-1 是说书人），只留这个房间有的、不是自己的座位
-    const secret = open ? false : !host || body.private === true
+    const secret = own ? own === 'here' : open ? false : !host || body.private === true
     const withSeats = secret && Array.isArray(body.with) ? [-1, ...data.seats.map((_, i) => i)].filter((i) => i !== seat && (body.with as unknown[]).includes(i)) : []
     const chunk: StoredChunk = {
-      id, from, seat: open ? -1 : seat, name: open ? '' : name.slice(0, 40), ...(secret ? { private: true as const } : {}), ...(withSeats.length ? { with: withSeats } : {}), at: now - ago, phase: typeof body.phase === 'string' && body.phase ? body.phase.slice(0, 20) : data.phase, seconds,
+      id, from, seat: open ? -1 : seat, name: open ? '' : name.slice(0, 40), ...(own ? { own: true as const } : {}), ...(secret ? { private: true as const } : {}), ...(withSeats.length ? { with: withSeats } : {}), at: now - ago, phase: typeof body.phase === 'string' && body.phase ? body.phase.slice(0, 20) : data.phase, seconds,
       type: typeof body.type === 'string' ? body.type.slice(0, 60) : 'audio/webm', audio,
     }
     await this.ctx.storage.put(`talk:${id}`, chunk)
@@ -2042,7 +2108,7 @@ export class Room extends DurableObject<Env> {
       const chunk = await this.ctx.storage.get<StoredChunk>(`talk:${id}`)
       if (!chunk) { await this.dropChunk(id); continue }
       // 只给 GPT：Whisper 拿到上一段会把里面的话一直重复下去
-      const prompt = setup.key ? talkContext(setup.prompt, (await this.ctx.storage.get<TalkLine[]>('talkText')) ?? [], chunk.at, chunk.private || chunk.seat >= 0 ? chunk.seat : undefined) : ''
+      const prompt = setup.key ? talkContext(setup.prompt, (await this.ctx.storage.get<TalkLine[]>('talkText')) ?? [], chunk.at, chunk.private || (chunk.seat >= 0 && !chunk.own) ? chunk.seat : undefined, chunk.own && !chunk.private ? chunk.seat : undefined) : ''
       const free = async () => whisperTranscribe(this.env, `r:${(await this.load())?.code ?? ''}`, setup, chunk.audio, chunk.type, chunk.seconds)
       let out = setup.key ? await gptTranscribe(this.env, { ...setup, key: setup.key, prompt }, chunk.audio, chunk.type, chunk.seconds) : await free()
       let by: 'free' | undefined
@@ -2059,7 +2125,7 @@ export class Room extends DurableObject<Env> {
       if ('text' in out) {
         const text = cleanTranscript(setup.key && !by ? dropEcho(out.text, prompt) : out.text).slice(0, 4000)
         if (text) added = true
-        if (text) await this.addTalk({ id, at: chunk.at, phase: chunk.phase, text, ...(by ? { by } : {}), ...(chunk.private || chunk.seat >= 0 ? { private: { seat: chunk.seat, name: chunk.name, ...(chunk.with ? { with: chunk.with } : {}) } } : {}) })
+        if (text) await this.addTalk({ id, at: chunk.at, phase: chunk.phase, text, ...(by ? { by } : {}), ...(chunk.own && !chunk.private ? { parts: [{ text, who: [chunk.seat] }] } : chunk.private || chunk.seat >= 0 ? { private: { seat: chunk.seat, name: chunk.name, ...(chunk.with ? { with: chunk.with } : {}), ...(chunk.own ? { own: true as const } : {}) } } : {}) })
         await this.endChunk(id, chunk, text ? 'done' : 'empty')
       } else if (out.error === 'badKey' || out.error === 'noMoney') {
         await this.ctx.storage.put('talkBadKey', out.error === 'badKey' ? true : 'noMoney')
@@ -2427,6 +2493,8 @@ export class Room extends DurableObject<Env> {
     this.acts.clear()
     delete data.trial
     delete data.block
+    // 线上局、内置语音的开关留着，别的从头来
+    if (data.remote) data.remote = data.remote.voice ? { voice: true, ...(data.remote.rec ? { rec: Date.now() } : {}) } : {}
     data.timer = null
     await this.ctx.storage.delete('final')
     await this.clearTalk()
@@ -2625,6 +2693,7 @@ export class Room extends DurableObject<Env> {
           this.send(ws, this.inboxMsg(data, seat))
           this.send(ws, { type: 'script', script: data.script ?? null })
           this.sendPicks(ws, data, msg.seatToken)
+          if (data.remote?.call === seat) this.send(ws, { type: 'call', on: true })
           if (data.ended) await this.sendAllTalk(ws)
           this.send(ws, { type: 'talkStat', stat: await this.talkStatOf(msg.seatToken) })
           this.send(ws, { type: 'groups', groups: this.groupsFor(data, seat) })
@@ -3464,6 +3533,38 @@ export class Room extends DurableObject<Env> {
         return
       }
 
+      // 线上局（remote.ts）：说书人、坐着的玩家都从这里走
+      case 'remote': case 'go': case 'lock': case 'recall': case 'noms': case 'nominate': case 'poll': case 'hand': case 'hush': case 'floor': case 'call': {
+        if (who.role !== 'host' && who.role !== 'player') return
+        const seat = who.role === 'host' ? TELLER : who.seat, was = data.remote?.call
+        const res = remoteMsg(data, seat, msg.type === 'remote' && !this.voice.ready ? { ...msg, voice: false } : msg)
+        if (!res) return
+        if (res === 'ok') {
+          await this.save(msg.type !== 'hand')
+          this.broadcastRoom(data)
+          if (was !== data.remote?.call) for (const x of [was, data.remote?.call]) if (x !== undefined) this.tellCall(data, x)
+          return
+        }
+        if ('no' in res) { this.send(ws, { type: 'remoteNo', why: res.no }); return }
+        const hosts = this.sockets().filter((x) => this.who(x).role === 'host')
+        if (!hosts.length) this.send(ws, { type: 'remoteNo', why: 'host' })
+        for (const x of hosts) this.send(x, { type: 'nominate', ...res.ask })
+        return
+      }
+
+      case 'rtc': {
+        if ((who.role !== 'host' && who.role !== 'player') || !Number.isInteger(msg.n)) return
+        const out = await this.voice.ask(who.role === 'host' ? TELLER : who.seat, who.rtc, msg)
+        if (out.vid) {
+          // 等的时候他可能离座了
+          const now = this.who(ws)
+          if (now.role === 'host' || now.role === 'player') ws.serializeAttachment({ ...now, rtc: out.vid } satisfies Who)
+          await this.save(false)
+        }
+        this.send(ws, { type: 'rtc', n: msg.n, ...out })
+        return
+      }
+
       // 场上情况弹到每个人手机上：都是公开的（死活已经同步，票数按提名记录算）。只在白天，夜里的死亡还没公布
       case 'notice': {
         if (who.role !== 'host' || data.night || data.ended || typeof msg.id !== 'string') return
@@ -3500,13 +3601,16 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  async webSocketClose(ws: WebSocket) {
+  async webSocketClose(ws: WebSocket) { await this.gone(ws) }
+  private async gone(ws: WebSocket) {
     const data = await this.load()
-    if (data) this.broadcastRoom(data, ws)
+    if (!data) return
+    const talking = !!data.voice
+    this.closing = ws
+    this.broadcastRoom(data, ws)
+    this.closing = undefined
+    if (talking) await this.save(false)
   }
 
-  async webSocketError(ws: WebSocket) {
-    const data = await this.load()
-    if (data) this.broadcastRoom(data, ws)
-  }
+  async webSocketError(ws: WebSocket) { await this.gone(ws) }
 }

@@ -2,7 +2,7 @@ import { afterAll, expect, it, vi } from 'vitest'
 import type { ClientMessage, RoomInfo } from './protocol'
 
 vi.stubGlobal('document', { visibilityState: 'visible', hasFocus: () => true, documentElement: {}, addEventListener: () => {} })
-vi.stubGlobal('window', { addEventListener: () => {} })
+vi.stubGlobal('window', { addEventListener: () => {}, matchMedia: () => ({ matches: false, addEventListener: () => {} }) })
 vi.stubGlobal('location', new URL('https://tridentbotc.com/online/'))
 afterAll(() => vi.unstubAllGlobals())
 

@@ -21,11 +21,12 @@ import { t } from '../i18n'
 import './panels.css'
 import { showAlert } from '../ui/Alert'
 import { SFIcon } from '../ui/SFIcon'
-import { RecordButton, RecordingBar } from '../online/RecordButton'
+import { RecordButton } from '../online/RecordButton'
 import { setMobileUI } from '../mobile/uiStore'
 import { useCover } from '../ui/cover'
 import { sendTableNotice, useHost } from '../net/host'
 import { countLine } from '../net/noticeText'
+import { PollButton, RemoteStrip, usePolling } from '../online/RemoteHost'
 
 /** 说书人在提名里用 21，特殊票：21 说书人，22–24 正票，25–27 负票 */
 const STORYTELLER = 21
@@ -95,7 +96,7 @@ function SeatDot({ label, ink, scale = 1, opacity = 1, pulse, onTap }: {
 }
 
 /**
- * 手机上投票时，面板至少要多高才看得到所有人：标题栏 52，面板里固定的几块（分段按钮、录音条、底下的按钮），加上座位号这一段。
+ * 手机上投票时，面板至少要多高才看得到所有人：标题栏 52，面板里固定的几块（分段按钮、底下的按钮），加上座位号这一段。
  * 量好交给 mobile/MobileTown.tsx 的 PhaseSheet 拉高，投完票归零
  */
 function useSheetNeed(on: boolean) {
@@ -110,7 +111,7 @@ function useSheetNeed(on: boolean) {
       setMobileUI({ sheetNeed: Math.ceil(fixed + el.offsetHeight + 6) })
     }
     measure()
-    // 录音条出来、收起，字体换大小，都会让这两块变高变矮
+    // 字体换大小，都会让这两块变高变矮
     const watch = new ResizeObserver(measure)
     watch.observe(el)
     watch.observe(box)
@@ -248,6 +249,7 @@ export function VotingView() {
   const hideTeamColors = useSettings((s) => s.hideTeamColors) || covered
   const day = useDayState()
   const ended = useGame((s) => !!s.gameWinner)
+  const polling = usePolling(), remote = useHost((s) => !!s.room?.remote)
   // 加减票平时收着，大多数局用不到；这次投票已经加减过就展开
   const [extraOpen, setExtraOpen] = useState(false)
   const seatsBox = useSheetNeed(!ended && votingPhase !== 2 && draft.from >= 0 && draft.to >= 0)
@@ -395,7 +397,7 @@ export function VotingView() {
           {/* 结束了：下一步是看复盘，不再叫人提名（记录要改还是在“记录”里） */}
           {ended
             ? <button style={barButton(true)} onClick={() => set({ showEndReview: true })}>{t('看复盘')}</button>
-            : <button style={barButton(!executed)} onClick={pickNominator}>{day.votes.length ? t('下一个提名') : t('开始提名')}</button>}
+            : <button style={barButton(!executed)} onClick={pickNominator}>{remote ? t('手动提名') : day.votes.length ? t('下一个提名') : t('开始提名')}</button>}
           {nightButton}
         </Footer>
       </>
@@ -420,7 +422,7 @@ export function VotingView() {
               <div style={{ ...title, ...rounded(19, 900), paddingTop: 0 }}>{voteTitle(draft.from, draft.to, exile)}</div>
               {draft.to < playerCount ? (
                 // 投票从被提名者顺时针的下一位开始
-                <div style={hint}>{t('从 {n}号 开始，点举手的人', { n: (draft.to + 1) % playerCount + 1 })}</div>
+                <div style={hint}>{remote ? t('从 {n}号 开始计票', { n: (draft.to + 1) % playerCount + 1 }) : t('从 {n}号 开始，点举手的人', { n: (draft.to + 1) % playerCount + 1 })}</div>
               ) : null}
             </div>
             {groups.map(([name, list]) => (list.length ? <SeatGroup key={name} name={name} count={list.length}>{list.map(voteSeat)}</SeatGroup> : null))}
@@ -460,7 +462,8 @@ export function VotingView() {
           </span>
         }>
           <button style={{ ...barButton(), flex: '0 0 84px' }} onClick={() => nominateFrom(draft.from)}>{t('返回')}</button>
-          <button style={barButton(true)} onClick={submitVote}>{t('记下 {n} 票', { n: count })}</button>
+          <PollButton goal={exile ? need : Math.max(need, day.top + 1)} />
+          <button style={{ ...barButton(true), opacity: polling ? 0.4 : 1 }} disabled={polling} onClick={submitVote}>{t('记下 {n} 票', { n: count })}</button>
         </Footer>
       </>
     )
@@ -496,14 +499,14 @@ export function VotingView() {
           />
         </div>
         {/* 提名时有人对话：语音请大家安静（2026-12-30 说书人要的，不用自己喊） */}
-        {canSpeak() ? (
+        {canSpeak() && !remote ? (
           <button
             data-tour="vote.quiet" aria-label={t('语音提醒不要对话')} title={t('语音提醒不要对话')} onClick={() => speak(t('提名阶段，请不要对话'))}
             style={{ ...rounded(14, 800), flexShrink: 0, height: 38, padding: '0 11px', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 5, background: 'var(--panel2)', color: 'var(--ink)' }}
           ><SFIcon name="megaphone" size={16} weight="bold" />{t('请安静')}</button>
         ) : null}
       </div>}
-      <RecordingBar />
+      {ended ? null : <RemoteStrip />}
       {/* 正在数票时底下写着还差几票，这一行让给座位号 */}
       {ended || (votingPhase !== 2 && second && draft.to >= 0) ? null : <CountRow day={day} />}
       {body}

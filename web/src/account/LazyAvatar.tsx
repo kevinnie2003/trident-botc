@@ -5,6 +5,7 @@ import type { DeathScene } from './DeathScene'
 import type { Sticker, StickerGrid } from './Sticker'
 import type { DayTown, HungTeller, MoveTray, NightTown, RoundTown, SleepTown } from './TownStage'
 import type { LookCrowd, MvpStage } from './LookCrowd'
+import type { PlaceRoom } from '../remote/PlaceRoom'
 import type { Ducks, Fireworks, PairScene } from './GiftScenes'
 
 export const LazyAvatar = lazyPart<{ avatar?: string; name: string; size: number }>(() => import('./avatars').then((m) => m.Avatar), {
@@ -34,6 +35,8 @@ export const LazyDayTown = lazyPart<ComponentProps<typeof DayTown>>(() => town()
 export const LazyRoundTown = lazyPart<ComponentProps<typeof RoundTown>>(() => town().then((m) => m.RoundTown), { fallback: () => blank })
 export const LazyNightTown = lazyPart<ComponentProps<typeof NightTown>>(() => town().then((m) => m.NightTown), { silent: true, fallback: () => blank })
 export const LazySleepTown = lazyPart<ComponentProps<typeof SleepTown>>(() => town().then((m) => m.SleepTown), { silent: true })
+/** 线上局的地点（remote/PlaceRoom.tsx） */
+export const LazyPlaceRoom = lazyPart<ComponentProps<typeof PlaceRoom>>(() => import('../remote/PlaceRoom').then((m) => m.PlaceRoom), { fallback: () => blank })
 export const LazyHungTeller = lazyPart<ComponentProps<typeof HungTeller>>(() => town().then((m) => m.HungTeller), { silent: true })
 export const LazyMoves = lazyPart<ComponentProps<typeof MoveTray>>(() => town().then((m) => m.MoveTray), { silent: true })
 export const LazySticker = lazyPart<ComponentProps<typeof Sticker>>(() => import('./Sticker').then((m) => m.Sticker), { silent: true, fallback: ({ size }) => <span style={{ width: size, height: size * 1.04, flexShrink: 0 }} /> })

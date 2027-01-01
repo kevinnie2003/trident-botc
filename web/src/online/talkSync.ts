@@ -63,8 +63,8 @@ function takeInbox() {
     for (const l of lines) {
       const text = cleanTranscript(l.text)
       // 中转重发的（上次收下没送到）不重复记
-      if (!text || tr.some((x) => x.at === l.at && rawText(x) === text && x.private?.seat === l.private?.seat)) continue
-      tr = addLine(tr, { at: l.at, phase: l.phase, text, ...(l.private ? { private: l.private } : {}) })
+      if (!text || tr.some((x) => x.at === l.at && rawText(x) === text && x.private?.seat === l.private?.seat && x.parts?.[0]?.who?.[0] === l.parts?.[0]?.who?.[0])) continue
+      tr = addLine(tr, { at: l.at, phase: l.phase, text, ...(l.private ? { private: l.private } : {}), ...(l.parts ? { parts: l.parts } : {}) })
     }
     return { transcript: tr }
   })

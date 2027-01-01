@@ -618,7 +618,6 @@ export default {
   '当前引擎：免费转写（每日限量），可在 AI 设置中切换为 GPT': 'Current engine: free transcription (limited per day). You can switch to GPT in AI settings',
   'GPT 转写失败，已自动切换至免费转写': 'GPT transcription failed; switched to free service.',
   "免费转写今日仅剩 {n} 分钟": "Free service: {n:minute|minutes} left today",
-  '请提前告知对方正在录音，结束后点击“公聊”切回。': 'Inform participants before recording. Tap "Table talk" to switch back.',
   "正在录音": "Recording",
   "等待转写": "Waiting",
   '录音前请告知在场所有玩家，并保持屏幕常亮。': 'Inform all players present before recording, and keep the screen on.',

@@ -37,9 +37,7 @@ export const usesGPT = () => VoiceSettings.usesGPT
 
 interface RecorderState {
   on: boolean
-  /** 停了以后录音条留一行结果（转好几段、失败几段），说书人点了 ✕ 就收起，再录时又有（RecordButton.tsx） */
-  closed: boolean
-  /** 从录音条点“看文字”打开的“记录”：直接翻到“录音”那一页（overlays/Conversation.tsx） */
+  /** 从录音按钮点“看文字”打开的“记录”：直接翻到“录音”那一页（overlays/Conversation.tsx） */
   read: boolean
   /** 下面几个数是哪一局的：换了一局从 0 数 */
   game: string
@@ -67,10 +65,10 @@ interface RecorderState {
   with: number[]
 }
 
-export const useRecorder = create<RecorderState>(() => ({ on: false, closed: false, read: false, game: '', since: 0, busy: 0, ids: [], done: 0, empty: 0, left: null, failed: 0, unsent: 0, fellBack: false, secret: false, with: [] }))
+export const useRecorder = create<RecorderState>(() => ({ on: false, read: false, game: '', since: 0, busy: 0, ids: [], done: 0, empty: 0, left: null, failed: 0, unsent: 0, fellBack: false, secret: false, with: [] }))
 const setRec = (p: Partial<RecorderState> | ((s: RecorderState) => Partial<RecorderState>)) => useRecorder.setState(p)
 
-/** 丢了一段：录着时写在录音条上；已经停了（手上最后那一段）录音条没了，弹通知条 */
+/** 丢了一段：录着时录音按钮上有红点；已经停了（手上最后那一段）弹通知条 */
 function lost(offline: boolean, id: string) {
   add(offline ? 'unsent' : 'failed', id)
   if (!useRecorder.getState().on) toastLost(offline)
@@ -136,7 +134,7 @@ export async function startRecording(secret = false): Promise<void> {
     return
   }
   gameID = s.gameID
-  setRec((r) => ({ on: true, closed: false, since: Date.now(), secret, ...(r.game === s.gameID ? {} : { game: s.gameID, done: 0, empty: 0, failed: 0, unsent: 0, fellBack: false }) }))
+  setRec((r) => ({ on: true, since: Date.now(), secret, ...(r.game === s.gameID ? {} : { game: s.gameID, done: 0, empty: 0, failed: 0, unsent: 0, fellBack: false }) }))
   setRoomRecording(true)
 }
 

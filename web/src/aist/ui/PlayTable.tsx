@@ -1,6 +1,7 @@
 // AI 说书：玩家手机上的一局。只看 view（服务器算好、只有他能看的），操作走 send，联机和试玩局用同一份。
 // 玩家、角色、私信、群聊、笔记就是联机玩家页的那几页，读 usePlayer 里的房间数据（room.ts 从 view 换过去）。
 // 要他回答的、发给他的信息先占满中间；没有的时候按阶段显示讨论、提名、投票
+import { PlayerMic } from '../../remote/lazyVoice'
 import { useEffect, useState } from 'react'
 import { Hand, Megaphone } from 'lucide-react'
 import { isEnglish, t } from '../../i18n'
@@ -25,7 +26,7 @@ import { EndView, type AIEnd } from '../../player/EndView'
 import { Rulings } from './Rulings'
 import { Feed, today, type Line } from './Feed'
 import { ActPage, ClaimRow, OfferRow, FiddleRow, LogPage, SayBox, fiddlerRule } from './pages'
-import { atText, privateText, refusedText, seatText, type Names } from './words'
+import { atText, privateText, publicText, refusedText, seatText, type Names } from './words'
 
 export interface TableProps {
   /** 哪一局：看过几条信息按局存在本机 */
@@ -46,8 +47,8 @@ export interface TableProps {
   onAccount?: () => void
   /** 有要他马上看的，外面盖着的页面（“我的”、规则）也收起来 */
   onMust?: () => void
-  /** 计时下面的提示和录音条。calm 是没有事要做（夜里等着、白天讨论）；busy 是正在看信息、回答、投票，只留要紧的 */
-  notice?: (calm: boolean, busy: boolean) => React.ReactNode
+  /** 计时下面的提示。calm 是没有事要做（夜里等着、白天讨论） */
+  notice?: (calm: boolean) => React.ReactNode
   /** 结算页另外要放的：自己的复盘按钮、最下面的按钮、是不是试玩 */
   end?: Omit<AIEnd, 'rulings'>
 }
@@ -127,7 +128,7 @@ export function PlayTable(p: TableProps) {
       </>}
       // 选人、看信息、投票时也能翻，盖在上面，关掉接着选；还没看自己的角色时没有
       quick={me < 0 || over || card === 'role' ? null : busy ? 'top' : 'bottom'} fresh={fresh} onOpen={setOpen}
-      role={calm && role ? <RoleHold role={role} lockable /> : null}
+      role={calm && role ? <RoleHold role={role} lockable side={<PlayerMic />} /> : null}
       layers={<>
       {open === 'players' ? <PlayersPage onClose={close} /> : null}
       {open === 'roles' ? <ScriptPage notes={Object.fromEntries(plans.flatMap((x) => (x.note && x.note !== roleOf(script, x.role)?.ability ? [[x.role, x.note]] : [])))} tags={rulingTags(view.excluded, view.fabled)} onClose={close} /> : null}
@@ -145,8 +146,8 @@ export function PlayTable(p: TableProps) {
       {toast ? <div style={{ position: 'fixed', left: 20, right: 20, bottom: 'max(90px, calc(env(safe-area-inset-bottom) + 80px))', zIndex: 60, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}><span style={{ ...rounded(15, 800), padding: '10px 16px', borderRadius: 14, background: 'var(--ink)', color: 'var(--paper)', textAlign: 'center' }}>{toast}</span></div> : null}
       </>}
     >
-      {over ? null : <TimerBar plain />}
-      {p.notice?.(calm, busy)}
+      {over ? null : <TimerBar plain mic={!calm || !role} />}
+      {p.notice?.(calm)}
       {over ? <EndView ai={{ ...p.end, rulings: { label: t('判定'), view: <Rulings list={view.reveal?.rulings ?? []} /> } }} />
         : card === 'role' && role ? <RoleArrived role={role} onDone={see} />
         : changed && card && card !== 'role' ? <RoleArrived key={seen} role={changed} renewed extra={privateText(card).text.split('\n').slice(1).join('\n')} onDone={see} />
@@ -431,7 +432,7 @@ function Daytime({ view, script, plans, names, me, send, talk, text, setText, on
       </>
     )
   }
-  const on = !!ready?.ready.includes(me), news = today(view.log).filter((e) => e.k !== 'phase')
+  const on = !!ready?.ready.includes(me), news = today(view.log).filter((e) => e.k !== 'phase' && publicText(e, names)?.text)
   return (
     <>
       {/* 打字聊天时地方留给聊天，谁死了看“玩家” */}

@@ -127,3 +127,17 @@ describe('说书人手动改转写', () => {
     expect(putLines(lines, changed).map((l) => l.text)).toEqual(['我是逆时针。那你昨晚的信息呢？', '没有', '逆时针和逆时针'])
   })
 })
+
+describe('线上局各录各的', () => {
+  it('两个人说了一样的话也各留各的，不合并', () => {
+    const a: TranscriptLine = { at: 1000, phase: '第1天', text: '好的好的我知道了', private: { seat: 0, name: '甲', with: [1], own: true } }
+    const b: TranscriptLine = { at: 9000, phase: '第1天', text: '好的好的我知道了', private: { seat: 1, name: '乙', with: [0], own: true } }
+    expect(addLine(addLine([], a), b)).toEqual([a, b])
+  })
+  it('接着上一段转时只看同一个人说的', () => {
+    const say = (at: number, who: number, text: string): TranscriptLine => ({ at, phase: '第1天', text, parts: [{ text, who: [who] }] })
+    const lines = [say(1000, 0, '我是占卜师'), say(5000, 1, '我不信')]
+    expect(talkContext('说明', lines, 9000, undefined, 0)).toContain('我是占卜师')
+    expect(talkContext('说明', lines, 9000, undefined, 2)).toBe('说明')
+  })
+})

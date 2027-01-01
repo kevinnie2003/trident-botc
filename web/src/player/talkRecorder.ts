@@ -1,6 +1,6 @@
 // 玩家录私聊（2026-12-21 用户要的）：说书人允许了（默认允许）、玩家自己点“录私聊”才录，每 30 秒一段传到房间（net/player.ts 的 uploadTalk），
 // 和说书人录的公聊一样由中转转（有说书人的 GPT Key 用 GPT，没有用免费额度，这时先换成 WAV 再传），转完就删掉录音。手机上不留录音。
-// 录之前可以选和几号聊（多选，不选也能录），录着时点红条能改，选的跟着这段文字一直带到复盘里。
+// 录之前可以选和几号聊（多选，不选也能录），录着时点计时行的录音格能改，选的跟着这段文字一直带到复盘里。
 // 转好的文字记进这一局：说书人允许看魔典的旁观马上看得到，玩家结束后在复盘的“录音”里看。
 // 入夜、游戏结束、说书人关掉、离开座位自动停。页面要开着，锁屏会断（回来自动接上，见 online/micChunks.ts）
 import { create } from 'zustand'
@@ -16,8 +16,6 @@ import { t } from '../i18n'
 
 interface TalkState {
   on: boolean
-  /** 停了以后留一行结果（转好几段、失败几段），点了 ✕ 就收起，再录时又有 */
-  closed: boolean
   /** 丢了几段是哪个房间的：换了房间从 0 数 */
   room: string
   since: number
@@ -33,7 +31,7 @@ interface TalkState {
   open: boolean
 }
 
-export const useTalk = create<TalkState>(() => ({ on: false, closed: false, room: '', since: 0, busy: 0, ids: [], lost: 0, with: [], open: false }))
+export const useTalk = create<TalkState>(() => ({ on: false, room: '', since: 0, busy: 0, ids: [], lost: 0, with: [], open: false }))
 
 /** 我这一局录了几段、转好几段、失败几段：传到房间的由中转数，还没传上去的这台手机数 */
 export function useMyTalkCount(): TalkCount {
@@ -43,7 +41,7 @@ export function useMyTalkCount(): TalkCount {
   return countTalk(stat, room === code ? { busy, ids, failed } : { busy: 0 })
 }
 
-/** 丢了一段：写在录音条上；已经停了的再弹通知条 */
+/** 丢了一段：录音格里点开看得到；已经停了的再弹通知条 */
 function lost(offline: boolean) {
   useTalk.setState((s) => ({ lost: s.lost + 1 }))
   if (!useTalk.getState().on) toastLost(offline)
@@ -95,7 +93,7 @@ export async function startTalk(open = false) {
     return
   }
   asked = Date.now()
-  useTalk.setState((r) => ({ on: true, open, closed: false, since: Date.now(), ...(r.room === s.code ? {} : { room: s.code, lost: 0 }) }))
+  useTalk.setState((r) => ({ on: true, open, since: Date.now(), ...(r.room === s.code ? {} : { room: s.code, lost: 0 }) }))
   tell(open, true)
 }
 

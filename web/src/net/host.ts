@@ -1,4 +1,5 @@
 // 说书人这边的联机房间：开房间、自动重连、跟着小镇同步座位数和昼夜、发信息、把玩家的回复记进整局记录
+import { rtcBus } from './rtcBus'
 import { lang, t } from '../i18n'
 import { create } from 'zustand'
 import { game, setGame, useGame } from '../game/store'
@@ -27,7 +28,10 @@ import { announceNextRoom, createRoom, encodeForRelay, fitsRelay, relayURL, Room
 import { setImageAccess } from './imageAccess'
 import { IMAGE_WORD } from './protocol'
 import { chatWords } from './stickers'
-import { blockTracker, trialTracker } from './trial'
+import { blockTracker, secretVote, trialTracker } from './trial'
+import { nomsToday, nomsToSend, pollFollower, takeNomination } from './hostRemote'
+import type { Place } from './remote'
+import { setMobileUI } from '../mobile/uiStore'
 import { showGift } from './gifts'
 import type { ChatImage, ClientMessage, FinalInfo, TalkDone, TalkErrorCode, TalkSetup, TalkStat, GroupAsk, GroupInfo, LiveStory, RoleInfo, RoomInfo, RoomMessage, ScriptCharacter, ScriptInfo, ServerMessage, HostRoom, TakenRoom, TimerReport, WatchMessage, Whisper } from './protocol'
 import { dealtFrom, loggedResponses, loggedWhispers } from './takeover'
@@ -76,6 +80,8 @@ interface HostState {
   /** 联机面板里开着旁观聊天室 */
   openWatch: boolean
   /** 录音（公聊、私聊）还有几段等着中转转 */
+  /** 中转的时钟比这台设备快多少（线上局的倒计时用） */
+  clockOffset: number
   talkQueue: number
   /** 我录的几段怎么样了（中转数的，online/talkCount.ts） */
   talkStat: TalkStat | null
@@ -97,7 +103,7 @@ const SAVE_KEY = 'RoomHost'
 const DEALT_KEY = 'RoomHostDealt'
 
 export const useHost = create<HostState>(() => ({
-  code: '', status: 'off', room: null, messages: [], whispers: [], error: '', dealt: {}, showPanel: false, chatSeat: -1, chatInPanel: false, chatList: false, groups: [], openGroup: '', groupAsks: [], watchChat: [], openWatch: false, talkQueue: 0, talkStat: null, talkInbox: [], talkError: '', talkErrors: 0, sending: [], saying: [], noticeId: '',
+  code: '', status: 'off', room: null, clockOffset: 0, messages: [], whispers: [], error: '', dealt: {}, showPanel: false, chatSeat: -1, chatInPanel: false, chatList: false, groups: [], openGroup: '', groupAsks: [], watchChat: [], openWatch: false, talkQueue: 0, talkStat: null, talkInbox: [], talkError: '', talkErrors: 0, sending: [], saying: [], noticeId: '',
 }))
 
 function readDealt(code: string): Record<number, string> {
@@ -495,7 +501,8 @@ function onMessage(msg: ServerMessage) {
   switch (msg.type) {
     case 'room': {
       const before = useHost.getState().room?.watchGrimoire
-      set({ room: msg.room, error: '' })
+      set({ room: msg.room, error: '', ...(msg.room.serverTime ? { clockOffset: msg.room.serverTime - Date.now() } : null) })
+      followPoll(msg.room.remote?.poll)
       if (freshRoom === msg.room.code) {
         const rules = settings().roomRules.trim()
         if (!rules || msg.room.rules || socket?.send({ type: 'rules', text: rules })) freshRoom = ''
@@ -519,6 +526,13 @@ function onMessage(msg: ServerMessage) {
       return
     case 'gift':
       showGift(msg.gift)
+      return
+    case 'rtc':
+      rtcBus.reply(msg)
+      return
+    case 'nominate':
+      // 手机上面板收着就拉开
+      if (takeNomination(msg.from, msg.to)) setMobileUI({ sheetExpanded: true })
       return
     case 'talkQueue':
       set({ talkQueue: msg.n })
@@ -672,6 +686,8 @@ function watchGame() {
     const key = `${s.playersAssignedCharacters.length}|${phase}|${s.playersIsAlive.join()}|${s.seemSeats.join()}|${s.playersHasDeathVote.join()}`
     if (key !== last) { last = key; push() }
     pushTrial()
+    const noms = nomsToSend(useHost.getState().room)
+    if (noms) socket?.send(noms)
     // 发角色、挂标记会改变旅行者座位数（travelerSeats）；pushScript 里内容没变就不发
     const chars = [s.playableCharacters, s.travelers, s.fabled, s.playName, s.playersAssignedCharacters, s.playersStates, s.jinxList]
     if (chars.some((c, i) => c !== lastChars[i])) { lastChars = chars; pushScript() }
@@ -996,6 +1012,24 @@ export function setMuteGroups(on: boolean) {
 }
 
 /** 允许两个人坐同一个座位（存在房间里） */
+// ——— 线上局（net/remote.ts）———
+/** 说书人看到的那一份里没有的（座位不够、已经在计票）中转自己不理 */
+const followPoll = pollFollower()
+/** 开关线上局、内置语音 */
+export const setRemotePlay = (on: boolean, voice: boolean, rec?: boolean) => userSend({ type: 'remote', on, voice, ...(rec === undefined ? {} : { rec }) })
+/** 内置语音的请求（voice.ts） */
+export const hostRtc = (m: ClientMessage) => !!socket?.send(m)
+export const hostGo = (place: Place | null) => userSend({ type: 'go', place })
+export const hostLock = (on: boolean) => userSend({ type: 'lock', on })
+export const recallAll = (on: boolean) => userSend({ type: 'recall', on })
+/** 开放、结束玩家自己提名 */
+export const openNoms = (on: boolean) => userSend({ type: 'noms', noms: on ? nomsToday(game()) : null })
+/** 开始计票：玩家自己举手 */
+export const startPoll = (on: boolean, goal?: number) => userSend({ type: 'poll', on, ...(on && goal ? { goal } : {}), ...(on && secretVote(game()) ? { secret: true as const } : {}) })
+export const hushAll = (on: boolean) => userSend({ type: 'hush', on })
+export const giveFloor = (seat: number, on: boolean) => userSend({ type: 'floor', seat, on })
+export const callSeat = (seat: number | null) => userSend({ type: 'call', seat })
+
 export function setShareSeats(on: boolean) {
   userSend({ type: 'shareSeats', on })
 }

@@ -1,11 +1,11 @@
 // 提名投票面板上的录音（online/recorder.ts）：没在录是分段控件左边一个麦克风按钮，点了选录公聊还是私聊；
-// 录着时下面一条，只占一行：录了多久、转了几段（点了看说明，里面能直接打开“记录”的“录音”），切换公聊、私聊，停止；停了结果还留着
+// 录着时这个按钮写录了多久，点开切换公聊、私聊，看转了几段，停止。不另外占一行（2027-01-01 用户嫌整条太占地方）
 import { setGame, useGame } from '../game/store'
-import { talkWho } from '../game/talkWho'
-import { useHost } from '../net/host'
+import { talkWho, talkWhoAll } from '../game/talkWho'
+import { setRemotePlay, useHost } from '../net/host'
 import { SetSegments } from '../settings/SettingsKit'
 import { canRecord, setRecordWith, startRecording, stopRecording, switchRecording, usesGPT, useRecorder, useTalkCount } from './recorder'
-import { TalkHelp, TalkRunning, TalkStatus, TalkStopped } from './TalkStatus'
+import { RecDot, RED, TalkHelp, TalkStatus, TalkTime } from './TalkStatus'
 import { showAlert } from '../ui/Alert'
 import { SeatGrid } from '../ui/SeatGrid'
 import { SFIcon } from '../ui/SFIcon'
@@ -47,29 +47,11 @@ function askStart() {
   })
 }
 
-/** 录着公聊时有人来找：选好和几号就切过去 */
-function askSecret() {
-  setRecordWith([])
-  showAlert({
-    title: t('录私聊'),
-    content: <div style={{ display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'left' }}><div style={rounded(16, 700)}>{t('选择私聊对象（可多选，也可跳过）')}</div><WhoWith /><Note>{t('请提前告知对方正在录音，结束后点击“公聊”切回。')}</Note></div>,
-    buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('开始'), action: () => switchRecording(true) }],
-  })
-}
-
-/** 分段控件左边的麦克风：没在录时点了开始 */
-export function RecordButton() {
-  const on = useRecorder((s) => s.on)
-  if (on || !canRecord()) return null
-  return (
-    <button
-      data-tour="record.mic"
-      aria-label={t('录音转文字')}
-      onClick={askStart}
-      style={{ width: 40, height: 40, flexShrink: 0, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--panel2)', color: 'var(--ink)' }}
-    ><SFIcon name="mic" size={18} /></button>
-  )
-}
+/** 开着内置语音：每台手机录自己的 */
+const askAll = () => showAlert({
+  title: t('全员录音'), message: t('每台设备只录自己的麦克风并自动转写，玩家会看到录音提示。'),
+  buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('开始录音'), action: () => { setRemotePlay(true, true, true) } }],
+})
 
 /** 点“说明”看到的：开着时数也跟着变 */
 function Help() {
@@ -106,33 +88,44 @@ export function RecordStatus() {
   return <TalkStatus count={count} stuck={stuck} urgent={useUrgent()} help={<Help />} />
 }
 
-/** “私聊”那一格：正在录时写和几号，点了能改。人多只写几个人，免得把录音条撑宽 */
-function SecretLabel({ on, seats }: { on: boolean; seats: number[] }) {
-  if (!on) return <>{t('私聊')}</>
-  return <>{t('私聊')}{seats.length ? ` ${seats.length > 2 ? t('{n} 人', { n: seats.length }) : seats.map((s) => s + 1).join(t('、'))}` : ''}<SFIcon name="pencil" size={11} /></>
+/** 录着时点开的：切换公聊、私聊（私聊能改和几号），下面是转了几段 */
+function Running() {
+  const secret = useRecorder((s) => s.secret), urgent = useUrgent()
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12, textAlign: 'left' }}>
+      <SetSegments full options={[[0, t('公聊和提名')], [1, t('私聊')]]} value={secret ? 1 : 0} onChange={(v) => { if (v === 1) setRecordWith([]); switchRecording(v === 1) }} />
+      {secret ? <><div style={rounded(16, 700)}>{t('和谁私聊')}</div><WhoWith /></> : null}
+      {urgent ? <div style={{ ...rounded(14, 700), color: RED }}>{urgent}</div> : null}
+      <Help />
+    </div>
+  )
 }
 
-/** 录着时只占一行：录了多久、转了几段，切换公聊和私聊（录着私聊时再点“私聊”改和几号），停止。停了以后只留结果 */
-export function RecordingBar() {
-  const { on, closed, since, secret, with: withSeats } = useRecorder()
-  const { count, stuck } = useTalkCount()
-  const urgent = useUrgent()
-  if (!on && (!count.total || closed)) return null
+/** 分段控件左边的麦克风：没在录时点了开始，录着时写录了多久、点了看情况和停止 */
+export function RecordButton() {
+  const { on, since, secret, with: withSeats } = useRecorder(), { count, stuck } = useTalkCount(), urgent = useUrgent()
+  const remote = useHost((s) => (s.room?.ended ? undefined : s.room?.remote)), lines = useGame((s) => s.transcript?.length ?? 0)
+  const pill = (top: string, body: React.ReactNode, onClick: () => void, alarm = false) => (
+    <button data-tour="record.mic" onClick={onClick} style={{ minHeight: 40, maxWidth: 110, flexShrink: 0, borderRadius: 14, padding: '0 11px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', lineHeight: 1.15, color: 'var(--warningRed)', background: `color-mix(in srgb, ${RED} 12%, var(--panel2))`, position: 'relative' }}>
+      <span style={{ ...rounded(11, 800), maxWidth: '100%', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{top}</span>
+      <span style={{ ...rounded(14, 800), display: 'flex', alignItems: 'center', gap: 5 }}>{body}</span>
+      {alarm ? <span role="img" aria-label={t('转写失败')} style={{ position: 'absolute', top: -4, right: -4, width: 17, height: 17, borderRadius: '50%', background: RED, color: '#fff', ...rounded(12, 900), lineHeight: '17px', textAlign: 'center' }}>!</span> : null}
+    </button>
+  )
+  const sheet = (content: React.ReactNode, read: boolean, stop?: () => void) => showAlert({
+    title: t('录音转文字'), content,
+    buttons: [{ label: t('关闭'), role: 'cancel' }, ...(read ? [{ label: t('看文字'), role: 'plain' as const, action: readTalk }] : []), ...(stop ? [{ label: t('停止录音'), role: 'destructive' as const, action: stop }] : [])],
+  })
+  const alarm = !!urgent || !!count.failed || (stuck && !!count.waiting)
+  if (on) return pill(secret ? (withSeats.length ? t('和 {who}', { who: withSeats.length > 2 ? t('{n} 人', { n: withSeats.length }) : talkWhoAll(withSeats) }) : t('私聊')) : t('公聊'), <><RecDot /><TalkTime since={since} /></>, () => sheet(<Running />, count.done > 0, stopRecording), alarm)
+  if (remote?.rec) return pill(t('全员录音'), <><RecDot /><TalkTime since={remote.rec} /></>, () => sheet(t('每台设备只录自己的麦克风并自动转写，玩家会看到录音提示。'), lines > 0, () => setRemotePlay(true, true, false)))
+  // 停了还没传完：这时候不能关页面
+  if (count.sending) return pill(t('上传中'), count.sending, () => sheet(<><Note>{t('请勿关闭页面')}</Note><Help /></>, false), alarm)
+  if (!canRecord()) return null
+  const all = remote?.voice
   return (
-    <div style={{ margin: '0 6px 4px' }}>
-      {on ? (
-        <TalkRunning since={since} count={count} stuck={stuck} urgent={urgent} help={<Help />} onRead={readTalk} onStop={stopRecording}>
-          <SetSegments
-            options={[[0, t('公聊')], [1, <SecretLabel key="s" on={secret} seats={withSeats} />]]}
-            value={secret ? 1 : 0}
-            onChange={(v) => {
-              if (v === 0) { if (secret) switchRecording(false) }
-              else if (secret) showAlert({ title: t('和谁私聊'), content: <WhoWith /> })
-              else askSecret()
-            }}
-          />
-        </TalkRunning>
-      ) : <TalkStopped count={count} stuck={stuck} help={<Help />} onRead={readTalk} onClose={() => useRecorder.setState({ closed: true })} />}
-    </div>
+    <button data-tour="record.mic" aria-label={t('录音转文字')} onClick={all ? askAll : askStart}
+      style={{ width: 40, height: 40, flexShrink: 0, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--panel2)', color: 'var(--ink)' }}
+    >{all ? <span style={{ width: 20, height: 20, borderRadius: '50%', border: '2.5px solid currentColor', display: 'grid', placeItems: 'center' }}><span style={{ width: 9, height: 9, borderRadius: '50%', background: RED }} /></span> : <SFIcon name="mic" size={18} />}</button>
   )
 }

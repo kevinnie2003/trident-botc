@@ -1,5 +1,7 @@
 // AI 说书的联机房间，入座以后看到的：等人、配板时是等待页，开始以后是 PlayTable。
 // 私信、群聊从 view 算好放回联机玩家页用的地方。房主也是玩家，多几个按钮（net/aistRoom.ts），看不到别人的身份
+import { RemoteNotice } from '../../remote/RemoteBar'
+import { PlayerJoin } from '../../remote/lazyVoice'
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { t } from '../../i18n'
 import { AISettingsView } from '../../ai/AISettingsView'
@@ -8,7 +10,7 @@ import { accountToken } from '../../net/account'
 import { changeSeat, claimSeat, moveToRoom, putTalk, sendAist, usePlayer, whenRefused } from '../../net/player'
 import type { AistOrder } from '../../net/protocol'
 import { MePage, RulesPage } from '../../player/lazyParts'
-import { NextRoomBar, PushPrompt, RecordingNotice, TalkBar } from '../../player/bars'
+import { NextRoomBar, PushPrompt } from '../../player/bars'
 import { ExitRoomButton } from '../../player/EndView'
 import { ScriptPage, SpectatorList } from '../../player/pages'
 import { TownSquare } from '../../player/TownSquare'
@@ -18,7 +20,7 @@ import { TownNote } from '../../player/DayView'
 import { bigButton, page } from '../../player/styles'
 import { phaseText } from '../../game/phase'
 import { dressed, type CrowdPerson } from '../../account/crowd'
-import { SetStepper } from '../../settings/SettingsKit'
+import { SetStepper, SetSegments } from '../../settings/SettingsKit'
 import { HOME } from '../../site'
 import { showAlert } from '../../ui/Alert'
 import { useBackLayer } from '../../ui/backLayer'
@@ -120,6 +122,7 @@ export function OnlineTable() {
   const menu = stage === 'over' ? <ExitRoomButton /> : (
     <RoomMenu onSeat={waiting ? () => { changeSeat() } : undefined} host={owner ? [
       ...(canSpeak() ? [{ label: voice ? t('关闭语音播报') : t('开启语音播报'), role: 'plain' as const, action: () => { settings().set('aistVoice', !voice); if (!voice) speak(t('语音播报已开启')) } }, ...(voice ? [{ label: t('播报音色'), role: 'plain' as const, action: pickVoice }] : [])] : []),
+      ...(stage === 'play' && room?.remote?.voice ? [{ label: room.remote.rec ? t('停止录音') : t('开始录音'), role: 'plain' as const, action: () => void run({ op: 'remote', on: true, voice: true, rec: !room.remote?.rec }) }] : []),
       ...(stage === 'play' ? [
         { label: t('跳过等待'), role: 'plain' as const, action: () => ask(t('跳过等待？'), t('跳过'), () => { void run({ op: 'skip' }) }, t('未作答的玩家视为不发动能力。')) },
         { label: t('提前结束'), role: 'plain' as const, action: () => showAlert({
@@ -144,11 +147,11 @@ export function OnlineTable() {
       <PlayTable
         key={code} id={code} view={view} script={table.script} plans={table.plans} names={names} me={seat} send={sendAist}
         line={<RoomLine code={code} />} onAccount={() => setAccount(true)} onMust={() => { setAccount(false); setRules(false) }} corner={menu}
-        notice={(calm, busy) => <>
+        notice={(calm) => <>
           <Stuck code={code} owner={owner} />
-          {stage === 'over' ? null : <RecordingNotice />}
           {calm ? <PushPrompt /> : null}
-          {stage === 'over' ? <NextRoomBar /> : <TalkBar quiet={busy} />}
+          <RemoteNotice bare={stage === 'over'} />
+          {stage === 'over' ? <NextRoomBar /> : null}
         </>}
         end={{ owner, onReveal: owner ? (what) => void run({ op: 'reveal', what }) : undefined, foot: owner && !room.nextRoom ? <Again code={code} /> : null }}
       />
@@ -164,7 +167,7 @@ function Again({ code }: { code: string }) {
     const { table, room } = usePlayer.getState()
     if (!table || !room) return
     setBusy(true)
-    const got = await openAistRoom(table.script, room.seats.length, code)
+    const got = await openAistRoom(table.script, room.seats.length, code, room.remote && { ...(room.remote.voice ? { voice: true } : {}) })
     setBusy(false)
     if ('error' in got) showAlert({ title: got.error, buttons: [{ label: t('好') }] })
     else moveToRoom(got.code)
@@ -227,19 +230,21 @@ function Lobby({ owner, onAccount, corner }: { owner: boolean; onAccount: () => 
         <TownSquare fill bare onSeat={dealing ? undefined : sit} onPerson={owner && !dealing ? others : undefined} style={{ minHeight: 240 }} />
         {dealing ? null : <SpectatorList />}
       </div>
+      {dealing ? null : <PlayerJoin bare />}
       {dealing ? null : owner ? (
         <>
           <div style={{ ...soft, display: 'flex', alignItems: 'center', gap: 10, padding: '6px 14px' }}>
             <span style={{ ...rounded(16, 800), flex: 1 }}>{t('人数')}</span>
             <SetStepper text={n} onMinus={() => void run({ op: 'seats', count: n - 1 })} onPlus={() => void run({ op: 'seats', count: n + 1 })} minusOff={busy || n <= MIN_PLAYERS} plusOff={busy || n >= MAX_PLAYERS} />
           </div>
+          <SetSegments full options={[[0, t('线下')], [1, t('线上')], ...(room?.canVoice ? [[2, t('线上+语音')] as [number, string]] : [])]} value={room?.remote ? (room.remote.voice ? 2 : 1) : 0} onChange={(v) => void run({ op: 'remote', on: v > 0, voice: v === 2 })} />
           <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
             <button style={{ ...bigButton(false), flex: 1, ...rounded(16, 900) }} onClick={() => { location.href = `${HOME}library/?aist=${code}` }}>{t('更换剧本')}</button>
             <button style={{ ...bigButton(true, !!why || busy), flex: 1.8, ...rounded(16, 900) }} disabled={!!why || busy} onClick={() => void run({ op: 'start' })}>{why || t('开始')}</button>
           </div>
         </>
       ) : <div style={{ ...rounded(16, 800), textAlign: 'center', padding: '14px 0', flexShrink: 0 }}>{why || t('等待房主开始')}</div>}
-      {dealing ? null : <div style={{ ...rounded(14, 600), color: 'color-mix(in srgb, currentColor 65%, transparent)', lineHeight: 1.35, textAlign: 'center', flexShrink: 0, textWrap: 'balance' }}>{reading && !r?.stuck ? t('AI 正在读取剧本，约需 1 分钟，可先邀请玩家入座。') : t('讨论当面进行，夜晚信息和提名投票在手机上完成。')}</div>}
+      {dealing ? null : <div style={{ ...rounded(14, 600), color: 'color-mix(in srgb, currentColor 65%, transparent)', lineHeight: 1.35, textAlign: 'center', flexShrink: 0, textWrap: 'balance' }}>{reading && !r?.stuck ? t('AI 正在读取剧本，约需 1 分钟，可先邀请玩家入座。') : !room?.remote ? t('讨论当面进行，夜晚信息和提名投票在手机上完成。') : room.remote.voice ? t('玩家在手机上前往不同地点私聊，使用内置语音。') : t('玩家在手机上前往不同地点私聊，使用其他语音软件。')}</div>}
     </SeatPage>
   )
 }

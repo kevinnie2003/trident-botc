@@ -235,7 +235,7 @@ const holderGone = (g: Game, key: string) => {
 export const wokenKey = (r: Row) => rowKey(r.seat, r.role)
 
 /** 过投票：从被提名的人的下一个开始，最后是他自己 */
-export const voteOrder = (players: number, to: number) => Array.from({ length: players }, (_, i) => ((to < 0 ? 0 : to + 1) + i) % players)
+export { voteOrder } from '../game/pointer'
 
 /** 标准人数：镇民、外来者、爪牙、恶魔 */
 export const counts = (players: number) => defaultSetup(players) ?? [3, 0, 1, 1]

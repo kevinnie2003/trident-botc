@@ -1,4 +1,4 @@
-// 录音条上写的“已录几段、转好几段、失败几段”
+// 录音情况里写的“已录几段、转好几段、失败几段”
 import { describe, expect, it } from 'vitest'
 import { countTalk, newerStat } from './talkCount'
 import { talkText } from './TalkStatus'

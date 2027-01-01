@@ -1,12 +1,15 @@
 // 对局里的人穿着装扮出场：开局前站在一起、获胜方合影、MVP 登场、被扔道具。没装扮的画一个灰色小人。
 // 只用公开的东西（座位、昵称、头像），不按角色、阵营换样子，夜里不画，看不出谁是谁
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { MicOff } from 'lucide-react'
 import { rounded } from '../ui/kit'
+import { t } from '../i18n'
 import { crowdLayout, dressed, HOST_SEAT, nameSize, stacks, tagOf, TALL, type CrowdPerson } from './crowd'
 import { decodeLook, DEFAULT_LOOK, encodeLook } from './look'
 import { Entrance } from './lookEffects'
 import { LookFigure, LookScene } from './LookFigure'
 import { MoveFigure } from './MoveFigure'
+import { useTalking } from '../remote/talking'
 
 const scenes: Record<string, string> = {}
 /** 只有背景的一套，给大画面垫底 */
@@ -36,13 +39,20 @@ const enterOf = (avatar?: string) => (dressed(avatar) && decodeLook(avatar)?.ent
 /** 名字牌 */
 export const crowdTag: CSSProperties = { ...rounded(12, 800), lineHeight: '18px', color: '#fff', background: 'rgba(0,0,0,.58)', borderRadius: 99, padding: '0 5px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%', boxSizing: 'border-box', position: 'relative' }
 
+/** 内置语音：正在说话的绿色音量条，关着麦克风的划掉 */
+export function TalkMark({ seat }: { seat: number }) {
+  const say = useTalking((s) => s.say.has(seat)), muted = useTalking((s) => s.muted.has(seat))
+  return say ? <span aria-label={t('正在说话')} style={{ display: 'inline-flex', alignItems: 'center', gap: 1.5, height: 10, marginRight: 4, verticalAlign: -1 }}>{[0.5, 1, 0.7].map((h, i) => <i key={i} style={{ width: 2.5, height: `${h * 100}%`, borderRadius: 2, background: '#4bd07a' }} />)}</span>
+    : muted ? <MicOff aria-label={t('已静音')} size={11} strokeWidth={3} color="#ff9d94" style={{ marginRight: 3, verticalAlign: -1 }} /> : null
+}
+
 /** 站成一群时的名字牌，昵称要写全：stack 是一行写不下，座位号和昵称分两行，字按长度缩小 */
 export function NameTag({ p, width, stack, style, children }: { p: CrowdPerson; /** 最多多宽 */ width: number; stack: boolean; style?: CSSProperties; children?: ReactNode }) {
-  if (!stack) return <span style={{ ...crowdTag, maxWidth: width, flexShrink: 0, ...style }}>{tagOf(p)}{children}</span>
+  if (!stack) return <span style={{ ...crowdTag, maxWidth: width, flexShrink: 0, ...style }}><TalkMark seat={p.seat} />{tagOf(p)}{children}</span>
   const size = nameSize(p.name, width)
   return (
     <span style={{ ...crowdTag, width: 'max-content', maxWidth: width, flexShrink: 0, borderRadius: 9, padding: '1px 2px 2px', minWidth: 26, textAlign: 'center', ...rounded(size, 800), lineHeight: 1.15, whiteSpace: 'normal', overflowWrap: 'anywhere', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 3, ...style }}>
-      <span style={{ display: 'block', ...rounded(11, 900), lineHeight: 1.1 }}>{p.seat === HOST_SEAT ? null : p.seat + 1}{children}</span>{p.name}
+      <span style={{ display: 'block', ...rounded(11, 900), lineHeight: 1.1 }}><TalkMark seat={p.seat} />{p.seat === HOST_SEAT ? null : p.seat + 1}{children}</span>{p.name}
     </span>
   )
 }

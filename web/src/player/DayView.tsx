@@ -4,7 +4,7 @@ import { doAct, usePlayer } from '../net/player'
 import { isPlayerDemo } from '../net/playerDemo'
 import type { Trial } from '../net/protocol'
 import { useActs } from '../net/acts'
-import { LazyDayTown, LazyHungTeller, LazyMoves, LazyNightTown, LazyRoundTown, LazyZoom } from '../account/LazyAvatar'
+import { LazyDayTown, LazyHungTeller, LazyMoves, LazyNightTown, LazyPlaceRoom, LazyRoundTown, LazyZoom } from '../account/LazyAvatar'
 import { dressed, HOST_SEAT, type CrowdPerson } from '../account/crowd'
 import type { TownPerson } from '../account/TownStage'
 import { GiftRow } from './GiftRow'
@@ -14,6 +14,10 @@ import { tellerOf, useTellerAvatar } from './teller'
 import { GiftLayer } from '../ui/GiftLayer'
 import { mono, rounded } from '../ui/kit'
 import type { Countdown } from './bars'
+import { RemoteRow } from '../remote/RemoteBar'
+import { FloorRow, Nominating, Polling } from '../remote/RemoteDay'
+import { placeName } from '../remote/names'
+import { useAway, useMyPlace, usePlayerClock } from '../remote/useRemote'
 import { t } from '../i18n'
 
 const verdict = (x: Trial) => {
@@ -102,23 +106,30 @@ export function TownDay({ sky, hung = true, roles, extra, block }: { /** 处决�
   const [picked, setPicked] = useState(-1), [zoom, setZoom] = useState<CrowdPerson | null>(null)
   const all = useMemo(() => (roles?.some(Boolean) ? people.map((p) => ({ ...p, role: roles[p.seat] })) : people), [people, roles])
   const moves = useOwned('moves')
+  // 线上局：我在哪、别人在哪
+  const room = usePlayer((s) => s.room), place = useMyPlace(), now = usePlayerClock(room?.remote?.recall), away = useAway(room, now)
+  const tags = useMemo(() => away && Object.fromEntries(Object.entries(away).map(([i, x]) => [i, placeName(x)])), [away])
+  useEffect(() => setPicked(-1), [place])
   const p = picked < 0 ? undefined : who(picked), mine = p?.seat === me, demo = isPlayerDemo()
   const pick = (x: CrowdPerson) => {
     // 旁观的人不能扔道具，点了直接看装扮
     if (me < 0) { if (dressed(x.avatar)) setZoom(x) }
     else if (x.seat !== me || dressed(x.avatar)) setPicked(picked === x.seat ? -1 : x.seat)
   }
+  const tray = mine && p?.avatar ? <LazyMoves code={p.avatar} own={moves} onPick={(move) => { if (doAct(move)) setPicked(-1) }} /> : p ? (
+    <GiftRow to={p.seat} line none={demo}>
+      {extra?.(p.seat)}
+      {dressed(p.avatar) ? <button onClick={() => setZoom(p)} style={{ ...rounded(14, 800), flexShrink: 0, height: 42, padding: '0 14px', borderRadius: 12, background: 'var(--ink)', color: 'var(--paper)', whiteSpace: 'nowrap' }}>{t('查看装扮')}</button> : null}
+    </GiftRow>
+  ) : null
   return (
     <>
-      {hung ? <LazyHungTeller p={teller} picked={picked === HOST_SEAT} onPick={() => pick(teller)} /> : null}
-      <LazyDayTown block={block === undefined ? undefined : who(block)} people={all} me={me} picked={picked} hung={hung} acts={acts} onPick={pick} sky={sky}>
-        {mine && p?.avatar ? <LazyMoves code={p.avatar} own={moves} onPick={(move) => { if (doAct(move)) setPicked(-1) }} /> : p ? (
-          <GiftRow to={p.seat} line none={demo}>
-            {extra?.(p.seat)}
-            {dressed(p.avatar) ? <button onClick={() => setZoom(p)} style={{ ...rounded(14, 800), flexShrink: 0, height: 42, padding: '0 14px', borderRadius: 12, background: 'var(--ink)', color: 'var(--paper)', whiteSpace: 'nowrap' }}>{t('查看装扮')}</button> : null}
-          </GiftRow>
-        ) : null}
-      </LazyDayTown>
+      {place ? (
+        <LazyPlaceRoom place={place} people={all.filter((x) => away?.[x.seat] === place).concat(away?.[-1] === place ? [teller] : [])} me={me} locked={room?.remote?.locked?.includes(place)} picked={picked} acts={acts} onPick={pick} sky={sky}>{tray}</LazyPlaceRoom>
+      ) : null}
+      {hung && !place ? <LazyHungTeller p={teller} picked={picked === HOST_SEAT} onPick={() => pick(teller)} /> : null}
+      {place ? null : <LazyDayTown away={tags} block={block === undefined ? undefined : who(block)} people={all} me={me} picked={picked} hung={hung} acts={acts} onPick={pick} sky={sky}>{tray}</LazyDayTown>}
+      <RemoteRow who={who} />
       <GiftLayer me={me} avatarOf={playerAvatar} deadOf={(i) => usePlayer.getState().room?.alive?.[i] === false} />
       {zoom ? <LazyZoom avatar={zoom.avatar} name={zoom.name} onClose={() => setZoom(null)} /> : null}
     </>
@@ -137,8 +148,11 @@ function SkyCountdown({ left, total, running }: Countdown) {
 }
 
 export function DayView({ countdown }: { countdown: Countdown | null }) {
-  const trial = useTrial(), block = usePlayer((s) => s.room?.block), hung = usePlayer((s) => !s.room?.aist)
+  const trial = useTrial(), offset = usePlayer((s) => s.clockOffset), block = usePlayer((s) => s.room?.block), hung = usePlayer((s) => !s.room?.aist)
+  const remote = usePlayer((s) => s.room?.remote)
+  if (remote?.noms && !(trial && !trial.votes)) { if (!trial || Date.now() + offset > (trial.at ?? 0) + 6000) return <Nominating key={remote.noms.to.length} /> }
   if (!trial) return <TownDay hung={hung} block={block ?? undefined} sky={countdown ? <SkyCountdown {...countdown} /> : undefined} />
+  if (remote?.poll && !trial.votes) return <Polling poll={remote.poll} trial={trial} />
   const names = { a: playerLabel(trial.from), b: playerLabel(trial.to) }
-  return <TrialView block={trial.exile ? undefined : block} from={trial.from} to={trial.to} votes={trial.votes} up={trial.result === 'up' && !trial.exile} title={trial.exile ? t('{a} 提议流放 {b}', names) : t('{a} 提名 {b}', names)} sub={trial.votes ? verdict(trial) : t('等待投票')} />
+  return <><TrialView block={trial.exile ? undefined : block} from={trial.from} to={trial.to} votes={trial.votes} up={trial.result === 'up' && !trial.exile} title={trial.exile ? t('{a} 提议流放 {b}', names) : t('{a} 提名 {b}', names)} sub={trial.votes ? verdict(trial) : t('等待投票')} />{trial.votes ? null : <FloorRow trial={trial} />}</>
 }

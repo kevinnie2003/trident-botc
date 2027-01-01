@@ -88,12 +88,13 @@ export async function changeScript(code: string, script: Script): Promise<string
 }
 
 /** 开一个房间，返回房间号。from 是刚打完的那个房间：告诉还在那里的人 */
-export async function openAistRoom(script: Script, seats: number, from?: string): Promise<{ code: string } | { error: string }> {
+export async function openAistRoom(script: Script, seats: number, from?: string, remote?: { voice?: true }): Promise<{ code: string } | { error: string }> {
   try {
     const old = mine(), { code, hostToken } = await createRoom(seats), room = { code, token: hostToken }
     const no = await putScript(room, script)
     if (no) { void post(room, 'aist', { op: 'close' }); return { error: no } }
     localStorage.setItem(KEY, JSON.stringify(room))
+    if (remote) await post(room, 'aist', { op: 'remote', on: true, voice: !!remote.voice } satisfies AistOrder)
     if (from && old?.code === from) await announceNextRoom(from, old.token, code)
     return { code }
   } catch (e) { return { error: e instanceof RelayError ? e.message : t('创建房间失败，请稍后重试。') } }

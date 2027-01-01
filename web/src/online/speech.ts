@@ -87,3 +87,41 @@ export function wavOf(pcm: Float32Array): Blob {
   for (let i = 0; i < n; i++) out.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i])) * 0x7fff, true)
   return new Blob([out.buffer], { type: 'audio/wav' })
 }
+
+/** 一段最短几秒、最长几秒（中转一段最多收 40 秒）；没录够最短的，静这么久也切 */
+const CUT_MIN = 12, CUT_MAX = 36, CUT_IDLE = 6
+/**
+ * 一个人自己的麦克风（已经开了降噪）：听到说话才开始记，说完一句、够长了就切一段，静了很久不够长也切。
+ * 一直没说话什么都不给。push 喂声音，切下来一段就返回；ago 是这段从多少毫秒以前开始的；end 把手上的交出来
+ */
+export function speechCutter(rate: number) {
+  let parts: Float32Array[] = [], len = 0, said = 0, still = 0, floor = 0.004
+  const cut = (): { pcm: Float32Array<ArrayBuffer>; ago: number } | null => {
+    const all = new Float32Array(len), spoke = said, quietFor = still
+    let k = 0
+    for (const p of parts) { all.set(p, k); k += p.length }
+    parts = []; len = said = still = 0
+    // 不到半秒的多半是咳嗽、碰到手机
+    if (spoke < 0.5) return null
+    // 后面空着的只留半秒
+    const keep = Math.min(all.length, all.length - Math.round(Math.max(0, quietFor - 0.5) * rate))
+    return { pcm: all.slice(0, keep), ago: all.length / rate * 1000 }
+  }
+  return {
+    push(pcm: Float32Array) {
+      let sum = 0
+      for (const v of pcm) sum += v * v
+      const level = Math.sqrt(sum / Math.max(1, pcm.length)), sec = pcm.length / rate
+      // 底噪：降得快、升得慢
+      floor = Math.max(0.0008, level < floor ? floor * 0.7 + level * 0.3 : floor * (1 + 0.02 * sec))
+      const loud = level > Math.max(0.008, floor * 2.5)
+      parts.push(pcm); len += pcm.length
+      if (loud) { said += sec; still = 0 } else still += sec
+      // 还没开口：只留开口前的半秒
+      if (!said) { while (parts.length > 1 && len - parts[0].length >= rate * 0.5) len -= parts.shift()!.length; return null }
+      const long = len / rate
+      return long >= CUT_MAX || still >= CUT_IDLE || (long >= CUT_MIN && still >= 0.8) ? cut() : null
+    },
+    end: () => (said ? cut() : null),
+  }
+}

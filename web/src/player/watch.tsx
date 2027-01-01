@@ -11,7 +11,6 @@ import { GrimoireGrid } from './messages'
 import { TimerBar, useCountdown } from './bars'
 import { StatusDot } from './bars'
 import { NextRoomBar } from './bars'
-import { RecordingNotice } from './bars'
 import { ScriptPage } from './pages'
 import { RulesButton } from './RoomRules'
 import { PlayersList } from './pages'
@@ -76,7 +75,6 @@ export function WatchScreen() {
       </div>
       {!ended ? <TimerBar plain={!!room?.aist} /> : null}
       {!ended ? <Watchers onClick={() => setShowChat(true)} /> : null}
-      <RecordingNotice />
       <NextRoomBar />
       <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
         {ended ? <EndView /> : live ? (

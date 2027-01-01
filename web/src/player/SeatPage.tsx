@@ -11,6 +11,7 @@ import { StatusDot, StatusText } from './bars'
 import { GroupButton } from './groups'
 import { bigButton, page, SETUP_PHASE, tabButton, teamName } from './styles'
 import { TownBackdrop } from './TownBackdrop'
+import { useMyPlace } from '../remote/useRemote'
 
 export type Quick = 'whisper' | 'group' | 'notes'
 
@@ -63,11 +64,12 @@ export function SeatPage({ town, seat, name, line, corner, tabs, quick, fresh, m
   /** 私信有新的 */ fresh?: boolean; /** 私信按钮上另外画的 */ mark?: ReactNode; onOpen: (what: Quick) => void
   /** 我的角色那一条 */ role?: ReactNode; /** 盖在上面的页面 */ layers?: ReactNode; children: ReactNode
 }) {
-  const night = usePlayer((s) => !!s.room?.night)
+  const night = usePlayer((s) => !!s.room?.night), place = useMyPlace()
   return (
     <div style={{ ...page, gap: 8, paddingTop: 'max(10px, env(safe-area-inset-top))' }}>
-      {town ? <TownBackdrop night={night} /> : null}
-      <div className={town ? 'on-town' : undefined} style={{ display: 'contents' }}>
+      {/* 线上局：在地点里就不画小镇 */}
+      {town && !place ? <TownBackdrop night={night} /> : null}
+      <div className={town && !place ? 'on-town' : undefined} style={{ display: 'contents' }}>
         <div className="seat-head" style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
           {seat >= 0 ? <div style={{
             width: 36, height: 36, borderRadius: '50%', background: 'var(--ink)', color: 'var(--paper)', flexShrink: 0,

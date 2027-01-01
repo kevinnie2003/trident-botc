@@ -211,7 +211,7 @@ export const base64ToBlob = (b64: string, type: string) => {
 interface Heard { parts: Float32Array[]; length: number; rate: number }
 
 /** 换成 16k */
-async function resample(pcm: Float32Array<ArrayBuffer>, rate: number): Promise<Float32Array> {
+export async function resample(pcm: Float32Array<ArrayBuffer>, rate: number): Promise<Float32Array> {
   if (rate === RATE) return pcm
   const ctx = new OfflineAudioContext(1, Math.max(1, Math.round(pcm.length * RATE / rate)), RATE)
   const buf = ctx.createBuffer(1, pcm.length, rate)

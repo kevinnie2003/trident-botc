@@ -146,7 +146,7 @@ function RoleCard({ role }: { role: NonNullable<RoomMessage['role']> }) {
 }
 export const HOLD_MS = 800
 /** 长按满进度条才显示自己的角色，松手就藏起来；碰一下不会显示 */
-export function RoleHold({ role, label = t('长按查看我的角色'), lockable = false, extra, onSeen }: { role: NonNullable<RoomMessage['role']>; label?: string; lockable?: boolean; extra?: string; /** 显示出来了（true）、看完松手了（false） */ onSeen?: (on: boolean) => void }) {
+export function RoleHold({ role, label = t('长按查看我的角色'), lockable = false, side, extra, onSeen }: { role: NonNullable<RoomMessage['role']>; label?: string; lockable?: boolean; /** 锁的左边再放一个按钮（麦克风） */ side?: React.ReactNode; extra?: string; /** 显示出来了（true）、看完松手了（false） */ onSeen?: (on: boolean) => void }) {
   const [holding, setHolding] = useState(false)
   const [show, setShow] = useState(false)
   const locked = useRoleLock((s) => s.locked)
@@ -190,6 +190,7 @@ export function RoleHold({ role, label = t('长按查看我的角色'), lockable
         }} />
         <span style={{ position: 'relative' }}>{isLocked ? t('身份已锁住') : holding ? t('继续按住…') : label}</span>
       </button>
+      {side}
       {lockable ? (
         <button
           aria-label={locked ? t('解锁身份') : t('锁住身份')}

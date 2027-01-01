@@ -10,7 +10,7 @@ const GRINDER = '街头风琴手' // i18n-ignore 角色名
 type Table = Pick<GameState, 'gameState' | 'gameWinner' | 'gameID' | 'allLogs' | 'voteDraft' | 'aliveCount' | 'playersAssignedCharacters' | 'playersStates' | 'playersIsAlive' | 'travelers' | 'characters' | 'playableCharacters'>
 
 /** 闭着眼投票、票数保密的时候：街头风琴手活着、没醉酒中毒。结果不能发出去 */
-const secretVote = (s: Table) => s.playersAssignedCharacters.some((c, i) => {
+export const secretVote = (s: Table) => s.playersAssignedCharacters.some((c, i) => {
   const states = s.playersStates[i] ?? []
   return s.playersIsAlive[i] !== false && (cardIs(c, GRINDER) || seatIs(c, states, GRINDER)) && !states.some((r) => disablingTag(r) === 'impaired')
 })
