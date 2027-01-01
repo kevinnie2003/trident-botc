@@ -19,7 +19,7 @@ npm install
    `AI_FAKE:8` 让 AI 说书房间用造好的回答，不花任何人的额度。
 
 2. 拍截图，三个脚本各拍一部分，截图存在 `shots/`。中转限制每分钟开房的次数，`shots.mjs` 和 `aist.mjs` 不要同时跑：
-   - `node site.mjs` 拍主网站：首页（电脑和手机）、剧本库、剧本工坊（宽屏两栏和三张剧本图）、新手规则、选教程的卡片、玩家演示房间（每一步一张 `tour-*.png`，挑着用）、“我的”、战绩、成就、装扮、抽卡、社区、年度总结和加到主屏幕的教程。`ONLY=home,maker` 只拍这几组（home、library、maker、learn、tour、me、look、community、year）。
+   - `node site.mjs` 拍主网站：首页（电脑和手机）、剧本库、剧本工坊（宽屏两栏和三张剧本图）、新手规则、选教程的卡片、玩家演示房间（每一步一张 `tour-*.png`，挑着用）、“我的”、对局、战绩、成就、装扮、抽卡、社区、年度总结和加到主屏幕的教程。`ONLY=home,maker` 只拍这几组（home、library、maker、learn、tour、me、look、community、year）。
    - `node shots.mjs` 拍对局：用《暗流涌动》排一个固定的 8 人板子，开房间、让机器人和两个玩家页面入座，依次拍选座位、首夜、白天（含录公聊）、小镇、提名、联机面板、玩家手机、结束游戏和复盘（含“公聊”分页）、AI 复盘长图（文字是写好的，不请求 AI）、看表现。拍这局的成就时要等礼炮放完，会停 30 秒。
    - `node aist.mjs` 拍 AI 说书：真的开一个房间拍等待开局，提名和投票的局面是造的。
 3. 排成 README 用的图：`node compose.mjs`，输出到 `docs/images/`。只想重做某一张就带文件名，比如 `node compose.mjs start.jpg`。

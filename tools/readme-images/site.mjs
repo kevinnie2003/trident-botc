@@ -175,14 +175,15 @@ await step('tour', async () => {
   await p.context().close()
 })
 
-// ——— “我的”：头像、战绩、好友、通知、加到主屏幕；全部战绩和成就；还有加到主屏幕的教程 ———
+// ——— “我的”：头像、装扮、好友、设置；“对局”：未完成的局、全部战绩和成就；还有加到主屏幕的教程 ———
 await step('me', async () => {
   const p = await open(390, 844, { ...login, iphone: true })
   await p.goto(B + '/me/'); await p.waitForTimeout(3000)
   await snap(p, 'me-phone.png')
   await p.evaluate(() => window.dispatchEvent(new Event('open-install-tip')))
   await p.waitForTimeout(1200); await snap(p, 'install.png')
-  await p.goto(B + '/me/'); await p.waitForTimeout(2500)
+  await p.goto(B + '/games/'); await p.waitForTimeout(3000)
+  await snap(p, 'games-phone.png')
   await p.getByText(T('全部战绩'), { exact: true }).first().click()
   await p.waitForTimeout(1500); await snap(p, 'p-stats.png')
   const all = T('全部 {n} 个成就').split('{n}')
@@ -195,7 +196,7 @@ await step('me', async () => {
 await step('look', async () => {
   const p = await open(390, 844, login)
   await p.goto(B + '/me/'); await p.waitForTimeout(2500)
-  await p.getByRole('button', { name: T('装扮'), exact: true }).first().click()
+  await p.locator('button:visible', { hasText: new RegExp(`^${T('装扮')}`) }).first().click()
   await p.waitForTimeout(2000); await snap(p, 'look-wardrobe.png')
   await p.getByText(T('像素'), { exact: true }).first().click(); await p.waitForTimeout(1500); await snap(p, 'look-pixel.png')
   await p.getByText(T('Q 版'), { exact: true }).first().click(); await p.waitForTimeout(600)

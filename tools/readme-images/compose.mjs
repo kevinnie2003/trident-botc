@@ -47,7 +47,7 @@ const english = {
   'ending.jpg': ['Results and recaps', 'The result, an MVP vote, a Storyteller rating, and the recap on every phone'],
   'perf.jpg': ['Performance summary', 'Choices, info, nominations, and votes by night and day, with the whole table on one chart'],
   'stats.jpg': ['Player stats', 'Sign in to record win rate, votes, MVPs, and achievements for every game'],
-  'me.jpg': ['Profile', 'Avatar, stats, friends, and notifications, plus how to add the site to your home screen'],
+  'me.jpg': ['Games and profile', 'Games, stats, outfits, and friends, plus how to add the site to your home screen'],
 }
 // 主网站在前（首页、剧本库、工坊、新手），后面是说书人和玩家；手机说书是主力，说书人这边几乎都拍手机，平板只留一张
 const slides = [
@@ -76,7 +76,7 @@ const slides = [
   ['ending.jpg', '结算与复盘', '同步公布胜负，评选 MVP、评价说书人，复盘发送至每位玩家', phone('phone-review.png') + phone('p-win.png') + phone('p-lose.png')],
   ['perf.jpg', '结算表现', '逐日逐夜回顾选择、信息、提名与投票，全场表现一图呈现', phone('p-perf-mine.png') + phone('p-perf-all.png')],
   ['stats.jpg', '个人战绩', '登录后自动记录胜率、提名投票与 MVP，并解锁成就', phone('p-stats.png') + phone('p-badges.png') + phone('p-end-badges.png')],
-  ['me.jpg', '个人中心', '集中管理头像、战绩、好友与通知，并可将网站添加到主屏幕', phone('me-phone.png') + phone('install.png')],
+  ['me.jpg', '对局与个人中心', '集中管理对局、战绩、装扮与好友，并可将网站添加到主屏幕', phone('games-phone.png') + phone('me-phone.png') + phone('install.png')],
 ]
 
 // Windows 上没有圆体：标题用思源黑体加一圈圆角描边，看着接近圆体；说明用思源黑体

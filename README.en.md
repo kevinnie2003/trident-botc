@@ -112,7 +112,7 @@ At the end of each year, get a poster with your title of the year, every game, a
 
 ### Profile and Friends
 
-Manage your stats, friends, notifications, and Storyteller settings under Me. Signed-in players who finish a game together become friends automatically, with one-tap room joining.
+Games you played or ran, stats, and saves live under Games. Friends, outfits, notifications, and Storyteller settings live under Me. Signed-in players who finish a game together become friends automatically, with one-tap room joining.
 
 ![Profile](docs/images/en/me.jpg)
 
