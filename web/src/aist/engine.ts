@@ -308,7 +308,8 @@ export class Table {
         w.ready = w.ready.filter((s) => s !== i.seat).concat(i.on ? [i.seat] : [])
         return null
       case 'act': case 'consult': {
-        if (g.phase !== 'day' || (w?.t !== 'talk' && w?.t !== 'noms')) return 'late'
+        // 有人被提名、正在发言时也能用：哥布林要在被提名以后声称
+        if (g.phase !== 'day' || (w?.t !== 'talk' && w?.t !== 'noms' && w?.t !== 'speech')) return 'late'
         const plan = planOf(g, i.role)
         if (plan?.day !== (i.t === 'act' ? 'public' : 'private')) return 'who'
         // 旅行者的角色是公开的，别人装不了
@@ -896,7 +897,7 @@ export class Table {
       if (op.do === 'noVote') { const last = g.day.noms.at(-1); if (last && g.phase === 'day') last.skip = true; continue }
       if (op.do === 'say' && g.phase === 'night') { g.held.push({ text: op.text, ...(fixing ? { sorry: true } : {}) }); continue }
       if (op.do === 'say' && fixing) { this.note({ k: 'sorry', text: op.text }); continue }
-      if (op.do === 'endNoms' || op.do === 'execute') { g.day.ended = true; if (g.wait?.t === 'noms' || g.wait?.t === 'talk') g.wait = null }
+      if (op.do === 'endNoms' || op.do === 'execute') { g.day.ended = true; if (g.wait?.t === 'noms' || g.wait?.t === 'talk' || g.wait?.t === 'speech') g.wait = null }
       if (op.do === 'execute') { g.day.executed = op.seat; if (!op.dies) g.day.lived = true }
       const dead = 'seat' in op && op.seat !== undefined && !g.seats[op.seat]?.alive
       if ((op.do === 'die' && dead) || (op.do === 'revive' && !dead)) continue
@@ -908,8 +909,8 @@ export class Table {
     // 互认过的邪恶玩家拉一个群
     if (event?.k === 'info') this.group(EVIL_GROUP, ops.flatMap((x) => (x.do === 'tell' && g.seats[x.seat].side === 'evil' ? [x.seat] : [])))
     if (asks.length && event) {
-      // 白天追问时，讨论和提名先停下，答完再接着
-      if (g.wait?.t === 'talk' || g.wait?.t === 'noms') g.paused = g.wait
+      // 白天追问时，讨论、提名和发言先停下，答完再接着
+      if (g.wait?.t === 'talk' || g.wait?.t === 'noms' || g.wait?.t === 'speech') g.paused = g.wait
       g.wait = { t: 'answer', asks, answers: {}, then: event }
       return
     }

@@ -34,6 +34,7 @@ import { stuckText } from './stuck'
 import { refusedText } from './words'
 import { useVoice } from './voice'
 import { canSpeak, speak } from '../../ui/speak'
+import { pickVoice } from '../../ui/VoicePicker'
 import { settings, useSettings } from '../../settings/store'
 
 
@@ -118,7 +119,7 @@ export function OnlineTable() {
   const ask = (title: string, label: string, action: () => void, message?: string) => showAlert({ title, message, buttons: [{ label: t('取消'), role: 'cancel' }, { label, role: 'destructive', action }] })
   const menu = stage === 'over' ? <ExitRoomButton /> : (
     <RoomMenu onSeat={waiting ? () => { changeSeat() } : undefined} host={owner ? [
-      ...(canSpeak() ? [{ label: voice ? t('关闭语音播报') : t('开启语音播报'), role: 'plain' as const, action: () => { settings().set('aistVoice', !voice); if (!voice) speak(t('语音播报已开启')) } }] : []),
+      ...(canSpeak() ? [{ label: voice ? t('关闭语音播报') : t('开启语音播报'), role: 'plain' as const, action: () => { settings().set('aistVoice', !voice); if (!voice) speak(t('语音播报已开启')) } }, ...(voice ? [{ label: t('播报音色'), role: 'plain' as const, action: pickVoice }] : [])] : []),
       ...(stage === 'play' ? [
         { label: t('跳过等待'), role: 'plain' as const, action: () => ask(t('跳过等待？'), t('跳过'), () => { void run({ op: 'skip' }) }, t('未作答的玩家视为不发动能力。')) },
         { label: t('提前结束'), role: 'plain' as const, action: () => showAlert({

@@ -53,6 +53,8 @@ export interface Settings {
   sayVotes: boolean
   /** AI 说书的房主：用语音播报公开的事 */
   aistVoice: boolean
+  /** 朗读用的音色（voiceURI），空的是自动挑 */
+  voice: string
   undoEnabled: boolean
   /** 座位怎么排：卡片、圆桌、名册（2026-12-19 加的；以前只有网格、圆桌两种，存在 settings.circleLayout，没选过的照它） */
   seatLayout: SeatLayout
@@ -95,6 +97,7 @@ const keys: Record<string, string> = {
   confirmDeath: 'settings.confirmDeath',
   sayVotes: 'settings.sayVotes',
   aistVoice: 'settings.aistVoice',
+  voice: 'settings.voice',
   undoEnabled: 'settings.undoEnabled',
   seatLayout: 'settings.seatLayout',
   ringToken: 'settings.ringToken',
@@ -126,6 +129,7 @@ export const useSettings = create<Settings>((set) => ({
   confirmDeath: read('settings.confirmDeath', true),
   sayVotes: read('settings.sayVotes', false),
   aistVoice: read('settings.aistVoice', true),
+  voice: read('settings.voice', ''),
   undoEnabled: read('settings.undoEnabled', true),
   seatLayout: read<SeatLayout>('settings.seatLayout', read('settings.circleLayout', false) ? 'ring' : 'cards'),
   ringToken: read('settings.ringToken', false),

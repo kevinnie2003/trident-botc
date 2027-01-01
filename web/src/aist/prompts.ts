@@ -35,8 +35,8 @@ const ASK_FORMAT = `要玩家回答时，用一个对象写清楚让他选什么
 /** 处理方式每一项怎么写，读剧本和给旅行者角色时共用 */
 const PLAN_FIELDS = `- first、other：首夜、其他夜晚轮到他时怎么办。"no" 是不叫他；"judge" 是不用先问他，直接由你判定（只得知信息的；要看条件才行动的，例如“如果有外来者在白天死亡，你会在当晚被唤醒”；要先看当晚的内容才能选的，例如女武神看死亡名单，轮到时你再把内容写进问题里问他）；要先问他选什么的，写成下面那个对象。能力写“每个夜晚*”的首夜不行动。以为自己是别的角色的（酒鬼、玩偶），手里那张牌程序会照常叫，这里写他真实的能力要不要另外判定。
 - dead：他死了以后夜里还叫不叫。"no" 不叫，"tonight" 活着时照常叫，死的当晚也叫，"only" 只有他自己死了的那天夜里才叫、活着时从不叫（守鸦人、“如果你在白天死亡，当晚……”），"always" 一直叫（“即使你已死亡”）。
-- day：白天能不能用。"public" 公开发动（猎手、造谣者、爪牙公开猜落难少女），"private" 私下来找说书人（博学者、艺术家、失忆者猜能力），"no" 不能。任何玩家都能来发动，包括假装是这个角色的人。爪牙都能用的能力写在有这条能力的角色上。
-- dayAsk：day 不是 "no" 的才写，发动时要他填什么，用下面那个对象。猎手 {"seats": 1}，造谣者、艺术家 {"text": true}，要猜玩家和角色的两个都写。来了就行、什么都不用填的（博学者）写 null。
+- day：白天能不能用。"public" 公开发动（猎手、造谣者、爪牙公开猜落难少女、哥布林被提名后公开声称），"private" 私下来找说书人（博学者、艺术家、失忆者猜能力），"no" 不能。任何玩家都能来发动，包括假装是这个角色的人。爪牙都能用的能力写在有这条能力的角色上。
+- dayAsk：day 不是 "no" 的才写，发动时要他填什么，用下面那个对象。猎手 {"seats": 1}，造谣者、艺术家 {"text": true}，要猜玩家和角色的两个都写。来了就行、什么都不用填的（博学者、哥布林）写 null。
 - on：除了自己行动的时候，还有哪些时候要想到他。只写真的有关的，写多了每次都要多判一遍：
   "info" 会改变首夜爪牙和恶魔互相认识的内容（罂粟种植者、魔术师、“所有爪牙都知道……在场”、“你不知道你的队友”）
   "nominate" 有人提名的那一刻会发生事情（贞洁者、女巫、魔像）
@@ -340,6 +340,13 @@ export function entryText(e: Entry): string {
   }
 }
 
+/** 公开发动的那一刻白天走到哪了 */
+function dayText(g: Game): string {
+  const w = g.wait?.t === 'speech' ? g.wait : g.paused?.t === 'speech' ? g.paused : null
+  if (w) return `${no(w.from)} 提名了 ${no(w.to)}，两人正在发言，还没有投票`
+  return g.day.noms.length || g.wait?.t === 'noms' || g.paused?.t === 'noms' ? '提名阶段，现在没有人正被提名' : '还没有开始提名'
+}
+
 /** 能力没写次数的，同一天再来 */
 function againText(g: Game, seat: number, role: string): string {
   const times = g.day.used.filter((x) => x === `${seat}|${role}`).length
@@ -491,10 +498,10 @@ ${e.draft.map((d) => `${no(d.seat)}：${d.text.replace(/\n/g, '；')}`).join('\n
 你追问的，已经回答了：
 ${e.items.map((x) => `${no(x.seat)}（${x.line}）：${replyText(x.reply)}`).join('\n')}
 接着判定。前面已经做过的动作在记录里，不要重复。`
-    case 'act': return `白天（${g.day.noms.length || g.paused?.t === 'noms' ? '提名阶段' : '还没有开始提名'}），${no(e.seat)} 公开发动 ${e.role}：${replyText(e.reply)}
+    case 'act': return `白天（${dayText(g)}），${no(e.seat)} 公开发动 ${e.role}：${replyText(e.reply)}
 ${about(e.role, e.seat)}
 ${standText(g, e.seat, e.role)}
-${againText(g, e.seat, e.role)}先当众宣布他做了什么。要到晚上才有结果的（造谣者），用标记记下来，不要说他说的是真是假。每局限一次的给他放 "used" 标记，假装的也放；记录里他已经用过的，宣布他已经用过，没有事情发生。`
+${againText(g, e.seat, e.role)}先当众宣布他做了什么。要到晚上、处决时才有结果的（造谣者、哥布林），用标记记下来，不要说他说的是真是假。能力写明在什么时候用的（哥布林要在自己被提名以后），对照上面写的时候：不是那个时候的，只宣布他说了什么，不算用过，也没有效果。每局限一次的给他放 "used" 标记，假装的也放；记录里他已经用过的，宣布他已经用过，没有事情发生。`
     case 'consult': return `白天，${no(e.seat)} 以 ${e.role} 的身份私下来找你：${replyText(e.reply)}
 ${about(e.role, e.seat)}
 ${standText(g, e.seat, e.role)}

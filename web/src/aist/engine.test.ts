@@ -266,6 +266,24 @@ test('白天公开发动、私下来问：谁都能来，一个角色一天一�
   expect(ACTS_A_DAY).toBe(3)
 })
 
+test('有人被提名、正在发言时也能公开发动（哥布林），判完接着发言；投票时不行', async () => {
+  const d = desk(table8, (e) => (e.k === 'act' ? [{ do: 'say', text: `${e.seat + 1}号 声称了` }] : []))
+  await d.t.start(); await d.toDay()
+  for (let s = 0; s < 8; s++) await d.go({ t: 'ready', seat: s, on: true })
+  const r = { ...noReply, seats: [4] }
+  expect(await d.go({ t: 'act', seat: 5, role: '猎手', reply: r })).toBeNull()
+  expect(d.g.wait?.t).toBe('noms')
+  await d.go({ t: 'nominate', from: 0, to: 2 })
+  await d.go({ t: 'spoken', seat: 0 })
+  expect(await d.go({ t: 'act', seat: 2, role: '猎手', reply: r })).toBeNull()
+  expect(d.sent.at(-1)!.join('')).toContain('1号 提名了 3号，两人正在发言')
+  expect(viewOf(d.g, 0).log.at(-1)).toMatchObject({ k: 'say', text: '3号 声称了' })
+  expect(d.g.wait).toMatchObject({ t: 'speech', from: 0, to: 2, spoken: [0] })
+  await d.go({ t: 'spoken', seat: 2 })
+  expect(d.g.wait?.t).toBe('vote')
+  expect(await d.go({ t: 'act', seat: 6, role: '猎手', reply: r })).toBe('late')
+})
+
 test('白天追问完，回到刚才的讨论', async () => {
   const d = desk(table8, (e) => (e.k === 'act' ? [{ do: 'ask', seat: 4, ask: { seats: 1, line: '选一个人' } }] : e.k === 'answers' ? [{ do: 'say', text: '好' }] : []))
   await d.t.start(); await d.toDay()

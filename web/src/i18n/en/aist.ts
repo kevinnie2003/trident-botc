@@ -175,6 +175,8 @@ export default {
   '提前结束': 'End early',
   '开启语音播报': 'Turn on announcements',
   '关闭语音播报': 'Turn off announcements',
+  '播报音色': 'Announcer voice',
+  '没有可用的音色': 'No voices available',
   '语音播报已开启': 'Announcements on',
   '入夜，第{n}夜': 'Night {n} begins',
   '天亮，第{n}天': 'Dawn breaks, day {n}',

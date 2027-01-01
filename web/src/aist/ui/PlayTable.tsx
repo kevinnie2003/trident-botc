@@ -94,7 +94,9 @@ export function PlayTable(p: TableProps) {
   // 轮到自己了、来了信息、开始提名、有人被提名、要全体投票或表决：把打开的页面关掉，写到一半的都存着
   const must = view.phase === 'over' ? 'over' : card ? `card${seen}` : view.ask ? (view.ask.understood ? 'check' : 'ask') : view.last && !view.last.asked ? 'last' : view.noms && !view.noms.done.length ? 'noms' : view.speech ? `speech${view.speech.to}` : view.vote ? 'vote' : view.poll ? 'poll' : view.exile ? 'exile' : view.duel ? 'duel' : ''
   const { onMust } = p
-  useEffect(() => { if (must) { setOpen(''); onMust?.() } }, [must]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 正在填发动能力的：提名、发言时也能用，跟自己无关的不关
+  const spare = open === 'act' && !!(view.noms || (view.speech && view.speech.from !== me && view.speech.to !== me))
+  useEffect(() => { if (must && !spare) { setOpen(''); onMust?.() } }, [must]) // eslint-disable-line react-hooks/exhaustive-deps
   const replies = view.mail.filter((m) => m.from === 'st').length
   // 说书人回私信时没开着私信页：弹一下，按钮上留一个点
   const [told, setTold] = useState(replies)
@@ -272,14 +274,14 @@ function LastCall({ view, me, send }: Pick<TableProps, 'view' | 'me'> & { send: 
   )
 }
 
-type PartProps = Pick<TableProps, 'view' | 'script' | 'names' | 'me'> & { send: (i: Input) => void }
+type PartProps = Pick<TableProps, 'view' | 'script' | 'names' | 'me'> & { send: (i: Input) => void; /** “发动能力”的按钮，提名、发言时也放着；这个剧本白天没有能用的就没有 */ act?: React.ReactNode }
 
 /** 处决台上的人的座位；票数保密时不知道有没有人，不画台子 */
 const onBlock = (view: View): number | null | undefined => (view.block === 'secret' ? undefined : view.block?.seat ?? null)
 
 /** 提名：点座位选人，没人提名就倒数到结束 */
 function Nominate(p: PartProps) {
-  const { view, script, names, me, send } = p
+  const { view, script, names, me, send, act } = p
   const now = useNow()
   const [picked, setPicked] = useState<number | null>(null)
   const noms = view.noms!, { block } = view
@@ -299,9 +301,9 @@ function Nominate(p: PartProps) {
       </RoundTable>
       {canNominateStoryteller(script) && !why ? <button style={bigButton(false)} onClick={() => send({ t: 'nominate', from: me, to: -1 })}>{t('提名说书人')}</button> : null}
       {out ? <button style={bigButton()} onClick={() => askExile(picked, p)}>{t('流放 {who}', { who: seatText(names, picked) })}</button> : (
-        <button style={bigButton(true, !!why || picked === null)} disabled={!!why || picked === null} onClick={() => { if (picked !== null) send({ t: 'nominate', from: me, to: picked }) }}>
+        <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>{act}<button style={{ ...bigButton(true, !!why || picked === null), flex: 1.6, minWidth: 0 }} disabled={!!why || picked === null} onClick={() => { if (picked !== null) send({ t: 'nominate', from: me, to: picked }) }}>
           {why || (picked === null ? t('点座位选择提名对象') : t('提名 {who}', { who: seatText(names, picked) }))}
-        </button>
+        </button></div>
       )}
     </>
   )
@@ -404,12 +406,13 @@ const YesNo = ({ mine, me, send }: { mine?: boolean; me: number; send: (i: Input
   </div>
 )
 
-function Daytime({ view, script, names, me, send, talk, text, setText, onAct, onLog }: PartProps & Pick<TableProps, 'talk'> & { text: string; setText: (v: string) => void; onAct: () => void; onLog: () => void }) {
+function Daytime({ view, script, plans, names, me, send, talk, text, setText, onAct, onLog }: PartProps & Pick<TableProps, 'talk' | 'plans'> & { text: string; setText: (v: string) => void; onAct: () => void; onLog: () => void }) {
   const { talk: ready, speech } = view
   const say = () => { if (text.trim()) { talk?.say(text.trim()); setText('') } }
   const typing = talk?.typing ? <span style={{ ...rounded(13, 700), color: 'var(--muted)' }}>{t('有人正在发言…')}</span> : null
   const box = talk ? <SayBox value={text} onChange={setText} onSend={say} placeholder={t('输入要说的话')} /> : null
-  if (view.noms) return <Nominate key={view.noms.done.length} view={view} script={script} names={names} me={me} send={send} />
+  const act = view.seats[me] && plans.some((x) => x.day !== 'no') ? <button style={{ ...bigButton(false), flex: 1, minWidth: 0, ...rounded(16, 900) }} onClick={onAct}>{t('发动能力')}</button> : null
+  if (view.noms) return <Nominate key={view.noms.done.length} act={act} view={view} script={script} names={names} me={me} send={send} />
   if (view.poll) return <Poll view={view} script={script} names={names} me={me} send={send} />
   if (view.exile) return <Exile view={view} script={script} names={names} me={me} send={send} />
   if (view.duel) return <Duel view={view} script={script} names={names} me={me} send={send} />
@@ -420,7 +423,8 @@ function Daytime({ view, script, names, me, send, talk, text, setText, onAct, on
       <>
         <TrialView block={onBlock(view)} from={speech.from} to={speech.to} on={turn} title={t('{a} 提名 {b}', { a: seatText(names, speech.from), b: seatText(names, speech.to) })} sub={turn === me ? t('轮到你发言，说完后开始下一步') : t('{who} 发言中', { who: seatText(names, turn) })} />
         {talk ? <Feed log={today(view.log)} lines={talk.lines} names={names} me={me} foot={typing} /> : null}
-        {turn === me ? <>{box}<button style={bigButton()} onClick={() => { say(); send({ t: 'spoken', seat: me }) }}>{t('发言完毕')}</button></> : null}
+        {turn === me ? box : null}
+        {turn === me || act ? <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>{act}{turn === me ? <button style={{ ...bigButton(), flex: 1.6, minWidth: 0 }} onClick={() => { say(); send({ t: 'spoken', seat: me }) }}>{t('发言完毕')}</button> : null}</div> : null}
       </>
     )
   }
