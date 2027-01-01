@@ -77,6 +77,7 @@ export function inputFrom(raw: unknown, seat: number): Input | null {
     case 'react': return { t: 'react', seat, group: str(raw.group, 64), to: str(raw.to, 64), emoji: str(raw.emoji, 32) }
     case 'group': return { t: 'group', seat, name: str(raw.name, 20), seats: seatNos(raw.seats) }
     case 'dm': return { t: 'dm', seat, text: str(raw.text, 500), id }
+    case 'deal': return id ? { t: 'deal', seat, id, ok: raw.ok === true } : null
     default: return null
   }
 }

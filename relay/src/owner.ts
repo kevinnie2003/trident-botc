@@ -32,7 +32,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const LIST = 400
 
 export interface OwnerHosted extends HostedGame { uid: string; host: string }
-export interface OwnerPlay { gameId: string; playName: string; endedAt: number; winner: Winner; players: number; aist?: boolean; people: { uid: string; name: string; seat: number }[] }
+export interface OwnerPlay { gameId: string; playName: string; endedAt: number; winner: Winner; players: number; aist?: boolean; /** 投了不计入战绩，只有站长这里有 */ uncounted?: boolean; people: { uid: string; name: string; seat: number }[] }
 
 /** 现在开着的房间：登录了的说书人开的，和没登录开的（uid 是空的） */
 export async function openRooms(env: Env) {
@@ -87,6 +87,7 @@ export async function handleOwner(request: Request, env: Env, parts: string[], u
     // 说书人同步了存档的局，玩家战绩那边就不再列一遍
     const ids = new Set(hosted.map((g) => g.id))
     hosted.sort((x, y) => y.savedAt - x.savedAt)
+    for (const x of await accounts.keptPlays()) { const p = JSON.parse(x) as OwnerPlay; if (!plays.has(p.gameId)) plays.set(p.gameId, p) }
     const only = [...plays.values()].filter((p) => !ids.has(p.gameId)).sort((x, y) => y.endedAt - x.endedAt)
     only.forEach((p) => p.people.sort((x, y) => x.seat - y.seat))
     return json({ hosted: hosted.slice(0, LIST), plays: only.slice(0, LIST) })
@@ -112,6 +113,8 @@ export async function handleOwner(request: Request, env: Env, parts: string[], u
     return json({ ok: true, ...(await spreadRecap(env, a, b, text)) })
   }
   if (what === 'plays' && a && method === 'GET') {
+    const kept = url.searchParams.get('uid') ? null : await accounts.keptPlay(a)
+    if (kept) return new Response(kept.final, { headers })
     const raw = await dataOf(url.searchParams.get('uid') ?? '').playDetail(a)
     if (!raw) return json({ error: '未找到该局' }, 404)
     const chats = await accounts.playChats(a), final = chats && JSON.parse(raw) as FinalInfo

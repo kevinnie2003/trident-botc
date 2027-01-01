@@ -3,10 +3,11 @@
 import { INFO_FROM, atheist, canJoin, canNominateStoryteller, clock, deceived, doomed, exileNeed, guessPlan, isDemon, isInfoRow, justLearns, living, need, planOf, protects, readyNeed, rightsOf, roleOf, rowKey, secretVote, standing, teamOf, voteOrder, watching } from './table'
 import { EVIL_GROUP, EVIL_HELLO, abilityNow, apply, checkReply, expire, fallback, isObj, lastPicks, readOps, readPlans, review, type Read, type ReplyFault, illNow, onceADay } from './ops'
 import { arrange, readWakes, reviewMissed, reviewNight, reviewRest, slots, usualNight } from './night'
-import { dmPrompt, dmSystem, eventPrompt, fixPrompt, judgeSystem, understandPrompt, understandSystem } from './prompts'
+import { mustAsk, openOffer, readDeeds, type Deed } from './deeds'
+import { deedFault, deedText, dmFix, dmPrompt, dmSystem, eventPrompt, fixPrompt, judgeSystem, understandPrompt, understandSystem } from './prompts'
 import { aiExtractJSON } from '../ai/json'
 import { isEmoji, putReaction } from '../game/emoji'
-import { noReply, type Entry, type Event, type Game, type Op, type Planned, type Reply, type RolePlan, type Side, type Wait, type Wake } from './types'
+import { noReply, type Entry, type Event, type Game, type Mail, type Op, type Planned, type Reply, type RolePlan, type Side, type Wait, type Wake } from './types'
 
 /** 没有人提名，过多久结束今天的提名 */
 export const NOMS_GAP = 15_000
@@ -82,6 +83,8 @@ export type Input =
   | { t: 'group'; seat: number; name: string; seats: number[] }
   /** 私信说书人，什么时候都能发 */
   | { t: 'dm'; seat: number; text: string; id?: string }
+  /** 私信里说书人要替他做的事，他点了确认或取消 */
+  | { t: 'deal'; seat: number; id: string; ok: boolean }
   /** 到点了：提名结束、投票往下过 */
   | { t: 'tick' }
   /** 不接着玩了，房主宣布哪方获胜（邪恶方投降这类） */
@@ -116,7 +119,7 @@ export type Save = (g: Game, mid?: boolean) => void
 export function withTalk(steady: Game, g: Game): Game {
   const now = new Map(g.groups.map((x) => [x.id, x]))
   return {
-    ...steady, mail: g.mail, ...(g.fiddle === undefined ? {} : { fiddle: g.fiddle }), joins: g.seats.length + (g.joins ?? 0) - steady.seats.length || undefined,
+    ...steady, mail: g.mail, ...(g.early ? { early: g.early } : {}), ...(g.fiddle === undefined ? {} : { fiddle: g.fiddle }), joins: g.seats.length + (g.joins ?? 0) - steady.seats.length || undefined,
     // 核对到一半的不算核对过，接着跑时重新来
     ...(steady.lastCall && g.lastCall ? { lastCall: { ...steady.lastCall, asked: g.lastCall.asked.map(({ seat }) => steady.lastCall!.asked.find((x) => x.seat === seat) ?? { seat }) } } : {}),
     fixes: [...steady.fixes, ...g.fixes.filter((f) => !steady.fixes.some((x) => x.seat === f.seat && x.wrong === f.wrong))],
@@ -221,14 +224,32 @@ export class Table {
       const seat = g.seats.findIndex((_, i) => g.mail.findLast((m) => m.seat === i)?.from === 'me')
       if (seat < 0) break
       const asked = g.mail.filter((m) => m.seat === seat).length
-      const got = await this.request('dm', dmSystem(g, seat), [dmPrompt(g, seat)])
+      const messages: AskAI['messages'] = [{ role: 'user', text: dmPrompt(g, seat) }]
+      let got: Record<string, unknown> | null = null, offer: Mail['offer'], more = false
+      // 听懂了他要做什么就替他做，没做成的把原因告诉 AI，让它重新回
+      for (let i = 0; i < 3; i++) {
+        const w = g.wait, next = await this.request('dm', dmSystem(g, seat), messages)
+        // 等的时候他又发了一条：连新的一起重新回
+        more = g.mail.filter((m) => m.seat === seat).length > asked
+        if (more) break
+        if (!next) { if (i) got = null; break }
+        got = next
+        const { deeds, bad } = readDeeds(got, g, seat), did: string[] = []
+        for (const d of i < 2 ? deeds : []) {
+          const ask = !offer && mustAsk(g, d), no = d.t === 'reply' && g.wait !== w ? 'late' : ask ? await this.refuses(d) : await this.carry(d)
+          if (no) bad.push(deedFault(d, no))
+          else if (ask) { offer = { id: `o${g.mail.length}`, deed: d } } else did.push(deedText(d))
+        }
+        if (!bad.length || i === 2) break
+        messages.push({ role: 'assistant', text: JSON.stringify(got) }, { role: 'user', text: dmFix(bad, did, offer && deedText(offer.deed)) })
+      }
+      // 事情已经替他做了，又发来新的一条：先把这条回掉
+      if (more && !offer && messages.length === 1) continue
       const text = typeof got?.reply === 'string' ? got.reply.trim().slice(0, 400) : ''
-      // 等的时候他又发了一条：连新的一起重新回
-      if (g.mail.filter((m) => m.seat === seat).length > asked) continue
-      g.mail.push({ seat, from: 'st', text, at: clock(g), time: this.time(), ...(text ? {} : { failed: true }) })
+      // 上一件还没点的不用再点
+      if (offer) for (const m of g.mail) if (m.seat === seat && m.offer && !m.offer.done) m.offer.done = 'no'
+      g.mail.push({ seat, from: 'st', text, at: clock(g), time: this.time(), ...(text || offer ? {} : { failed: true }), ...(offer ? { offer } : {}) })
       this.save(g, this.working)
-      // 私信里说想用小提琴手结束的，和点按钮一样
-      if (text && got?.fiddler === true && !this.fiddle(seat)) void this.line(() => this.run())
       const wrong = text && typeof got?.mistake === 'string' ? got.mistake.trim().slice(0, 300) : ''
       if (!wrong) continue
       const last = g.mail.findLastIndex((m) => m.seat === seat && m.from === 'st' && m !== g.mail.at(-1))
@@ -237,6 +258,24 @@ export class Table {
       void this.line(async () => { if (this.done()) await this.amend(); else await this.run() })
     }
     this.mailing = false
+  }
+
+  /** 替他做一件事：手上的事判完了才轮到，收下了就往下走，不等判完 */
+  private carry(d: Deed): Promise<Refused | null> {
+    const g = this.game
+    // 夜里还没到天亮前那一步就来问的：先记下，到时候第一个核对
+    if (d.t === 'missed' && g.phase === 'night' && !g.lastCall) { g.early = { [d.seat]: this.woke(d.seat), ...g.early }; return Promise.resolve(null) }
+    // 申请小提琴手、拉群这些不用等
+    if (d.t === 'fiddle' || d.t === 'group' || d.t === 'claim' || d.t === 'missed') return new Promise((done) => { void this.input(d, done) })
+    return new Promise((done) => { void this.line(async () => { const no = this.take(d); done(no); if (!no) await this.run() }) })
+  }
+  /** 先看看行不行，不真的做 */
+  private refuses(d: Deed): Promise<Refused | null> {
+    return this.line(async () => {
+      const kept = this.game
+      this.game = structuredClone(kept)
+      try { return this.take(d) } finally { this.game = kept }
+    })
   }
 
   /** 游戏已经结束才发现判错了：说明错在哪，该改胜负的改胜负 */
@@ -339,6 +378,13 @@ export class Table {
         if (watching(g, 'nominate').length) g.todo.push({ k: 'nominate', from: i.from, to: i.to })
         return null
       }
+      case 'deal': {
+        const offer = g.mail.find((m) => m.seat === i.seat && m.offer?.id === i.id)?.offer
+        if (!offer || offer.done || openOffer(g, i.seat, clock(g)) !== offer) return 'late'
+        const no = i.ok ? this.take(offer.deed) : null
+        if (!no) offer.done = i.ok ? 'yes' : 'no'
+        return no
+      }
       case 'missed': {
         if (w?.t !== 'last' || !g.lastCall || this.time() >= w.since + LAST_GAP) return 'late'
         if (!g.seats[i.seat]) return 'who'
@@ -408,6 +454,9 @@ export class Table {
       case 'tick': return null
     }
   }
+
+  /** 他今晚被叫过几次 */
+  private woke(seat: number) { return this.game.woken.filter((k) => k.startsWith(`${seat}|`)).length }
 
   private openVote({ from, to }: { from: number; to: number }) { this.game.wait = { t: 'vote', from, to, start: this.time() + VOTE_LEAD, hands: [], locked: 0 } }
 
@@ -587,6 +636,7 @@ export class Table {
     expire(g, 'dusk')
     Object.assign(g, { phase: 'night', n, woken: [], cursor: [-1, -9], tonight: null, declined: [], dusk: g.seats.map((s) => s.seen), diedTonight: [], wait: null })
     delete g.lastCall
+    delete g.early
     this.note({ k: 'phase' })
   }
 
@@ -656,7 +706,9 @@ export class Table {
       if (w?.t !== 'rest' || w.lead) { g.wait = { t: 'rest', until: this.restUntil() }; return false }
       if (this.time() < restEnds(g, w)) return false
     }
-    const call = (g.lastCall ??= { asked: [] })
+    // 问过以后已经叫到他的，不用核对
+    const call: NonNullable<Game['lastCall']> = (g.lastCall ??= { asked: Object.entries(g.early ?? {}).filter(([seat, n]) => this.woke(Number(seat)) === n).map(([seat]) => ({ seat: Number(seat) })) })
+    delete g.early
     const one = call.asked.find((x) => !x.done)
     if (one) { one.done = true; await this.judge({ k: 'missed', seat: one.seat }); return true }
     if (!call.closed) {
@@ -812,10 +864,10 @@ export class Table {
 
   private done() { return this.game.phase === 'over' }
 
-  private async request(kind: AskAI['kind'], system: string, users: string[], event?: Event): Promise<Record<string, unknown> | null> {
+  private async request(kind: AskAI['kind'], system: string, messages: AskAI['messages'] | string[], event?: Event): Promise<Record<string, unknown> | null> {
     for (let i = 0; i < 2; i++) {
       try {
-        const reply = aiExtractJSON(await this.ai({ kind, system, messages: users.map((text) => ({ role: 'user', text })), game: this.game, event }))
+        const reply = aiExtractJSON(await this.ai({ kind, system, messages: messages.map((m) => (typeof m === 'string' ? { role: 'user' as const, text: m } : m)), game: this.game, event }))
         if (isObj(reply)) return reply
       } catch { /* 断网、超时：再试一次，还不行就按默认办 */ }
     }

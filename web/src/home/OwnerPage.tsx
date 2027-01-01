@@ -71,7 +71,7 @@ export function OwnerPage({ onBack }: { onBack: () => void }) {
   const openGame = (uid: string, gameId: string) => {
     ownerGame(uid, gameId).then((g) => setOpen({ uid, gameId, game: g.game, recap: g.recap, room: g.room })).catch(fail(t('无法打开该局')))
   }
-  const openPlay = (p: OwnerPlay) => { ownerPlay(p.gameId, p.people[0].uid).then((final) => setPlay({ p, final })).catch(fail(t('无法打开该局'))) }
+  const openPlay = (p: OwnerPlay) => { ownerPlay(p.gameId, p.uncounted ? '' : p.people[0].uid).then((final) => setPlay({ p, final })).catch(fail(t('无法打开该局'))) }
   /** AI 说书、说书人没登录的房间：房间还在时看整局，不计入战绩的也有 */
   const openRoom = (r: OwnerRoom) => {
     ownerRoomGame(r.code, !r.ended).then((final) => setPlay({ room: r, p: { gameId: r.gameId, playName: r.playName ?? '', endedAt: r.updatedAt, winner: final.winner, players: r.seats.length, aist: !!r.aist, people: [] }, final })).catch(fail(t('无法打开该局')))
@@ -247,13 +247,13 @@ function Games({ onOpen, onPlay }: { onOpen: (uid: string, gameId: string) => vo
     </div>
     <SetSegments full options={[['hosted', t('说书人 {n}', { n: hosted.length })], ['aist', t('AI 说书 {n}', { n: ai.length })], ['plays', t('仅战绩 {n}', { n: rest.length })]]} value={which} onChange={setWhich} />
     <div style={{ ...muted, padding: '0 4px' }}>
-      {which === 'hosted' ? t('说书人登录了账号、存档同步到中转的局：能看完整记录，结束了的能补 AI 复盘。') : which === 'aist' ? t('没有说书人的局：能看记录、判定和群聊，存图分享、补 AI 复盘。投票不计入战绩的局只在“房间”中保留 24 小时。') : t('说书人没登录、只记在玩家战绩里的局：只有精简的记录。')}
+      {which === 'hosted' ? t('说书人登录了账号、存档同步到中转的局：能看完整记录，结束了的能补 AI 复盘。') : which === 'aist' ? t('没有说书人的局：能看记录、判定和群聊，存图分享、补 AI 复盘。投票不计入战绩的局也在此保留。') : t('说书人没登录、只记在玩家战绩里的局：只有精简的记录。')}
     </div>
     {/* flexShrink：外面是竖着排的滑动区，不写会被压成一屏高，多出来的裁掉、滑不动 */}
     <div style={{ background: 'var(--paper)', borderRadius: 16, display: 'flex', flexDirection: 'column', overflow: 'hidden', flexShrink: 0 }}>
       {which === 'hosted'
         ? (hosted.length ? hosted.map((g, i) => row(`${g.uid}-${g.id}`, g.playName || t('无名剧本'), [g.host, dateText(g.savedAt), t('{n} 人', { n: g.players })].join(' · '), g.winner, () => onOpen(g.uid, g.id), i === 0)) : <div style={{ ...muted, padding: 20, textAlign: 'center' }}>{t('没有找到。')}</div>)
-        : (shown.length ? shown.map((p, i) => row(p.gameId, p.playName || t('无名剧本'), [dateText(p.endedAt), p.people.map((x) => `${x.seat + 1}. ${x.name}`).join('、')].join(' · '), p.winner, () => onPlay(p), i === 0)) : <div style={{ ...muted, padding: 20, textAlign: 'center' }}>{t('没有找到。')}</div>)}
+        : (shown.length ? shown.map((p, i) => row(p.gameId, p.playName || t('无名剧本'), [dateText(p.endedAt), p.uncounted ? t('不计入战绩') : '', p.people.map((x) => `${x.seat + 1}. ${x.name}`).join('、')].filter(Boolean).join(' · '), p.winner, () => onPlay(p), i === 0)) : <div style={{ ...muted, padding: 20, textAlign: 'center' }}>{t('没有找到。')}</div>)}
     </div>
   </>)
 }

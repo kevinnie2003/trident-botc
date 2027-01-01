@@ -220,4 +220,7 @@ test('手机发来的流放', () => {
   expect(inputFrom({ t: 'exile', to: 'x' }, 2)).toBeNull()
   // 加入由中转按座位安排，手机不能直接发
   expect(inputFrom({ t: 'join' }, 8)).toBeNull()
+  // 私信里点确认：座位按连线的人算，别人的编号写了也没用
+  expect(inputFrom({ t: 'deal', seat: 5, id: 'o3', ok: true }, 2)).toEqual({ t: 'deal', seat: 2, id: 'o3', ok: true })
+  expect(inputFrom({ t: 'deal', ok: true }, 2)).toBeNull()
 })

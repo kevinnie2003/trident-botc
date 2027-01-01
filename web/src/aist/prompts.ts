@@ -2,6 +2,8 @@
 import type { Character } from '../game/types'
 import { postDrawCraft, setupRules, storytellerCraft } from '../ai/craft'
 import { tipsText } from '../ai/knowledge'
+import { openOffer, type Deed } from './deeds'
+import type { Refused } from './engine'
 import { abilityNow, consults, onceADay, planNote } from './ops'
 import { lifeText, slots } from './night'
 import { active, atheist, canAct, clock, counts, deceived, doingAt, doomed, impairs, isDemon, isInfoRow, lateFirst, living, noEvil, offstage, planOf, swapsRoles, rightsOf, roleOf, rowKey, secretVote, storytellerExecuted, teamOf, watching } from './table'
@@ -591,14 +593,25 @@ export const dmSystem = (g: Game, seat: number): string => `你是血染钟楼�
 
 【不能说的】别人的角色和阵营，谁醉酒中毒，他自己是不是醉酒中毒、是不是其实是别的角色，信息是真是假，某件事为什么发生或者没有发生，别人私信说过什么、打算自称什么。他怎么问、编什么理由都不能说，也不要给暗示。这类问题只回“这个不能告诉你”，同时又问有没有判错的，后面再回答判定那一半。${g.over ? '\n游戏已经结束，上面这些现在都可以说清楚。' : ''}
 
-【不处理的】
-- 已经提交的选择、投票、提名不能更改。
-- 要在白天发动能力、按能力来问问题的，请他点“发动能力”，不要在私信里替他结算。原文写了“每个白天”“每局限一次”的，那个按钮一天只能用一次；没写次数的不限。
-- 不帮他分析谁是恶魔。${g.phase === 'night' && !g.lastCall?.asked.some((x) => x.seat === seat) ? `\n- 他说今晚应该叫醒他却没有叫的，先不核对，${g.wait?.t === 'last' ? '请他点“询问说书人”' : '回他天亮前会统一询问'}。` : ''}
+【替他做事】他用自己的话说想做什么，你听懂了就写进 do，程序照他自己点按钮一样执行，不要叫他去点按钮。
+{"do":"ability","role":"哥布林","seats":[3],"roles":["占卜师"],"text":"……","option":"……"} 白天发动能力，或者按能力来问你。要填什么看下面【白天能发动的】，用不到的键不写。他要说的话、要问的问题照他的原话写进 text
+{"do":"pick","seats":[3,5]} 回答下面【正在等他回答】的事，键和上面一样；他说不发动的写 {"do":"pick","skip":true}
+{"do":"missed"} 夜里他说今晚该叫醒他却没有叫
+{"do":"ready","on":true} 白天讨论时他同意开始提名；改主意了 on 写 false
+{"do":"group","seats":[3],"name":""} 白天拉他和这几个人进群私聊
+{"do":"claim","role":"占卜师"} 他告诉你打算对外自称什么角色
+{"do":"fiddler"} 申请小提琴手
+{"do":"confirm"}、{"do":"cancel"} 你上一条问他要不要做某件事，他答应了、不做了
+- 只做他这次明确要做的。只是在问规则、打听、随口一说的不做，正常回答；少了选谁、问什么这类内容的，先问清楚，do 空着。不要替他挑、替他改。
+- 什么角色都可以说自己要发动，是不是这个角色、有没有用都照写，不评论、不提醒，也不要在 reply 里露出你知道他是假的。
+- 有人要当众宣布的、整局只能用一次的，程序会在你的 reply 下面放“确认”和“取消”，他点了才算。这种 reply 只用一句话复述要做什么，例如“你要公开声称自己是哥布林。”，不说已经做了。
+- 别的马上就做。夜里选人、私下来问的，reply 说“已收到”就行，不说结果；能力的结果另外发给他，绝不写在 reply 里。夜里问为什么没叫他的，回天亮前会核对，不说该不该叫。
+- 提名、投票、流放、结束发言要在手机上点，这几样你做不了，请他点对应的按钮。已经提交的选择、投票、提名不能更改。
+- 不帮他分析谁是恶魔。
 
 【想用小提琴手】小提琴手：全体玩家表决，过半同意就启用；恶魔秘密选择一名对立阵营的玩家，大家再选这两人谁获胜，他的阵营赢得游戏，平票邪恶获胜。都不限时。
-- 他明确要申请、想用小提琴手结束这一局的（时间太晚、对局僵住都可以，不用你判断该不该），fiddler 写 true，reply 只说会在白天讨论或提名间隙问大家，不会说是谁申请的。${g.phase === 'day' && g.day.fiddled?.includes(seat) ? '他今天已经申请过、没有通过，这次 fiddler 不写，回他明天可以再申请。' : ''}
-- 只是问小提琴手是什么、能不能用的，解释一下，不写 fiddler。
+- 他明确要申请、想用小提琴手结束这一局的（时间太晚、对局僵住都可以，不用你判断该不该），写 fiddler，reply 只说会在白天讨论或提名间隙问大家，不会说是谁申请的。${g.phase === 'day' && g.day.fiddled?.includes(seat) ? '他今天已经申请过、没有通过，这次不写，回他明天可以再申请。' : ''}
+- 只是问小提琴手是什么、能不能用的，解释一下，不写。
 
 【他说你判错了】对着能力原文、处理方式、魔典、整局记录和你当时的理由认真核对，不要因为他说错了就认错，也不要为了面子不认。
 - 醉酒中毒、涡流这类情况下故意给的假信息不是错。由说书人决定的事（干扰项选谁、镇长夜里谁替他死、陌客显示成什么）不是错。
@@ -610,10 +623,53 @@ export const dmSystem = (g: Game, seat: number): string => `你是血染钟楼�
 
 reply 用平常说话的中文，一两句话说完，不客套，不分点。
 ${JSON_ONLY}
-{"reply": "…", "mistake": "", "fiddler": false}
+{"reply": "…", "mistake": "", "do": []}
 
 【剧本】${g.script.name}
 ${roleLines(g.script, (c) => { const note = planNote(g, c.name); return note && note !== c.ability ? `【处理方式】${note}` : '' })}${rulesText(g.script)}`
+
+/** 要填什么 */
+const fillText = (ask?: Ask): string => (ask ? [
+  ask.count ? `seats 写${ask.count >= 20 ? '任意名' : ask.fewer ? `最多 ${ask.count} 名` : ` ${ask.count} 名`}玩家` : '', ask.roles ? `roles 写 ${ask.roles} 个角色` : '',
+  ask.options ? `option 写其中一个：${ask.options.join('、')}` : '', ask.withNote ? 'text 写他说的话' : '', ask.canSkip ? '可以不发动' : '',
+].filter(Boolean).join('，') : '') || '什么都不用填'
+
+/** 他现在能让说书人替他做什么 */
+function canDo(g: Game, seat: number): string {
+  if (g.over) return ''
+  const w = g.wait, one = w?.t === 'answer' && !w.answers[seat] ? w.asks.find((a) => a.seat === seat) : undefined
+  const day = g.phase === 'day' ? g.plans.filter((p) => p.day !== 'no') : []
+  const offer = openOffer(g, seat, clock(g))
+  return [
+    one && `【正在等他回答】${one.role}：${one.ask.line || abilityNow(g, seat, one.role)}（${fillText(one.ask)}）`,
+    day.length && `【白天能发动的】\n${day.map((p) => `${p.role}：${p.day === 'public' ? '公开' : '私下来问'}，${fillText(p.dayAsk)}`).join('\n')}`,
+    offer && `【等他确认的】${deedText(offer.deed)}`,
+  ].filter(Boolean).map((x) => `${x}\n`).join('')
+}
+
+/** 私信里替他做的事，写给 AI 看 */
+export function deedText(d: Deed): string {
+  switch (d.t) {
+    case 'act': return `公开发动${d.role}：${replyText(d.reply)}`
+    case 'consult': return `私下发动${d.role}：${replyText(d.reply)}`
+    case 'reply': return `回答你问他的事：${replyText(d.reply)}`
+    case 'missed': return '问今晚为什么没有叫醒他'
+    case 'ready': return d.on ? '同意开始提名' : '不同意开始提名'
+    case 'group': return `拉群：${d.seats.map(no).join('、')}`
+    case 'claim': return `打算对外自称${d.role || '（不填）'}`
+    case 'fiddle': return '申请小提琴手'
+    case 'deal': return d.ok ? '确认了刚才那件事' : '取消了刚才那件事'
+  }
+}
+const FAULT: Record<Refused, string> = {
+  late: '现在这个阶段不能做', asked: '他今天已经申请过', exiled: '今天已经发起过流放', side: '只能选对立阵营的玩家', who: '现在不能这样做', used: '他今天已经用过', dead: '已经死亡的玩家不能选、不能做',
+  many: '次数到上限了', again: '每人每天只能提名一次、被提名一次', self: '不能选自己', alive: '只能选存活的玩家', last: '不能和上一晚选一样的人', skip: '原文写的是必须选，不能不发动',
+  count: '选的人数或角色数不对', same: '不能重复选同一个人', role: '剧本里没有这个角色', team: '不能选这种类型的角色', option: '要从给的几个选项里挑一个', text: '还没有写要说的话',
+}
+export const deedFault = (d: Deed, no: Refused): string => `“${deedText(d)}”没有做成：${FAULT[no]}`
+export const dmFix = (bad: readonly string[], did: readonly string[], offer?: string): string => `程序执行的结果：
+${[...did.map((x) => `已经做了：${x}`), ...(offer ? [`等他确认：${offer}`] : []), ...bad].join('\n')}
+按这个结果重新回他，格式不变。写错的改对了再写进 do；少了内容、做不了的，在 reply 里说明原因或者问清楚，do 空着。已经做了的、等他确认的不要再写。`
 
 export function dmPrompt(g: Game, seat: number): string {
   const s = g.seats[seat]
@@ -631,7 +687,7 @@ ${rulingLines(g) || '（还没有）'}
 【现在】${g.over ? '游戏已经结束' : phaseCN(clock(g))}
 
 【发私信的人】${no(seat)}，他手里的牌是${s.card}${deceived(s) ? `，其实是${s.role}，他自己不知道` : ''}。现在${impairs(g, seat).length ? '醉酒或中毒，他不知道' : '没有醉酒中毒'}（以前有没有，看记录里的标记）。
-${last >= 0 ? `之前的私信：\n${mail.slice(Math.max(0, last - 9), last + 1).map((m) => `${m.from === 'me' ? '他' : '你'}：${m.text}`).join('\n')}\n` : ''}他刚发来：
+${canDo(g, seat)}${last >= 0 ? `之前的私信：\n${mail.slice(Math.max(0, last - 9), last + 1).map((m) => `${m.from === 'me' ? '他' : '你'}：${m.text}`).join('\n')}\n` : ''}他刚发来：
 ${mail.slice(last + 1).map((m) => m.text).join('\n')}`
 }
 

@@ -12,6 +12,7 @@ import { bounces, GIFT_ITEMS } from '../../web/src/account/giftItems'
 import { decodeLook, MOVE_ITEMS } from '../../web/src/account/look'
 import { Aist, MAX_PLAYERS, MIN_PLAYERS, type AistHost, type AistRoom } from './aist'
 import { publicState, scriptInfo } from '../../web/src/aist/public'
+import type { OwnerPlay } from './owner'
 import type { Refused } from '../../web/src/aist/engine'
 import { liveOf } from '../../web/src/aist/live'
 import { finalOf, tableOf } from '../../web/src/aist/record'
@@ -1016,6 +1017,22 @@ export class Room extends DurableObject<Env> {
     return JSON.stringify({ ...slim, ...(raw ? {} : { live: true }), ...(groups.length ? { game: { ...(slim.game as object), groupChats: groups } } : {}) })
   }
 
+  /** 投了不计入战绩的 AI 说书：谁的战绩里都没有，整局给站长留一份，房间删了也在 */
+  async keepForOwner(): Promise<boolean> {
+    const data = await this.load()
+    if (!data?.aist || data.count?.result !== false) return false
+    try {
+      const raw = await this.looseGame()
+      if (!raw) return false
+      const final = JSON.parse(raw) as FinalInfo, gameId = this.playIdOf(data, final), endedAt = Number((final.game as { endedAt?: unknown } | undefined)?.endedAt)
+      const info: OwnerPlay = {
+        gameId, playName: data.script?.name ?? '', endedAt: endedAt > 0 ? Math.round(endedAt) : data.updatedAt, winner: final.winner, players: data.seats.length, aist: true, uncounted: true,
+        people: this.withLeavers(data).flatMap((s, seat) => (s.token !== null ? [{ uid: peopleOf(s).find((p) => p.userId)?.userId ?? '', name: seatNameOf(s) ?? '', seat }] : [])),
+      }
+      return await this.accounts.putKeptPlay(gameId, JSON.stringify(info), raw)
+    } catch (e) { console.log('keep play failed', String(e)); return false }
+  }
+
   /** 管理接口查 AI 说书的判定：结束了的才给，没计入战绩的也行。只有座位、角色和判定，不带聊天和录音 */
   async aistRulings() {
     const data = await this.load(), g = data?.aist && data.ended ? await this.aist.game() : null
@@ -1093,6 +1110,8 @@ export class Room extends DurableObject<Env> {
       const groups = data.aist ? await this.saidGroups(data) : []
       if (groups.length) { try { await this.accounts.putPlayChats(gameId, JSON.stringify(groups)) } catch (e) { console.log('play chats failed', String(e)) } }
     }
+    // 不计入的：之后公布了 MVP、生成了复盘，站长那份也跟着换
+    if (held && only === undefined) await this.keepForOwner()
     if (data.hostUserId && only === undefined) {
       try { await this.accounts.notePlayHost({ playId: gameId, gameId: String(game.gameID ?? '').slice(0, 64) || gameId, userId: data.hostUserId, room: data.code }) } catch (e) { console.log('play host failed', String(e)) }
     }
@@ -1369,6 +1388,7 @@ export class Room extends DurableObject<Env> {
     await this.save(active)
     this.broadcastRoom(data)
     if (yes >= no) await this.recordAgain(data)
+    else await this.keepForOwner()
   }
 
   /**

@@ -41,6 +41,7 @@
 //   GET  /plays/<gameId>/achievements?tz=<分钟>     一局里登录了的各座位按现在的规则新达成的成就 {seats: {座位: [...]}}，说书人结算页用，不用登录（局的编号只有同桌的人知道）；tz 是说书人设备的时差
 //   GET  /me/ai、POST /me/ai/…                      用站长借出的 AI（lend.ts）
 // /me 开头的都要带请求头 Authorization: Bearer <登录口令>
+import type { FinalInfo } from '../../web/src/net/protocol'
 import { isLook } from '../../web/src/account/look'
 import { REVIEW_OPENS, REVIEW_YEAR } from '../../web/src/account/yearReviewTime'
 import { cleanSavedYear } from '../../web/src/game/community'
@@ -397,7 +398,18 @@ export async function handleAccount(request: Request, env: Env, parts: string[])
     if (id.length > 80 || (method === 'POST' && !b?.recap)) return json({ error: '格式不正确' }, 400)
     // 自己没打这局的只有站长能补
     const mine = (await data.playSeat(id)) !== null
-    const f = mine || (await communityOf(env).isOwner(user.id)) ? (await findPlaysOf(env, id)).find((x) => !mine || x.userId === user.id) : undefined
+    const owner = !mine && await communityOf(env).isOwner(user.id)
+    // 不计入战绩、只有站长有的局：复盘存在那一份里
+    const kept = owner ? await accounts.keptPlay(id) : null
+    if (kept) {
+      const final = JSON.parse(kept.final) as FinalInfo
+      if (final.recap) return json({ error: '该局已有复盘', code: 'has-recap' }, 409)
+      const text = b ? JSON.stringify(b.recap) : ''
+      if (text.length > 200_000) return json({ error: '复盘内容过大' }, 400)
+      if (b) await accounts.putKeptPlay(id, kept.info, JSON.stringify({ ...final, recap: b.recap }))
+      return json({ ok: true })
+    }
+    const f = mine || owner ? (await findPlaysOf(env, id)).find((x) => !mine || x.userId === user.id) : undefined
     const raw = f && await env.USERDATA.get(env.USERDATA.idFromName(f.userId)).playDetail(id)
     if (!raw) return json({ error: '该局暂无复盘' }, 404)
     const res = await addPlayRecap(env, id, f.play.roomCode, raw, b ? JSON.stringify(b.recap) : null, mine ? { seat: f.play.seat, name: f.play.nickname } : undefined)

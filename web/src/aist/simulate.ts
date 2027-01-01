@@ -93,6 +93,11 @@ export function fakeAI(r: Rand, chaos = 0): AI {
   }
   return async (req) => {
     if (req.kind === 'understand') return '{"understood":"你选了这个人"}'
+    if (req.kind === 'dm') {
+      const g = req.game!, said = req.messages[0].text.split('他刚发来：').at(-1)!, role = g.plans.find((p) => p.day !== 'no' && said.includes(p.role)) // i18n-ignore 测试用
+      if (role) return JSON.stringify({ reply: role.day === 'public' ? `你要公开发动${role.role}的能力。` : '已收到。', mistake: '', do: req.messages.length > 1 ? [] : [{ do: 'ability', role: role.role, seats: role.dayAsk?.count ? pickN(living(g), role.dayAsk.count, r).map((s) => s + 1) : [], roles: [], text: said.trim() }] }) // i18n-ignore 测试用
+      if (r() < 0.3) return JSON.stringify({ reply: '已收到。', mistake: '', do: [pickN([{ do: 'missed' }, { do: 'ready' }, { do: 'confirm' }, { do: 'pick', seats: [1] }, { do: 'pick', skip: true }, { do: 'group', seats: [2, 99] }, { do: 'claim', role: g.script.characters[0].name }, { do: 'fly' }], 1, r)[0]] }) // i18n-ignore 测试用
+    }
     if (req.kind === 'dm') return JSON.stringify(r() < 0.5 ? { reply: '核对过了，判定没有错误', mistake: '' } : { reply: '核对后确实有误，我会当众更正', mistake: '算错了' }) // i18n-ignore 测试用
     if (!req.game || !req.event || (req.kind !== 'judge' && req.kind !== 'night')) return '{}'
     if (r() < chaos) return mess(req.game)
@@ -119,7 +124,7 @@ export async function play(game: Game, ai: AI, r: Rand, { step, reload, maxDays 
     if (!w) throw new Error('没有在等人，却停下来了')
     const seats = g.seats.map((_, i) => i)
     if (r() < 0.05) {
-      await send({ t: 'dm', seat: pickN(seats, 1, r)[0], text: '是不是判错了' }) // i18n-ignore 测试用
+      await send({ t: 'dm', seat: pickN(seats, 1, r)[0], text: pickN(['是不是判错了', ...g.plans.filter((p) => p.day !== 'no').map((p) => p.role)], 1, r)[0] }) // i18n-ignore 测试用
       for (let k = 0; k < 6; k++) await send({ t: 'tick' })
       continue
     }

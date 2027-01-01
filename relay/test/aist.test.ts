@@ -692,7 +692,7 @@ describe('AI 说书：计不计入战绩', () => {
     /** 每个人有几局战绩 */
     const kept = async () => (await Promise.all(tokens.map((_, i) => plays(i)))).map((x) => x.length)
     const count = () => g.phones[0].room.ended!.count!
-    return { ...g, vote, kept, plays, count }
+    return { ...g, tokens, vote, kept, plays, count }
   }
   const all = [1, 1, 1, 1, 1], none = [0, 0, 0, 0, 0]
 
@@ -784,6 +784,25 @@ describe('AI 说书：计不计入战绩', () => {
     expect(info).toMatchObject({ code: g.code, winner: 'evil', rulings: { length: got.rulings!.length }, seats: { length: 5 } })
     expect((await api(path, boss.token)).status).toBeGreaterThanOrEqual(401)
     await runInDurableObject(stub(g.code), async (room) => { const d = (room as unknown as { data: { ended?: unknown } }).data, was = d.ended; delete d.ended; expect(await (room as unknown as { aistRulings(): Promise<unknown> }).aistRulings()).toBeNull(); d.ended = was })
+    // 房间删了，站长的“对局”里还在，能打开、能补一份复盘；别人看不到
+    const gid = (await api<{ plays: { gameId: string; uncounted?: boolean }[] }>('/me/owner/games', boss.token)).body.plays.find((x) => x.uncounted && x.gameId)!.gameId
+    await runInDurableObject(stub(g.code), (room) => (room as unknown as { wipe(): Promise<void> }).wipe())
+    expect((await api(`/me/owner/rooms/${g.code}/game`, boss.token)).status).toBe(404)
+    const list = (await api<{ plays: unknown[] }>('/me/owner/games', boss.token)).body.plays
+    expect(list).toContainEqual(expect.objectContaining({ gameId: gid, aist: true, uncounted: true, winner: 'evil', players: 5 }))
+    const kept = (await api<FinalInfo>(`/me/owner/plays/${gid}?uid=`, boss.token)).body
+    expect(kept).toMatchObject({ winner: 'evil', count: { yes: 0, no: 3 }, mvp: { winners: [1] }, recap: { summary: '试' } })
+    expect(kept.rulings!.length).toBe(got.rulings!.length)
+    expect((await api(`/me/plays/${gid}/recap`, boss.token, { recap: { summary: '又一份' } })).status).toBe(409)
+    expect((await api(`/me/plays/${gid}`, g.tokens[0])).status).toBe(404)
+    expect((await api(`/admin/rooms/${g.code}/keep`, 'test-admin', {})).status).toBe(400)
+    // 打了这局的账号全删了才清掉
+    const left = async () => (await api(`/me/owner/plays/${gid}?uid=`, boss.token)).status
+    const drop = (tk: string) => exports.default.fetch(`${BASE}/me/delete`, { method: 'POST', headers: { Authorization: `Bearer ${tk}` } })
+    for (const tk of g.tokens.slice(1)) expect((await drop(tk)).status).toBe(200)
+    expect(await left()).toBe(200)
+    expect((await drop(g.tokens[0])).status).toBe(200)
+    expect(await left()).toBe(404)
     await api('/admin/owners', 'test-admin', { id: boss.user.id, on: false })
   }, 30_000)
 

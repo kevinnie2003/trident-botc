@@ -345,7 +345,7 @@ test('小提琴手：没有活着的恶魔时程序挑两个人，不露出来',
 })
 
 test('小提琴手：私信里说也行', async () => {
-  const d = desk(table8, () => [], () => {}, () => JSON.stringify({ reply: '好的，白天讨论时会问大家', mistake: '', fiddler: true }))
+  const d = desk(table8, () => [], () => {}, () => JSON.stringify({ reply: '好的，白天讨论时会问大家', mistake: '', do: [{ do: 'fiddler' }] }))
   await d.t.start(); await d.toDay()
   await d.go({ t: 'dm', seat: 3, text: '太晚了，想用小提琴手结束' })
   await d.settle()

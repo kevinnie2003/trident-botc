@@ -430,6 +430,83 @@ test('随时能私信说书人：夜里等别人选时也能回，只有自己�
   expect(await d.go({ t: 'dm', seat: 6, text: '再来' })).toBe('many')
 })
 
+/** 私信里让说书人做事：第几次问 AI 就回第几个 */
+const dmDesk = (replies: object[], ...more: [Parameters<typeof desk>[1]?, Parameters<typeof desk>[2]?, unknown?, Parameters<typeof desk>[4]?]) => {
+  let n = 0
+  return desk(table8, more[0], more[1], () => JSON.stringify({ reply: '已收到', mistake: '', do: [], ...replies[Math.min(n++, replies.length - 1)] }), more[3])
+}
+
+test('私信里发动能力：会当众宣布的先问一声，点了确认才算；私下来问的直接做', async () => {
+  const d = dmDesk([{ reply: '你要公开发动猎手，选择 5号。', do: [{ do: 'ability', role: '猎手', seats: [5] }] }, { do: [{ do: 'ability', role: '博学者' }] }],
+    (e) => (e.k === 'act' ? [{ do: 'say', text: '没有事情发生' }] : e.k === 'consult' ? [{ do: 'tell', seat: e.seat + 1, text: '两条信息', info: true, fake: false }] : []))
+  await d.t.start(); await d.toDay()
+  await d.go({ t: 'dm', seat: 3, text: '我是猎手，我要射 5号' }); await d.settle()
+  const offer = viewOf(d.g, 3).mail.at(-1)!.offer!
+  expect(offer).toMatchObject({ deed: { t: 'act', role: '猎手', reply: { seats: [4] } } })
+  expect(d.asked.some((e) => e.k === 'act')).toBe(false)
+  // 别人看不到，也替他点不了
+  expect(JSON.stringify(viewOf(d.g, 2))).not.toContain('猎手，选择')
+  expect(await d.go({ t: 'deal', seat: 2, id: offer.id, ok: true })).toBe('late')
+  expect(await d.go({ t: 'deal', seat: 3, id: offer.id, ok: true })).toBeNull()
+  expect(d.asked.filter((e) => e.k === 'act')).toMatchObject([{ seat: 3, role: '猎手', reply: { seats: [4] } }])
+  expect(await d.go({ t: 'deal', seat: 3, id: offer.id, ok: true })).toBe('late')
+  await d.go({ t: 'dm', seat: 6, text: '我是博学者，来拿今天的信息' }); await d.settle()
+  expect(viewOf(d.g, 6).mail.at(-1)!.offer).toBeUndefined()
+  expect(viewOf(d.g, 6).mine.some((e) => e.k === 'told' && e.text === '两条信息')).toBe(true)
+})
+
+test('私信里发动能力：用文字也能确认、取消；换了阶段就过期', async () => {
+  const shoot = { do: [{ do: 'ability', role: '猎手', seats: [5] }] }
+  const d = dmDesk([shoot, { do: [{ do: 'cancel' }] }, shoot, { do: [{ do: 'confirm' }] }, { do: [{ do: 'confirm' }] }, { reply: '现在没有要确认的事' }])
+  await d.t.start(); await d.toDay()
+  const say = async (text: string) => { await d.go({ t: 'dm', seat: 3, text }); await d.settle() }
+  await say('射 5号'); await say('算了')
+  expect(d.g.mail.find((m) => m.offer)!.offer!.done).toBe('no')
+  await say('还是射吧')
+  expect(d.asked.some((e) => e.k === 'act')).toBe(false)
+  await say('对')
+  expect(d.asked.filter((e) => e.k === 'act')).toHaveLength(1)
+  // 没有等着确认的：退给 AI 重新回
+  await say('确认')
+  expect(d.g.mail.at(-1)!.text).toBe('现在没有要确认的事')
+  const e = dmDesk([shoot])
+  await e.t.start(); await e.toDay()
+  await e.go({ t: 'dm', seat: 3, text: '射 5号' }); await e.settle()
+  const id = e.g.mail.at(-1)!.offer!.id
+  await e.open(); await e.wait(NOMS_GAP)
+  expect(e.g.phase).toBe('night')
+  expect(await e.go({ t: 'deal', seat: 3, id, ok: true })).toBe('late')
+})
+
+test('私信里回答夜里的选择；选错了告诉 AI 原因，让它重新回', async () => {
+  const d = dmDesk([{ do: [{ do: 'pick', seats: [3] }] }, { reply: '要选两名玩家，你还想选谁？' }, { do: [{ do: 'pick', seats: [3, 5] }] }])
+  await d.t.start()
+  for (let i = 0; i < 5 && !(d.g.wait?.t === 'answer' && d.g.wait.asks[0].role === '占卜师'); i++) await d.go({ t: 'reply', seat: d.g.wait?.t === 'answer' ? d.g.wait.asks[0].seat : 0, reply: { ...noReply, seats: [2] } })
+  await d.go({ t: 'dm', seat: 0, text: '我选 3号' }); await d.settle()
+  expect(d.g.mail.at(-1)!.text).toBe('要选两名玩家，你还想选谁？')
+  expect(d.g.wait).toMatchObject({ t: 'answer', asks: [{ seat: 0 }] })
+  await d.go({ t: 'dm', seat: 0, text: '3号和 5号' }); await d.settle()
+  expect(d.g.log.findLast((e) => e.k === 'reply' && e.seat === 0)).toMatchObject({ reply: { seats: [2, 4] } })
+  // 不归他答的，答不了
+  const other = dmDesk([{ do: [{ do: 'pick', seats: [3] }] }, { reply: '现在不用你选择' }])
+  await other.t.start()
+  await other.go({ t: 'dm', seat: 6, text: '我选 3号' }); await other.settle()
+  expect(other.g.mail.at(-1)!.text).toBe('现在不用你选择')
+  expect(other.g.log.some((e) => e.k === 'reply' && e.seat === 6)).toBe(false)
+})
+
+test('夜里私信问为什么没叫他：记下来，天亮前第一个核对；后来叫到了就不用', async () => {
+  const d = dmDesk([{ do: [{ do: 'missed' }] }], undefined, undefined, undefined, { last: true })
+  await d.t.start()
+  await d.go({ t: 'dm', seat: 6, text: '怎么没叫我' }); await d.settle()
+  await d.go({ t: 'dm', seat: 7, text: '怎么没叫我' }); await d.settle()
+  expect(Object.keys(d.g.early ?? {})).toEqual(['6', '7'])
+  for (let i = 0; i < 20 && d.g.wait?.t !== 'last'; i++) await d.go(d.g.wait?.t === 'answer' ? { t: 'reply', seat: d.g.wait.asks[0].seat, reply: { ...noReply, seats: d.g.wait.asks[0].ask.count === 2 ? [2, 4] : [2] } } : { t: 'tick' })
+  // 7号是士兵，没人叫；8号共情者后来轮到了
+  expect(d.asked.filter((e) => e.k === 'missed')).toMatchObject([{ seat: 6 }])
+  expect(d.g.early).toBeUndefined()
+})
+
 test('说书人核实自己判错了：当众更正并弥补，夜里的天亮再说', async () => {
   const wrong = '{"reply":"核对后确实有误，我会当众更正","mistake":"3号不该死"}'
   const d = desk(table8, (e) => (e.k === 'fix' ? [{ do: 'say', text: '说书人更正：3号 不应死亡，现已复活。' }, { do: 'revive', seat: 3 }]

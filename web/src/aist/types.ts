@@ -1,6 +1,7 @@
 // AI 说书（没有人类说书人的模式）的数据。整局在服务器上跑，所以都是能直接存成 JSON 的纯数据；
 // 这个文件夹里的代码不引用界面、不引用 i18n/index，中转也能用。
 // 分工：代码管座位、死活、标记、票数、谁先谁后；能力怎么结算由 AI 判定，代码核对过再执行
+import type { Deed } from './deeds'
 import type { Character } from '../game/types'
 import type { Side } from '../game/side'
 import type { ChooseSettings } from '../net/choose'
@@ -238,7 +239,7 @@ export type Wait =
 
 /** by：玩家自己拉的群是谁拉的；说书人拉的没有，记着是几点拉的 */
 export type Group = GroupInfo & { by?: number; since?: number }
-export interface Mail { id?: string; seat: number; from: 'me' | 'st'; text: string; at: string; time?: number; failed?: true }
+export interface Mail { id?: string; seat: number; from: 'me' | 'st'; text: string; at: string; time?: number; failed?: true; /** 说书人要替他做、先等他点头的事 */ offer?: { id: string; deed: Deed; done?: 'yes' | 'no' } }
 
 export interface Day {
   /** skip 是没有投票的 */
@@ -283,6 +284,8 @@ export interface Game {
   declined: string[]
   /** 今晚天亮前问过大家了：谁说自己该被叫醒，done 是核对过的；closed 是时间到了、马上天亮。每人每晚一次 */
   lastCall?: { asked: { seat: number; done?: true }[]; closed?: true }
+  /** 今晚还没到天亮前就来问为什么没叫他的：座位 → 那时候他今晚被叫过几次。之后叫到他了就不用核对 */
+  early?: Record<number, number>
   /** 入夜前谁活着，天亮时对比 */
   dusk: boolean[]
   /** 今天白天死的、今晚死的 */

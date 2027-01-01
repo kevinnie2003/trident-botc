@@ -61,6 +61,19 @@ export function ClaimRow({ view, script, me, send }: Pick<Of, 'view' | 'script' 
 /** 小提琴手的规则，申请和表决时都写 */
 export const fiddlerRule = () => t('恶魔秘密选择一名对立阵营的玩家，由全体玩家决定两人中谁的阵营获胜。平票时邪恶阵营获胜。')
 
+/** 说书人要替他做的事：会当众宣布的、用掉就没有的，在那条私信下面点确认才做 */
+export function OfferRow({ view, id, me, send }: Pick<Of, 'view' | 'me'> & { /** 私信页里这一条的编号，见 room.ts */ id: string; send: (i: Input) => void }) {
+  const mail = view.mail.find((m, i) => m.offer && (m.id ?? `m${i}`) === id), offer = mail?.offer
+  if (!mail || !offer) return null
+  const now = `${view.phase === 'night' ? 'N' : 'D'}${view.n}`
+  const ended = offer.done === 'yes' ? t('已确认') : offer.done === 'no' ? t('已取消') : view.phase === 'over' || mail.at !== now ? t('已过期') : ''
+  if (ended) return <span style={{ ...rounded(12, 700), color: 'var(--muted)' }}>{ended}</span>
+  const button = (ok: boolean, label: string) => (
+    <button onClick={() => send({ t: 'deal', seat: me, id: offer.id, ok })} style={{ ...rounded(15, 900), minHeight: 40, padding: '0 18px', borderRadius: 999, background: ok ? 'var(--ink)' : 'var(--panel2)', color: ok ? 'var(--paper)' : 'var(--ink)' }}>{label}</button>
+  )
+  return <div style={{ display: 'flex', gap: 8, paddingTop: 4 }}>{button(true, t('确认'))}{button(false, t('取消'))}</div>
+}
+
 /** 申请小提琴手，在给说书人的私信里 */
 export function FiddleRow({ view, me, send }: Pick<Of, 'view' | 'me'> & { send: (i: Input) => void }) {
   const [open, setOpen] = useState(false)

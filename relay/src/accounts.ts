@@ -169,6 +169,8 @@ export class Accounts extends DurableObject<object> {
     sql.exec('CREATE INDEX IF NOT EXISTS play_hosts_game ON play_hosts(game_id)')
     // AI 说书的群聊：只给站长看，不放进玩家账号里的那份（那份玩家自己打得开）
     sql.exec('CREATE TABLE IF NOT EXISTS play_chats (play_id TEXT PRIMARY KEY, at INTEGER NOT NULL, data BLOB NOT NULL)')
+    // 投了不计入战绩的 AI 说书：谁的账号里都没有，整局（记录、判定、群聊）只给站长留一份。info 是站长后台列表里的一行
+    sql.exec('CREATE TABLE IF NOT EXISTS kept_plays (play_id TEXT PRIMARY KEY, at INTEGER NOT NULL, info TEXT NOT NULL, data BLOB NOT NULL)')
     // 以前试过让玩家手机重算后传上来存着，改成中转自己算了
     sql.exec('DROP TABLE IF EXISTS end_notes')
     // 好友：两个方向各一行。一起玩过一局（说书人和登录了的玩家）自动互相加上；removed 是删掉了的，之后一起玩也不再自动加回来，手动加才恢复
@@ -705,6 +707,21 @@ export class Accounts extends DurableObject<object> {
   }
   async removePlayChats(playId: string): Promise<void> { this.sql.exec('DELETE FROM play_chats WHERE play_id = ?', playId) }
 
+  /** 留一局不计入战绩的，再存就换掉。只留最近 300 局 */
+  async putKeptPlay(playId: string, info: string, final: string): Promise<boolean> {
+    const blob = await gzip(final)
+    if (blob.byteLength > MAX_BLOB) return false
+    this.sql.exec('INSERT INTO kept_plays (play_id, at, info, data) VALUES (?, ?, ?, ?) ON CONFLICT(play_id) DO UPDATE SET info = excluded.info, data = excluded.data', playId, Date.now(), info, blob)
+    this.sql.exec('DELETE FROM kept_plays WHERE play_id NOT IN (SELECT play_id FROM kept_plays ORDER BY at DESC LIMIT 300)')
+    return true
+  }
+  async keptPlays(): Promise<string[]> { return this.sql.exec<{ info: string }>('SELECT info FROM kept_plays ORDER BY at DESC').toArray().map((r) => r.info) }
+  async keptPlay(playId: string): Promise<{ info: string; final: string } | null> {
+    const row = this.sql.exec<{ info: string; data: ArrayBuffer }>('SELECT info, data FROM kept_plays WHERE play_id = ?', playId).toArray()[0]
+    return row ? { info: row.info, final: await gunzip(row.data) } : null
+  }
+  async removeKeptPlay(playId: string): Promise<boolean> { return this.sql.exec('DELETE FROM kept_plays WHERE play_id = ?', playId).rowsWritten > 0 }
+
   /** 没有说书人账号的房间（AI 说书、说书人没登录）另外记着，站长后台的“房间”里列出来。房间一天没人动就没了，跟着去掉 */
   async noteLooseRoom(room: string, now = Date.now()): Promise<void> {
     const all = await this.looseRooms(now)
@@ -840,6 +857,11 @@ export class Accounts extends DurableObject<object> {
     this.sql.exec('DELETE FROM play_hosts WHERE user_id = ?', id)
     // 打了这一局的账号都删了，群聊也不留
     this.sql.exec('DELETE FROM play_chats WHERE play_id NOT IN (SELECT game_id FROM play_users)')
+    // 不计入战绩的局：登录了账号的人都删了账号，站长那份也删
+    for (const r of this.sql.exec<{ play_id: string; info: string }>('SELECT play_id, info FROM kept_plays').toArray()) {
+      const ids = (JSON.parse(r.info) as { people: { uid: string }[] }).people.flatMap((p) => (p.uid ? [p.uid] : []))
+      if (ids.length && !ids.some((x) => x !== id && this.sql.exec('SELECT 1 FROM users WHERE id = ?', x).toArray().length)) this.sql.exec('DELETE FROM kept_plays WHERE play_id = ?', r.play_id)
+    }
     this.sql.exec('DELETE FROM friends WHERE user_id = ? OR friend_id = ?', id, id)
     this.sql.exec('DELETE FROM presence WHERE user_id = ?', id)
     this.sql.exec('DELETE FROM push_subs WHERE user_id = ?', id)

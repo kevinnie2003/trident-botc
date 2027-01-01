@@ -41,6 +41,7 @@
 //                                                    站长、记了战绩的不删。改不回来，先问用户
 //   GET    /admin/hosting?uid=<账号编号>              这个账号正在说书的房间：是哪一局、结束了没有、谁坐哪、谁中途离开了。不写 uid 是所有开着的房间
 //   GET    /admin/rooms/<房间号>/rulings            AI 说书的房间还在、已经结束时的判定，不计入战绩的局也能查；不带聊天和录音
+//   POST   /admin/rooms/<房间号>/keep               投了不计入战绩的 AI 说书，房间还在时给站长留一份（上线前打的局用，之后的自动留）
 //   POST   /admin/rooms/<房间号>/close              关掉还没开局的房间
 //   POST   /admin/hosting/<gameId>/final?uid=<账号编号> {FinalInfo}  替说书人补上结束（结束的结果没送到中转时），和说书人点结束一样；已经结束了的不收
 // 重算时角色、输赢、死活、个人表现、AI 复盘的 MVP、同桌按实际座位重新算；昵称、玩家评选 MVP 跟着人走不变；
@@ -176,6 +177,9 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
   if (parts[1] === 'rooms' && parts.length === 4 && parts[3] === 'rulings' && method === 'GET') {
     const res = await env.ROOM.get(env.ROOM.idFromName(parts[2])).aistRulings()
     return res ? json(res) : json({ error: '房间已关闭、对局未结束，或不是 AI 说书' }, 404)
+  }
+  if (parts[1] === 'rooms' && parts.length === 4 && parts[3] === 'keep' && method === 'POST') {
+    return await env.ROOM.get(env.ROOM.idFromName(parts[2])).keepForOwner() ? json({ ok: true }) : json({ error: '房间已关闭，或不是投了不计入的 AI 说书' }, 400)
   }
   if (parts[1] === 'hosting') {
     const uid = url.searchParams.get('uid') ?? ''
@@ -320,6 +324,8 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
   let gameId = ''
   try { gameId = decodeURIComponent(parts[2] ?? '') } catch { /* 下面报错 */ }
   if (!gameId || parts.length > 4) return json({ error: 'not found' }, 404)
+  // 不计入战绩、只有站长有的那份
+  if (parts.length === 3 && method === 'DELETE' && await accounts.removeKeptPlay(gameId)) return json({ deleted: [] })
   const found = await findPlaysOf(env, gameId)
   if (!found.length) return json({ error: '没有账号记了这一局' }, 404)
 

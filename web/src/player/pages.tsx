@@ -37,7 +37,7 @@ import { useDraft } from './drafts'
 
 export const whisperLabel = { ability: t('申请发动能力'), talk: t('申请私聊'), text: '' }
 /** 私信说书人：和说书人的全部往来（以前单独的“记录”页也并进来了），下面写 */
-export function WhisperPage({ onClose, top }: { onClose: () => void; /** 放在往来上面的（AI 说书的局） */ top?: React.ReactNode }) {
+export function WhisperPage({ onClose, top, under }: { onClose: () => void; /** 放在往来上面的（AI 说书的局） */ top?: React.ReactNode; /** 放在某一条气泡下面的 */ under?: (id: string) => React.ReactNode }) {
   useBackLayer(true, onClose)
   const sent = usePlayer((s) => s.sent)
   const waiting = usePlayer((s) => s.sending)
@@ -113,6 +113,7 @@ export function WhisperPage({ onClose, top }: { onClose: () => void; /** 放在�
     <div key={id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: mine ? 'flex-end' : 'flex-start' }}>
       {reacts && !aist ? <Reactable mine={mine} text={img || sticker ? '' : body} reacts={reacts} me={seat} nameOf={(r) => (r.by === 'host' ? t('说书人') : t('我'))} onReact={(e) => react(id, e)}>{words}</Reactable> : words}
       {state ? <span style={note}>{state}</span> : null}
+      {under?.(id)}
     </div>
     )
   }

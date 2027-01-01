@@ -24,7 +24,7 @@ import type { View } from '../view'
 import { EndView, type AIEnd } from '../../player/EndView'
 import { Rulings } from './Rulings'
 import { Feed, today, type Line } from './Feed'
-import { ActPage, ClaimRow, FiddleRow, LogPage, SayBox, fiddlerRule } from './pages'
+import { ActPage, ClaimRow, OfferRow, FiddleRow, LogPage, SayBox, fiddlerRule } from './pages'
 import { atText, privateText, refusedText, seatText, type Names } from './words'
 
 export interface TableProps {
@@ -133,9 +133,9 @@ export function PlayTable(p: TableProps) {
       {open === 'roles' ? <ScriptPage notes={Object.fromEntries(plans.flatMap((x) => (x.note && x.note !== roleOf(script, x.role)?.ability ? [[x.role, x.note]] : [])))} tags={rulingTags(view.excluded, view.fabled)} onClose={close} /> : null}
       {open === 'log' ? <LogPage view={view} names={names} me={me} onClose={close} /> : null}
       {open === 'whisper' ? <WhisperPage onClose={close} top={<>
-        <div style={{ ...rounded(13, 600), color: 'var(--muted)', lineHeight: 1.45, flexShrink: 0 }}>{t('可以询问规则，或指出判定错误。核实有误时，说书人会公开更正。')}</div>
+        <div style={{ ...rounded(13, 600), color: 'var(--muted)', lineHeight: 1.45, flexShrink: 0 }}>{t('可以询问规则、发动能力，或指出判定错误。核实有误时，说书人会公开更正。')}</div>
         {over ? null : <><ClaimRow view={view} script={script} me={me} send={send} /><FiddleRow view={view} me={me} send={send} /></>}
-      </>} /> : null}
+      </>} under={(mid) => <OfferRow view={view} id={mid} me={me} send={send} />} /> : null}
       {open === 'group' ? <GroupPage direct onClose={close} /> : null}
       {open === 'notes' ? <NotesPage key={notesEpoch} onClose={close} /> : null}
       {open === 'act' ? <ActPage view={view} script={script} names={names} me={me} onClose={close} plans={plans} send={send} /> : null}
