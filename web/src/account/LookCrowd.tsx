@@ -2,8 +2,6 @@
 // 只用公开的东西（座位、昵称、头像），不按角色、阵营换样子，夜里不画，看不出谁是谁
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { rounded } from '../ui/kit'
-import type { GiftKind } from '../net/protocol'
-import { GiftIcon, GiftSplat } from '../ui/GiftArt'
 import { crowdLayout, dressed, HOST_SEAT, nameSize, stacks, tagOf, TALL, type CrowdPerson } from './crowd'
 import { decodeLook, DEFAULT_LOOK, encodeLook } from './look'
 import { Entrance } from './lookEffects'
@@ -122,25 +120,6 @@ export function MvpStage({ people, title, children }: { people: CrowdPerson[]; t
         <div style={{ ...rounded(14, 900), color: '#ffd36b' }}>{title}</div>
         {children}
       </div>
-    </div>
-  )
-}
-
-/** 被扔了道具的人：鸡蛋、番茄砸在身上，花拿在手里。n 用来让每次砸的地方不一样；ms 飞过来要多久 */
-export function GiftTarget({ avatar, what, size, n, ms }: { avatar: string; what: GiftKind; size: number; n: number; ms: number }) {
-  const look = decodeLook(avatar)
-  if (!look) return null
-  const flower = what === 'flower', code = flower ? encodeLook({ ...look, hand: 'none' }) : avatar
-  // 手在画面的 (150, 170)；脸和胸口在 (100, 90) 到 (100, 180)
-  // 水桶扣在头上，王冠戴在头顶
-  const at = flower ? { x: 0.75, y: 0.66 } : what === 'bucket' ? { x: 0.5, y: 0.35 } : what === 'crown' ? { x: 0.5, y: 0.2 } : { x: 0.36 + (n % 29) / 100, y: 0.36 + (n % 23) / 100 }
-  const s = size * (flower ? 0.46 : 0.62), icon = Math.max(30, size * 0.34)
-  const place = (k: number): CSSProperties => ({ position: 'absolute', left: size * at.x - k / 2, top: size * TALL * at.y - k / 2, width: k, height: k })
-  return (
-    <div style={{ position: 'relative', width: size, height: size * TALL }}>
-      <Person avatar={code} size={size} live />
-      <div style={{ ...place(flower ? s : icon), '--dx': `${n % 2 ? size * 1.3 : -size * 1.3}px`, '--dy': `${size * 1.1}px`, animation: `gift-fly ${ms}ms cubic-bezier(.3,.1,.6,1) both${flower ? '' : `, gift-hide 1ms ${ms}ms forwards`}` } as CSSProperties}><GiftIcon what={what} size={flower ? s : icon} /></div>
-      {flower ? null : <div style={{ ...place(s), animation: `gift-stick .22s ${ms - 40}ms ease-out both` }}><GiftSplat what={what} size={s} /></div>}
     </div>
   )
 }

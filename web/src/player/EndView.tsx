@@ -205,7 +205,7 @@ function RateHost({ onReveal }: { onReveal?: () => void }) {
       ) : null}
       {onReveal && !closed ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)', flex: 1 }}>{t('都评完，或者结束 1 小时后自动公布')}</span>
+          <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)', flex: 1 }}>{t('都评完，或者结束 10 分钟后自动公布')}</span>
           <STChoice selected onClick={onReveal}><span style={rounded(15, 800)}>{t('公布')}</span></STChoice>
         </div>
       ) : null}

@@ -2,7 +2,7 @@
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { CODE_LENGTH, normalizeCode } from '../net/protocol'
 import { DEMO_PAGE, isPlayerDemo, PLAYER_DEMO_CODE, type DemoPage } from '../net/playerDemo'
-import { changeSeat, claimSeat, joinRoom, joinTable, leaveRoom, moveToRoom, savedPlayerRoom, savedWatching, syncAccountPush, usePlayer, watchRoom, whenBack } from '../net/player'
+import { answerGift, changeSeat, claimSeat, joinRoom, joinTable, leaveRoom, moveToRoom, savedPlayerRoom, savedWatching, syncAccountPush, usePlayer, watchRoom, whenBack } from '../net/player'
 import { useAccount } from '../net/account'
 import { YearReviewHost } from '../account/yearReviewOpen'
 import { preloadIcon } from '../ui/iconThumb'
@@ -133,7 +133,7 @@ export function PlayerApp() {
       {!code ? <BackHome /> : seat >= 0 && ai ? <Suspense fallback={<div style={page} />}><OnlineTable /></Suspense> : seat >= 0 ? <SeatedScreen /> : watching ? <WatchScreen /> : <SeatScreen />}
       {code && (watching || (!ai && seat >= 0)) ? <><PhaseBanner /><NoticeBanner /></> : null}
       {code === PLAYER_DEMO_CODE ? <Suspense fallback={null}><PlayerTour /></Suspense> : null}
-      {seat >= 0 || watching ? <GiftLayer me={seat} nameOf={playerLabel} avatarOf={playerAvatar} /> : null}
+      {seat >= 0 || watching ? <GiftLayer me={seat} nameOf={playerLabel} avatarOf={playerAvatar} deadOf={(i) => usePlayer.getState().room?.alive?.[i] === false} onAnswer={answerGift} /> : null}
       <YearReviewHost />
       <AlertHost />
       <ToastHost />

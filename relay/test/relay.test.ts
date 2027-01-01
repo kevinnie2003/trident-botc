@@ -748,7 +748,7 @@ describe('结束 1 小时后自动公布', () => {
     expect(await alarmIn(code)).toBe(24 * 60)
     await endGame(code, hostToken, 3)
     await host.waitFor('room', (m) => !!m.room.ended)
-    expect(await alarmIn(code)).toBe(60)
+    expect(await alarmIn(code)).toBe(10)
     players[0].send({ type: 'mvpVote', seat: 1 })
     players[0].send({ type: 'rateHost', up: true })
     await host.waitFor('room', (m) => m.room.ended?.mvp?.voted === 1 && m.room.ended?.rating?.up === 1)
@@ -777,14 +777,14 @@ describe('结束 1 小时后自动公布', () => {
     expect(host.room()?.ended).toMatchObject({ mvp: { voted: 0, winners: [] }, rating: { up: 0, down: 0 } })
   })
 
-  it('功能上线前就结束、没有公布时刻的局：有人再动一下就从那时起算 1 小时', async () => {
+  it('功能上线前就结束、没有公布时刻的局：有人再动一下就从那时起算 10 分钟', async () => {
     const { code, hostToken, host, players } = await openRoom(2)
     await endGame(code, hostToken, 2)
     await host.waitFor('room', (m) => !!m.room.ended)
     await runInDurableObject(stub(code), async (o) => { delete (o as unknown as { data: { revealAt?: number } }).data.revealAt })
     players[0].send({ type: 'rateHost', up: true })
     await host.waitFor('room', (m) => m.room.ended?.rating?.up === 1)
-    expect(await alarmIn(code)).toBe(60)
+    expect(await alarmIn(code)).toBe(10)
   })
 })
 
@@ -1872,7 +1872,7 @@ describe('聊天图片、房间规则、道具', () => {
     players[0].send({ type: 'gift', to: 3, what: 'egg' })
     players[0].send({ type: 'gift', to: 1, what: 'brick' as never })
     // 要解锁的，没登录的扔不了
-    players[2].send({ type: 'gift', to: 1, what: 'water' })
+    players[2].send({ type: 'gift', to: 1, what: 'pillow' })
     players[0].send({ type: 'gift', to: 1, what: 'tomato' })
     players[0].send({ type: 'gift', to: 2, what: 'egg' })
     await players[2].waitFor('gift')
@@ -1887,6 +1887,33 @@ describe('聊天图片、房间规则、道具', () => {
     players[1].send({ type: 'gift', to: 0, what: 'egg' })
     await host.settle()
     expect(gifts(host)).toHaveLength(2)
+  })
+
+  it('击掌、干杯：只有被邀请的人能回应，回应一次，大家都看到；不能邀请说书人', async () => {
+    const { host, players } = await openRoom(3, 3)
+    const gifts = (c: Client) => c.log.filter((m) => m.type === 'gift').map((m) => (m as Extract<ServerMessage, { type: 'gift' }>).gift)
+    players[0].send({ type: 'gift', to: 21, what: 'highfive' })
+    players[0].send({ type: 'gift', to: 1, what: 'highfive' })
+    const { id } = (await players[1].waitFor('gift')).gift
+    players[2].send({ type: 'giftBack', id })
+    players[0].send({ type: 'giftBack', id })
+    await host.settle()
+    for (const c of [host, ...players]) expect(gifts(c)).toMatchObject([{ from: 0, to: 1, what: 'highfive' }])
+    expect(gifts(host)[0].met).toBeUndefined()
+    players[1].send({ type: 'giftBack', id })
+    players[1].send({ type: 'giftBack', id })
+    await vi.waitFor(() => expect(gifts(host)).toHaveLength(2))
+    await host.settle()
+    for (const c of [host, ...players]) expect(gifts(c)).toHaveLength(2)
+    expect(gifts(players[2])[1]).toMatchObject({ from: 0, to: 1, what: 'highfive', met: true })
+    // 入夜以后不能回应
+    players[2].send({ type: 'gift', to: 0, what: 'cheers' })
+    await vi.waitFor(() => expect(gifts(host)).toHaveLength(3))
+    host.send({ type: 'phase', phase: '第1夜', night: true })
+    await players[0].waitFor('room', (m) => !!m.room.night)
+    players[0].send({ type: 'giftBack', id: gifts(host)[2].id })
+    await host.settle()
+    expect(gifts(host)).toHaveLength(3)
   })
 
   it('道具能扔给说书人；动作当众做，不认识的、要解锁的、连着做的、夜里做的不发', async () => {

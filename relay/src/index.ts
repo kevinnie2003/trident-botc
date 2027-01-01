@@ -3,12 +3,12 @@
 // 用 WebSocket 推给说书人和玩家。消息格式见 web/src/net/protocol.ts
 import { DurableObject } from 'cloudflare:workers'
 import {
-  CODE_CHARS, CODE_LENGTH, ACT_GAP_MS, ACT_MAX, GIFT_GAP_MS, GIFTS, IMAGE_WORD, normalizeCode, RULES_MAX, type Gift,
+  CODE_CHARS, CODE_LENGTH, ACT_GAP_MS, ACT_MAX, GIFT_GAP_MS, INVITE_MS, INVITES, GIFTS, IMAGE_WORD, normalizeCode, RULES_MAX, type Gift,
   type AchievementNote, type ChatImage, type ClientMessage, type TableNotice, type Trial, type CountInfo, type EndedInfo, type GroupAsk, type GroupInfo, type FinalInfo, type MvpInfo, type GrimoireInfo, type GrimoireReminder, type GrimoireSeat, type LiveLog, type LiveOrder, type LiveStory, type MessageKind, type PublicDeath, type PushSub, type RecapBy, type TimerInfo, type RoomInfo, type RoomMessage, type ScriptCharacter, type ScriptInfo, type ServerMessage, type WatchMessage, type Whisper,
   HostRoom, TakenRoom, type TalkLine, type TalkChunk, type TalkDone, type TalkSetup, type TalkStat, type TalkErrorCode, type RoomError, type RoomErrorCode
 } from '../../web/src/net/protocol'
 import { pushAllowed, sendPush } from './push'
-import { GIFT_ITEMS } from '../../web/src/account/giftItems'
+import { bounces, GIFT_ITEMS } from '../../web/src/account/giftItems'
 import { decodeLook, MOVE_ITEMS } from '../../web/src/account/look'
 import { Aist, MAX_PLAYERS, MIN_PLAYERS, type AistHost, type AistRoom } from './aist'
 import { publicState, scriptInfo } from '../../web/src/aist/public'
@@ -102,7 +102,7 @@ const MAX_WATCH_MESSAGES = 300
 /** 一天没人动的房间就删掉 */
 const EXPIRE_MS = 24 * 60 * 60 * 1000
 /** 游戏结束多久后自动公布 MVP 和给说书人的赞踩 */
-const REVEAL_MS = 60 * 60 * 1000
+const REVEAL_MS = 10 * 60 * 1000
 /** 这个房间已经沿用到新的一局：上一局的说书人页面不能再连 */
 const REUSED: ServerMessage = { type: 'error', code: 'reused', message: '该房间已开始新对局' }
 const SAW: ServerMessage = { type: 'error', code: 'bad-seat', message: '已旁观本局，无法入座' }
@@ -460,7 +460,7 @@ interface RoomData {
   ratingResult?: { up: number; down: number }
   /** AI 说书的局计不计入战绩：座位口令 → 计入还是不计入，定下来以后存结果和票数。没定、定了不计入时不记战绩（recordPlays） */
   count?: { votes: Record<string, boolean>; result?: boolean; yes?: number; no?: number; /** 剧本库的“开过 N 局”已经加过 */ listed?: true }
-  /** 到这个时刻 MVP 和赞踩还没公布就自动公布（游戏结束后 1 小时，2026-12-18 用户要的） */
+  /** 到这个时刻 MVP 和赞踩还没公布就自动公布（游戏结束后 10 分钟，用户 2026-12-31 从 1 小时改的） */
   revealAt?: number
   /** 说书人为下一局开的新房间：还停在这个房间的人点一下就过去 */
   nextRoom?: string
@@ -1352,7 +1352,7 @@ export class Room extends DurableObject<Env> {
   }
 
   /**
-   * 游戏结束 1 小时了说书人还没公布：自动公布 MVP 和赞踩，没人投、没人评也公布（2026-12-18 用户定的，有的说书人走了就不管了）。
+   * 游戏结束 10 分钟了说书人还没公布：自动公布 MVP 和赞踩，没人投、没人评也公布（2026-12-18 用户定的，有的说书人走了就不管了）。
    * 不算有人在用，房间照样按原来的时间过期
    */
   private async autoReveal(data: RoomData) {
@@ -1818,6 +1818,8 @@ export class Room extends DurableObject<Env> {
 
   /** 每个座位口令上次扔道具的时刻、这一局扔了几个（只记在内存里，休眠了从头算） */
   private gifts = new Map<string, number>()
+  /** 等着对方回应的击掌、干杯、决斗，每人最多一个（键是发起的座位）。只记在内存里 */
+  private asks = new Map<number, { gift: Gift; at: number }>()
   private acts = new Map<string, { at: number; n: number }>()
   /** 登录的玩家能扔哪些道具：问一次账号记十分钟，不用每扔一次都问 */
   private throwable = new Map<string, { at: number; list: string[] }>()
@@ -1829,6 +1831,9 @@ export class Room extends DurableObject<Env> {
       this.throwable.set(userId, mine)
     }
     return mine.list.includes(what)
+  }
+  private showGift(gift: Gift) {
+    for (const s of this.sockets()) if (this.who(s).role !== 'guest') this.send(s, { type: 'gift', gift })
   }
   /** 每个人上次发图片的时刻 */
   private imageAt = new Map<string, number>()
@@ -2361,6 +2366,7 @@ export class Room extends DurableObject<Env> {
     if (data.images?.length) await Promise.all(data.images.map((x) => this.ctx.storage.delete(`img:${x.id}`)))
     delete data.images
     this.gifts.clear()
+    this.asks.clear()
     this.acts.clear()
     delete data.trial
     delete data.block
@@ -3022,14 +3028,29 @@ export class Room extends DurableObject<Env> {
         if (who.role !== 'player' || (data.night && !data.ended) || !GIFTS.includes(msg.what)) return
         const to = Number(msg.to), key = who.token ?? ''
         // 21 是说书人，AI 说书的房间没有
-        if (!Number.isInteger(to) || to === who.seat || !(to === 21 ? !data.aist : data.seats[to]?.token)) return
+        if (!Number.isInteger(to) || to === who.seat || !(to === 21 ? !data.aist && !INVITES.includes(msg.what) : data.seats[to]?.token)) return
         const now = Date.now()
         // 路上快慢不一，放宽一点
         if (now - (this.gifts.get(key) ?? 0) < GIFT_GAP_MS - 200) return
         this.gifts.set(key, now)
         if (GIFT_ITEMS.find((x) => x.id === msg.what)?.unlock && !(await this.canThrow(peopleOf(data.seats[who.seat]).find((p) => p.token === who.token)?.userId, msg.what))) return
-        const gift: Gift = { id: crypto.randomUUID(), from: who.seat, to, what: msg.what }
-        for (const s of this.sockets()) if (this.who(s).role !== 'guest') this.send(s, { type: 'gift', gift })
+        const also = bounces(msg.what, who.seat, to, data.seats.flatMap((s, i) => (s.token ? [i] : [])))
+        const gift: Gift = { id: crypto.randomUUID(), from: who.seat, to, what: msg.what, ...(also.length ? { also } : null) }
+        if (INVITES.includes(gift.what)) this.asks.set(who.seat, { gift, at: now })
+        this.showGift(gift)
+        return
+      }
+
+      // 回应击掌、干杯、决斗：只有被邀请的人能回，过了时间就不算
+      case 'giftBack': {
+        if (who.role !== 'player' || (data.night && !data.ended)) return
+        const ask = [...this.asks.values()].find((x) => x.gift.id === msg.id)
+        if (!ask || ask.gift.to !== who.seat) return
+        this.asks.delete(ask.gift.from)
+        // 路上快慢不一，放宽一点
+        if (Date.now() - ask.at > INVITE_MS + 1_500) return
+        const { from, to, what } = ask.gift
+        this.showGift({ ...ask.gift, id: crypto.randomUUID(), met: true, ...(what === 'duel' ? { win: Math.random() < 0.5 ? from : to } : null) })
         return
       }
 

@@ -152,10 +152,10 @@ function RatingCard({ rating, closed }: { rating: { up: number; down: number }; 
         <span style={{ ...rounded(12.5, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{t('匿名')}</span>
       </div>
       <div style={{ display: 'flex', gap: 10 }}>{item(true, rating.up)}{item(false, rating.down)}</div>
-      {/* 说书人不公布的话，都评完了、或者结束 1 小时后中转自动公布 */}
+      {/* 说书人不公布的话，都评完了、或者结束 10 分钟后中转自动公布 */}
       {closed ? null : (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)', flex: 1 }}>{t('都评完，或者结束 1 小时后自动公布')}</span>
+          <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 60%, transparent)', flex: 1 }}>{t('都评完，或者结束 10 分钟后自动公布')}</span>
           <STChoice selected onClick={revealRating}><span style={rounded(15, 800)}>{t('公布')}</span></STChoice>
         </div>
       )}

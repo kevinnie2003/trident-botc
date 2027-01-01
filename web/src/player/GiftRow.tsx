@@ -2,7 +2,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { throwGift } from '../net/player'
 import { fetchGifts, useAccount } from '../net/account'
-import { GIFT_GAP_MS } from '../net/protocol'
+import { GIFT_GAP_MS, INVITES } from '../net/protocol'
+import { HOST_SEAT } from '../account/crowd'
 import { GIFT_ITEMS } from '../account/giftItems'
 import { GiftIcon } from '../ui/GiftArt'
 import { rounded } from '../ui/kit'
@@ -29,7 +30,7 @@ export function GiftRow({ to, line, none, children }: { to: number; /** 演示�
   return (
     <div className={line ? 'scroll-hidden' : undefined} style={line ? { display: 'flex', gap: 8, overflowX: 'auto', margin: '0 -16px', padding: '0 16px' } : { display: 'grid', gridTemplateColumns: `repeat(${isEnglish ? 2 : 3}, minmax(0, 1fr))`, gap: 8, padding: '2px 12px 10px' }}>
       {children}
-      {(none ? [] : GIFT_ITEMS).filter((x) => !x.unlock || mine?.includes(x.id)).map((x) => (
+      {(none ? [] : GIFT_ITEMS).filter((x) => (!x.unlock || mine?.includes(x.id)) && (to !== HOST_SEAT || !INVITES.includes(x.id))).map((x) => (
         <button key={x.id} disabled={wait} onClick={() => { if (throwGift(to, x.id)) setWait(true) }} style={{
           ...rounded(14, 800), minWidth: 0, whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, height: 42, ...(line ? { flexShrink: 0, padding: '0 14px' } : null), borderRadius: 12, background: 'var(--panel2)', color: 'var(--ink)', opacity: wait ? 0.45 : 1,
         }}><GiftIcon what={x.id} size={24} />{x.name()}</button>

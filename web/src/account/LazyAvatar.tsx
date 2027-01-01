@@ -4,7 +4,9 @@ import { lazyPart } from '../ui/lazyPart'
 import type { DeathScene } from './DeathScene'
 import type { Sticker, StickerGrid } from './Sticker'
 import type { DayTown, HungTeller, MoveTray, NightTown, RoundTown, SleepTown } from './TownStage'
-import type { GiftTarget, LookCrowd, MvpStage } from './LookCrowd'
+import type { LookCrowd, MvpStage } from './LookCrowd'
+import type { Ducks, Fireworks, PairScene } from './GiftScenes'
+import type { GiftTarget } from './GiftTarget'
 
 export const LazyAvatar = lazyPart<{ avatar?: string; name: string; size: number }>(() => import('./avatars').then((m) => m.Avatar), {
   // 没下载下来就一直留着空位：不能因为一个头像刷新页面、换成出错页
@@ -22,7 +24,11 @@ export const LazyLook = lazyPart<{ code: string; size: number; radius?: number; 
 const crowd = () => import('./LookCrowd')
 export const LazyCrowd = lazyPart<ComponentProps<typeof LookCrowd>>(() => crowd().then((m) => m.LookCrowd), { silent: true, fallback: ({ fill }) => <div style={fill ? { flex: 1 } : { height: 260, borderRadius: 20, background: 'var(--panel2)', flexShrink: 0 }} /> })
 export const LazyMvpStage = lazyPart<ComponentProps<typeof MvpStage>>(() => crowd().then((m) => m.MvpStage), { silent: true, fallback: ({ children }) => <div style={{ minHeight: 330, borderRadius: 16, background: '#15131c', color: '#fff', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: 6, padding: '14px 16px', boxSizing: 'border-box' }}>{children}</div> })
-export const LazyGiftTarget = lazyPart<ComponentProps<typeof GiftTarget>>(() => crowd().then((m) => m.GiftTarget), { silent: true })
+const gifts = () => import('./GiftScenes')
+export const LazyFireworks = lazyPart<ComponentProps<typeof Fireworks>>(() => gifts().then((m) => m.Fireworks), { silent: true })
+export const LazyDucks = lazyPart<ComponentProps<typeof Ducks>>(() => gifts().then((m) => m.Ducks), { silent: true })
+export const LazyPairScene = lazyPart<ComponentProps<typeof PairScene>>(() => gifts().then((m) => m.PairScene), { silent: true })
+export const LazyGiftTarget = lazyPart<ComponentProps<typeof GiftTarget>>(() => import('./GiftTarget').then((m) => m.GiftTarget), { silent: true })
 /** 白天的小镇、提名投票、入夜睡觉（TownStage.tsx），表情包（Sticker.tsx） */
 const town = () => import('./TownStage')
 const blank = <div style={{ flex: 1, borderRadius: 20, background: 'var(--panel2)' }} />

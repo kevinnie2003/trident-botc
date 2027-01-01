@@ -1136,14 +1136,19 @@ export interface RoomInfo {
 }
 
 /** 玩家互相扔着玩的道具。哪几样要解锁在 account/look.ts 的 GIFT_ITEMS，中转收到时核对 */
-export const GIFTS = ['egg', 'tomato', 'flower', 'snow', 'pie', 'water', 'confetti', 'pillow', 'coin', 'bucket', 'melon', 'banana', 'fish', 'bomb', 'crown'] as const
+export const GIFTS = ['egg', 'tomato', 'flower', 'pie', 'confetti', 'pillow', 'bucket', 'bomb', 'crown',
+  'frog', 'shrink', 'bighead', 'ball', 'boomerang', 'fireworks', 'meteor', 'ducks', 'highfive', 'cheers', 'duel'] as const
 export type GiftKind = (typeof GIFTS)[number]
+/** 要对方回应的：先问一声，对方点了，两个人一起做；不点就自己消失。不能对说书人用 */
+export const INVITES: readonly GiftKind[] = ['highfive', 'cheers', 'duel']
+/** 等对方回应多久 */
+export const INVITE_MS = 10_000
 /** 存下来的一套搭配：look 是装扮那串字 */
 export interface Outfit { name: string; look: string }
 /** 最多存几套、名字最长几个字 */
 export const OUTFIT_MAX = 12
 export const OUTFIT_NAME = 10
-export interface Gift { id: string; from: number; to: number; what: GiftKind }
+export interface Gift { id: string; from: number; to: number; what: GiftKind; /** 后来又砸到谁（弹力球弹到的人、回旋镖飞回来砸到自己），中转抽的，大家看到的一样 */ also?: number[]; /** 对方回应了 */ met?: true; /** 决斗谁赢了，也是中转抽的 */ win?: number }
 /** 同一个人隔多久才能再扔，次数不限（用户 2026-12-31 定的） */
 export const GIFT_GAP_MS = 500
 /** 当众做动作：同一个人两次之间最少隔多久，一局最多几次 */
@@ -1333,6 +1338,8 @@ export type ClientMessage =
   | { type: 'reply'; id: string; text: string }
   /** 扔道具给几号 */
   | { type: 'gift'; to: number; what: GiftKind }
+  /** 回应击掌、干杯、决斗 */
+  | { type: 'giftBack'; id: string }
   /** 白天在小镇上当众做一个动作（look.ts 的 MOVE_ITEMS） */
   | { type: 'act'; move: string }
   | { type: 'leave' }

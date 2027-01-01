@@ -1,12 +1,15 @@
 // 道具的图：鸡蛋、番茄、鲜花，各有飞的时候和落下以后两张。自己画的，两边手机、大屏都用
 import type { GiftKind } from '../net/protocol'
 import { MORE_HITS, MORE_ICONS } from './giftArtMore'
+import { SPECIAL_HITS, SPECIAL_ICONS } from './giftArtSpecial'
+
+const ICONS = { ...MORE_ICONS, ...SPECIAL_ICONS }, HITS = { ...MORE_HITS, ...SPECIAL_HITS }
 
 /** 飞的时候、按钮上 */
 export function GiftIcon({ what, size }: { what: GiftKind; size: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden style={{ display: 'block' }}>
-      {what in MORE_ICONS ? MORE_ICONS[what as keyof typeof MORE_ICONS] : what === 'egg' ? (
+      {what in ICONS ? ICONS[what as keyof typeof ICONS] : what === 'egg' ? (
         <>
           <path d="M32 6C44 6 53 25 53 38C53 50 44 58 32 58S11 50 11 38C11 25 20 6 32 6Z" fill="#f7e6cf" />
           <path d="M53 38C53 50 44 58 32 58S11 50 11 38C11 36 11.2 34 11.6 32C15 44 26 49 36 48C45 47 51 40 52.3 31C52.8 33.5 53 36 53 38Z" fill="#e6c9a3" />
@@ -49,7 +52,7 @@ export function GiftSplat({ what, size }: { what: GiftKind; size: number }) {
       </svg>
     )
   }
-  if (what in MORE_HITS) return <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden style={{ display: 'block', overflow: 'visible' }}>{MORE_HITS[what as keyof typeof MORE_HITS]}</svg>
+  if (what in HITS) return <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden style={{ display: 'block', overflow: 'visible' }}>{HITS[what as keyof typeof HITS]}</svg>
   const egg = what === 'egg', main = egg ? '#fdf8ee' : '#d8392a', edge = egg ? '#e3d6bd' : '#a92619'
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden style={{ display: 'block', overflow: 'visible' }}>

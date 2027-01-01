@@ -7,6 +7,7 @@ import { ROLES } from '../game/roleNames'
 import { BADGES } from './achievements'
 import { FX_SETS } from './lookFxArt'
 import { GIFTS } from '../net/protocol'
+import { bounces } from './giftItems'
 import { ALL_PARTS, clampCrop, COLORS, DEFAULT_LOOK, decodeLook, encodeLook, FRAME_ITEMS, HAIR_COLORS, isLook, LOOK_ITEMS, LOOK_SLOTS, partItems, setFrame, SKINS, TINT } from './look'
 import { artOf, colorKind, dollSvg, hasArt } from './lookArt'
 import { TINT_MAIN } from './lookTint'
@@ -38,8 +39,18 @@ describe('装扮', () => {
   })
   it('道具：免费的都能扔，其余看战绩和抽卡', () => {
     const none = { plays: [], hosted: [], owned: [] as string[] }
-    expect(myGifts(lookRecord(none.plays, none.hosted, none.owned))).toEqual(['egg', 'tomato', 'flower', 'snow', 'pie', 'confetti', 'bucket'])
-    expect(myGifts(lookRecord(none.plays, none.hosted, ['gift.coin']))).toContain('coin')
+    expect(myGifts(lookRecord(none.plays, none.hosted, none.owned))).toEqual(['egg', 'tomato', 'flower', 'pie', 'confetti', 'bucket', 'highfive', 'cheers'])
+    expect(myGifts(lookRecord(none.plays, none.hosted, ['gift.bomb']))).toContain('bomb')
+  })
+  it('弹力球再弹一两个别的人，回旋镖有时砸到自己，别的不弹', () => {
+    const seq = (...v: number[]) => { let i = 0; return () => v[i++ % v.length] }
+    expect(bounces('ball', 0, 2, [0, 1, 2, 3], seq(0.4, 0))).toEqual([0])
+    expect(bounces('ball', 0, 2, [0, 1, 2, 3], seq(0.6, 0.99, 0.99))).toEqual([3, 1])
+    expect(bounces('ball', 0, 21, [0], seq(0.6, 0))).toEqual([0])
+    expect(bounces('ball', 0, 1, [1], seq(0.6, 0))).toEqual([])
+    expect(bounces('boomerang', 4, 2, [2, 4], seq(0.3))).toEqual([4])
+    expect(bounces('boomerang', 4, 2, [2, 4], seq(0.4))).toEqual([])
+    expect(bounces('egg', 4, 2, [1, 2, 4])).toEqual([])
   })
   it('存下来的编号不能变：只能往后加', () => {
     expect(Object.fromEntries(LOOK_SLOTS.map((s) => [s, LOOK_ITEMS[s].map((x) => x.id).join(' ')]))).toMatchSnapshot()

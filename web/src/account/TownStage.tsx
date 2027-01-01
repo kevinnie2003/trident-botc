@@ -4,11 +4,13 @@ import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProper
 import { Hand } from 'lucide-react'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
+import { useGifts } from '../net/gifts'
 import { CLOCK_UP, crowdLayout, dressed, HORIZON, HOST_SEAT, HUNG, RING_TAG, stacks, tagOf, townRing, TALL, TOWN_K, type CrowdPerson, type TownRing } from './crowd'
 import { Platform } from './DeathScene'
 import { COLORS, decodeLook, encodeLook, MOVE_ITEMS, type Look } from './look'
 import { dollSvg, type Layer } from './lookArt'
 import { crowdTag, NameTag, Person, scene, useBox } from './LookCrowd'
+import { Spelled } from './GiftScenes'
 import { LookScene } from './LookFigure'
 import { pixelSvg } from './lookPixel'
 import { MoveFigure } from './MoveFigure'
@@ -21,7 +23,9 @@ const GhostDot = ({ p }: { p: TownPerson }) => (p.dead && p.ghost ? <span aria-l
 
 /** 一个人站着：死了的是幽灵；move 是正在做的动作 */
 const Standing = memo(function Standing({ p, size, move, pets }: { p: TownPerson; size: number; move?: string; pets?: boolean }) {
-  const man = dressed(p.avatar) && (move || pets) ? <MoveFigure code={p.avatar} move={move ?? 'none'} size={size} pets={pets} /> : <Person avatar={p.avatar} size={size} />
+  // 中了药水：样子变了，名字、死活照旧
+  const spell = useGifts((s) => s.spells.get(p.seat))
+  const man = spell ? <Spelled spell={spell} avatar={p.avatar} size={size} move={move} pets={pets} /> : dressed(p.avatar) && (move || pets) ? <MoveFigure code={p.avatar} move={move ?? 'none'} size={size} pets={pets} /> : <Person avatar={p.avatar} size={size} />
   return p.dead ? <div className="ts-ghost" style={{ '--i': p.seat % 5 } as CSSProperties}>{man}</div> : man
 })
 

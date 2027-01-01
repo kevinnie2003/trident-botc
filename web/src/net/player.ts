@@ -4,7 +4,7 @@ import { create } from 'zustand'
 import { relayURL, RoomSocket, type SocketStatus } from './relay'
 import { fillIcons, type IconMap } from './icons'
 import { setImageAccess } from './imageAccess'
-import { showGift } from './gifts'
+import { dropAsk, showGift } from './gifts'
 import { ACT_GAP_MS, GIFT_GAP_MS, type GiftKind } from './protocol'
 import { showAct } from './acts'
 import type { AchievementNote, ChatImage, ClientMessage, FinalInfo, GrimoireInfo, GroupAsk, GroupInfo, LiveStory, RoomError, RoomInfo, RoomMessage, ScriptInfo, ServerMessage, TalkLine, TalkStat, WatchMessage, Whisper, WhisperKind } from './protocol'
@@ -648,6 +648,9 @@ export function throwGift(to: number, what: GiftKind): boolean {
   giftAt = Date.now()
   return true
 }
+
+/** 回应击掌、干杯、决斗 */
+export const answerGift = (id: string) => { socket?.send({ type: 'giftBack', id }); dropAsk(id) }
 
 /** 当众做一个动作，做得太快就不做 */
 let actAt = 0
