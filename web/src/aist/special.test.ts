@@ -2,7 +2,7 @@
 import { expect, test } from 'vitest'
 import { MAIL_A_PHASE, NOMS_GAP, VOTE_LEAD, VOTE_STEP, type AI } from './engine'
 import { readWakes } from './night'
-import { apply, consults, onceADay, plainList, readOps, readPlans, review, trial } from './ops'
+import { apply, consults, expire, onceADay, plainList, readOps, readPlans, review, trial } from './ops'
 import { dealGame, readFabled, reviewBag, withFabled } from './setup'
 import { seeded } from './simulate'
 import { cannotRoles, guessPlan, offstage, rowsLeft, showsFirst, standing } from './table'
@@ -460,4 +460,58 @@ test('能力没写次数的，同一天能一直来问；写了每个白天、�
 test('没填内容的能力只写角色名', () => {
   expect(publicText({ i: 0, k: 'act', at: 'D1', seat: 0, role: '堂吉诃德', reply: noReply }, [])?.text).toBe('1号 公开发动 堂吉诃德')
   expect(publicText({ i: 0, k: 'act', at: 'D1', seat: 0, role: '猎手', reply: { ...noReply, seats: [4] } }, [])?.text).toBe('1号 公开发动 猎手：5号')
+})
+
+/** AI 交回一个动作：核对、执行、记下来 */
+const act = (d: ReturnType<typeof desk>, op: object, by = -1) => {
+  const { ops, bad } = readOps({ ops: [op] }, d.g, by, '')
+  apply(d.g, ops)
+  d.g.log.push(...ops.map((x) => ({ at: 'D1', time: 0, k: 'op' as const, op: x })))
+  return { op: ops[0], bad }
+}
+const gainers = [
+  c('食人族', 'townsfolk', 0, 0, '你拥有上个死于处决的玩家的能力。如果该玩家属于邪恶阵营，你中毒直到下个善良玩家死于处决。'),
+  c('哲学家', 'townsfolk', 3, 3, '每局游戏限一次，在夜晚时，你可以选择一个善良角色：你获得该角色的能力。如果这个角色在场，他醉酒。'),
+  c('变脸师', 'townsfolk', 0, 0, '每个白天，如果你“疯狂”地证明自己是一个善良角色（与之前不同），你可能会在当晚获得那个角色的能力，直到下个黄昏。'),
+]
+
+test('食人族得到能力：不告诉他，只留上个死于处决的那一个，轮到那个能力时照常叫他', async () => {
+  const d = desk(['食人族', '哲学家', ...table8.slice(2)], () => [], undefined, undefined, { on: more(...gainers) })
+  await d.t.start()
+  // AI 写了要告诉也不告诉
+  expect(act(d, { do: 'gain', seat: 1, role: '共情者', tell: true }).op).toMatchObject({ tell: false })
+  act(d, { do: 'gain', seat: 1, role: '士兵', tell: false })
+  expect(d.g.seats[0].gains).toEqual(['士兵'])
+  expect(became(d, 0)).toEqual([])
+  act(d, { do: 'gain', seat: 1, role: '共情者', tell: false })
+  expect(rowsLeft({ ...d.g, woken: [], cursor: [0, -1] }).some((r) => r.seat === 0 && r.role === '共情者')).toBe(true)
+  // 叫他行动时，手机上写的是他自己的牌
+  d.g.wait = { t: 'answer', asks: [{ seat: 0, role: '共情者', ask: { seats: 1, may: false } }], answers: {}, then: { k: 'wake', seat: 0, role: '共情者' } } as never
+  expect(viewOf(d.g, 0).ask?.role).toBe('食人族')
+  expect(JSON.stringify(viewOf(d.g, 0).mine)).not.toMatch(/共情者|士兵/)
+})
+
+test('别的角色得到能力：告不告诉由 AI 定，漏写了打回去；有期限的到时候收回，也能提前收回', async () => {
+  const d = desk(['变脸师', '哲学家', ...table8.slice(2)], () => [], undefined, undefined, { on: more(...gainers) })
+  await d.t.start()
+  // 漏写：打回去重写；一直不写的，只有自己选的、本来就会换牌的才告诉
+  const left = act(d, { do: 'gain', seat: 1, role: '共情者' })
+  expect(left.bad.join()).toContain('tell')
+  expect(left.op).toMatchObject({ tell: false })
+  expect(readOps({ ops: [{ do: 'gain', seat: 1, role: '士兵' }] }, d.g, 0, '变脸师').ops[0]).toMatchObject({ tell: true })
+  expect(act(d, { do: 'gain', seat: 2, role: '占卜师' }).op).toMatchObject({ tell: true })
+  // 说了的带上期限
+  act(d, { do: 'gain', seat: 1, role: '士兵', tell: true, until: 'dusk' })
+  expect(became(d, 0)).toMatchObject([{ gain: '士兵', until: 'dusk' }])
+  expect(d.g.seats[0].gains).toEqual(['共情者', '士兵'])
+  expire(d.g, 'dawn')
+  expect(d.g.seats[0].gains).toEqual(['共情者', '士兵'])
+  expire(d.g, 'dusk')
+  expect(d.g.seats[0].gains).toEqual(['共情者'])
+  // 不知道自己有的，收回也不告诉
+  expect(act(d, { do: 'lose', seat: 1, role: '共情者', tell: true }).op).toMatchObject({ tell: false })
+  expect(d.g.seats[0].gains).toEqual([])
+  expect(act(d, { do: 'lose', seat: 1, role: '共情者' }).bad).toHaveLength(1)
+  act(d, { do: 'lose', seat: 2, role: '占卜师', tell: true })
+  expect(became(d, 1)).toMatchObject([{ gain: '占卜师' }, { lose: '占卜师' }])
 })

@@ -5,7 +5,7 @@ import type { AI, AskAI } from './engine'
 import { blankDay } from './engine'
 import { apply, isObj, readOps, readPlans, seatNo } from './ops'
 import { bagSystem, bagUser, dealSystem, dealUser, fixPrompt, planSystem, planUser } from './prompts'
-import { counts, deceived, evilTeam, guessPlan, isDemon, noEvil, PLAYED, roleOf, teamOf } from './table'
+import { counts, deceived, evilTeam, guessPlan, isCannibal, isDemon, noEvil, PLAYED, roleOf, teamOf } from './table'
 import { canTravel } from './unable'
 import { tagTexts } from '../game/tagChoices'
 import type { Character, Reminder } from '../game/types'
@@ -164,7 +164,10 @@ function arrange(g: Game, r: Record<string, unknown>): string[] {
   for (const x of Array.isArray(r.gains) ? r.gains.filter(isObj) : []) {
     const at = seatNo(x.seat, n), role = roleOf(g.script, String(x.role ?? '').trim())
     if (at < 0 || !role) { bad.push(`gains 里的座位或角色不对：${JSON.stringify(x)}`); continue }
-    if (!g.seats[at].gains.includes(role.name) && g.seats[at].role !== role.name) g.seats[at].gains.push(role.name)
+    const s = g.seats[at]
+    if (s.gains.includes(role.name) || s.role === role.name) continue
+    s.gains.push(role.name)
+    if (x.tell === false || isCannibal(s)) s.gained = { ...s.gained, [role.name]: { unsaid: true } }
   }
   for (const x of Array.isArray(r.abilities) ? r.abilities.filter(isObj) : []) {
     const at = seatNo(x.seat, n), text = typeof x.text === 'string' ? x.text.trim().slice(0, 200) : ''

@@ -7,8 +7,8 @@ import { makeCharacter, type Character, type GameLogEntry, type GameSaveData, ty
 import { t } from '../i18n/core'
 import { chooseResult } from '../net/choose'
 import type { FinalInfo, SeatRole } from '../net/protocol'
-import { apply } from './ops'
-import { active, evilTeam, roleOf, teamOf } from './table'
+import { apply, expireGains } from './ops'
+import { active, evilTeam, roleOf, shownAs, teamOf } from './table'
 import type { Entry, Game, Reply, Seat, Side } from './types'
 
 const TEAMS = ['townsfolk', 'outsider', 'minion', 'demon', 'traveler']
@@ -43,9 +43,22 @@ function logsOf(g: Game): GameLogEntry[] {
     tag(seat, SIDE_MARK[is], HOST)
   }
 
+  /** 各人自己的牌。得到了能力的哲学家、炼金术士换成那张牌、挂“是哲学家”，能力收回了再换回来 */
+  const own = s.seats.map((x) => x.card)
+  const swap = (seat: number) => {
+    const x = s.seats[seat], before = x.card, { card: now, was } = shownAs(s.script, { ...x, card: own[seat] })
+    if (now === before) return false
+    x.card = now
+    card(seat)
+    // 挂、摘“是哲学家”，换成另一个能力的不用再挂
+    if (was ? before === was : before !== own[seat]) tag(seat, `是${own[seat]}`, own[seat], was ? 1 : 14) // i18n-ignore 同上
+    return true
+  }
+
   s.seats.forEach((x, i) => {
-    card(i)
-    if (x.card !== x.role) tag(i, `是${x.role}`, x.role) // i18n-ignore 同上
+    const fake = x.card !== x.role
+    if (!swap(i)) card(i)
+    if (fake) tag(i, `是${x.role}`, x.role) // i18n-ignore 同上
     side(i)
     for (const m of x.marks) tag(i, m.text, m.role || HOST)
   })
@@ -76,6 +89,7 @@ function logsOf(g: Game): GameLogEntry[] {
         const day = e.at[0] === 'D'
         Object.assign(s, { phase: day ? 'day' : 'night', ...(day ? { diedToday: [] } : { diedTonight: [] }) })
         put({ message: day ? '白天' : e.at === 'N1' ? '第一夜' : '夜晚', messager: 0, source: HOST, type: day ? 10 : e.at === 'N1' ? 9 : 11 }) // i18n-ignore 同上
+        if (e.at !== 'N1') { expireGains(s, day ? 'dawn' : 'dusk'); s.seats.forEach((_, k) => swap(k)) }
         break
       }
       case 'reply': from(e.seat, replied(e.reply), e.reply.seats.length && !e.reply.skipped ? { playerNumbers: e.reply.seats.map((x) => x + 1) } : {}); break
@@ -96,6 +110,7 @@ function logsOf(g: Game): GameLogEntry[] {
         break
       }
       case 'join':
+        own.push(e.role)
         s.seats.push({ card: e.role, role: e.role, side: e.side, alive: true, seen: true, ghost: true, marks: [], gains: [], traveler: true })
         put({ message: '', messager: e.seat + 1, source: HOST, type: 7, playerNumbers: [e.seat + 1] })
         card(e.seat)
@@ -141,10 +156,14 @@ function logsOf(g: Game): GameLogEntry[] {
           case 'unmark': tag(op.seat, op.text, by || HOST, 14); break
           case 'role':
             if (op.tell) { card(op.seat); send(op.seat, t('角色：{name}', { name: op.role }), 'role') } else tag(op.seat, `是${op.role}`, op.role) // i18n-ignore 标记是数据
+            if (op.tell) own[op.seat] = op.role
+            else swap(op.seat)
             side(op.seat)
             break
           case 'side': side(op.seat); break
-          case 'gain': host(t('{n}号 得到 {role} 的能力', { n: op.seat + 1, role: op.role })); break
+          // 开局就有的已经换好了牌，不再记一次
+          case 'gain': if (s.seats[op.seat].card !== op.role && !swap(op.seat)) host(t('{n}号 得到 {role} 的能力', { n: op.seat + 1, role: op.role })); break
+          case 'lose': if (!swap(op.seat)) host(t('{n}号 失去 {role} 的能力', { n: op.seat + 1, role: op.role })); break
           case 'ability': host(t('{n}号 的能力变成：{text}', { n: op.seat + 1, text: op.text })); break
           case 'tell': send(op.seat, op.text); break
           case 'say': host(op.text); break
@@ -159,8 +178,10 @@ function logsOf(g: Game): GameLogEntry[] {
 function statesOf(g: Game, x: Seat): Reminder[] {
   const make = (from: string, effect: string, team = 5): Reminder => ({ from, effect, team, isGlobal: false, playerId: -1, isReversed: false })
   const natural: Side = evilTeam(teamOf(g.script, x.role)) ? 'evil' : 'good'
+  const { was } = shownAs(g.script, x)
   return [
     ...(x.card !== x.role ? [make(x.role, `是${x.role}`, teamInt(teamOf(g.script, x.role)))] : []), // i18n-ignore 标记是数据
+    ...(was ? [make(was, `是${was}`, teamInt(teamOf(g.script, was)))] : []), // i18n-ignore 标记是数据
     ...(x.traveler || x.side !== natural ? [make(HOST, SIDE_MARK[x.side])] : []),
     ...x.marks.filter((m) => active(g, m)).map((m) => make(m.role || HOST, m.text, m.role ? teamInt(teamOf(g.script, m.role)) : 5)),
   ]
@@ -172,7 +193,7 @@ export function saveOf(g: Game, id: string, talk: readonly TranscriptLine[] = []
   const all = [...g.script.characters, ...(g.script.banned ?? [])]
   return {
     playName: g.script.name, playAuthor: '', gameState: 2, characters: all, playableCharacters: all, travelers: [...(g.script.travelers ?? [])], fabled: [],
-    playersAssignedCharacters: g.seats.map((x) => cards(x.card)), playersIsAlive: g.seats.map((x) => x.alive), playersHasDeathVote: g.seats.map((x) => x.ghost),
+    playersAssignedCharacters: g.seats.map((x) => cards(shownAs(g.script, x).card)), playersIsAlive: g.seats.map((x) => x.alive), playersHasDeathVote: g.seats.map((x) => x.ghost),
     aliveCount: g.seats.filter((x) => x.alive).length, notPresentedGoodCharacters: g.bluffs.map(cards),
     jinxList: g.script.rules.map((r) => ({ name: r.name, description: r.text, type: 0, imageURL: '' })), infoOrder: g.script.infoOrder,
     allReminders: [], playersStates: g.seats.map((x) => statesOf(g, x)), currentSelectedPlayerID: -1, selectNewCharacter: false, currentSelectedPlayerIDForReminder: -1,

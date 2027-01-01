@@ -157,7 +157,7 @@ export class Table {
       this.note({ k: 'op', op: { do: 'say', text: [`传奇、奇遇角色：${says}`, ...on.flatMap((f) => (f.say ? [`${f.name}：${f.say}`] : []))].join('。') } }) // i18n-ignore 同上
     }
     // 开局就另有能力的（炼金术士、科学怪人的恶魔），本人要知道是哪个
-    g.seats.forEach((s, seat) => s.gains.forEach((role) => this.note({ k: 'op', op: { do: 'gain', seat, role } })))
+    g.seats.forEach((s, seat) => s.gains.forEach((role) => this.note({ k: 'op', op: { do: 'gain', seat, role, tell: !s.gained?.[role]?.unsaid } })))
   }
 
   /** 玩家的操作。返回空是收下了，否则是为什么不行。taken 在收下（没收）的那一刻就叫，不等 AI 判完 */

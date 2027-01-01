@@ -92,8 +92,10 @@ export interface Seat {
   /** 死人票还在不在 */
   ghost: boolean
   marks: Mark[]
-  /** 哲学家这类另外得到的角色能力 */
+  /** 哲学家这类另外得到的角色能力。魔典、记录里换成那张牌、挂“是哲学家”，见 table.ts 的 shownAs */
   gains: string[]
+  /** 得到的能力什么时候收回，本人知不知道。没写的一直有、本人知道 */
+  gained?: Record<string, { until?: 'dawn' | 'dusk'; unsaid?: true }>
   /** 能力文字被改掉了（孟婆） */
   ability?: string
   /** 他打算对外自称什么（邪恶方填的，好人也能填，免得看出谁是邪恶）。筑梦师、送葬者这类信息照它来，假身份才说得圆 */
@@ -117,8 +119,9 @@ export type Op =
   /** 换角色；tell 是他自己知不知道 */
   | { do: 'role'; seat: number; role: string; side?: Side; tell: boolean }
   | { do: 'side'; seat: number; side: Side; tell: boolean }
-  /** 得到一个角色的能力 */
-  | { do: 'gain'; seat: number; role: string }
+  /** 得到、失去一个角色的能力。tell 由 AI 定，false 是不告诉本人；以前存的没有这一项，都告诉过。until 到时候程序收回，不写是一直 */
+  | { do: 'gain'; seat: number; role: string; tell?: boolean; until?: 'dawn' | 'dusk' }
+  | { do: 'lose'; seat: number; role: string; tell: boolean }
   /** 能力文字改成这样 */
   | { do: 'ability'; seat: number; text: string }
   /** 让大家以为他死了（活着） */

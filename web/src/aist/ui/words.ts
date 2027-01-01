@@ -58,7 +58,7 @@ export function privateText(e: PrivateEntry): { title: string; text: string } {
     case 'sorry': return { title: t('说书人更正'), text: e.text.replace(/^说书人更正[：:]\s*/, '') } // i18n-ignore 左边匹配的是 AI 写的字
     case 'mine': return { title: e.role, text: replyText(e.reply) }
     case 'became': {
-      const lines = [e.role && t('你变成了 {role}', { role: e.role }), e.side && t('你现在属于{side}阵营', { side: sideName(e.side) }), e.gain && t('你得到了 {role} 的能力', { role: e.gain }), e.ability && t('你的能力变成：{text}', { text: e.ability })]
+      const lines = [e.role && t('你变成了 {role}', { role: e.role }), e.side && t('你现在属于{side}阵营', { side: sideName(e.side) }), e.gain && (e.until ? t('你得到了 {role} 的能力，{when}失效', { role: e.gain, when: e.until === 'dawn' ? t('天亮时') : t('黄昏时') }) : t('你得到了 {role} 的能力', { role: e.gain })), e.lose && t('你失去了 {role} 的能力', { role: e.lose }), e.ability && t('你的能力变成：{text}', { text: e.ability })]
       return { title: t('你的角色有变化'), text: lines.filter(Boolean).join('\n') }
     }
   }
@@ -104,7 +104,8 @@ export function opLine(op: Op): string {
     case 'unmark': return t('{who} 移除标记“{mark}”', { who: no(op.seat), mark: op.text })
     case 'role': return op.tell ? t('{who} 变成 {role}', { who: no(op.seat), role: op.role }) : t('{who} 变成 {role}，本人不知道', { who: no(op.seat), role: op.role })
     case 'side': return op.tell ? t('{who} 转为{side}阵营', { who: no(op.seat), side: sideName(op.side) }) : t('{who} 转为{side}阵营，本人不知道', { who: no(op.seat), side: sideName(op.side) })
-    case 'gain': return t('{who} 得到 {role} 的能力', { who: no(op.seat), role: op.role })
+    case 'gain': return op.tell === false ? t('{who} 得到 {role} 的能力，本人不知道', { who: no(op.seat), role: op.role }) : t('{who} 得到 {role} 的能力', { who: no(op.seat), role: op.role })
+    case 'lose': return t('{who} 失去 {role} 的能力', { who: no(op.seat), role: op.role })
     case 'ability': return t('{who} 的能力变成：{text}', { who: no(op.seat), text: op.text })
     case 'seem': return op.alive ? t('{who} 看起来活着', { who: no(op.seat) }) : t('{who} 看起来死亡', { who: no(op.seat) })
     case 'tell': return op.fake ? t('告诉 {who}（假信息）：{text}', { who: no(op.seat), text: op.text.replace(/\n/g, t('；')) }) : t('告诉 {who}：{text}', { who: no(op.seat), text: op.text.replace(/\n/g, t('；')) })

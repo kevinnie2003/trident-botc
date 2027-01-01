@@ -3,8 +3,9 @@ import { seatPerf } from '../net/playMetrics'
 import { gameTimeline } from '../net/timeline'
 import { slimFinal } from '../net/playDetail'
 import { contextFromSave, recapUser } from '../ai/recapPrompt'
+import { isEvil } from '../game/rules'
 import { makeCharacter } from '../game/types'
-import { apply } from './ops'
+import { apply, expire } from './ops'
 import { liveOf } from './live'
 import { finalOf, saveOf } from './record'
 import { blankGame, dealGame, makePlans } from './setup'
@@ -155,4 +156,48 @@ test('旁观看到的魔典：每个座位的牌、真实身份的标记、死�
   const b = liveOf(g)
   expect(b.story).toMatchObject({ firstNight: false, awake: -666 })
   expect(b.story.logs.slice(0, a.story.logs.length)).toEqual(a.story.logs)
+})
+
+test('得到能力：哲学家、炼金术士换成那张牌、挂“是哲学家”，真实角色不变；食人族的牌不换', () => {
+  const on: Script = { ...script, characters: [...script.characters, c('哲学家', 'townsfolk', '每局游戏限一次，在夜晚时，你可以选择一个善良角色：你获得该角色的能力。如果这个角色在场，他醉酒。', 3, 3), c('炼金术士', 'townsfolk', '你拥有一个爪牙角色的能力。'), c('食人族', 'townsfolk', '你拥有上个死于处决的玩家的能力。')] }
+  const g = made(['哲学家', '炼金术士', '食人族', '小恶魔', '猩红女郎', '厨师', '共情者'], [
+    ['N1', { k: 'op', op: { do: 'gain', seat: 1, role: '投毒者', tell: true } }],
+    ['N1', { k: 'phase' }],
+    ['N1', { k: 'op', op: { do: 'gain', seat: 0, role: '占卜师', tell: true } }],
+    ['D1', { k: 'phase' }],
+    ['D1', { k: 'op', op: { do: 'gain', seat: 2, role: '厨师', tell: false } }],
+    ['D1', { k: 'over', side: 'good', seats: [0, 1, 2, 5, 6] }],
+  ], (x) => { x.script = on; x.seats[1].gains = ['投毒者'] })
+  const f = finalOf(g, 'x', [])!, save = f.game as ReturnType<typeof saveOf>
+  expect(save.playersAssignedCharacters.slice(0, 3).map((x) => x.name)).toEqual(['占卜师', '投毒者', '食人族'])
+  expect(save.playersStates.slice(0, 3).map((x) => x.map((m) => m.effect))).toEqual([['是哲学家'], ['是炼金术士'], []])
+  expect(f.roles!.slice(0, 3)).toMatchObject([{ name: '哲学家', evil: false }, { name: '炼金术士', evil: false }, { name: '食人族', evil: false }])
+  expect(isEvil(save.playersAssignedCharacters[1], save.playersStates[1])).toBe(false)
+  // 炼金术士开局就是那张牌，只记一次；哲学家中途才换
+  const got = (seat: number) => save.allLogs.filter((l) => l.messager === seat + 1 && l.type === 0).map((l) => l.playerCharacters[0])
+  expect([got(0), got(1), got(2)]).toEqual([['哲学家', '占卜师'], ['投毒者'], ['食人族']])
+  expect(save.allLogs.some((l) => l.message === '3号 得到 厨师 的能力')).toBe(true)
+  expect(seatPerf(save, 0, f.roles).philosopherGained).toBe(true)
+})
+
+test('剧本自己写了“是某某”标记的也换牌；换能力只换牌，到期了换回来、摘掉标记', () => {
+  const on: Script = { ...script, characters: [...script.characters, c('天才', 'townsfolk', '每个夜晚，你可以选择一个善良角色：你获得他的能力，直到你下次选择。', 3, 3)], reminders: { 天才: ['是天才'] } }
+  const g = made(['天才', '投毒者', '贞洁者', '小恶魔', '猩红女郎', '厨师', '共情者'], [
+    ['N1', { k: 'phase' }],
+    ['N1', { k: 'op', op: { do: 'gain', seat: 0, role: '占卜师', tell: true } }],
+    ['D1', { k: 'phase' }],
+    ['N2', { k: 'phase' }],
+    ['N2', { k: 'op', op: { do: 'lose', seat: 0, role: '占卜师', tell: false } }],
+    ['N2', { k: 'op', op: { do: 'gain', seat: 0, role: '士兵', tell: true, until: 'dusk' } }],
+    ['D2', { k: 'phase' }],
+  ], (x) => { x.script = on })
+  expect(saveOf(g, 'x').playersAssignedCharacters[0].name).toBe('士兵')
+  const mine = (x: Game) => saveOf(x, 'x').allLogs.filter((l) => l.messager === 1 && [0, 1, 14].includes(l.type)).map((l) => (l.type === 0 ? l.playerCharacters[0] : `${l.type === 14 ? '-' : '+'}${l.message}`))
+  const first = ['天才', '占卜师', '+是天才', '天才', '-是天才', '士兵', '+是天才']
+  expect(mine(g)).toEqual(first)
+  // 天黑到期
+  const later: Game = { ...g, log: [...g.log, { k: 'phase', at: 'N3', time: T0 + 9e6 }] }
+  expire(later, 'dusk')
+  expect(mine(later)).toEqual([...first, '天才', '-是天才'])
+  expect(saveOf(later, 'x').playersAssignedCharacters[0].name).toBe('天才')
 })

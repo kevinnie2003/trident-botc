@@ -12,7 +12,7 @@ export type PublicEntry = Shown & { i: number }
 /** 只有他看到的 */
 export type PrivateEntry = { time?: number } & (
   | { at: string; k: 'told'; text: string }
-  | { at: string; k: 'became'; role?: string; side?: Side; ability?: string; gain?: string }
+  | { at: string; k: 'became'; role?: string; side?: Side; ability?: string; gain?: string; /** 得到的能力到什么时候 */ until?: 'dawn' | 'dusk'; lose?: string }
   | { at: string; k: 'failed' }
   /** 中途加入，说书人给他的阵营 */
   | { at: string; k: 'joined'; side: Side }
@@ -91,20 +91,24 @@ const openEntry = (e: Entry): Shown[] => {
 /** 从头到尾全部公开的事（试玩局的 AI 玩家记得以前的票） */
 export const openLog = (g: Game): PublicEntry[] => g.log.flatMap(openEntry).map((e, i) => ({ ...e, i }))
 
-const ownEntry = (e: Entry, seat: number): PrivateEntry[] => {
+/** 本人手机上写哪个角色在行动：得到了能力、没告诉他的，写他自己的牌 */
+const shownRole = (g: Game, seat: number, role: string) => (g.log.some((e) => e.k === 'op' && e.op.do === 'gain' && e.op.seat === seat && e.op.role === role && e.op.tell === false) ? g.seats[seat].card : role)
+
+const ownEntry = (g: Game, e: Entry, seat: number): PrivateEntry[] => {
   const on = { at: e.at, time: e.time }
   if (e.k === 'sorry') return seat < 0 ? [] : [e]
   if (e.k === 'join') return e.seat === seat ? [{ ...on, k: 'joined', side: e.side }] : []
   if (e.k === 'failed') return e.seat === seat ? [{ ...on, k: 'failed' }] : []
-  if (e.k === 'reply') return e.seat === seat ? [{ ...on, k: 'mine', role: e.role, line: e.line, reply: e.reply }] : []
-  if (e.k === 'consult') return e.seat === seat ? [{ ...on, k: 'mine', role: e.role, line: '', reply: e.reply }] : []
+  if (e.k === 'reply') return e.seat === seat ? [{ ...on, k: 'mine', role: shownRole(g, seat, e.role), line: e.line, reply: e.reply }] : []
+  if (e.k === 'consult') return e.seat === seat ? [{ ...on, k: 'mine', role: shownRole(g, seat, e.role), line: '', reply: e.reply }] : []
   if (e.k !== 'op' || !('seat' in e.op) || e.op.seat !== seat) return []
   const { op } = e
   if (op.do === 'tell') return [{ ...on, k: 'told', text: op.text }]
   if (op.do === 'role' && op.tell) return [{ ...on, k: 'became', role: op.role, ...(op.side ? { side: op.side } : {}) }]
   if (op.do === 'side' && op.tell) return [{ ...on, k: 'became', side: op.side }]
   if (op.do === 'ability') return [{ ...on, k: 'became', ability: op.text }]
-  if (op.do === 'gain') return [{ ...on, k: 'became', gain: op.role }]
+  if (op.do === 'gain' && op.tell !== false) return [{ ...on, k: 'became', gain: op.role, ...(op.until ? { until: op.until } : {}) }]
+  if (op.do === 'lose' && op.tell) return [{ ...on, k: 'became', lose: op.role }]
   return []
 }
 
@@ -126,7 +130,7 @@ const KEPT: readonly Entry['k'][] = ['phase', 'dawn', 'executed', 'exiled', 'joi
 export function viewOf(g: Game, seat: number): View {
   const w = g.wait
   const me = g.seats[seat]
-  const mine = g.log.flatMap((e) => ownEntry(e, seat))
+  const mine = g.log.flatMap((e) => ownEntry(g, e, seat))
   const told = mine.findLast((e) => (e.k === 'became' && !!e.side) || e.k === 'joined')
   const ask = w?.t === 'answer' ? w.asks.find((a) => a.seat === seat && !w.answers[seat]) : undefined
   const night = g.phase === 'night'
@@ -145,7 +149,7 @@ export function viewOf(g: Game, seat: number): View {
     ...(!me && seat >= 0 && seat < g.seats.length + (g.joins ?? 0) ? { joining: true as const } : {}),
     ...(told && 'side' in told && told.side && (me?.traveler || told.side !== (['minion', 'demon'].includes(teamOf(g.script, me.card)) ? 'evil' : 'good')) ? { side: told.side } : {}),
     log: g.over ? log.map((e) => (e.k === 'vote' ? { ...e, secret: undefined } : e)) : log.filter((e) => e.at === now || ((KEPT as readonly string[]).includes(e.k) && (e.k !== 'exiled' || e.ok))).map((e) => (e.k === 'vote' && e.secret ? { ...e, voters: [], ghosts: [], count: 0 } : e)), mine,
-    ...(ask ? { ask: { role: ask.role, ask: ask.ask, ...(ask.open ? { open: true } : {}) } } : w?.t === 'confirm' && w.seat === seat ? { ask: { role: w.role, ask: w.ask, understood: w.understood } } : {}),
+    ...(ask ? { ask: { role: shownRole(g, seat, ask.role), ask: ask.ask, ...(ask.open ? { open: true } : {}) } } : w?.t === 'confirm' && w.seat === seat ? { ask: { role: shownRole(g, seat, w.role), ask: w.ask, understood: w.understood } } : {}),
     stage: g.phase === 'over' ? 'over' : night || w?.t === 'last' || w?.t === 'rest' ? 'night' : !w || w.t === 'answer' || w.t === 'confirm' ? 'busy' : w.t,
     ...(night ? (w?.t === 'last' ? { last: { since: w.since, asked: !!g.lastCall?.asked.some((x) => x.seat === seat) } } : {}) : {
       ...(w?.t === 'talk' ? { talk: { ready: w.ready, need: readyNeed(g) } } : {}),

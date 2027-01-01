@@ -116,7 +116,7 @@ ${postDrawCraft}
 - hidden：拿着别的牌、自己不知道的人。role 是他真实的角色，手里的牌不变。wake 写夜里按哪个叫："card" 照手里的牌叫（酒鬼、提线木偶这类自己没有夜晚行动的），"role" 只照真实角色叫（疯子，由他自己的能力安排），"both" 两个都叫（以为自己是占卜师、另外自己的能力夜里也要判定的）。
 - marks：上面说的标记。mark 是标记上写的字，seat 是挂在谁身上，by 是谁的能力（座位号）。kind 写 "impair" 醉酒或中毒，"note" 其他。keep 写 true 表示放的人死了、醉了也还算。until 一般写 "end"。
 - sides：阵营和角色类型不一致的人（被赏金猎人变成邪恶的镇民），没有就空着。
-- gains：开局就另外有一个角色能力的人（炼金术士拥有的爪牙能力，科学怪人让恶魔得到的能力），写座位号和角色名，程序会告诉他本人，夜里也照那个角色叫他。没有就空着。
+- gains：开局就另外有一个角色能力的人（炼金术士拥有的爪牙能力，科学怪人让恶魔得到的能力），写座位号和角色名，夜里也照那个角色叫他。程序会告诉他本人；能力写明他不知道的，加 "tell": false。没有就空着。
 - abilities：能力要由你另外写的人（失忆者），写座位号和能力文字，他自己不知道。能力要写得具体，照着就能判，强弱和一个普通镇民差不多。没有就空着。
 - bluffs：给恶魔的三个不在场的善良角色。没有恶魔、由召唤师得知的，也写。
 - why：两三句话说明这样定的原因，结束后给玩家看。
@@ -173,7 +173,11 @@ const OPS = `【动作】写在 ops 里，按先后执行：
 {"do":"unmark","seat":3,"mark":"中毒"} 拿掉标记
 {"do":"role","seat":3,"role":"方古","side":"evil"} 变成别的角色。side 不写就跟着角色走。他自己不知道的，加 "tell": false
 {"do":"side","seat":3,"side":"evil"} 换阵营。他自己不知道的，加 "tell": false
-{"do":"gain","seat":3,"role":"占卜师"} 另外得到一个角色的能力（哲学家），程序以后照那个角色叫他
+{"do":"gain","seat":3,"role":"占卜师","tell":true} 得到一个角色的能力（哲学家），以后照那个角色叫他。tell 每次都要写，由你照能力原文定：
+  - true：程序告诉他“你得到了占卜师的能力”。他自己选的角色，原文写了他会得知、知道的，开局或首夜就固定得到的。
+  - false：他不知道，你也不要用 tell、回答私信的办法告诉他，轮到那个能力行动、得知信息时照常叫他就行。原文没写他会知道，说了又等于告诉他别的事（谁是什么角色、有没有中毒、疯狂算不算成功）的。食人族一律 false。拿不准就写 false，把理由写进 why。
+  能力有期限的写 "until"："dawn" 天亮、"dusk" 黄昏，到时候程序收回；一直有的不写
+{"do":"lose","seat":3,"role":"占卜师","tell":false} 收回另外得到的能力。“直到下次选择”“你获得上一个……的能力”这类，换新的之前先把旧的收回。食人族旧的由程序收回。要让他知道的写 "tell": true
 {"do":"ability","seat":3,"text":"你没有能力。"} 能力文字改成这样
 {"do":"seem","seat":3,"alive":false} 大家以为他死了，其实活着（僵怖）
 {"do":"tell","seat":3,"text":"有","info":true,"fake":false} 只告诉他一个人。靠能力得到的信息写 "info": true，并写明 fake；别的通知不写 info。今晚后面还会叫到他的，等轮到他时再告诉他，不要提前发
@@ -268,7 +272,7 @@ export function grimoire(g: Game): string {
     return [
       `${no(i)}：${s.role}（${TEAM[teamOf(g.script, s.role)] ?? ''}，${sideCN(s.side)}）`,
       deceived(s) ? `以为自己是${s.card}` : '',
-      s.gains.length ? `另有能力：${s.gains.join('、')}` : '', s.ability ? `能力改成了：${s.ability}` : '',
+      s.gains.length ? `另有能力：${s.gains.map((r) => { const more = s.gained?.[r], said = [more?.unsaid ? '自己不知道' : '', more?.until ? UNTIL[more.until] : ''].filter(Boolean); return r + (said.length ? `（${said.join('，')}）` : '') }).join('、')}` : '', s.ability ? `能力改成了：${s.ability}` : '',
       s.claim ? `打算对外自称${s.claim}` : '',
       s.alive ? '存活' : `死亡${s.ghost ? '' : '，死人票用掉了'}`,
       s.marks.some((m) => m.kind === 'rights' && active(g, m)) ? `每天能提名 ${rightsOf(g, i).noms} 次，每次提名能投 ${rightsOf(g, i).votes} 票${s.seen ? '' : '，不用死人票'}` : '',
@@ -300,7 +304,8 @@ function opText(op: Op): string {
     case 'unmark': return `${no(op.seat)} 拿掉标记“${op.text}”`
     case 'role': return `${no(op.seat)} 变成 ${op.role}${op.tell ? '' : '（自己不知道）'}`
     case 'side': return `${no(op.seat)} 变成${sideCN(op.side)}${op.tell ? '' : '（自己不知道）'}`
-    case 'gain': return `${no(op.seat)} 得到 ${op.role} 的能力`
+    case 'gain': return `${no(op.seat)} 得到 ${op.role} 的能力${op.tell === false ? '（自己不知道）' : ''}`
+    case 'lose': return `${no(op.seat)} 失去 ${op.role} 的能力`
     case 'ability': return `${no(op.seat)} 的能力改成“${op.text}”`
     case 'seem': return `${no(op.seat)} ${op.alive ? '不再假死' : '假死'}`
     case 'tell': return `告诉 ${no(op.seat)}：${op.text.replace(/\n/g, '；')}${op.fake ? '（假的）' : ''}`

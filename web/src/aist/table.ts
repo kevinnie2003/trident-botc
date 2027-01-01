@@ -4,6 +4,7 @@ import { restsWhenDead, wakesWhenDying } from '../game/nightOrder'
 import { defaultSetup } from '../game/defaultSetup'
 import type { Character } from '../game/types'
 import { guessChoose } from '../net/guessChoose'
+import { isRoleName } from '../game/roleNames'
 import type { Ask, Game, Mark, NightDo, RolePlan, Script, Seat, Side, Trigger } from './types'
 
 export const roleOf = (s: Script, name: string): Character | undefined => s.characters.find((c) => c.name === name) ?? s.travelers?.find((c) => c.name === name)
@@ -17,6 +18,14 @@ export const clock = (g: Pick<Game, 'phase' | 'n'>) => (g.phase === 'over' ? 'en
 
 /** 拿着别的牌、自己不知道的（酒鬼、玩偶、疯子） */
 export const deceived = (seat: Seat) => seat.card !== seat.role
+/** 食人族：得到谁的能力不告诉他，只有上个死于处决的那一个，旧的不留 */
+export const isCannibal = (seat: Seat) => isRoleName(seat.role, '食人族') || isRoleName(seat.card, '食人族') // i18n-ignore 角色名
+/** 得到能力就换成那个角色的牌、挂“是某某”的：剧本给这个角色写了“是某某”标记的，和没带标记的剧本里这几个 */
+const SWAPS = ['哲学家', '炼金术士', '学徒'] // i18n-ignore 角色名
+export const swaps = (script: Script, card: string) => SWAPS.some((r) => isRoleName(card, r)) || !!script.reminders?.[card]?.some((x) => x === `是${card}` || x.toLowerCase() === `is the ${card.toLowerCase()}`) // i18n-ignore 标记是数据
+/** 魔典和记录里摆哪张牌（和说书人在魔典上的摆法一样）：was 是换牌以前的角色，挂“是某某”用。同时有几个能力的摆不下，牌不换。程序自己判定还是看 role 和 gains */
+export const shownAs = (script: Script, seat: Seat): { card: string; was?: string } =>
+  seat.gains.length === 1 && swaps(script, seat.card) ? { card: seat.gains[0], was: seat.card } : { card: seat.card }
 
 /**
  * 这枚标记现在算不算：放的人死了、醉了、换了角色就不算，写明一直有效的除外。

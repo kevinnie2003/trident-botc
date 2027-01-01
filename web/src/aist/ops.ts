@@ -1,8 +1,8 @@
 // AI 判定的结果：读成能用的动作、核对有没有问题、执行。不合规则的动作在这里拦下，不会进到局里
 import type { ChooseSettings } from '../net/choose'
 import { ANY_COUNT, CHOOSE_TEAMS } from '../net/choose'
-import { active, atheist, canAct, clock, deceived, impairs, isDemon, living, planOf, protects, roleOf, rowKey, showsFirst, standing, storytellerExecuted, teamOf, evilTeam } from './table'
-import { MARK_KINDS, TRIGGERS, type Ask, type Event, type Game, type MarkKind, type NightDo, type Op, type Reply, type RolePlan, type Script, type Side } from './types'
+import { active, atheist, canAct, clock, deceived, impairs, isCannibal, isDemon, living, planOf, protects, roleOf, rowKey, showsFirst, standing, storytellerExecuted, swaps, teamOf, evilTeam } from './table'
+import { MARK_KINDS, TRIGGERS, type Ask, type Event, type Game, type MarkKind, type NightDo, type Op, type Reply, type RolePlan, type Script, type Seat, type Side } from './types'
 
 /** 互认以后自动拉的群 */
 export const EVIL_GROUP = '邪恶阵营' // i18n-ignore 存在局里的名字，界面显示时再翻
@@ -131,7 +131,17 @@ export function readOps(reply: unknown, g: Game, by: number, role: string): Read
       }
       case 'unmark': { const text = str(x.mark, 30); if (!text) return say('没有写移除哪个标记'); ops.push({ do: 'unmark', seat, text }); break }
       case 'role': if (teamOf(g.script, roleName) === 'traveler' || g.seats[seat].traveler) return say('旅行者不变成别的角色，别人也不变成旅行者'); if (known()) ops.push({ do: 'role', seat, role: roleName, side: sideNo(x.side), tell: x.tell !== false }); break
-      case 'gain': if (known()) ops.push({ do: 'gain', seat, role: roleName }); break
+      case 'gain': {
+        if (!known()) return
+        // 告不告诉本人由 AI 定，漏写了打回去重写；一直不写的，只告诉自己选的、能力本来就是这样换来的。食人族一律不告诉（用户定的）
+        if (typeof x.tell !== 'boolean') say('gain 要写 tell：true 告诉他本人得到了什么，false 不告诉')
+        const tell = typeof x.tell === 'boolean' ? x.tell : by === seat || swaps(g.script, g.seats[seat].card)
+        ops.push({ do: 'gain', seat, role: roleName, tell: tell && !isCannibal(g.seats[seat]), ...(x.until === 'dawn' || x.until === 'dusk' ? { until: x.until } : {}) })
+        break
+      }
+      case 'lose':
+        if (!g.seats[seat].gains.includes(roleName)) return say(`他没有另外得到过“${roleName}”的能力`)
+        ops.push({ do: 'lose', seat, role: roleName, tell: x.tell === true && !g.seats[seat].gained?.[roleName]?.unsaid }); break
       case 'side': { const side = sideNo(x.side); if (!side) return say('side 要写 good 或 evil'); ops.push({ do: 'side', seat, side, tell: x.tell !== false }); break }
       case 'ability': { const text = str(x.text, 200); if (!text) return say('没有写新的能力文字'); ops.push({ do: 'ability', seat, text }); break }
       case 'seem': ops.push({ do: 'seem', seat, alive: x.alive === true }); break
@@ -295,13 +305,19 @@ export function apply(g: Game, ops: readonly Op[]): Game {
         delete s.wake
         delete s.ability
         s.gains = []
+        delete s.gained
         s.marks = s.marks.filter((m) => m.kind !== 'used')
         g.fresh = [...(g.fresh ?? []), rowKey(op.seat, op.role)]
         break
       case 'side': s.side = op.side; break
       case 'gain':
-        if (!s.gains.includes(op.role) && s.role !== op.role) { s.gains = [...s.gains, op.role]; g.fresh = [...(g.fresh ?? []), rowKey(op.seat, op.role)] }
+        if (!s.gains.includes(op.role) && s.role !== op.role) g.fresh = [...(g.fresh ?? []), rowKey(op.seat, op.role)]
+        if (s.role === op.role) break
+        if (isCannibal(s)) Object.assign(s, { gains: [], gained: {} })
+        s.gains = [...s.gains.filter((r) => r !== op.role), op.role]
+        s.gained = { ...s.gained, [op.role]: { ...(op.until ? { until: op.until } : {}), ...(op.tell === false ? { unsaid: true as const } : {}) } }
         break
+      case 'lose': ungain(s, (r) => r === op.role); break
       case 'ability': s.ability = op.text; break
       case 'seem': s.seen = op.alive; break
     }
@@ -311,9 +327,18 @@ export function apply(g: Game, ops: readonly Op[]): Game {
   return g
 }
 
-/** 天亮、黄昏时到期的标记，和放的人已经失去能力的标记，都拿掉 */
+/** 收回另外得到的能力 */
+function ungain(s: Seat, off: (role: string) => boolean) {
+  if (!s.gains.some(off)) return
+  s.gains = s.gains.filter((r) => !off(r))
+  s.gained = Object.fromEntries(Object.entries(s.gained ?? {}).filter(([r]) => !off(r)))
+}
+/** 天亮、黄昏时到期的能力 */
+export const expireGains = (g: Game, when: 'dawn' | 'dusk') => g.seats.forEach((s) => ungain(s, (r) => s.gained?.[r]?.until === when))
+/** 天亮、黄昏时到期的标记和能力，都拿掉 */
 export function expire(g: Game, when: 'dawn' | 'dusk') {
   g.seats.forEach((s) => { s.marks = s.marks.filter((m) => m.until !== when) })
+  expireGains(g, when)
 }
 
 /** AI 一直没给出能用的结果时怎么办：恶魔选了人就让他死，处决照常，别的当没有发生 */
