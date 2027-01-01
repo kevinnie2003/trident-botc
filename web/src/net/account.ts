@@ -164,15 +164,20 @@ export async function setAvatar(avatar: string | null) {
 /** 抽卡：现在的情况；抽几次；用碎片兑换 */
 const tz = () => new Date().getTimezoneOffset()
 export const fetchDraw = () => accountAPI<DrawState>(`/me/draw?tz=${tz()}`)
-export const drawPrizes = (times: 1 | 10) => accountAPI<{ got: Drawn[]; state: DrawState }>('/me/draw', { body: { times, tz: tz() } })
+/** 账号有的道具、动作（player/owned.ts），抽到新的就清掉重新问 */
+export const ownedCache = new Map<string, string[]>()
+const renew = <T>(x: T) => { ownedCache.clear(); return x }
+export const drawPrizes = (times: 1 | 10) => accountAPI<{ got: Drawn[]; state: DrawState }>('/me/draw', { body: { times, tz: tz() } }).then(renew)
 /** 能扔的道具。没登录就只有免费的，不用问 */
 export const fetchGifts = () => accountAPI<string[]>('/me/gifts')
+/** 对局里能做的动作，抽到的、解锁了的都有 */
+export const fetchMoves = () => accountAPI<string[]>('/me/moves')
 /** 年度总结的定稿（account/yearSaved.ts）：没存过是 null；已经存过的再存不会换掉，返回原来那份 */
 export const fetchYear = () => accountAPI<{ year: SavedYear | null }>('/me/year')
 export const saveYear = (s: Pick<SavedYear, 'card' | 'mate'>) => accountAPI<{ year: SavedYear | null }>('/me/year', { body: s })
 export const fetchOutfits = () => accountAPI<Outfit[]>('/me/outfits')
 export const saveOutfits = (list: Outfit[]) => accountAPI<Outfit[]>('/me/outfits', { body: { list } })
-export const exchangePrize = (prize: string) => accountAPI<DrawState>('/me/draw/exchange', { body: { prize } })
+export const exchangePrize = (prize: string) => accountAPI<DrawState>('/me/draw/exchange', { body: { prize } }).then(renew)
 
 /** 好友：一起玩过一局的自动互相加上（说书人和登录了的玩家），也能打开别人的好友链接加 */
 export const fetchFriends = () => accountAPI<FriendInfo[]>('/me/friends')

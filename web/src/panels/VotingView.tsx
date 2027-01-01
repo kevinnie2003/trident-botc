@@ -10,7 +10,7 @@ import { useGame } from '../game/store'
 import { seenAlive } from '../game/life'
 import { isPlayerTeam, teamInk } from '../game/teams'
 import { settings, useSettings } from '../settings/store'
-import { canSpeak, hush, speak } from '../ui/speak'
+import { canSpeak, hush, speak, speakNext } from '../ui/speak'
 import { mono, rounded } from '../ui/kit'
 import { barButton } from '../setup/styles'
 import { askGoNight } from '../town/phaseSwitch'
@@ -270,7 +270,8 @@ export function VotingView() {
     if (!settings().sayVotes) return
     const s = useGame.getState(), n = draftCount(s.voteDraft)
     const need = Math.max(Math.ceil((exile ? s.playersAssignedCharacters.length : s.aliveCount) / 2), exile ? 0 : day.top + 1)
-    speak(n === need ? t('{n}票，票数够了', { n }) : t('{n}票', { n }))
+    speak(t('{n}票', { n }))
+    if (n === need) speakNext(t('票数够了'))
   }
   /** 加票、减票改成多少张（以前草稿里写成 22～27 的一起换成数字） */
   const setExtra = (key: 'plus' | 'minus', n: number) => set((s) => {
@@ -497,7 +498,7 @@ export function VotingView() {
         {/* 提名时有人对话：语音请大家安静（2026-12-30 说书人要的，不用自己喊） */}
         {canSpeak() ? (
           <button
-            data-tour="vote.quiet" aria-label={t('语音提醒不要对话')} title={t('语音提醒不要对话')} onClick={() => speak(t('提名阶段，请不要对话。'))}
+            data-tour="vote.quiet" aria-label={t('语音提醒不要对话')} title={t('语音提醒不要对话')} onClick={() => speak(t('提名阶段，请不要对话'))}
             style={{ ...rounded(14, 800), flexShrink: 0, height: 38, padding: '0 11px', borderRadius: 12, display: 'flex', alignItems: 'center', gap: 5, background: 'var(--panel2)', color: 'var(--ink)' }}
           ><SFIcon name="megaphone" size={16} weight="bold" />{t('请安静')}</button>
         ) : null}

@@ -130,9 +130,11 @@ export function HungTeller({ p, picked, onPick }: { p: TownPerson; picked?: bool
 /** 空出手来指人 */
 const emptyHanded = (avatar?: string) => { const l = dressed(avatar) ? decodeLook(avatar) : null; return l ? encodeLook({ ...l, hand: 'none' }) : avatar }
 
-/** 选一个动作当众做 */
-export function MoveTray({ code, onPick }: { code: string; onPick: (move: string) => void }) {
-  const mine = decodeLook(code)?.move, list = MOVE_ITEMS.filter((x) => x.id !== 'none' && (!x.unlock || x.id === mine))
+/** 选一个动作当众做：免费的、自己换上的、解锁了的（own） */
+export function MoveTray({ code, own, onPick }: { code: string; own?: readonly string[]; onPick: (move: string) => void }) {
+  const mine = decodeLook(code)?.move, list = MOVE_ITEMS.filter((x) => x.id !== 'none' && (!x.unlock || x.id === mine || own?.includes(x.id)))
+  // 自己换上的、解锁的排在前面，不用滑过免费的才看到
+  list.sort((a, b) => Number(b.id === mine) - Number(a.id === mine) || Number(!!b.unlock) - Number(!!a.unlock))
   return (
     <div className="scroll-hidden" style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '0 -16px', padding: '0 16px' }}>
       {list.map((x) => (

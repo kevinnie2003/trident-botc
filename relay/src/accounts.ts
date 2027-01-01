@@ -17,7 +17,7 @@ import { gameAchievements, toNotes, withTimezone } from '../../web/src/account/a
 import { decodeLook, isLook } from '../../web/src/account/look'
 import { OUTFIT_MAX, OUTFIT_NAME } from '../../web/src/net/protocol'
 import type { SavedYear } from '../../web/src/game/community'
-import { canWear, earnedLooks, lookRecord, myGifts } from '../../web/src/account/lookUnlock'
+import { canWear, earnedLooks, lookRecord, myGifts, myMoves } from '../../web/src/account/lookUnlock'
 import { type DrawReportRow, type DrawState, type Drawn, drawOne, PRICE, prizeOf, SHARDS, ticketsDue } from '../../web/src/account/drawPool'
 
 /** 登录口令多久没用就失效（每次用都会续上） */
@@ -1188,6 +1188,11 @@ export class UserData extends DurableObject<object> {
   async gifts(): Promise<string[]> {
     const plays = await this.plays(), hosted = await this.hosted()
     return withTimezone(await this.ctx.storage.get<number>('tz') ?? null, () => myGifts(lookRecord(plays, hosted, this.drawState().owned)))
+  }
+  /** 对局里能当众做的动作（MOVE_ITEMS） */
+  async moves(): Promise<string[]> {
+    const plays = await this.plays(), hosted = await this.hosted()
+    return withTimezone(await this.ctx.storage.get<number>('tz') ?? null, () => myMoves(lookRecord(plays, hosted, this.drawState().owned)))
   }
   /** 存下来的搭配 */
   outfits(): Outfit[] {

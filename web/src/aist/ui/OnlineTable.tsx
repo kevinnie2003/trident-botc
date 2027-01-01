@@ -115,7 +115,7 @@ export function OnlineTable() {
 
   const waiting = stage === 'read' || stage === 'lobby'
   const names = useMemo(() => room?.ended?.names ?? room?.seats.map((s) => s.name) ?? [], [room]), voice = useSettings((s) => s.aistVoice)
-  useVoice(code, owner, waiting || stage === 'deal', view, names)
+  useVoice(code, owner, waiting || stage === 'deal', view)
   const ask = (title: string, label: string, action: () => void, message?: string) => showAlert({ title, message, buttons: [{ label: t('取消'), role: 'cancel' }, { label, role: 'destructive', action }] })
   const menu = stage === 'over' ? <ExitRoomButton /> : (
     <RoomMenu onSeat={waiting ? () => { changeSeat() } : undefined} host={owner ? [

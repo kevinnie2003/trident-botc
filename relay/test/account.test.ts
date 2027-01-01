@@ -2173,6 +2173,29 @@ describe('2026-12-22 检查出来的', () => {
     expect((await call<string[]>('/me/gifts', { token })).body).toEqual(['egg', 'tomato', 'flower', 'pie', 'confetti', 'bucket', 'highfive', 'cheers'])
     await call(`/admin/users/${user.id}/gift`, { token: 'test-admin', body: { prize: 'gift.bomb' } })
     expect((await call<string[]>('/me/gifts', { token })).body).toContain('bomb')
+    // 对局里能做的动作：抽到的没换上也有
+    expect((await call<string[]>('/me/moves', { token })).body).not.toContain('laugh')
+    await call(`/admin/users/${user.id}/gift`, { token: 'test-admin', body: { prize: 'move.laugh' } })
+    expect((await call<string[]>('/me/moves', { token })).body).toEqual(expect.arrayContaining(['wave', 'laugh']))
+  })
+
+  it('对局里当众做动作：抽到的没换上也能做，没有的做不了', async () => {
+    const { token, user } = await register(), res = await exports.default.fetch(`${BASE}/rooms`, { method: 'POST', body: JSON.stringify({ seats: 3 }) })
+    const { code } = (await res.json()) as { code: string }, p = await connect(code)
+    await call(`/admin/users/${user.id}/gift`, { token: 'test-admin', body: { prize: 'move.laugh' } })
+    p.send({ type: 'hello' })
+    p.send({ type: 'claim', seat: 0, name: '玩家1' })
+    await p.waitFor('seated')
+    p.send({ type: 'account', token })
+    await p.waitFor('account')
+    p.send({ type: 'act', move: 'laugh' })
+    expect(await p.waitFor('act')).toMatchObject({ seat: 0, move: 'laugh' })
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 10_000)
+    try {
+      p.send({ type: 'act', move: 'kiss' })
+      p.send({ type: 'act', move: 'wave' })
+      await vi.waitFor(() => expect(p.log.filter((m) => m.type === 'act')).toMatchObject([{ move: 'laugh' }, { move: 'wave' }]))
+    } finally { clock.mockRestore() }
   })
 
   it('兑换调低以后：以前多花的碎片自动补回来，只补一次，抽到重复得的碎片不动', async () => {

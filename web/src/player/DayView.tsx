@@ -8,6 +8,7 @@ import { LazyDayTown, LazyHungTeller, LazyMoves, LazyNightTown, LazyRoundTown, L
 import { dressed, HOST_SEAT, type CrowdPerson } from '../account/crowd'
 import type { TownPerson } from '../account/TownStage'
 import { GiftRow } from './GiftRow'
+import { useOwned } from './owned'
 import { playerAvatar, playerLabel } from './RoomRules'
 import { tellerOf, useTellerAvatar } from './teller'
 import { GiftLayer } from '../ui/GiftLayer'
@@ -100,6 +101,7 @@ export function TownDay({ sky, hung = true, roles, extra, block }: { /** 处决�
   // 点了谁：自己是选动作，别人是扔道具、看装扮
   const [picked, setPicked] = useState(-1), [zoom, setZoom] = useState<CrowdPerson | null>(null)
   const all = useMemo(() => (roles?.some(Boolean) ? people.map((p) => ({ ...p, role: roles[p.seat] })) : people), [people, roles])
+  const moves = useOwned('moves')
   const p = picked < 0 ? undefined : who(picked), mine = p?.seat === me, demo = isPlayerDemo()
   const pick = (x: CrowdPerson) => {
     // 旁观的人不能扔道具，点了直接看装扮
@@ -110,7 +112,7 @@ export function TownDay({ sky, hung = true, roles, extra, block }: { /** 处决�
     <>
       {hung ? <LazyHungTeller p={teller} picked={picked === HOST_SEAT} onPick={() => pick(teller)} /> : null}
       <LazyDayTown block={block === undefined ? undefined : who(block)} people={all} me={me} picked={picked} hung={hung} acts={acts} onPick={pick} sky={sky}>
-        {mine && p?.avatar ? <LazyMoves code={p.avatar} onPick={(move) => { if (doAct(move)) setPicked(-1) }} /> : p ? (
+        {mine && p?.avatar ? <LazyMoves code={p.avatar} own={moves} onPick={(move) => { if (doAct(move)) setPicked(-1) }} /> : p ? (
           <GiftRow to={p.seat} line none={demo}>
             {extra?.(p.seat)}
             {dressed(p.avatar) ? <button onClick={() => setZoom(p)} style={{ ...rounded(14, 800), flexShrink: 0, height: 42, padding: '0 14px', borderRadius: 12, background: 'var(--ink)', color: 'var(--paper)', whiteSpace: 'nowrap' }}>{t('查看装扮')}</button> : null}

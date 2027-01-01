@@ -1861,14 +1861,17 @@ export class Room extends DurableObject<Env> {
   /** 等着对方回应的击掌、干杯、决斗，每人最多一个（键是发起的座位）。只记在内存里 */
   private asks = new Map<number, { gift: Gift; at: number }>()
   private acts = new Map<string, { at: number; n: number }>()
-  /** 登录的玩家能扔哪些道具：问一次账号记十分钟，不用每扔一次都问 */
-  private throwable = new Map<string, { at: number; list: string[] }>()
-  private async canThrow(userId: string | undefined, what: string): Promise<boolean> {
+  /** 登录的玩家有哪些道具、动作：问一次账号记十分钟，不用每次都问 */
+  private owned = new Map<string, { at: number; list: string[] }>()
+  private async owns(userId: string | undefined, kind: 'gifts' | 'moves', what: string): Promise<boolean> {
     if (!userId) return false
-    let mine = this.throwable.get(userId)
-    if (!mine || Date.now() - mine.at > 600_000) {
-      mine = { at: Date.now(), list: await this.env.USERDATA.get(this.env.USERDATA.idFromName(userId)).gifts() }
-      this.throwable.set(userId, mine)
+    const key = `${kind}:${userId}`
+    let mine = this.owned.get(key)
+    // 没有的可能是刚抽到，隔 20 秒再问一次
+    if (!mine || Date.now() - mine.at > (mine.list.includes(what) ? 600_000 : 20_000)) {
+      const data = this.env.USERDATA.get(this.env.USERDATA.idFromName(userId))
+      mine = { at: Date.now(), list: await (kind === 'gifts' ? data.gifts() : data.moves()) }
+      this.owned.set(key, mine)
     }
     return mine.list.includes(what)
   }
@@ -3083,7 +3086,7 @@ export class Room extends DurableObject<Env> {
         // 路上快慢不一，放宽一点
         if (now - (this.gifts.get(key) ?? 0) < GIFT_GAP_MS - 200) return
         this.gifts.set(key, now)
-        if (GIFT_ITEMS.find((x) => x.id === msg.what)?.unlock && !(await this.canThrow(peopleOf(data.seats[who.seat]).find((p) => p.token === who.token)?.userId, msg.what))) return
+        if (GIFT_ITEMS.find((x) => x.id === msg.what)?.unlock && !(await this.owns(peopleOf(data.seats[who.seat]).find((p) => p.token === who.token)?.userId, 'gifts', msg.what))) return
         const also = bounces(msg.what, who.seat, to, data.seats.flatMap((s, i) => (s.token ? [i] : [])))
         const gift: Gift = { id: crypto.randomUUID(), from: who.seat, to, what: msg.what, ...(also.length ? { also } : null) }
         if (INVITES.includes(gift.what)) this.asks.set(who.seat, { gift, at: now })
@@ -3107,13 +3110,15 @@ export class Room extends DurableObject<Env> {
         return
       }
 
-      // 当众做动作：所有人的小镇上都看得到。和扔道具一样夜里不行、不存、限次数；只能做免费的和自己换上的那个
+      // 当众做动作：所有人的小镇上都看得到。和扔道具一样夜里不行、不存、限次数；只能做免费的、自己换上的和解锁了的
       case 'act': {
         if (who.role !== 'player' || (data.night && !data.ended)) return
         const key = who.token ?? '', last = this.acts.get(key), now = Date.now(), move = MOVE_ITEMS.find((x) => x.id === msg.move)
         if (!move || move.id === 'none' || (last && (now - last.at < ACT_GAP_MS - 200 || last.n >= ACT_MAX))) return
-        const avatar = peopleOf(data.seats[who.seat]).find((p) => p.token === who.token)?.avatar
-        if (move.unlock && decodeLook(avatar ?? '')?.move !== move.id) return
+        const me = peopleOf(data.seats[who.seat]).find((p) => p.token === who.token)
+        if (move.unlock && decodeLook(me?.avatar ?? '')?.move !== move.id && !(await this.owns(me?.userId, 'moves', move.id))) return
+        // 问账号的时候又来了一个
+        if (this.acts.get(key) !== last) return
         this.acts.set(key, { at: now, n: (last?.n ?? 0) + 1 })
         for (const s of this.sockets()) if (this.who(s).role !== 'guest') this.send(s, { type: 'act', seat: who.seat, move: move.id })
         return

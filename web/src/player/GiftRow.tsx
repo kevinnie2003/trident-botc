@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { giftWait, throwGift } from '../net/player'
 import { muteGifts } from '../net/gifts'
-import { fetchGifts, useAccount } from '../net/account'
+import { useOwned } from './owned'
 import { INVITES } from '../net/protocol'
 import { HOST_SEAT } from '../account/crowd'
 import { GIFT_ITEMS } from '../account/giftItems'
@@ -11,18 +11,9 @@ import { rounded } from '../ui/kit'
 import { isEnglish, t } from '../i18n'
 import { useSettings } from '../settings/store'
 
-/** 账号能扔的道具，打开网页后只问一次 */
-const myGifts = new Map<string, string[]>()
 /** 解锁了的道具，扔出去后隔几秒才能再扔。屏蔽了道具的人不能扔 */
 export function GiftRow({ to, line, none, children }: { to: number; /** 演示房间里不扔 */ none?: boolean; /** 放在道具前面的 */ children?: ReactNode; /** 排成一行左右滑，小镇底下用 */ line?: boolean }) {
-  const uid = useAccount((s) => s.user?.id)
-  const [mine, setMine] = useState(() => myGifts.get(uid ?? ''))
-  useEffect(() => {
-    if (!uid || myGifts.has(uid)) return
-    let alive = true
-    fetchGifts().then((list) => { myGifts.set(uid, list); if (alive) setMine(list) }).catch(() => { /* 读不到就只有免费的 */ })
-    return () => { alive = false }
-  }, [uid])
+  const mine = useOwned('gifts')
   const muted = useSettings((s) => s.muteGifts)
   const [wait, setWait] = useState(() => giftWait() > 0)
   useEffect(() => {

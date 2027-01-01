@@ -2,7 +2,7 @@
 import { isRoleName } from '../game/roleNames'
 import type { HostedGame, PlayRecord } from '../net/protocol'
 import { achievements, type Achievement, BADGES } from './achievements'
-import { ALL_PARTS, type AnyPart, decodeLook, EXTRA_PARTS, LOOK_SLOTS, lookItem, partItems, type Look, type LookItem, type LookPart, type Unlock } from './look'
+import { ALL_PARTS, type AnyPart, decodeLook, EXTRA_PARTS, LOOK_SLOTS, lookItem, MOVE_ITEMS, partItems, type Look, type LookItem, type LookPart, type Unlock } from './look'
 import { GIFT_ITEMS } from './giftItems'
 import { hostedStats, playStats, type PlayStats } from './stats'
 
@@ -43,6 +43,8 @@ export function newLooks(plays: PlayRecord[], hosted: HostedGame[], gameId: stri
 
 /** 能扔的道具有哪些 */
 export const myGifts = (r: LookRecord): string[] => GIFT_ITEMS.filter((x) => unlockProgress(x.unlock, r).done).map((x) => x.id)
+/** 对局里能做的动作有哪些 */
+export const myMoves = (r: LookRecord): string[] => MOVE_ITEMS.filter((x) => x.id !== 'none' && unlockProgress(x.unlock, r).done).map((x) => x.id)
 
 /** 中转存之前核对：新换上的东西都解锁了没有（原来就穿着的不查，局被删了也不扒下来） */
 export function canWear(avatar: string, old: string | undefined, plays: PlayRecord[], hosted: HostedGame[], prizes: string[] = []): boolean {

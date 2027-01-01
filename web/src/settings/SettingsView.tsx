@@ -7,6 +7,7 @@ import { SFIcon } from '../ui/SFIcon'
 import { PlainTextArea } from '../ui/PlainTextArea'
 import { useCompact } from '../ui/compact'
 import { rounded, STPageHeader } from '../ui/kit'
+import { hasClips, speak, type Clip } from '../ui/speak'
 import { MuteGiftsRow, SetButton, SetGroup, SetRow, SetSegments, SetStepper, SetSwitch } from './SettingsKit'
 import { AISettingsView } from '../ai/AISettingsView'
 import { useAISettings } from '../ai/providers'
@@ -195,6 +196,9 @@ function SettingsContent({ inMe, onClose }: { inMe: boolean; onClose: () => void
             <SetRow title={t('显示撤销')} hint={t('死亡、复活、移除标记后，底下显示“撤销”')} right={<SetSwitch on={s.undoEnabled} onChange={(v) => set('undoEnabled', v)} label={t('显示撤销')} />} />
             {inMe ? null : <MuteGiftsRow />}
             <SetRow title={t('回车发送消息')} hint={s.enterSends ? t('Shift+回车换行') : t('回车换行，Ctrl（⌘）或 Shift+回车发送')} right={<SetSwitch on={s.enterSends} onChange={(v) => set('enterSends', v)} label={t('回车发送消息')} />} />
+            {hasClips() ? <SetRow title={t('播报音色')} hint={t('朗读票数和语音提醒时使用')} right={
+              <SetSegments<Clip> options={[['f', t('女声')], ['m', t('男声')]]} value={s.voice === 'm' ? 'm' : 'f'} onChange={(v) => { s.set('voice', v); speak(t('提名阶段，请不要对话')) }} />
+            } /> : null}
             <SetRow title={t('默认玩家人数')} right={
               <SetStepper
                 text={n ? t('{n} 人', { n }) : t('和上一局一样')}

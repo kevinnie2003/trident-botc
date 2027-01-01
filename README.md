@@ -205,6 +205,8 @@ AI 功能使用用户自备 API Key：在“AI 设置”中选择服务商并填
 
 剧本图采用思源宋体（Noto Serif SC，Google 与 Adobe），标题字体采用马善政毛笔楷书、站酷小薇、志莽行书、站酷庆科黄油体、龙藏体与站酷快乐体（均来自 [Google Fonts](https://fonts.google.com)），依据 [SIL Open Font License 1.1](https://openfontlicense.org) 使用。版式参考 [botc-script-sheet](https://github.com/kevinnie2003/botc-script-sheet) 经典风格。
 
+语音播报的录音由开源模型 [Kokoro-82M-v1.1-zh](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh)（Apache 2.0）生成。
+
 本项目沿用原项目的 [CC BY-NC 4.0](LICENSE) 许可协议：允许分享与修改，但须保留署名且不得用于商业用途。
 
 ## 免责声明 / Disclaimer
