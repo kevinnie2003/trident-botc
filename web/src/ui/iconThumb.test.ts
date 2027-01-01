@@ -9,11 +9,12 @@ describe('图标小图', () => {
     expect(new URL(small).searchParams.get('u')).toBe(u)
     expect(small.startsWith('https://relay.test/library/thumb?u=')).toBe(true)
     expect([iconFull(small), iconThumb(small), iconFor(u, 300)]).toEqual([u, small, u])
-    for (const same of ['https://relay.test/library/abc/icon/0?v=1', 'data:image/png;base64,AAAA', '']) expect(iconThumb(same)).toBe(same)
+    // bloodstar 不让中转取图，直接用原图
+    for (const same of ['https://www.bloodstar.xyz/p/a/b/c.png', 'https://relay.test/library/abc/icon/0?v=1', 'data:image/png;base64,AAAA', '']) expect(iconThumb(same)).toBe(same)
   })
   it('集石的两个网站换成小图，能换回原图；别的不动', () => {
     const wiki = 'https://clocktower-wiki.gstonegames.com/images/7/78/Vortox.png', oss = 'https://oss.gstonegames.com/data_file/clocktower/role_icon/vortox.png'
-    expect(iconThumb(wiki)).toBe('https://clocktower-wiki.gstonegames.com/images/thumb/7/78/Vortox.png/150px-Vortox.png')
+    expect(iconThumb(wiki)).toBe('https://clocktower-wiki.gstonegames.com/images/thumb/7/78/Vortox.png/180px-Vortox.png')
     expect(iconThumb(oss)).toBe(`${oss}?x-oss-process=image/resize,w_160/format,webp`)
     for (const u of [wiki, oss]) { expect(iconFull(iconThumb(u))).toBe(u); expect(iconThumb(iconThumb(u))).toBe(iconThumb(u)) }
     // 画得大的用原图
