@@ -2,13 +2,16 @@
 import { lazy, Suspense } from 'react'
 import { create } from 'zustand'
 import { useBackLayer } from '../ui/backLayer'
-import { REVIEW_OPENS } from './yearReviewTime'
+import { REVIEW_OPENS, REVIEW_TUCKED } from './yearReviewTime'
 
 /** 开发时能提前看（只在本机开发服务器上，localStorage 的 YearReviewPreview 设成 1） */
 export function reviewOpen(now = Date.now()): boolean {
   if (now >= REVIEW_OPENS) return true
   try { return import.meta.env.DEV && localStorage.getItem('YearReviewPreview') === '1' } catch { return false }
 }
+
+/** 过了热闹的那几天：横幅收起来，社区不再能发 */
+export const reviewTucked = (now = Date.now()) => now >= REVIEW_TUCKED
 
 export const useYearReviewOpen = create<boolean>(() => false)
 export const openYearReview = () => useYearReviewOpen.setState(true, true)

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { LazyAvatar } from '../account/LazyAvatar'
 import { isLook } from '../account/look'
 import { POST_KINDS, type CommunityRole, type GameCard, type MeetInfo, type PostAuthor, type PostKind, type PostSummary } from '../game/community'
-import { reviewOpen } from '../account/yearReviewOpen'
+import { reviewOpen, reviewTucked } from '../account/yearReviewOpen'
 import type { LibraryEntry } from '../game/scriptLibrary'
 import { teamInk } from '../game/teams'
 import { fetchLibrary } from '../net/library'
@@ -21,8 +21,8 @@ export const KINDS: Record<PostKind, { name: string; icon: string; color: string
   year: { name: t('年度总结##社区'), icon: 'sparkles', color: 'var(--inkMinion)' },
   look: { name: t('装扮'), icon: 'tshirt', color: 'var(--inkTraveler)' },
 }
-/** 能发、能筛的类别：年度总结要等它能打开的时候 */
-export const openKinds = (): PostKind[] => POST_KINDS.filter((k) => k !== 'year' || reviewOpen())
+/** 能发、能筛的类别：年度总结只在能打开、横幅还没收起的那几天 */
+export const openKinds = (): PostKind[] => POST_KINDS.filter((k) => k !== 'year' || (reviewOpen() && !reviewTucked()))
 export const tint = (color: string) => `color-mix(in srgb, ${color} 14%, var(--paper))`
 export const oneLine: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
 export const clamp = (lines: number): React.CSSProperties => ({ display: '-webkit-box', WebkitLineClamp: lines, WebkitBoxOrient: 'vertical', overflow: 'hidden' })

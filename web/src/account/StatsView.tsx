@@ -1,5 +1,6 @@
 // 账号页里的战绩：总览（胜率圈、连胜、最近十局）、阵营和角色类型、成就、我的表现（提名投票、怎么死的、MVP）、
 // 常玩的角色、常一起玩的人、剧本、说书人战绩、对局列表（存了复盘的能点开）。统计在 stats.ts
+import { YearReviewRow } from './YearReviewEntry'
 import { type AnyPart, DEFAULT_LOOK, decodeLook } from './look'
 import { PartThumb } from './FxParts'
 import { newLooks } from './lookUnlock'
@@ -49,7 +50,7 @@ export interface OpenAchievements { list: Achievement[]; plays: PlayRecord[]; ho
 /** 不想看战绩的人可以隐藏（记在账号上）：账号页只留一张“已隐藏”的卡片，结算页不显示这局的成就。战绩照样记，打开就能看 */
 export function StatsView({ onOpen, onAchievements }: { onOpen: (o: OpenPlay) => void; onAchievements: (a: OpenAchievements) => void }) {
   const hidden = useAccount((s) => !!s.user?.hideStats)
-  return hidden ? <HiddenStats /> : <ShownStats onOpen={onOpen} onAchievements={onAchievements} />
+  return <>{hidden ? <HiddenStats /> : <ShownStats onOpen={onOpen} onAchievements={onAchievements} />}<YearReviewRow /></>
 }
 
 function toggleHidden(hide: boolean, setBusy: (b: boolean) => void) {

@@ -1,13 +1,15 @@
-// 账号页里的年度总结入口：一条夜空横幅，到点前写什么时候揭晓、还有几天，到点后写“点开看看”
+// 年度总结的入口：“我的”里一条夜空横幅，到点前写什么时候揭晓、还有几天，到点后写“点开看看”；过了那几天收成战绩页最底下的一行
 import { ChevronRight } from 'lucide-react'
 import { rounded } from '../ui/kit'
 import { locale, t } from '../i18n'
-import { openYearReview, reviewOpen } from './yearReviewOpen'
+import { HomeRow, HomeRows } from '../ui/HomeKit'
+import { openYearReview, reviewOpen, reviewTucked } from './yearReviewOpen'
 import { REVIEW_OPENS, REVIEW_YEAR } from './yearReviewTime'
 import { NIGHT_SKY } from './yearReviewSky'
 
 export function YearReviewEntry() {
   const now = Date.now()
+  if (reviewTucked(now)) return null
   const open = reviewOpen(now)
   const days = Math.ceil((REVIEW_OPENS - now) / 86400000)
   // 只写哪天，几点在点开的倒计时页里：手机上旁边还有“还有 {n} 天”，写全了会折行
@@ -28,4 +30,9 @@ export function YearReviewEntry() {
       <ChevronRight size={20} strokeWidth={2.6} />
     </button>
   )
+}
+
+export function YearReviewRow() {
+  if (!reviewTucked()) return null
+  return <HomeRows><HomeRow first icon="sparkles" title={t('{year} 年度总结', { year: REVIEW_YEAR })} onClick={openYearReview} /></HomeRows>
 }

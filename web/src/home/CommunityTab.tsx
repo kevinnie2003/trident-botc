@@ -6,7 +6,6 @@ import { communityPath, deleteComment, deletePost, fetchPost, fetchPosts, joinMe
 import { MAX_COMMENT, REPORT_KINDS, voted, type PostAuthor, type PostComment, type PostDetail, type PostSummary, type Vote, type Votes } from '../game/community'
 import { LazyAvatar, LazyLook } from '../account/LazyAvatar'
 import { isLook } from '../account/look'
-import { reviewOpen } from '../account/yearReviewOpen'
 import { useCompact } from '../ui/compact'
 import { showAlert } from '../ui/Alert'
 import { AccentButton } from '../ui/HomeKit'
@@ -35,7 +34,7 @@ const postInURL = () => new URLSearchParams(location.search).get('post') ?? ''
 function composeInURL(): ComposeStart | null {
   const q = new URLSearchParams(location.search)
   const kind = q.get('new'), id = q.get('id') ?? ''
-  return kind === 'script' || kind === 'game' || kind === 'hosted' || kind === 'look' || (kind === 'year' && reviewOpen()) ? { kind, id } : null
+  return kind === 'script' || kind === 'game' || kind === 'hosted' || kind === 'look' || (kind === 'year' && openKinds().includes('year')) ? { kind, id } : null
 }
 
 export function CommunityTab({ openId, onScript, onLogin }: { openId?: string; onScript: (id: string) => void; onLogin: () => void }) {

@@ -11,7 +11,7 @@ import { useCompact } from '../ui/compact'
 import { locale, t } from '../i18n'
 import { ImagePreview } from './ShareStats'
 import { yearReview } from './yearReview'
-import { reviewOpen } from './yearReviewOpen'
+import { reviewOpen, reviewTucked } from './yearReviewOpen'
 import { REVIEW_OPENS, REVIEW_YEAR } from './yearReviewTime'
 import { renderYearPoster, Stars } from './YearPoster'
 import { fromSaved, loadYear } from './yearSaved'
@@ -117,7 +117,7 @@ function Review({ title, onClose }: { title: string; onClose: () => void }) {
     return () => { alive = false }
   }, [userId, tries])
   if (user && image) {
-    return <ImagePreview image={image} name={t('{name}的{year}年度总结.png', { name: user.username, year: REVIEW_YEAR })} title={title} shareTitle={title} onPost={empty ? undefined : () => { location.href = composePath('year') }} onClose={onClose} />
+    return <ImagePreview image={image} name={t('{name}的{year}年度总结.png', { name: user.username, year: REVIEW_YEAR })} title={title} shareTitle={title} onPost={empty || reviewTucked() ? undefined : () => { location.href = composePath('year') }} onClose={onClose} />
   }
   return (
     <div style={{ flex: 1, minHeight: 0, padding: compact ? '12px 16px 16px' : '28px 28px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>

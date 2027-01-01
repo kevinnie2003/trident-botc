@@ -4,7 +4,8 @@ import { isRare } from './achievements'
 import type { LookSlot } from './look'
 import { rarityOf } from './lookRarity'
 import { partnerKind, yearReview } from './yearReview'
-import { REVIEW_OPENS, yearRange } from './yearReviewTime'
+import { REVIEW_OPENS, REVIEW_TUCKED, yearRange } from './yearReviewTime'
+import { reviewOpen, reviewTucked } from './yearReviewOpen'
 import wrangler from '../../../relay/wrangler.jsonc?raw'
 
 const at = (m: number, d: number, h = 21, min = 0) => new Date(2026, m - 1, d, h, min).getTime()
@@ -19,6 +20,11 @@ it('开放时间是美西 12 月 31 日 18:00，中转的定时任务是同一�
   const d = new Date(REVIEW_OPENS)
   expect(d.toLocaleString('sv-SE', { timeZone: 'America/Los_Angeles' })).toBe('2026-12-31 18:00:00')
   expect(wrangler).toContain(`"${d.getUTCMinutes()} ${d.getUTCHours()} ${d.getUTCDate()} ${d.getUTCMonth() + 1} *"`)
+})
+
+it('横幅在美西 1 月 10 日 0 点收起，之后照样能打开', () => {
+  expect(new Date(REVIEW_TUCKED).toLocaleString('sv-SE', { timeZone: 'America/Los_Angeles' })).toBe('2027-01-10 00:00:00')
+  expect([reviewTucked(REVIEW_TUCKED - 1), reviewTucked(REVIEW_TUCKED), reviewOpen(REVIEW_TUCKED)]).toEqual([false, true, true])
 })
 
 describe('yearReview', () => {
