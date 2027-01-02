@@ -32,10 +32,17 @@ import { RarityGem, RarityTag } from './RarityTag'
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 type Tab = AnyPart | 'outfit'
 const SLOT_NAMES: Record<Tab, () => string> = {
-  outfit: () => t('搭配'), move: () => t('动作'), death: () => t('死亡特效'), enter: () => t('登场特效'), accuse: () => t('提名特效'), accused: () => t('被提名特效'), gift: () => t('道具'),
+  outfit: () => t('搭配'), move: () => t('动作'), death: () => t('死亡##装扮'), enter: () => t('登场##装扮'), accuse: () => t('提名##装扮'), accused: () => t('被提名##装扮'), gift: () => t('道具'),
   hair: () => t('发型'), face: () => t('表情##装扮'), wear: () => t('衣服'), hat: () => t('帽子'), back: () => t('背饰'), hand: () => t('手持'), pet: () => t('宠物'), bg: () => t('背景##装扮'), frame: () => t('头像框'),
 }
-const TABS: Tab[] = ['outfit', 'hair', 'face', 'wear', 'hat', 'hand', 'back', 'pet', 'bg', 'frame', 'move', 'enter', 'accuse', 'accused', 'death', 'gift']
+/** 两级分类：上面一排五大类，一屏放得下；下面一排是这一类里的。以后加部位放进某一大类，上面不再加 */
+const NAV: { name: () => string; tabs: Tab[] }[] = [
+  { name: () => t('形象##装扮'), tabs: ['hair', 'face', 'wear', 'hat', 'hand', 'back'] },
+  { name: () => t('场景##装扮'), tabs: ['pet', 'bg', 'frame'] },
+  { name: () => t('特效##装扮'), tabs: ['move', 'enter', 'accuse', 'accused', 'death'] },
+  { name: () => t('道具'), tabs: ['gift'] },
+  { name: () => t('搭配'), tabs: ['outfit'] },
+]
 /** 上面的大图要演一遍的 */
 const STAGED = ['move', 'death', 'enter', 'accuse', 'accused', 'gift'] as const
 const isStaged = (x: Tab): x is (typeof STAGED)[number] => (STAGED as readonly string[]).includes(x)
@@ -74,6 +81,8 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
   const [gift, setGift] = useState(wear?.slot === 'gift' ? wear.id : 'egg')
   const [plays, setPlays] = useState(0)
   const [tab, setTab] = useState<Tab>(wear?.slot ?? (outfit ? 'wear' : 'hair'))
+  // 每一大类上次看到哪一样，换回来还在那里
+  const [last, setLast] = useState<Partial<Record<number, Tab>>>({}), [owned, setOwned] = useState(false)
   const [mine, setMine] = useState<Parameters<typeof lookRecord> | null>(null)
   // 等这一层的返回记录先加上再打开，不然顺序反了，一打开就被关掉
   const [drawing, setDrawing] = useState(false)
@@ -205,29 +214,43 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
     )
   }
 
+  const nav = NAV.findIndex((g) => g.tabs.includes(tab)), isNew = (s: Tab) => [...fresh].some((x) => x.startsWith(`${s}.`))
   const chooser = (
     <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div className="scroll-hidden" style={{ display: 'flex', gap: 6, overflowX: 'auto', flexShrink: 0, margin: compact ? '0 -16px' : 0, padding: compact ? '0 16px' : 0 }}>
-        {TABS.map((s) => (
-          <button key={s} aria-pressed={tab === s} onClick={() => setTab(s)} style={{ ...rounded(14.5, 800), position: 'relative', height: 34, padding: '0 13px', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap', background: tab === s ? 'var(--ink)' : 'var(--panel2)', color: tab === s ? 'var(--paper)' : 'var(--ink)' }}>{SLOT_NAMES[s]()}{[...fresh].some((x) => x.startsWith(`${s}.`)) ? <NewMark /> : null}</button>
+      <div style={{ display: 'flex', padding: 3, borderRadius: 999, background: 'var(--panel2)', flexShrink: 0 }}>
+        {NAV.map((g, i) => (
+          <button key={i} aria-pressed={nav === i} onClick={() => { if (nav === i) return; setLast({ ...last, [nav]: tab }); setTab(last[i] ?? g.tabs[0]) }} style={{ ...rounded(14.5, 800), position: 'relative', flex: 1, height: 34, padding: 0, borderRadius: 999, whiteSpace: 'nowrap', background: nav === i ? 'var(--ink)' : 'transparent', color: nav === i ? 'var(--paper)' : 'var(--ink)' }}>{g.name()}{g.tabs.some(isNew) ? <NewMark top={4} right={isEnglish ? 2 : 8} /> : null}</button>
         ))}
       </div>
-      {colors ? (
-        <div className="scroll-hidden" style={{ visibility: kind ? undefined : 'hidden', display: 'flex', gap: 9, overflowX: 'auto', flexShrink: 0, padding: compact ? '5px 16px' : 5, margin: compact ? '-5px -16px' : -5 }}>
-          {kind === 'tint' ? (
-            <button aria-pressed={!tinted(look[colors.key])} onClick={() => setLook(plain(look))}
-              style={{ ...rounded(13, 800), height: 28, padding: '0 11px', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap', background: 'var(--panel2)', color: 'var(--ink)', boxShadow: tinted(look[colors.key]) ? 'none' : '0 0 0 2px var(--mainbg), 0 0 0 4.5px var(--ink)' }}>{t('原色')}</button>
-          ) : null}
-          {colors.list.map((c, i) => (
-            <button key={c} aria-label={t('颜色 {n}', { n: i + 1 })} aria-pressed={chosen === i} onClick={() => setLook({ ...look, [colors.key]: kind === 'tint' || (tab === 'hand' && tinted(look.hatColor)) ? i + TINT : i })}
-              style={{ width: 28, height: 28, borderRadius: '50%', background: c, flexShrink: 0, padding: 0, boxShadow: chosen === i ? '0 0 0 2px var(--mainbg), 0 0 0 4.5px var(--ink)' : `inset 0 0 0 1px ${dim(18)}` }} />
+      {NAV[nav].tabs.length > 1 ? (
+        <div className="scroll-hidden" style={{ display: 'flex', gap: isEnglish ? 18 : 22, overflowX: 'auto', flexShrink: 0, margin: compact ? '-4px -16px 0' : '-4px 0 0', padding: compact ? '0 16px' : '0 2px' }}>
+          {NAV[nav].tabs.map((s) => (
+            <button key={s} aria-pressed={tab === s} onClick={() => setTab(s)} style={{ ...rounded(15, tab === s ? 900 : 700), position: 'relative', height: 36, padding: '0 1px', flexShrink: 0, whiteSpace: 'nowrap', color: tab === s ? 'var(--ink)' : dim(55), boxShadow: tab === s ? 'inset 0 -2.5px var(--ink)' : 'none' }}>{SLOT_NAMES[s]()}{isNew(s) ? <NewMark top={4} right={-7} /> : null}</button>
           ))}
         </div>
       ) : null}
+      {/* 这一行一直在，换一件不会上下跳：能换色的放颜色，不能的写正挑着的是哪一件 */}
+      {tab === 'outfit' ? null : (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, height: 32, flexShrink: 0 }}>
+          {colors && kind ? (
+            <div className="scroll-hidden" style={{ display: 'flex', gap: 9, overflowX: 'auto', flex: 1, minWidth: 0, padding: 5, margin: -5 }}>
+              {kind === 'tint' ? (
+                <button aria-pressed={!tinted(look[colors.key])} onClick={() => setLook(plain(look))}
+                  style={{ ...rounded(13, 800), height: 28, padding: '0 11px', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap', background: 'var(--panel2)', color: 'var(--ink)', boxShadow: tinted(look[colors.key]) ? 'none' : '0 0 0 2px var(--mainbg), 0 0 0 4.5px var(--ink)' }}>{t('原色')}</button>
+              ) : null}
+              {colors.list.map((c, i) => (
+                <button key={c} aria-label={t('颜色 {n}', { n: i + 1 })} aria-pressed={chosen === i} onClick={() => setLook({ ...look, [colors.key]: kind === 'tint' || (tab === 'hand' && tinted(look.hatColor)) ? i + TINT : i })}
+                  style={{ width: 28, height: 28, borderRadius: '50%', background: c, flexShrink: 0, padding: 0, boxShadow: chosen === i ? '0 0 0 2px var(--mainbg), 0 0 0 4.5px var(--ink)' : `inset 0 0 0 1px ${dim(18)}` }} />
+              ))}
+            </div>
+          ) : <span style={{ ...rounded(16, 900), flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{lookItem(part, chosenId(part)).name()}</span>}
+          <button aria-pressed={owned} disabled={!record} onClick={() => setOwned(!owned)} style={{ ...rounded(13, 800), height: 32, padding: '0 12px', borderRadius: 999, flexShrink: 0, whiteSpace: 'nowrap', background: owned ? 'var(--ink)' : 'var(--panel2)', color: owned ? 'var(--paper)' : 'var(--ink)' }}>{t('只看已解锁')}</button>
+        </div>
+      )}
       {error && !record ? <LoadState compact error={error} onRetry={() => { setError(''); setTries((n) => n + 1) }} style={{ flexShrink: 0 }} /> : null}
       {tab === 'outfit' ? <Outfits look={look} full={!blocked.length && !!record} onWear={setLook} /> : <div key={tab} className="scroll-y scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 18, padding: '3px 0 20px' }}>
         {GROUPS.map((g, i) => {
-          const list = partItems(part).filter(g.has)
+          const all = partItems(part).filter(g.has), list = owned && record ? all.filter((x) => unlockProgress(x.unlock, record).done) : all
           if (!list.length) return null
           // 解锁了的排前面，再按稀有度从高到低（用户 2026-12-31 要的），一样的差得少的在前
           const rank = (x: LookItem) => { const p = unlockProgress(x.unlock, record); return (p.done ? 100 : 0) + rarityOf(part, x.id) * 10 + p.have / p.need }
@@ -236,7 +259,7 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
             <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
                 <span style={rounded(16, 900)}>{g.title()}</span>
-                {i && record ? <span style={{ ...rounded(13, 700), color: dim(50) }}>{list.filter((x) => unlockProgress(x.unlock, record).done).length}/{list.length}</span> : null}
+                {i && record ? <span style={{ ...rounded(13, 700), color: dim(50) }}>{all.filter((x) => unlockProgress(x.unlock, record).done).length}/{all.length}</span> : null}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: compact ? 'repeat(4, minmax(0, 1fr))' : 'repeat(auto-fill, minmax(88px, 1fr))', gap: '14px 6px' }}>{order.map(cell)}</div>
             </div>
@@ -269,7 +292,7 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
 }
 
 /** 新解锁的 */
-const NewMark = () => <span role="img" aria-label={t('新解锁')} style={{ position: 'absolute', right: 3, top: 3, width: 9, height: 9, borderRadius: '50%', background: '#ff3b30' }} />
+const NewMark = ({ top = 3, right = 3 }: { top?: number; right?: number }) => <span role="img" aria-label={t('新解锁')} style={{ position: 'absolute', right, top, width: 9, height: 9, borderRadius: '50%', background: '#ff3b30' }} />
 
 const sameOutfit = (mine: Look | null, his: Look | null): Look => {
   if (!his) return mine ?? DEFAULT_LOOK

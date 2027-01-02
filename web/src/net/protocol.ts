@@ -1166,8 +1166,8 @@ export interface Outfit { name: string; look: string }
 export const OUTFIT_MAX = 12
 export const OUTFIT_NAME = 10
 export interface Gift { id: string; from: number; to: number; what: GiftKind; /** 后来又砸到谁（弹力球弹到的人、回旋镖飞回来砸到自己），中转抽的，大家看到的一样 */ also?: number[]; /** 对方回应了 */ met?: true; /** 决斗谁赢了，也是中转抽的 */ win?: number }
-/** 同一个人隔多久才能再扔，次数不限（半秒时满屏都是道具，用户 2027-01-01 要加长） */
-export const GIFT_GAP_MS = 5_000
+/** 同一个人隔多久才能再扔，次数不限（半秒时满屏都是道具；只盖住小人以后，用户 2027-01-02 定的三秒） */
+export const GIFT_GAP_MS = 3_000
 /** 当众做动作：同一个人两次之间最少隔多久，一局最多几次 */
 export const ACT_GAP_MS = 4_000
 export const ACT_MAX = 60
