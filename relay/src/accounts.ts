@@ -18,7 +18,7 @@ import { decodeLook, isLook } from '../../web/src/account/look'
 import { OUTFIT_MAX, OUTFIT_NAME } from '../../web/src/net/protocol'
 import type { SavedYear } from '../../web/src/game/community'
 import { canWear, earnedLooks, lookRecord, myGifts, myMoves } from '../../web/src/account/lookUnlock'
-import { type DrawReportRow, type DrawState, type Drawn, drawOne, PRICE, prizeOf, SHARDS, ticketsDue } from '../../web/src/account/drawPool'
+import { type DrawReportRow, type DrawState, type Drawn, drawOne, PRICE, prizeOf, SHARDS, ticketsDue, WELCOME_SHARDS } from '../../web/src/account/drawPool'
 
 /** 登录口令多久没用就失效（每次用都会续上） */
 export const SESSION_TTL = 90 * 24 * 60 * 60 * 1000
@@ -1224,13 +1224,14 @@ export class UserData extends DurableObject<object> {
     return this.outfits()
   }
 
-  /** 抽卡：先把还没给的券补上，再返回现在的情况 */
+  /** 抽卡：先把还没给的券和送的碎片补上，再返回现在的情况 */
   async draws(tz: number | null, now = Date.now()): Promise<DrawState> {
     const plays = await this.plays(), hosted = await this.hosted(), zone = await this.ctx.storage.get<number>('tz') ?? tz
     const have = this.sql.exec<{ id: string; at: number; n: number }>('SELECT id, at, n FROM tickets').toArray()
     for (const r of withTimezone(zone, () => ticketsDue(plays, hosted, have, now))) {
       this.sql.exec('INSERT INTO tickets (id, at, n) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET n = MAX(n, excluded.n)', r.id, r.at, r.n)
     }
+    await this.giveShards('welcome', WELCOME_SHARDS)
     this.refundPrice()
     return this.drawState()
   }
@@ -1251,7 +1252,7 @@ export class UserData extends DurableObject<object> {
     const rows = this.sql.exec<{ prize: string; paid: number; shards: number }>('SELECT prize, paid, shards FROM draws ORDER BY n DESC').toArray()
     const paid = rows.filter((r) => r.paid), since = (min: number) => { const i = paid.findIndex((r) => (prizeOf(r.prize)?.rarity ?? 1) >= min); return i < 0 ? paid.length : i }
     return {
-      tickets: got - paid.reduce((n, r) => n + r.paid, 0), shards: rows.reduce((n, r) => n + r.shards, 0), owned: [...new Set(rows.map((r) => r.prize))], sinceEpic: since(2), sinceLegend: since(3),
+      tickets: got - paid.reduce((n, r) => n + r.paid, 0), shards: rows.reduce((n, r) => n + r.shards, 0), owned: [...new Set(rows.map((r) => r.prize))].filter((id) => !id.startsWith('bonus.')), sinceEpic: since(2), sinceLegend: since(3),
       recent: this.sql.exec<{ id: string; at: number; n: number }>("SELECT id, at, n FROM tickets WHERE id NOT IN ('old', 'new') ORDER BY at DESC LIMIT 20").toArray(),
     }
   }
@@ -1279,6 +1280,13 @@ export class UserData extends DurableObject<object> {
   async givePrize(id: string): Promise<boolean> {
     if (!prizeOf(id) || this.drawState().owned.includes(id)) return false
     this.sql.exec('INSERT INTO draws (at, prize, paid, shards) VALUES (?, ?, 0, 0)', Date.now(), id)
+    return true
+  }
+  /** 送碎片（管理接口用）。也记在 draws 里，prize 写 bonus.<这一批的名字>，同一批只给一次，给过了的是 false */
+  async giveShards(tag: string, n: number): Promise<boolean> {
+    const id = `bonus.${tag}`
+    if (this.sql.exec('SELECT 1 FROM draws WHERE prize = ?', id).toArray().length) return false
+    this.sql.exec('INSERT INTO draws (at, prize, paid, shards) VALUES (?, ?, 0, ?)', Date.now(), id, n)
     return true
   }
   /** 用碎片兑换指定的一份 */

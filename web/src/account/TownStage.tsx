@@ -1,6 +1,6 @@
 // 对局进行中的小镇：白天站在广场上（死了的是幽灵）、提名和投票的场面、入夜后睡觉。
 // 只用公开的东西（座位、昵称、头像、死活、谁举了手），不按角色、阵营换样子
-import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { Hand } from 'lucide-react'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
@@ -8,6 +8,7 @@ import { useGifts } from '../net/gifts'
 import { useTalking } from '../remote/talking'
 import { CLOCK_UP, crowdLayout, dressed, HORIZON, HOST_SEAT, HUNG, RING_TAG, stacks, tagOf, townRing, TALL, TOWN_K, type CrowdPerson, type TownRing } from './crowd'
 import { Platform } from './DeathScene'
+import { Accused, CALM, NOM_HIT, Strike } from './NominateFx'
 import { COLORS, decodeLook, encodeLook, MOVE_ITEMS, type Look } from './look'
 import { dollSvg, type Layer } from './lookArt'
 import { crowdTag, NameTag, Person, scene, useBox } from './LookCrowd'
@@ -173,26 +174,42 @@ function centreSizes(stage: CentreStage | undefined, box: { width: number; heigh
   const lower = row ? fit(tall - 20, box.width / 3, 112) : fit((tall - (top ? 36 : 0)) * (top ? 0.58 : 1) - 20, both ? wide : box.width * 0.7, 112)
   return { both, top, floor, wide, row, lower, upper: row ? Math.floor(lower * 0.76) : fit((tall - 30) * (floor ? 0.42 : 1), box.width * 0.6, up ? 104 : 74) }
 }
-function Centre({ stage, box, picked, onPick, text = 0, children }: { /** 下面那块字留多高 */ text?: number; stage?: CentreStage; box: ReturnType<typeof middle>; picked?: number; onPick?: (p: TownPerson) => void; children?: ReactNode }) {
+/** 提名的两个人各自选的特效；自己提名自己只演被提名的 */
+const nomFx = (c?: CentreStage) => ({ accuse: (c?.from && c.from.seat !== c.to?.seat && dressed(c.from.avatar) && decodeLook(c.from.avatar)?.accuse) || 'none', accused: (c?.to && dressed(c.to.avatar) && decodeLook(c.to.avatar)?.accused) || 'none' })
+/** 上一次演的是谁提名谁：翻到别的页再回来不重演 */
+let shown = { act: '', at: 0 }
+const wasShown = (act: string) => shown.act === act && Date.now() - shown.at < 180_000
+const show = (act: string) => { shown = { act, at: Date.now() } }
+function Centre({ stage, box, picked, onPick, seatAt, old = false, text = 0, children }: { /** 刚才演过了：不再走过来、打过去，直接从持续的那段演 */ old?: boolean; /** 他的座位在哪、画多大：提名时从那里走过来 */ seatAt?: (seat: number) => { x: number; y: number; size: number } | undefined; /** 下面那块字留多高 */ text?: number; stage?: CentreStage; box: ReturnType<typeof middle>; picked?: number; onPick?: (p: TownPerson) => void; children?: ReactNode }) {
   const { from, on, even, up } = stage ?? {}, { top, floor, wide, row, lower, upper, ...rest } = centreSizes(stage, box, text), both = rest.both && !!from, stand = up || stage?.block !== undefined, base = Math.max(56, upper)
-  const one = (p: TownPerson, flip: boolean) => (
-    <div key={p.seat} style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', width: row ? box.width / 3 : wide, filter: on === undefined || on === p.seat || !both ? undefined : 'brightness(.6)', transition: 'filter .3s' }}>
-      <div className="ts-walk" style={{ '--from': flip ? '30px' : '-30px' } as CSSProperties}><div style={{ transform: flip ? 'scaleX(-1)' : undefined }}><Standing p={flip || !both || even ? p : { ...p, avatar: emptyHanded(p.avatar) }} size={lower} move={even ? undefined : flip || !both ? 'gasp' : 'point'} /></div></div>
+  // 提名的场面：两个人从座位上走过来，提名的人指过去，各自演自己选的特效。自己提名自己是走过来按着胸口，只演被提名的。小提琴手对决（even）不分谁提名谁
+  const nom = !!floor && !!stage?.from && !even, self = nom && !both, act = nom ? `${stage?.from?.seat}-${floor?.seat}` : '', [hit, setHit] = useState(old), worn = nomFx(stage)
+  useEffect(() => {
+    if (!act) return
+    setHit(old); show(act)
+    const timer = window.setTimeout(() => setHit(true), NOM_HIT)
+    return () => { window.clearTimeout(timer); show(act) }
+  }, [act, old])
+  const walk = (p: TownPerson, x: number) => { const q = nom ? seatAt?.(p.seat) : undefined; return q ? { '--from': `${Math.round(q.x - box.left - x)}px`, '--down': `${Math.round(q.y - box.top - box.height / 2)}px`, '--small': (q.size / lower).toFixed(2) } : undefined }
+  const body = (p: TownPerson, flip: boolean, move?: string) => <div style={{ transform: flip ? 'scaleX(-1)' : undefined }}><Standing p={flip || !both || even ? p : { ...p, avatar: emptyHanded(p.avatar) }} size={lower} move={move} /></div>
+  const one = (p: TownPerson, flip: boolean) => { /* 计票时只剩他一个人站在中间，特效接着演 */ const aimed = !!floor && !even && !up && p.seat === floor.seat; return (
+    <div key={p.seat + act} style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', width: row ? box.width / 3 : wide, filter: on === undefined || on === p.seat || !both ? undefined : 'brightness(.6)', transition: 'filter .3s' }}>
+      <div className={!nom ? 'ts-walk' : old ? undefined : 'nm-walk'} style={{ position: 'relative', '--from': flip ? '30px' : '-30px', ...walk(p, box.width * (!both ? 0.5 : flip ? (row ? 5 / 6 : 0.75) : row ? 1 / 6 : 0.25)) } as CSSProperties}>{aimed ? <Accused id={worn.accused} size={lower} done={old || !nom}>{body(p, flip, !nom ? undefined : self || (CALM.has(worn.accused) && hit) ? (hit ? 'vow' : undefined) : hit ? 'gasp' : undefined)}</Accused> : body(p, flip, even ? undefined : flip || !both ? 'gasp' : 'point')}</div>
       <span style={{ ...crowdTag, maxWidth: row ? box.width / 3 : wide, position: 'relative', zIndex: 1, marginTop: -4 }}>{tagOf(p)}</span>
     </div>
-  )
+  ) }
   const behind = stand && !top && !!floor, deck = stand ? (
-    <div style={{ position: behind ? 'absolute' : 'relative', top: behind ? 0 : undefined, display: 'flex', flexDirection: 'column', alignItems: 'center', filter: top && top.seat === picked ? PICKED : undefined }}>
+    <div style={{ position: behind ? 'absolute' : 'relative', ...(behind ? self ? { bottom: 24 + lower * 0.1, left: 0, right: 0 } : { top: 0 } : null), display: 'flex', flexDirection: 'column', alignItems: 'center', filter: top && top.seat === picked ? PICKED : undefined }}>
       {top && upper > 20 ? <div className={up ? 'ts-up' : undefined} style={{ marginBottom: -upper * 0.05 }}><Standing p={top} size={upper} move={up ? 'gasp' : undefined} /></div> : null}
-      <div className="ts-stand"><Platform size={behind ? 84 : base} open={false} /></div>
+      <div className="ts-stand"><Platform size={behind ? (self ? Math.min(lower * 1.3, box.width / 1.25) : 84) : base} open={false} /></div>
       {top ? <span style={{ ...crowdTag, maxWidth: row ? box.width / 3 : box.width, position: 'relative', zIndex: 1, marginTop: -base * 0.24 }}>{tagOf(top)}{!up && stage?.votes ? <b style={{ marginLeft: 6 }}>{t('{n} 票', { n: stage.votes })}</b> : null}</span> : null}
       {top && onPick ? <button data-seat={top.seat} aria-label={tagOf(top)} onClick={() => onPick(top)} style={{ position: 'absolute', inset: 0, padding: 0, background: 'none', pointerEvents: 'auto' }} /> : null}
     </div>
   ) : null
   return (
-    <div style={{ position: 'absolute', left: box.left, width: box.width, top: box.top, height: box.height, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, pointerEvents: 'none', textAlign: 'center' }}>
-      {row ? null : deck}
-      {floor && lower > 20 ? <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-end' }}>{both ? one(from, false) : null}{row ? <div style={{ width: box.width / 3, display: 'flex', justifyContent: 'center' }}>{deck}</div> : null}{one(floor, both)}</div> : null}
+    <div style={{ position: 'absolute', left: box.left, width: box.width, top: box.top, height: box.height, zIndex: 3, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, pointerEvents: 'none', textAlign: 'center' }}>
+      {row || (behind && self) ? null : deck}
+      {floor && lower > 20 ? <div style={{ position: 'relative', display: 'flex', alignItems: 'flex-end' }}>{behind && self ? deck : null}{both ? one(from, false) : null}{row ? <div style={{ width: box.width / 3, display: 'flex', justifyContent: 'center', position: 'relative', zIndex: 3 }}>{deck}</div> : null}{one(floor, both)}{nom && both ? <Strike done={old} key={act} id={worn.accuse} size={lower} left={(row ? box.width / 6 : wide / 2) + lower * 0.3} width={(row ? box.width * 2 / 3 : wide) - lower * 0.5} /> : null}</div> : null}
       {children ? <div style={{ background: 'color-mix(in srgb, var(--mainbg) 88%, transparent)', borderRadius: 16, padding: '5px 12px', maxWidth: '100%', wordBreak: 'keep-all', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>{children}</div> : null}
     </div>
   )
@@ -241,6 +258,7 @@ export function RoundTown({ people, me = -1, picked, off, onPick, vote, stage, r
   }
   const room = ring ? Math.min(...people.map((_, i) => reach(i))) : 0, hub = Math.max(38, Math.min(64, room - 30)), away = inCentre(centre)
   const fans = alone ? people.filter((p) => !inCentre(stage).includes(p.seat)) : [], rear = onlookers(fans.length, w, h), back = rear.height, mid = ring ? hole : { left: 0, width: w, top: back, height: h - back }
+  const act = centre?.from && centre.to ? `${centre.from.seat}-${centre.to.seat}` : '', again = useMemo(() => wasShown(act), [act])
   useFloor(ref, back)
   useLayoutEffect(() => { if (w > 0) onSeated?.(seated) }, [seated, w, onSeated])
   return (
@@ -267,8 +285,9 @@ export function RoundTown({ people, me = -1, picked, off, onPick, vote, stage, r
         const row = Math.floor(i / rear.each), col = i % rear.each, many = Math.min(rear.each, fans.length - row * rear.each), shift = rear.rows > 1 ? (row ? 0.25 : -0.25) : 0
         return <div key={p.seat} aria-label={tagOf(p)} style={{ position: 'absolute', left: w / 2 + (col - (many - 1) / 2 + shift) * rear.cell - rear.size / 2, top: row * rear.size * 0.62, filter: 'brightness(.94)', opacity: 0.9 }}><Standing p={p} size={rear.size} /></div>
       }) : null}
+      {centre?.from && centre.to && !centre.even && (nomFx(centre).accuse !== 'none' || nomFx(centre).accused !== 'none') && !again ? <i key={`${centre.from.seat}-${centre.to.seat}`} aria-hidden className="nm-veil" /> : null}
       {below ? <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, textAlign: 'center' }}>{children}</div>
-        : (centre || result) && w > 0 && (!vote || result || centre?.to) ? <Centre stage={centre} box={mid} text={words}>{children}</Centre> : ring ? <div style={{
+        : (centre || result) && w > 0 && (!vote || result || centre?.to) ? <Centre old={again} stage={centre} box={mid} text={words} seatAt={(seat) => { const i = people.findIndex((p) => p.seat === seat); return ring && i >= 0 ? ring.at[i] : undefined }}>{children}</Centre> : ring ? <div style={{
         position: 'absolute', left: w / 2, top: h / 2, transform: 'translate(-50%, -50%)', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', pointerEvents: 'none', background: 'var(--mainbg)',
         ...(vote ? { width: hub * 2, height: hub * 2, borderRadius: '50%' } : { maxWidth: Math.max(120, w - ring.cell * 2 - 12), borderRadius: 18, padding: '8px 14px' }),
       }}>{children}</div> : null}

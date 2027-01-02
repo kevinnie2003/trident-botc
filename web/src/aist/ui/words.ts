@@ -30,7 +30,7 @@ export function publicText(e: PublicEntry, names: Names): { text: string; strong
     case 'say': return { text: e.text }
     case 'act': return { text: actText(who(e.seat), e.role, e.reply) }
     case 'reply': return { text: t('{who} 选择了 {what}', { who: who(e.seat), what: replyText(e.reply) }) }
-    case 'nominate': return { text: t('{a} 提名 {b}', { a: who(e.from), b: who(e.to) }), strong: true }
+    case 'nominate': return { text: e.from === e.to ? t('{a} 提名自己', { a: who(e.from) }) : t('{a} 提名 {b}', { a: who(e.from), b: who(e.to) }), strong: true }
     case 'vote': return { text: e.secret ? t('{who} 的投票结束，票数保密', { who: who(e.to) }) : e.voters.length ? t('{who} 得 {n} 票：{voters}', { who: who(e.to), n: e.count, voters: nos(e.voters) }) : t('{who} 得 0 票', { who: who(e.to) }) }
     case 'executed': return e.seat === null ? { text: t('今天没有人被处决') } : { text: e.lived ? t('{who} 被处决，没有死亡', { who: who(e.seat) }) : t('{who} 被处决', { who: who(e.seat) }), strong: true }
     case 'poll': return { text: t('有玩家申请启用小提琴手，由全体玩家表决'), strong: true }
@@ -76,7 +76,7 @@ export function rulingTitle(r: Ruling): string {
     case 'info': return t('爪牙和恶魔互认')
     case 'act': return actText(no(e.seat), e.role, e.reply)
     case 'consult': return t('{who} 以 {role} 的身份询问说书人：{what}', { who: no(e.seat), role: e.role, what: replyText(e.reply) })
-    case 'nominate': return t('{a} 提名 {b}', { a: no(e.from), b: no(e.to) })
+    case 'nominate': return e.from === e.to ? t('{a} 提名自己', { a: no(e.from) }) : t('{a} 提名 {b}', { a: no(e.from), b: no(e.to) })
     case 'vote': return t('{who} 得 {n} 票', { who: no(e.to), n: e.count })
     case 'execute': return t('处决 {who}', { who: no(e.seat) })
     case 'fiddler': return t('小提琴手')

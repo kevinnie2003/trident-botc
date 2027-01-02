@@ -37,6 +37,7 @@
 //   GET    /admin/draws                              每个账号穿着什么、抽了几次卡、剩几张券、有哪些抽卡装扮（drawReport.ts）；要问遍所有账号，别反复调
 //   DELETE /admin/users/<账号编号>/year             删掉年度总结的定稿（算错了的），他下次打开再算一份
 //   POST   /admin/users/<账号编号>/gift {prize}      送这个账号一份抽卡装扮（drawPool.ts 的编号，如 pet.cabbage），已经有了就不动
+//   POST   /admin/users/<账号编号>/shards {id, n}     送这个账号 n 片抽卡碎片（1 到 1000）；id 是这一批的名字，同一批每个账号只给一次
 //   DELETE /admin/users/<账号编号>                    删掉一个没人用的账号和它的存档（重复注册、登录不了的旧账号）；
 //                                                    站长、记了战绩的不删。改不回来，先问用户
 //   GET    /admin/hosting?uid=<账号编号>              这个账号正在说书的房间：是哪一局、结束了没有、谁坐哪、谁中途离开了。不写 uid 是所有开着的房间
@@ -152,6 +153,12 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
     if (!(await accounts.allUsers()).some((u) => u.id === id)) return json({ error: '没有这个账号' }, 404)
     if (typeof b?.prize !== 'string' || !prizeOf(b.prize)) return json({ error: '没有这份装扮' }, 400)
     return json({ given: await env.USERDATA.get(env.USERDATA.idFromName(id)).givePrize(b.prize) })
+  }
+  if (parts[1] === 'users' && parts.length === 4 && parts[3] === 'shards' && method === 'POST') {
+    const id = decodeURIComponent(parts[2]), b = await request.json().catch(() => null) as { id?: unknown; n?: unknown } | null, n = b?.n
+    if (!(await accounts.allUsers()).some((u) => u.id === id)) return json({ error: '没有这个账号' }, 404)
+    if (typeof b?.id !== 'string' || !/^[a-z0-9-]{1,30}$/.test(b.id) || typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > 1000) return json({ error: '格式不正确' }, 400)
+    return json({ given: await env.USERDATA.get(env.USERDATA.idFromName(id)).giveShards(b.id, n) })
   }
   if (parts[1] === 'users' && parts.length === 4 && parts[3] === 'year' && method === 'DELETE') {
     const id = decodeURIComponent(parts[2])

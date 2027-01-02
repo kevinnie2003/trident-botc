@@ -132,7 +132,7 @@ function Scroll({ children, style }: { children: React.ReactNode; style?: React.
 /** 座位的写法：几号，说书人写“说书人” */
 const seatName = (i: number) => (i === STORYTELLER ? t('说书人') : t('{n}号', { n: i + 1 }))
 const voteTitle = (from: number, to: number, exile: boolean) =>
-  exile ? t('{a} 要流放 {b}', { a: seatName(from), b: seatName(to) }) : t('{a} 提名 {b}', { a: seatName(from), b: seatName(to) })
+  exile ? t('{a} 要流放 {b}', { a: seatName(from), b: seatName(to) }) : from === to ? t('{a} 提名自己', { a: seatName(from) }) : t('{a} 提名 {b}', { a: seatName(from), b: seatName(to) })
 
 /** 现在处决台上是谁，一句话 */
 function blockText(d: DayState): string {

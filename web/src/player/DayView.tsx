@@ -159,5 +159,5 @@ export function DayView({ countdown }: { countdown: Countdown | null }) {
   if (!trial) return <TownDay hung={hung} block={block ?? undefined} sky={countdown ? <SkyCountdown {...countdown} /> : undefined} />
   if (remote?.poll && !trial.votes) return <Polling poll={remote.poll} trial={trial} />
   const names = { a: playerLabel(trial.from), b: playerLabel(trial.to) }
-  return <><TrialView block={trial.exile ? undefined : block} from={trial.from} to={trial.to} votes={trial.votes} up={trial.result === 'up' && !trial.exile} title={trial.exile ? t('{a} 提议流放 {b}', names) : t('{a} 提名 {b}', names)} sub={trial.votes ? verdict(trial) : t('等待投票')} />{trial.votes ? null : <FloorRow trial={trial} />}</>
+  return <><TrialView block={trial.exile ? undefined : block} from={trial.from} to={trial.to} votes={trial.votes} up={trial.result === 'up' && !trial.exile} title={trial.exile ? t('{a} 提议流放 {b}', names) : trial.from === trial.to ? t('{a} 提名自己', names) : t('{a} 提名 {b}', names)} sub={trial.votes ? verdict(trial) : t('等待投票')} />{trial.votes ? null : <FloorRow trial={trial} />}</>
 }

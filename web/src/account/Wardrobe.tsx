@@ -32,12 +32,12 @@ import { RarityGem, RarityTag } from './RarityTag'
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 type Tab = AnyPart | 'outfit'
 const SLOT_NAMES: Record<Tab, () => string> = {
-  outfit: () => t('搭配'), move: () => t('动作'), death: () => t('死亡特效'), enter: () => t('登场特效'), gift: () => t('道具'),
+  outfit: () => t('搭配'), move: () => t('动作'), death: () => t('死亡特效'), enter: () => t('登场特效'), accuse: () => t('提名特效'), accused: () => t('被提名特效'), gift: () => t('道具'),
   hair: () => t('发型'), face: () => t('表情##装扮'), wear: () => t('衣服'), hat: () => t('帽子'), back: () => t('背饰'), hand: () => t('手持'), pet: () => t('宠物'), bg: () => t('背景##装扮'), frame: () => t('头像框'),
 }
-const TABS: Tab[] = ['outfit', 'hair', 'face', 'wear', 'hat', 'hand', 'back', 'pet', 'bg', 'frame', 'move', 'enter', 'death', 'gift']
+const TABS: Tab[] = ['outfit', 'hair', 'face', 'wear', 'hat', 'hand', 'back', 'pet', 'bg', 'frame', 'move', 'enter', 'accuse', 'accused', 'death', 'gift']
 /** 上面的大图要演一遍的 */
-const STAGED = ['move', 'death', 'enter', 'gift'] as const
+const STAGED = ['move', 'death', 'enter', 'accuse', 'accused', 'gift'] as const
 const isStaged = (x: Tab): x is (typeof STAGED)[number] => (STAGED as readonly string[]).includes(x)
 const TEAM_TEXT = {
   townsfolk: (n: number) => t('当过 {n} 次镇民', { n }), outsider: (n: number) => t('当过 {n} 次外来者', { n }), minion: (n: number) => t('当过 {n} 次爪牙', { n }),

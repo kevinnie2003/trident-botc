@@ -263,13 +263,22 @@ export const ENTER_ITEMS: LookItem[] = [
   it('none', () => t('直接登场')), it('drop', () => t('从天而降')), it('smoke', () => t('烟雾弹')), it('portal', () => t('传送门'), count('scripts', 3)), it('swarm', () => t('蝙蝠聚拢'), role('小恶魔')), it('bolt', () => t('雷霆降临'), draw(2, 'enter.bolt')), // i18n-ignore
   it('coffin', () => t('棺中苏醒'), draw(1, 'enter.coffin')), it('blossom', () => t('花瓣旋风'), draw(1, 'enter.blossom')), it('meteor', () => t('陨石坠落'), draw(2, 'enter.meteor')), it('rebirth', () => t('凤凰降临'), draw(2, 'enter.rebirth')),
 ]
-/** 不算穿在身上的几样：头像框、动作、死亡特效、登场特效 */
-export const EXTRA_PARTS = ['frame', 'move', 'death', 'enter'] as const
+/** 提名别人、被人提名时的特效，各选各的（用户 2027-01-02 要做进装扮里）。画在 NominateFx.tsx。以免费和成就为主，成就挑达成的人多的，抽卡的稀有、史诗各一款（也是用户定的） */
+export const ACCUSE_ITEMS: LookItem[] = [
+  it('none', () => t('直接提名')), it('beam', () => t('一道光束')), it('arrow', () => t('离弦之箭')), it('writ', () => t('一纸诉状')),
+  it('gavel', () => t('法槌定音'), badge('calledDemon')), it('crows', () => t('群鸦蔽日'), badge('faceOff')), it('dragon', () => t('烈焰火龙'), draw(2, 'accuse.dragon')), it('cards', () => t('漫天飞牌'), draw(1, 'accuse.cards')),
+]
+export const ACCUSED_ITEMS: LookItem[] = [
+  it('none', () => t('吓一跳')), it('spot', () => t('聚光灯')), it('rain', () => t('乌云压顶')), it('cage', () => t('铁笼落下')), it('shield', () => t('圣光护盾'), badge('blockSaved')),
+  it('hands', () => t('鬼手缠身'), badge('selfVote')), it('eye', () => t('深渊凝视'), badge('oneShort')), it('throne', () => t('王座降临'), draw(2, 'accused.throne')), it('web', () => t('蛛网缠身'), draw(1, 'accused.web')),
+]
+/** 不算穿在身上的几样：头像框、动作和各种特效 */
+export const EXTRA_PARTS = ['frame', 'move', 'death', 'enter', 'accuse', 'accused'] as const
 /** 装扮页上能挑的：各个部位，加上不算穿在身上的 */
 export type LookPart = LookSlot | (typeof EXTRA_PARTS)[number]
 /** 能解锁的，再加上道具 */
 export type AnyPart = LookPart | 'gift'
-const EXTRAS = { frame: FRAME_ITEMS, move: MOVE_ITEMS, death: DEATH_ITEMS, enter: ENTER_ITEMS, gift: GIFT_ITEMS as LookItem[] }
+const EXTRAS = { frame: FRAME_ITEMS, move: MOVE_ITEMS, death: DEATH_ITEMS, enter: ENTER_ITEMS, accuse: ACCUSE_ITEMS, accused: ACCUSED_ITEMS, gift: GIFT_ITEMS as LookItem[] }
 export const ALL_PARTS: AnyPart[] = [...LOOK_SLOTS, ...EXTRA_PARTS, 'gift']
 export const partItems = (p: AnyPart): LookItem[] => (p in EXTRAS ? EXTRAS[p as keyof typeof EXTRAS] : LOOK_ITEMS[p as LookSlot])
 
@@ -277,7 +286,7 @@ export const partItems = (p: AnyPart): LookItem[] => (p in EXTRAS ? EXTRAS[p as 
 /** 头像取哪一块：左上角和边长，按全身图的格子算（宽 0 到 200，高 -26 到 260） */
 export interface Crop { x: number; y: number; s: number }
 export interface Look extends Record<LookPart, string> { style: 'q' | 'p'; skin: number; hairColor: number; wearColor: number; hatColor: number; /** 自己选的头像范围，没选过就照着头 */ crop?: Crop }
-export const DEFAULT_LOOK: Look = { style: 'q', skin: 0, hair: 'short', hairColor: 1, face: 'calm', wear: 'shirt', wearColor: 0, hat: 'none', hatColor: 1, back: 'none', hand: 'lantern', pet: 'none', bg: 'night', frame: 'none', move: 'none', death: 'none', enter: 'none' }
+export const DEFAULT_LOOK: Look = { style: 'q', skin: 0, hair: 'short', hairColor: 1, face: 'calm', wear: 'shirt', wearColor: 0, hat: 'none', hatColor: 1, back: 'none', hand: 'lantern', pet: 'none', bg: 'night', frame: 'none', move: 'none', death: 'none', enter: 'none', accuse: 'none', accused: 'none' }
 
 // 存的顺序，只能往后加
 const ORDER: (LookSlot | 'skin' | 'hairColor' | 'wearColor' | 'hatColor')[] = ['skin', 'hair', 'hairColor', 'face', 'wear', 'wearColor', 'hat', 'hatColor', 'back', 'hand', 'pet', 'bg']
@@ -303,12 +312,14 @@ const lateHair = (prize: string) => LOOK_ITEMS.hat.some((x) => x.unlock?.by === 
 const SETS = FRAME_ITEMS.filter((f) => f.unlock?.by === 'draw').map((f) => ({ id: f.id, wear: LOOK_SLOTS.filter((s) => s !== 'hair' || !lateHair(`set.${f.id}`)).flatMap((s) => LOOK_ITEMS[s].filter((x) => x.unlock?.by === 'draw' && x.unlock.prize === `set.${f.id}`).map((x) => [s, x.id] as const)) }))
 /** 没单独选过头像框的：穿齐一套就是那一套的，不然没有（以前只有这一种，存的字里没写） */
 export const setFrame = (l: Record<LookSlot, string>): string => SETS.find((x) => x.wear.every(([s, id]) => l[s] === id))?.id ?? 'none'
-const TAIL = ['move', 'death', 'enter'] as const
+const TAIL = ['move', 'death', 'enter', 'accuse', 'accused'] as const
+/** 后来加的两样都没选时不写，存的字和以前一样 */
+const TAIL_OLD = 3
 const NO_CROP = 'zzzzzz'
 const indexIn = (list: LookItem[], id: string) => two(Math.max(0, list.findIndex((x) => x.id === id)))
-/** 头像范围后面那一截。三样特效都没选：头像范围选过才有（六位），头像框和 setFrame 不一样才有（两位）；选了就都写上：头像范围（没选过写 NO_CROP）、头像框、三样特效。以后加部位接在最后 */
+/** 头像范围后面那一截。几样特效都没选：头像范围选过才有（六位），头像框和 setFrame 不一样才有（两位）；选了就都写上：头像范围（没选过写 NO_CROP）、头像框、各样特效。以后加部位接在最后 */
 const tail = (l: Look): string => {
-  const crop = l.crop ? [Math.max(0, l.crop.x), l.crop.y - TOP, l.crop.s].map(two).join('') : '', frame = indexIn(FRAME_ITEMS, l.frame), more = TAIL.map((k) => indexIn(EXTRAS[k], l[k])).join('')
+  const crop = l.crop ? [Math.max(0, l.crop.x), l.crop.y - TOP, l.crop.s].map(two).join('') : '', frame = indexIn(FRAME_ITEMS, l.frame), more = TAIL.slice(0, l.accuse === 'none' && l.accused === 'none' ? TAIL_OLD : undefined).map((k) => indexIn(EXTRAS[k], l[k])).join('')
   return Number.parseInt(more, 36) ? (crop || NO_CROP) + frame + more : crop + (l.frame === setFrame(l) ? '' : frame)
 }
 /** 存成一串字：look- 加画风，后面每个部位两位，再是 tail */
@@ -320,7 +331,7 @@ export const encodeLook = (l: Look): string => `look-${l.style}${ORDER.map((k) =
 export function decodeLook(avatar?: string | null, strict = false): Look | null {
   const m = LOOK_RE.exec(avatar ?? '')
   const len = ORDER.length * 2
-  if (!m || (strict && ![0, 2, 6, 8, 14].includes(m[2].length - len))) return null
+  if (!m || (strict && ![0, 2, 6, 8, 14, 18].includes(m[2].length - len))) return null
   const out = { ...DEFAULT_LOOK, style: m[1] as Look['style'] }
   for (const [i, k] of ORDER.entries()) {
     const code = m[2].slice(i * 2, i * 2 + 2)
@@ -344,7 +355,7 @@ export function decodeLook(avatar?: string | null, strict = false): Look | null 
     return !!x
   }
   if ((rest === 2 || rest === 8 || full) && !read('frame', rest === 2 ? 0 : 6) && strict) return null
-  if (full && !TAIL.map((k, i) => read(k, 8 + i * 2)).every(Boolean) && strict) return null
+  if (full && !TAIL.slice(0, rest >= 18 ? undefined : TAIL_OLD).map((k, i) => read(k, 8 + i * 2)).every(Boolean) && strict) return null
   return out
 }
 export const lookItem = (part: AnyPart, id: string): LookItem => partItems(part).find((x) => x.id === id) ?? partItems(part)[0]

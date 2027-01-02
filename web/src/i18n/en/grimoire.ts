@@ -172,6 +172,7 @@ export default {
   '确定天亮？': 'Go to day?',
   '恶魔得知伪装': 'Demon bluffs',
   '{a} 提名 {b}': '{a} nominates {b}',
+  '{a} 提名自己': '{a} self-nominates',
   '处决台上是 {who}，{n} 票': 'On the block: {who}, {n:vote|votes}',
   '{who} 平票，都不处决': '{who} tied, no execution',
   // 场上情况（net/noticeText.ts）：说书人发给所有人

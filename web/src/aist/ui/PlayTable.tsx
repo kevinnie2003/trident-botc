@@ -438,7 +438,7 @@ function Daytime({ view, script, plans, names, me, send, talk, text, setText, on
     const turn = speech.spoken.includes(speech.from) ? speech.to : speech.from
     return (
       <>
-        <TrialView block={onBlock(view)} from={speech.from} to={speech.to} on={turn} title={t('{a} 提名 {b}', { a: seatText(names, speech.from), b: seatText(names, speech.to) })} sub={turn === me ? t('轮到你发言，说完后开始下一步') : t('{who} 发言中', { who: seatText(names, turn) })} />
+        <TrialView block={onBlock(view)} from={speech.from} to={speech.to} on={turn} title={speech.from === speech.to ? t('{a} 提名自己', { a: seatText(names, speech.from) }) : t('{a} 提名 {b}', { a: seatText(names, speech.from), b: seatText(names, speech.to) })} sub={turn === me ? t('轮到你发言，说完后开始下一步') : t('{who} 发言中', { who: seatText(names, turn) })} />
         {talk ? <Feed log={today(view.log)} lines={talk.lines} names={names} me={me} foot={typing} /> : null}
         {turn === me ? box : null}
         {turn === me || act ? <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>{act}{turn === me ? <button style={{ ...bigButton(), flex: 1.6, minWidth: 0 }} onClick={() => { say(); send({ t: 'spoken', seat: me }) }}>{t('发言完毕')}</button> : null}</div> : null}

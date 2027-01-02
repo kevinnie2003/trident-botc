@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { many, Petal, Puff, spread, Star4, v } from './lookEffectKit'
 
 const FIRE = ['#ff5a1f', '#ff9a2e', '#ffd45e']
-const Flame = ({ k = 1, f = FIRE }: { k?: number; f?: string[] }) => <g transform={`scale(${k})`}><path d="M0 4C-15 0-17-16-8-28-7-20-3-19-1-24 0-34-3-40 2-50 5-36 18-28 16-12 15 0 8 5 0 4Z" fill={f[0]} /><path d="M0 3C-9 0-10-10-4-18-3-13 0-13 1-20 6-14 11-10 9-3 8 2 4 4 0 3Z" fill={f[1]} /><path d="M0 2C-4 0-5-5-1-10 1-7 5-5 4-1 3 2 1 3 0 2Z" fill={f[2]} /></g>
+export const Flame = ({ k = 1, f = FIRE }: { k?: number; f?: string[] }) => <g transform={`scale(${k})`}><path d="M0 4C-15 0-17-16-8-28-7-20-3-19-1-24 0-34-3-40 2-50 5-36 18-28 16-12 15 0 8 5 0 4Z" fill={f[0]} /><path d="M0 3C-9 0-10-10-4-18-3-13 0-13 1-20 6-14 11-10 9-3 8 2 4 4 0 3Z" fill={f[1]} /><path d="M0 2C-4 0-5-5-1-10 1-7 5-5 4-1 3 2 1 3 0 2Z" fill={f[2]} /></g>
 const Rock = ({ r }: { r: number }) => <path d={`M${-r} ${r * 0.3}L${-r * 0.5} ${-r * 0.8} ${r * 0.4} ${-r} ${r} ${-r * 0.1} ${r * 0.5} ${r * 0.8} ${-r * 0.4} ${r}Z`} fill="#6b5148" stroke="#ff9a2e" strokeWidth="2" />
 const COFFIN = 'M62-22H138L176 46 150 252H50L24 46Z'
 

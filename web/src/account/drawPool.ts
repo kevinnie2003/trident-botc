@@ -12,7 +12,7 @@ export interface Prize { id: string; rarity: DrawRarity; items: { slot: AnyPart;
 export const POOL: Prize[] = (() => {
   const out = new Map<string, Prize>()
   // 头像框跟着整套送，不单独算
-  for (const slot of [...LOOK_SLOTS, 'move', 'death', 'enter', 'gift'] as const) for (const x of partItems(slot)) {
+  for (const slot of [...LOOK_SLOTS, 'move', 'death', 'enter', 'accuse', 'accused', 'gift'] as const) for (const x of partItems(slot)) {
     if (x.unlock?.by !== 'draw') continue
     const { prize: id, rarity } = x.unlock, old = out.get(id)
     if (old) old.items.push({ slot, id: x.id })
@@ -44,6 +44,8 @@ export function drawOne(rand: () => number, sinceEpic: number, sinceLegend: numb
 
 /** 每个账号都送的、玩一局或带一局给的 */
 export const WELCOME_TICKETS = 20
+/** 每个账号送一次的碎片，正好换一件传说（用户 2027 新年定的，新账号也送） */
+export const WELCOME_SHARDS = 200
 export const GAME_TICKETS = 1
 export const MVP_TICKETS = 1
 /** 每个新成就给几张：普通的、稀有的（最高一级也算稀有） */

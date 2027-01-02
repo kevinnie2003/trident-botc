@@ -25,6 +25,8 @@ describe('装扮', () => {
     expect(ids('move')).toBe('none wave bow jump cheer cry rage doze dance spin heart swing float dead flip kiss aura clones laugh')
     expect(ids('death')).toBe('none bats pumpkin petals ice angel stars ash portrait reaper blackhole')
     expect(ids('enter')).toBe('none drop smoke portal swarm bolt coffin blossom meteor rebirth')
+    expect(ids('accuse')).toBe('none beam arrow writ gavel crows dragon cards')
+    expect(ids('accused')).toBe('none spot rain cage shield hands eye throne web')
     expect(partItems('gift').map((x) => x.id).sort()).toEqual([...GIFTS].sort())
   })
   it('没选动作、特效时那串字和以前一样长；选了的存得下、读得回', () => {
@@ -36,6 +38,13 @@ describe('装扮', () => {
       expect(decodeLook(code, true)).toEqual(l)
     }
     expect(decodeLook(`${plain}zzzzzz000099`, true)).toBeNull()
+    // 提名的两样是后来加的：选了才多四位，以前存的照样读
+    for (const l of [{ ...DEFAULT_LOOK, accuse: 'dragon' }, { ...DEFAULT_LOOK, crop, move: 'wave', frame: 'neon', accused: 'throne' }]) {
+      const code = encodeLook(l)
+      expect(code.length).toBe(plain.length + 18)
+      expect(decodeLook(code, true)).toEqual(l)
+    }
+    expect(decodeLook(`${plain}zzzzzz000000000099`, true)).toBeNull()
   })
   it('道具：免费的都能扔，其余看战绩和抽卡', () => {
     const none = { plays: [], hosted: [], owned: [] as string[] }

@@ -1,6 +1,6 @@
 // 账号（Google 登录）、说书人存档同步、玩家战绩：在本机模拟的 Workers 里调接口、连房间（npm test）
 import { DEFAULT_LOOK, encodeLook, type Look } from '../../web/src/account/look'
-import { POOL, PRICE, prizeOf } from '../../web/src/account/drawPool'
+import { POOL, PRICE, prizeOf, WELCOME_SHARDS } from '../../web/src/account/drawPool'
 import { env, exports } from 'cloudflare:workers'
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -2114,7 +2114,7 @@ describe('2026-12-22 检查出来的', () => {
     const { token } = await register()
     interface State { tickets: number; shards: number; owned: string[]; sinceEpic: number; sinceLegend: number }
     const draw = (times: number) => call<{ got: { prize: string; shards?: number }[]; state: State }>('/me/draw', { token, body: { times } })
-    expect((await call<State>('/me/draw?tz=480', { token })).body).toMatchObject({ tickets: 20, shards: 0, owned: [], sinceEpic: 0, sinceLegend: 0 })
+    expect((await call<State>('/me/draw?tz=480', { token })).body).toMatchObject({ tickets: 20, shards: WELCOME_SHARDS, owned: [], sinceEpic: 0, sinceLegend: 0 })
     // 再读一次不会再送
     expect((await call<State>('/me/draw', { token })).body.tickets).toBe(20)
     expect((await draw(3)).status).toBe(400)
@@ -2125,14 +2125,16 @@ describe('2026-12-22 检查出来的', () => {
     const got = ok.flatMap((r) => r.body.got), state = (await call<State>('/me/draw', { token })).body
     expect(state.tickets).toBe(0)
     expect(new Set(state.owned)).toEqual(new Set(got.map((g) => g.prize)))
-    expect(state.shards).toBe(got.reduce((n, g) => n + (g.shards ?? 0), 0))
+    expect(state.shards).toBe(got.reduce((n, g) => n + (g.shards ?? 0), WELCOME_SHARDS))
     expect(got.filter((g) => g.shards)).toHaveLength(got.length - state.owned.length)
     expect((await draw(1)).status).toBe(400)
     // 换：没有这一份的、已经有的、碎片不够的都不行
     const swap = (prize: string) => call<State>('/me/draw/exchange', { token, body: { prize } })
     expect((await swap('hat.nope')).status).toBe(400)
     expect((await swap(state.owned[0])).status).toBe(400)
-    const lacking = POOL.find((p) => p.rarity === 3 && !state.owned.includes(p.id))!
+    // 送的碎片正好换一件传说，换完就不够再换一件
+    const [first, lacking] = POOL.filter((p) => p.rarity === 3 && !state.owned.includes(p.id))
+    expect((await swap(first.id)).status).toBe(200)
     expect((await swap(lacking.id)).status).toBe(400)
     // 穿：抽到的能存，没抽到的不能
     const wear = async (id: string) => (await call('/me/prefs', { token, body: { avatar: encodeLook({ ...DEFAULT_LOOK, ...Object.fromEntries(prizeOf(id)!.items.map((x) => [x.slot, x.id])) }), tz: 480 } })).status
@@ -2209,7 +2211,7 @@ describe('2026-12-22 检查出来的', () => {
     await runInDurableObject(env.USERDATA.get(env.USERDATA.idFromName(user.id)), (_, state) => {
       for (const [prize, shards] of [[rare.id, 500], [legend.id, -400], [epic.id, -80], [rare.id, -PRICE[1]]] as const) state.storage.sql.exec('INSERT INTO draws (at, prize, paid, shards) VALUES (1, ?, 0, ?)', prize, shards)
     })
-    const have = async () => (await call<{ shards: number }>('/me/draw', { token })).body.shards, right = 500 - PRICE[3] - PRICE[2] - PRICE[1]
+    const have = async () => (await call<{ shards: number }>('/me/draw', { token })).body.shards, right = WELCOME_SHARDS + 500 - PRICE[3] - PRICE[2] - PRICE[1]
     expect(await have()).toBe(right)
     expect(await have()).toBe(right)
     // 补回来的能接着换
@@ -2234,6 +2236,23 @@ describe('2026-12-22 检查出来的', () => {
     expect((await of(b.user.id))!.tickets).toBeNull()
   })
 
+  it('送碎片：同一批只给一次，不算抽卡和装扮，能拿去兑换', async () => {
+    const { token, user } = await register(), legend = POOL.find((p) => p.rarity === 3)!
+    const give = (who: string, body: unknown, as = 'test-admin') => call<{ given: boolean }>(`/admin/users/${who}/shards`, { token: as, body })
+    const state = async () => (await call<{ tickets: number; shards: number; owned: string[]; sinceLegend: number }>('/me/draw', { token })).body
+    const before = await state()
+    expect((await give(user.id, { id: 'test', n: 200 }, token)).status).not.toBe(200)
+    expect((await give('nobody', { id: 'test', n: 200 })).status).toBe(404)
+    for (const body of [{ n: 200 }, { id: 'test', n: 0 }, { id: 'test', n: 1.5 }, { id: 'test', n: 2000 }, { id: 'a b', n: 200 }]) expect((await give(user.id, body)).status).toBe(400)
+    expect((await give(user.id, { id: 'test', n: 200 })).body).toEqual({ given: true })
+    expect((await give(user.id, { id: 'test', n: 200 })).body).toEqual({ given: false })
+    expect(await state()).toEqual({ ...before, shards: WELCOME_SHARDS + 200 })
+    expect((await call('/me/draw/exchange', { token, body: { prize: legend.id } })).status).toBe(200)
+    expect(await state()).toMatchObject({ shards: WELCOME_SHARDS, owned: [legend.id] })
+    // 新账号的那一批打开抽卡时自动给，这里再送也不会重复
+    expect((await give(user.id, { id: 'welcome', n: 200 })).body).toEqual({ given: false })
+  })
+
   it('送装扮：不花券、不动保底，送了就能穿，再送一次不变；头像范围跟着存', async () => {
     const { token, user } = await register()
     const gift = (id: string, prize: string, as = 'test-admin') => call<{ given: boolean }>(`/admin/users/${id}/gift`, { token: as, body: { prize } })
@@ -2244,7 +2263,7 @@ describe('2026-12-22 检查出来的', () => {
     expect((await gift('nobody', 'pet.cabbage')).status).toBe(404)
     expect((await gift(user.id, 'pet.cabbage')).body).toEqual({ given: true })
     expect((await gift(user.id, 'pet.cabbage')).body).toEqual({ given: false })
-    expect((await call('/me/draw', { token })).body).toMatchObject({ tickets: 20, shards: 0, owned: ['pet.cabbage'], sinceEpic: 0, sinceLegend: 0 })
+    expect((await call('/me/draw', { token })).body).toMatchObject({ tickets: 20, shards: WELCOME_SHARDS, owned: ['pet.cabbage'], sinceEpic: 0, sinceLegend: 0 })
     const crop = { x: 10, y: 20, s: 100 }
     expect((await save({ ...look, crop })).status).toBe(200)
     expect((await call<{ avatar: string }>('/me', { token })).body.avatar).toBe(encodeLook({ ...look, crop }))
