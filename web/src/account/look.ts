@@ -272,13 +272,38 @@ export const ACCUSED_ITEMS: LookItem[] = [
   it('none', () => t('吓一跳')), it('spot', () => t('聚光灯')), it('rain', () => t('乌云压顶')), it('cage', () => t('铁笼落下')), it('shield', () => t('圣光护盾'), badge('blockSaved')),
   it('hands', () => t('鬼手缠身'), badge('selfVote')), it('eye', () => t('深渊凝视'), badge('oneShort')), it('throne', () => t('王座降临'), draw(2, 'accused.throne')), it('web', () => t('蛛网缠身'), draw(1, 'accused.web')),
 ]
+/** 投票举手时手里举着的。画在 RaiseFx.tsx。和提名特效一样以免费和容易的成就为主，抽卡的稀有、史诗各一款 */
+export const RAISE_ITEMS: LookItem[] = [
+  it('none', () => t('空手举起')), it('glow', () => t('掌心之光')), it('flag', () => t('摇旗呐喊')), it('balloon', () => t('一把气球')),
+  it('torch', () => t('正义火炬'), badge('demonHunter')), it('wisp', () => t('幽冥鬼火'), badge('ghostVote')), it('sword', () => t('圣剑出鞘'), draw(2, 'raise.sword')), it('sparkler', () => t('手持烟花'), draw(1, 'raise.sparkler')),
+]
+/** 夜里睡的床，画在 Bed.tsx。怎么解锁和举手一样的分法 */
+export const SLEEP_ITEMS: LookItem[] = [
+  it('none', () => t('木板床')), it('cloud', () => t('云朵床')), it('tent', () => t('露营睡袋')), it('nest', () => t('树梢鸟巢')),
+  it('moon', () => t('月亮船'), badge('longGame')), it('coffin', () => t('血族棺床'), badge('minionWin')), it('dragon', () => t('巨龙宝窟'), draw(2, 'sleep.dragon')), it('tub', () => t('泡泡浴缸'), draw(1, 'sleep.tub')),
+]
+/** 圆桌上名字的底板，画在 Plate.tsx。下面三样也照举手的分法：免费的、容易的成就为主，抽卡稀有、史诗各一款 */
+export const PLATE_ITEMS: LookItem[] = [
+  it('none', () => t('素色名牌')), it('wood', () => t('木头招牌')), it('ribbon', () => t('红色丝带')), it('leaf', () => t('藤蔓绿叶')),
+  it('gold', () => t('鎏金铭牌'), badge('finalThree')), it('bat', () => t('蝙蝠之夜'), badge('tearfulCut')), it('crown', () => t('皇家冠冕'), draw(2, 'plate.crown')), it('paw', () => t('粉红猫爪'), draw(1, 'plate.paw')),
+]
+/** 聊天气泡，样子在 online/chatSkin.css；顺序和 online/chatSkin.ts 的 SKINS 一样 */
+export const BUBBLE_ITEMS: LookItem[] = [
+  it('none', () => t('黑白气泡')), it('paper', () => t('羊皮古卷')), it('note', () => t('便利贴')), it('cloud', () => t('云朵气泡')),
+  it('pixel', () => t('像素对话框'), badge('mvp')), it('wax', () => t('火漆战书'), badge('rivals')), it('starry', () => t('星河夜语'), draw(2, 'bubble.starry')), it('candy', () => t('糖果包装'), draw(1, 'bubble.candy')),
+]
+/** 拿到 MVP 时的舞台，画在 MvpArt.tsx */
+export const MVP_ITEMS: LookItem[] = [
+  it('none', () => t('剧院舞台')), it('carpet', () => t('红毯之夜')), it('firework', () => t('烟花庆典')), it('petals', () => t('樱花小径')),
+  it('throne', () => t('荣耀王座'), badge('peerMvp')), it('laurel', () => t('月桂圣殿'), badge('doubleMvp')), it('galaxy', () => t('银河加冕'), draw(2, 'mvp.galaxy')), it('disco', () => t('迪斯科舞池'), draw(1, 'mvp.disco')),
+]
 /** 不算穿在身上的几样：头像框、动作和各种特效 */
-export const EXTRA_PARTS = ['frame', 'move', 'death', 'enter', 'accuse', 'accused'] as const
+export const EXTRA_PARTS = ['frame', 'move', 'death', 'enter', 'accuse', 'accused', 'raise', 'sleep', 'plate', 'bubble', 'mvp'] as const
 /** 装扮页上能挑的：各个部位，加上不算穿在身上的 */
 export type LookPart = LookSlot | (typeof EXTRA_PARTS)[number]
 /** 能解锁的，再加上道具 */
 export type AnyPart = LookPart | 'gift'
-const EXTRAS = { frame: FRAME_ITEMS, move: MOVE_ITEMS, death: DEATH_ITEMS, enter: ENTER_ITEMS, accuse: ACCUSE_ITEMS, accused: ACCUSED_ITEMS, gift: GIFT_ITEMS as LookItem[] }
+const EXTRAS = { frame: FRAME_ITEMS, move: MOVE_ITEMS, death: DEATH_ITEMS, enter: ENTER_ITEMS, accuse: ACCUSE_ITEMS, accused: ACCUSED_ITEMS, raise: RAISE_ITEMS, sleep: SLEEP_ITEMS, plate: PLATE_ITEMS, bubble: BUBBLE_ITEMS, mvp: MVP_ITEMS, gift: GIFT_ITEMS as LookItem[] }
 export const ALL_PARTS: AnyPart[] = [...LOOK_SLOTS, ...EXTRA_PARTS, 'gift']
 export const partItems = (p: AnyPart): LookItem[] => (p in EXTRAS ? EXTRAS[p as keyof typeof EXTRAS] : LOOK_ITEMS[p as LookSlot])
 
@@ -286,7 +311,7 @@ export const partItems = (p: AnyPart): LookItem[] => (p in EXTRAS ? EXTRAS[p as 
 /** 头像取哪一块：左上角和边长，按全身图的格子算（宽 0 到 200，高 -26 到 260） */
 export interface Crop { x: number; y: number; s: number }
 export interface Look extends Record<LookPart, string> { style: 'q' | 'p'; skin: number; hairColor: number; wearColor: number; hatColor: number; /** 自己选的头像范围，没选过就照着头 */ crop?: Crop }
-export const DEFAULT_LOOK: Look = { style: 'q', skin: 0, hair: 'short', hairColor: 1, face: 'calm', wear: 'shirt', wearColor: 0, hat: 'none', hatColor: 1, back: 'none', hand: 'lantern', pet: 'none', bg: 'night', frame: 'none', move: 'none', death: 'none', enter: 'none', accuse: 'none', accused: 'none' }
+export const DEFAULT_LOOK: Look = { style: 'q', skin: 0, hair: 'short', hairColor: 1, face: 'calm', wear: 'shirt', wearColor: 0, hat: 'none', hatColor: 1, back: 'none', hand: 'lantern', pet: 'none', bg: 'night', frame: 'none', move: 'none', death: 'none', enter: 'none', accuse: 'none', accused: 'none', raise: 'none', sleep: 'none', plate: 'none', bubble: 'none', mvp: 'none' }
 
 // 存的顺序，只能往后加
 const ORDER: (LookSlot | 'skin' | 'hairColor' | 'wearColor' | 'hatColor')[] = ['skin', 'hair', 'hairColor', 'face', 'wear', 'wearColor', 'hat', 'hatColor', 'back', 'hand', 'pet', 'bg']
@@ -312,14 +337,14 @@ const lateHair = (prize: string) => LOOK_ITEMS.hat.some((x) => x.unlock?.by === 
 const SETS = FRAME_ITEMS.filter((f) => f.unlock?.by === 'draw').map((f) => ({ id: f.id, wear: LOOK_SLOTS.filter((s) => s !== 'hair' || !lateHair(`set.${f.id}`)).flatMap((s) => LOOK_ITEMS[s].filter((x) => x.unlock?.by === 'draw' && x.unlock.prize === `set.${f.id}`).map((x) => [s, x.id] as const)) }))
 /** 没单独选过头像框的：穿齐一套就是那一套的，不然没有（以前只有这一种，存的字里没写） */
 export const setFrame = (l: Record<LookSlot, string>): string => SETS.find((x) => x.wear.every(([s, id]) => l[s] === id))?.id ?? 'none'
-const TAIL = ['move', 'death', 'enter', 'accuse', 'accused'] as const
-/** 后来加的两样都没选时不写，存的字和以前一样 */
-const TAIL_OLD = 3
+const TAIL = ['move', 'death', 'enter', 'accuse', 'accused', 'raise', 'sleep', 'plate', 'bubble', 'mvp'] as const
+/** 分三次加的，写到第几样为止。后来加的没选就不写，存的字和以前一样 */
+const TAIL_ENDS = [3, 5, 10]
 const NO_CROP = 'zzzzzz'
 const indexIn = (list: LookItem[], id: string) => two(Math.max(0, list.findIndex((x) => x.id === id)))
 /** 头像范围后面那一截。几样特效都没选：头像范围选过才有（六位），头像框和 setFrame 不一样才有（两位）；选了就都写上：头像范围（没选过写 NO_CROP）、头像框、各样特效。以后加部位接在最后 */
 const tail = (l: Look): string => {
-  const crop = l.crop ? [Math.max(0, l.crop.x), l.crop.y - TOP, l.crop.s].map(two).join('') : '', frame = indexIn(FRAME_ITEMS, l.frame), more = TAIL.slice(0, l.accuse === 'none' && l.accused === 'none' ? TAIL_OLD : undefined).map((k) => indexIn(EXTRAS[k], l[k])).join('')
+  const crop = l.crop ? [Math.max(0, l.crop.x), l.crop.y - TOP, l.crop.s].map(two).join('') : '', frame = indexIn(FRAME_ITEMS, l.frame), more = TAIL.slice(0, TAIL_ENDS.find((n) => TAIL.slice(n).every((k) => l[k] === 'none'))).map((k) => indexIn(EXTRAS[k], l[k])).join('')
   return Number.parseInt(more, 36) ? (crop || NO_CROP) + frame + more : crop + (l.frame === setFrame(l) ? '' : frame)
 }
 /** 存成一串字：look- 加画风，后面每个部位两位，再是 tail */
@@ -331,7 +356,7 @@ export const encodeLook = (l: Look): string => `look-${l.style}${ORDER.map((k) =
 export function decodeLook(avatar?: string | null, strict = false): Look | null {
   const m = LOOK_RE.exec(avatar ?? '')
   const len = ORDER.length * 2
-  if (!m || (strict && ![0, 2, 6, 8, 14, 18].includes(m[2].length - len))) return null
+  if (!m || (strict && ![0, 2, 6, 8, ...TAIL_ENDS.map((n) => 8 + n * 2)].includes(m[2].length - len))) return null
   const out = { ...DEFAULT_LOOK, style: m[1] as Look['style'] }
   for (const [i, k] of ORDER.entries()) {
     const code = m[2].slice(i * 2, i * 2 + 2)
@@ -355,7 +380,7 @@ export function decodeLook(avatar?: string | null, strict = false): Look | null 
     return !!x
   }
   if ((rest === 2 || rest === 8 || full) && !read('frame', rest === 2 ? 0 : 6) && strict) return null
-  if (full && !TAIL.slice(0, rest >= 18 ? undefined : TAIL_OLD).map((k, i) => read(k, 8 + i * 2)).every(Boolean) && strict) return null
+  if (full && !TAIL.slice(0, Math.floor((rest - 8) / 2)).map((k, i) => read(k, 8 + i * 2)).every(Boolean) && strict) return null
   return out
 }
 export const lookItem = (part: AnyPart, id: string): LookItem => partItems(part).find((x) => x.id === id) ?? partItems(part)[0]

@@ -137,6 +137,24 @@
 @keyframes mv-ha { 0%, 50% { opacity: 0; transform: scale(.5) } 56% { opacity: 1; transform: none } 62% { opacity: .15; transform: scale(1.1) } 68% { opacity: 1; transform: none } 74% { opacity: .15; transform: scale(1.1) } 80% { opacity: 1; transform: none } 88%, 100% { opacity: 0; transform: scale(1.15) } }
 .mv-flip .mv-i { --n: mv-spin-i !important; } .mv-aura .mv-i { --n: mv-float-i !important; }
 
+/* 只在场面里用的几个动作：举手、指人、吓一跳、摊手 */
+.mv-raise .mv-l { animation: mv-raise-l 1.8s ease-in-out infinite; }
+/* 头大，手臂拉长一些才伸得到头旁边。手心在 (36, 84)，像素版在 (45, 99)，RaiseFx.tsx 照着这里画 */
+@keyframes mv-raise-l { 0%, 100% { transform: rotate(128deg) scale(1.2, 1.65) } 50% { transform: rotate(122deg) scale(1.2, 1.65) } }
+.mv-point .mv-r { animation: mv-point-r 1.6s ease-in-out infinite; }
+@keyframes mv-point-r { 0%, 100% { transform: rotate(-66deg) } 50% { transform: rotate(-72deg) } }
+.mv-point .mv-b { animation: mv-point-b 1.6s ease-in-out infinite; }
+@keyframes mv-point-b { 0%, 100% { transform: rotate(3deg) } 50% { transform: rotate(5deg) } }
+.mv-gasp .mv-b { animation: mv-gasp-b 1.2s ease-in-out infinite; }
+@keyframes mv-gasp-b { 0%, 100% { transform: rotate(3deg) } 50% { transform: rotate(4.5deg) translateY(-2px) } }
+.mv-gasp .mv-l { animation: mv-gasp-l 1.2s ease-in-out infinite; }
+@keyframes mv-gasp-l { 0%, 100% { transform: rotate(38deg) } 50% { transform: rotate(48deg) } }
+.mv-vow .mv-l { animation: mv-vow-l 2.6s ease-in-out infinite; }
+@keyframes mv-vow-l { 0%, 100% { transform: rotate(-58deg) } 50% { transform: rotate(-62deg) } }
+.mv-vow .mv-h { animation: mv-heart-h 2.6s ease-in-out infinite; }
+.mv-eye .mv-h { animation: mv-eye-h 2.4s ease-in-out infinite; }
+@keyframes mv-eye-h { 0%, 100% { transform: rotate(-7deg) } 45%, 60% { transform: rotate(7deg) translateX(3px) } }
+
 /* 手里的东西 */
 .mv-jump .mv-i { --n: mv-jump-i !important; }
 @keyframes mv-jump-i { 0%, 20%, 80%, 100% { transform: none } 46% { transform: rotate(48deg) } }
@@ -208,6 +226,8 @@
 @keyframes mp-laugh-l { 0%, 12%, 24%, 36%, 50%, 62%, 74% { transform: translate(15px, -10px) } 6%, 18%, 30%, 42%, 56%, 68%, 80%, 100% { transform: translate(15px, -5px) } }
 @keyframes mp-laugh-r { 0%, 12%, 24%, 36%, 90%, 100% { transform: none } 6%, 18%, 30%, 42%, 56%, 68%, 80% { transform: translateY(-5px) } 50%, 62%, 74% { transform: translate(5px, -10px) } }
 @keyframes mp-laugh-p { 0%, 56%, 68%, 80%, 100% { transform: none } 50%, 62%, 74% { transform: translateY(-10px) } }
+.mv-px.mv-raise .mv-l { animation: mp-raise-l 1.8s steps(1) infinite !important; }
+@keyframes mp-raise-l { 0%, 100% { transform: translate(-15px, -5px) scaleY(-1) } 50% { transform: translate(-20px, -5px) scaleY(-1) } }
 
 /* 点宠物 */
 .mv.pt-hop .mv-p { animation: pt-hop .7s ease-out 1 !important; } .mv.pt-roll .mv-p { transform-origin: 48px 214px; animation: pt-roll .8s ease-in-out 1 !important; } .mv.pt-shake .mv-p { animation: pt-shake .7s linear 1 !important; }

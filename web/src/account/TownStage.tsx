@@ -1,20 +1,20 @@
 // 对局进行中的小镇：白天站在广场上（死了的是幽灵）、提名和投票的场面、入夜后睡觉。
 // 只用公开的东西（座位、昵称、头像、死活、谁举了手），不按角色、阵营换样子
-import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
 import { Hand } from 'lucide-react'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
 import { useGifts } from '../net/gifts'
 import { useTalking } from '../remote/talking'
 import { CLOCK_UP, crowdLayout, dressed, HORIZON, HOST_SEAT, HUNG, RING_TAG, stacks, tagOf, townRing, TALL, TOWN_K, type CrowdPerson, type TownRing } from './crowd'
+import { Bed } from './Bed'
 import { Platform } from './DeathScene'
 import { Accused, CALM, NOM_HIT, Strike } from './NominateFx'
-import { COLORS, decodeLook, encodeLook, MOVE_ITEMS, type Look } from './look'
-import { dollSvg, type Layer } from './lookArt'
+import { Raised } from './RaiseFx'
+import { decodeLook, encodeLook, MOVE_ITEMS } from './look'
 import { crowdTag, NameTag, Person, scene, useBox } from './LookCrowd'
 import { Spelled } from './GiftScenes'
 import { LookScene } from './LookFigure'
-import { pixelSvg } from './lookPixel'
 import { MoveFigure } from './MoveFigure'
 import './townStage.css'
 
@@ -236,6 +236,12 @@ function useFloor(ref: RefObject<HTMLDivElement | null>, down: number) {
   }, [ref, down])
 }
 
+/** 举手时手里举着自己选的那样（装扮的 raise） */
+function RaisedHand({ p, size, up, children }: { p: TownPerson; size: number; up: boolean; children: ReactNode }) {
+  const look = useMemo(() => (up && dressed(p.avatar) ? decodeLook(p.avatar) : null), [up, p.avatar])
+  return look && look.raise !== 'none' ? <Raised id={look.raise} size={size} pixel={look.style === 'p'} front={look.back !== 'none'}>{children}</Raised> : children
+}
+
 /** 提名、投票的圆桌：大家围成一圈，中间是倒计时、票数。站位和白天的小镇一样，自己在最下面。
  *  提名时点人（off 是不能点的）；投票时 vote 里写谁举了手（投几票写几次）、谁算过了、指针按什么顺序走到第几个（-1 还没开始） */
 export function RoundTown({ people, me = -1, picked, off, onPick, vote, stage, result, onSeated, children }: {
@@ -271,7 +277,7 @@ export function RoundTown({ people, me = -1, picked, off, onPick, vote, stage, r
           <div key={p.seat} style={{ ...spot(ring, i), zIndex: on ? 3 : undefined, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
             {vote && (hands || now === p.seat) ? <i aria-hidden className={now !== p.seat ? 'ts-round' : pass ? 'ts-round ts-now ts-pass' : 'ts-round ts-now'} /> : null}
             <div style={{ position: 'relative', scale: on ? '1.16' : undefined, transformOrigin: '50% 90%', filter: pass ? undefined : on ? PICKED : dim ? 'brightness(.62) saturate(.35)' : undefined, opacity: dim ? 0.6 : 1, zIndex: 1, transition: 'scale .2s, opacity .2s', ...(left ? LEFT : null) }}>
-              <Standing p={p} size={size} move={hands ? 'raise' : vote?.to === p.seat && !left ? 'gasp' : undefined} />
+              <RaisedHand p={p} size={size} up={hands > 0}><Standing p={p} size={size} move={hands ? 'raise' : vote?.to === p.seat && !left ? 'gasp' : undefined} /></RaisedHand>
             </div>
             {hands ? <span className="ts-raised" style={{ top: now === p.seat ? -24 : -17, ...(size < 44 ? { scale: '.8' } : null), ...(strong ? { background: 'var(--ink)', color: 'var(--paper)' } : null) }}><Hand size={17} strokeWidth={2.6} />{hands > 1 ? <b style={{ ...rounded(14, 900), marginLeft: 2 }}>{hands}</b> : null}</span> : null}
             <NameTag p={p} width={cell} stack={stack} style={{ ...ON_TOP, marginTop: -4, ...(strong || (now === p.seat && !pass) ? { background: 'var(--ink)', color: 'var(--paper)' } : p.seat === me ? { background: '#fff', color: '#1d1a22' } : p.dead ? { background: 'rgba(90,92,104,.72)' } : null), ...(dim ? { opacity: 0.6 } : null) }}><GhostDot p={p} /></NameTag>
@@ -310,31 +316,9 @@ function Pointer({ aim, order, step }: { aim: (seat: number) => { deg: number; f
   )
 }
 
-const HEAD: Layer[] = ['hairBack', 'head', 'hair', 'hat']
-/** 睡在床上：盖着自己衣服颜色的被子，宠物趴在脚边 */
-const Bed = memo(function Bed({ p, size }: { p: TownPerson; size: number }) {
-  const uid = useId().replace(/[^a-zA-Z0-9]/g, ''), look = useMemo(() => (dressed(p.avatar) ? decodeLook(p.avatar) : null), [p.avatar])
-  const art = useMemo(() => {
-    if (!look) return null
-    const l: Look = { ...look, face: 'asleep' }, draw = (layers: Layer[]) => (l.style === 'p' ? pixelSvg(l, layers) : dollSvg(l, uid, layers).replace(/^<ellipse[^>]*\/>/, ''))
-    return { head: draw(HEAD), pet: look.pet === 'none' ? '' : draw(['pet']) }
-  }, [look, uid])
-  const quilt = look ? COLORS[look.wearColor] ?? '#5b6785' : '#8d898a'
-  return (
-    <svg width={size} height={size * 1.06} viewBox="-6 -14 212 225" aria-hidden style={{ display: 'block', overflow: 'visible' }}>
-      <path d="M14 200V84Q14 66 32 66H168Q186 66 186 84V200Z" fill="#7a5236" stroke="#4d321f" strokeWidth="4" />
-      <rect x="24" y="78" width="152" height="122" rx="10" fill="#f1ece4" />
-      <rect x="36" y="82" width="128" height="58" rx="24" fill="#fff" stroke="#d8d0c6" strokeWidth="3" />
-      <g className="ts-breath">
-        {art ? <g dangerouslySetInnerHTML={{ __html: art.head }} /> : <path d="M56 90C54 56 76 46 100 46s46 10 44 44c0 28-18 44-44 44S56 118 56 90Z" fill="#a9a5a6" stroke="#8d898a" strokeWidth="2.5" />}
-      </g>
-      <path d="M18 142Q58 128 100 134T182 142V200Q182 208 174 208H26Q18 208 18 200Z" fill={quilt} stroke="rgba(0,0,0,.38)" strokeWidth="4" />
-      <path d="M18 142Q58 128 100 134T182 142V158Q140 148 100 150T18 158Z" fill="#fff" opacity=".88" />
-      <path d="M60 158V206M100 153V208M140 158V206M20 182H180" stroke="#fff" strokeWidth="3" opacity=".2" />
-      {art?.pet ? <g className="ts-breath" transform="translate(-14 -28) scale(.94)" dangerouslySetInnerHTML={{ __html: art.pet }} /> : null}
-      {[0, 1, 2].map((i) => <path key={i} className="ts-z" style={{ '--i': i, '--k': p.seat % 4 } as CSSProperties} transform={`translate(${148 + i * 7} ${52 - i * 5})`} d="M0 0H17V4L6 15H17V20H-1V16L10 5H0Z" fill="#cfe0ff" />)}
-    </svg>
-  )
+const TownBed = memo(function TownBed({ p, size }: { p: TownPerson; size: number }) {
+  const look = useMemo(() => (dressed(p.avatar) ? decodeLook(p.avatar) : null), [p.avatar])
+  return <Bed look={look} size={size} k={p.seat % 4} />
 })
 
 /** 夜里的主屏：活着的人全都在睡，谁醒着看不出来。压得很暗，免得手机一亮被旁边的人看出来（用户 2026-12-31 要的） */
@@ -347,7 +331,7 @@ export function NightTown({ people }: { people: TownPerson[] }) {
     <div ref={ref} style={{ flex: 1, minHeight: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignContent: 'flex-end', filter: 'brightness(.5) saturate(.75)' }}>
       {size < 30 ? null : people.map((p) => (
         <div key={p.seat} style={{ width: `${100 / cols}%`, display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 0, marginTop: 6 }}>
-          <Bed p={p} size={size} />
+          <TownBed p={p} size={size} />
           <NameTag p={p} width={cell} stack={stack} style={{ marginTop: -2 }} />
         </div>
       ))}
@@ -364,7 +348,7 @@ export function SleepTown({ people }: { people: TownPerson[] }) {
       <div style={{ position: 'relative', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', padding: '14px 8px 10px', rowGap: 8 }}>
         {size > 0 ? people.map((p) => (
           <div key={p.seat} style={{ width: `${100 / cols}%`, display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 0 }}>
-            <Bed p={p} size={size} />
+            <TownBed p={p} size={size} />
             <NameTag p={p} width={cell} stack={stack} style={{ marginTop: -2 }} />
           </div>
         )) : null}

@@ -12,7 +12,7 @@ export interface Prize { id: string; rarity: DrawRarity; items: { slot: AnyPart;
 export const POOL: Prize[] = (() => {
   const out = new Map<string, Prize>()
   // 头像框跟着整套送，不单独算
-  for (const slot of [...LOOK_SLOTS, 'move', 'death', 'enter', 'accuse', 'accused', 'gift'] as const) for (const x of partItems(slot)) {
+  for (const slot of [...LOOK_SLOTS, 'move', 'death', 'enter', 'accuse', 'accused', 'raise', 'sleep', 'plate', 'bubble', 'mvp', 'gift'] as const) for (const x of partItems(slot)) {
     if (x.unlock?.by !== 'draw') continue
     const { prize: id, rarity } = x.unlock, old = out.get(id)
     if (old) old.items.push({ slot, id: x.id })

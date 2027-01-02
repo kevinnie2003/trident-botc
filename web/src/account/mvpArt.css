@@ -1,0 +1,14 @@
+/* MVP 的舞台（MvpArt.tsx） */
+.ma-beam { animation: ma-beam 3.6s calc(var(--i) * -.9s) ease-in-out infinite; } @keyframes ma-beam { 0%, 100% { rotate: -7deg } 50% { rotate: 7deg } }
+.ma-flash { opacity: 0; animation: ma-flash 2.4s calc(var(--i) * -.53s) ease-out infinite; } @keyframes ma-flash { 0%, 70%, 100% { opacity: 0; scale: .3 } 78% { opacity: 1; scale: 1 } 90% { opacity: 0; scale: 1.2 } }
+.ma-boom { animation: ma-boom 2.8s calc(var(--i) * -.67s) ease-out infinite; } @keyframes ma-boom { 0% { opacity: 0; scale: .1 } 14% { opacity: 1 } 45% { opacity: 1; scale: 1 } 90%, 100% { opacity: 0; scale: 1.14; translate: 0 12px } }
+.ma-sway { animation: ma-sway 5s ease-in-out infinite; } @keyframes ma-sway { 50% { translate: 4px 3px } }
+.ma-fall { animation: ma-fall 6s calc(var(--i) * -.81s) linear infinite; } @keyframes ma-fall { 0% { transform: translate(0, 0) rotate(0) } 50% { transform: translate(34px, 200px) rotate(200deg) } 100% { transform: translate(-8px, 410px) rotate(380deg) } }
+.ma-turn { animation: ma-turn 60s linear infinite; } @keyframes ma-turn { to { transform: rotate(360deg) } }
+.ma-wink { animation: ma-wink 2.2s calc(var(--i) * -.37s) ease-in-out infinite; } @keyframes ma-wink { 50% { opacity: .2 } }
+.ma-comet { animation: ma-comet 5s ease-in infinite; } @keyframes ma-comet { 0%, 55% { transform: translate(260px, -40px); opacity: 0 } 62% { opacity: 1 } 90%, 100% { transform: translate(-260px, 150px); opacity: 0 } }
+.ma-crown { animation: ma-crown 3s ease-in-out infinite; } @keyframes ma-crown { 50% { translate: 0 -7px } }
+.ma-tile { animation: ma-tile 1.2s calc(var(--i) * -.3s) steps(2) infinite; } @keyframes ma-tile { 50% { opacity: .35 } }
+.ma-bass { transform-box: fill-box; transform-origin: center; animation: ma-bass .6s ease-out infinite; } @keyframes ma-bass { 0% { scale: 1.1 } 60% { scale: 1 } }
+.ma-still * { animation: none !important; } .ma-still .ma-flash { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .ma-beam, .ma-flash, .ma-boom, .ma-sway, .ma-fall, .ma-turn, .ma-wink, .ma-comet, .ma-crown, .ma-tile, .ma-bass { animation: none; } .ma-comet, .ma-fall { opacity: 0; } }

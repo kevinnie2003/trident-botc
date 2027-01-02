@@ -19,6 +19,7 @@ import { ChatPicture } from '../online/ChatPicture'
 import { useSendImage } from '../online/chatImage'
 import { emojiStyle, Reactable } from '../online/Reactions'
 import { SendingBubbles } from '../online/SendingBubbles'
+import { skinClass } from '../online/chatSkin'
 import { useDraft } from './drafts'
 import { SFIcon } from '../ui/SFIcon'
 import { chatStamps, chatTimeText } from '../online/gameTime'
@@ -256,7 +257,7 @@ export function GroupPage({ onClose, direct }: { onClose?: () => void; direct?: 
             <div style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: me ? 'flex-end' : 'flex-start' }}>
               {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{mate ? m.by : who(m.from, m.by)}</span> : null}
               <Reactable mine={me} text={m.img || stickerIn(m.text) ? '' : m.text} reacts={m.reacts} me={String(seat)} nameOf={(r) => (r.by === 'host' ? t('说书人') : who(Number(r.by)))} onReact={(e) => react(m.id, e, { group: g.id })}>
-                {stickerIn(m.text) ? <LazySticker avatar={m.from < 0 ? host?.avatar : seats?.[m.from]?.avatar} id={stickerIn(m.text)!} size={132} /> : m.img ? <ChatPicture img={m.img} /> : <span className="selectable-text" style={{
+                {stickerIn(m.text) ? <LazySticker avatar={m.from < 0 ? host?.avatar : seats?.[m.from]?.avatar} id={stickerIn(m.text)!} size={132} /> : m.img ? <ChatPicture img={m.img} /> : <span className={skinClass(m.from < 0 ? host?.avatar : seats?.[m.from]?.avatar, m.text)} style={{
                   ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
                   background: me ? 'var(--ink)' : m.from < 0 ? 'var(--paper)' : 'transparent', color: me ? 'var(--paper)' : 'var(--ink)', border: '1px solid var(--line)', ...emojiStyle(m.text),
                 }}>{m.text}</span>}

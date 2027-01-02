@@ -11,6 +11,7 @@ import { chatWords, stickerIn, stickerText } from '../net/stickers'
 import { LazySticker } from '../account/LazyAvatar'
 import { useSendImage } from './chatImage'
 import { emojiStyle, Reactable } from './Reactions'
+import { skinClass } from './chatSkin'
 import { chatInk, chatTint, GROUP, type ChatTone } from '../ui/ChatTag'
 import { BUBBLE, ChatFloat, ChatHeader, useFloating } from './ChatFloat'
 import { wakeFollow, wakeIfTonight } from '../game/actions'
@@ -655,7 +656,7 @@ function SeatChat({ seat, onClose }: { seat: number; onClose: () => void }) {
                 {l.by ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)', marginBottom: 2 }}>{l.by}</span> : null}
                 <div style={{ maxWidth: '85%' }}>
                   <MaybeReact id={l.id} mine={!l.fromPlayer} text={l.img || stickerIn(l.text) ? '' : l.text} reacts={l.reacts} me="host" nameOf={() => seatLabel(seat, nickname)} onReact={(e) => { react(l.id!, e) }}>
-                    {l.img ? <ChatPicture img={l.img} /> : stickerIn(l.text) ? <LazySticker avatar={l.fromPlayer ? avatar : hostFace} id={stickerIn(l.text)!} size={132} /> : <div className="selectable-text" style={{
+                    {l.img ? <ChatPicture img={l.img} /> : stickerIn(l.text) ? <LazySticker avatar={l.fromPlayer ? avatar : hostFace} id={stickerIn(l.text)!} size={132} /> : <div className={l.fromPlayer ? 'selectable-text' : skinClass(hostFace, l.text)} style={{
                       ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, lineHeight: 1.35, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
                       background: l.fromPlayer ? chatTint(tone, BUBBLE) : 'var(--ink)', color: l.fromPlayer ? 'var(--ink)' : 'var(--paper)', ...emojiStyle(l.text),
                     }}>{l.text}</div>}
@@ -1018,7 +1019,7 @@ function GroupChat({ id, onClose, onEdit }: { id: string; onClose: () => void; o
             <div style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', display: 'flex', flexDirection: 'column', gap: 2, alignItems: me ? 'flex-end' : 'flex-start' }}>
               {named ? <span style={{ ...rounded(12, 800), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{seatLabel(m.from, m.by || roomSeats?.[m.from]?.name)}</span> : null}
               <Reactable mine={me} text={m.img || stickerIn(m.text) ? '' : m.text} reacts={m.reacts} me="host" nameOf={(r) => seatLabel(Number(r.by), roomSeats?.[Number(r.by)]?.name)} onReact={(e) => { react(m.id, e, { group: g.id }) }}>
-                {m.img ? <ChatPicture img={m.img} /> : stickerIn(m.text) ? <LazySticker avatar={me ? hostFace : roomSeats?.[m.from]?.avatar} id={stickerIn(m.text)!} size={132} /> : <span className="selectable-text" style={{
+                {m.img ? <ChatPicture img={m.img} /> : stickerIn(m.text) ? <LazySticker avatar={me ? hostFace : roomSeats?.[m.from]?.avatar} id={stickerIn(m.text)!} size={132} /> : <span className={me ? skinClass(hostFace, m.text) : 'selectable-text'} style={{
                   ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
                   background: me ? 'var(--ink)' : chatTint(GROUP, BUBBLE), color: me ? 'var(--paper)' : 'var(--ink)', ...emojiStyle(m.text),
                 }}>{m.text}</span>}

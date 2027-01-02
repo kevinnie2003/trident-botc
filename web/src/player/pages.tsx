@@ -12,6 +12,7 @@ import { stickerIn, stickerText } from '../net/stickers'
 import { LazySticker } from '../account/LazyAvatar'
 import { useSendImage } from '../online/chatImage'
 import { emojiStyle, Reactable } from '../online/Reactions'
+import { skinClass } from '../online/chatSkin'
 import { useBackLayer } from '../ui/backLayer'
 import { useSettings, type SeatMode } from '../settings/store'
 import { muteGifts } from '../net/gifts'
@@ -104,7 +105,7 @@ export function WhisperPage({ onClose, top, under }: { /** 不给就是常驻在
   const bubble = (id: string, body: string, mine: boolean, state?: string, pending = false, reacts?: Reaction[], img?: ChatImage) => {
     const sticker = stickerIn(body)
     const words = img ? <span style={{ opacity: pending ? 0.6 : 1 }}><ChatPicture img={img} /></span> : sticker ? <span style={{ opacity: pending ? 0.6 : 1 }}><LazySticker avatar={mine ? my : host} id={sticker} size={132} /></span> : (
-      <span className="selectable-text" style={{
+      <span className={pending ? 'selectable-text' : skinClass(mine ? my : host, body)} style={{
         ...rounded(16, 700), padding: '8px 12px', borderRadius: 14, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.35,
         ...(pending ? { border: '1.5px dashed var(--muted)', color: 'var(--ink)' } : !mine ? { border: '1px solid var(--line)', color: 'var(--ink)' } : { border: '1px solid var(--line)', background: 'var(--ink)', color: 'var(--paper)' }),
         ...(pending ? {} : emojiStyle(body)),

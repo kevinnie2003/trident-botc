@@ -1,3 +1,4 @@
+import { SKINS as BUBBLES, skinOf } from '../online/chatSkin'
 import { FX_ART } from './lookPoolArt'
 import { FRAMES } from './lookPoolArt'
 import { rarityOf } from './lookRarity'
@@ -27,6 +28,11 @@ describe('装扮', () => {
     expect(ids('enter')).toBe('none drop smoke portal swarm bolt coffin blossom meteor rebirth')
     expect(ids('accuse')).toBe('none beam arrow writ gavel crows dragon cards')
     expect(ids('accused')).toBe('none spot rain cage shield hands eye throne web')
+    expect(ids('raise')).toBe('none glow flag balloon torch wisp sword sparkler')
+    expect(ids('sleep')).toBe('none cloud tent nest moon coffin dragon tub')
+    expect(ids('plate')).toBe('none wood ribbon leaf gold bat crown paw')
+    expect(ids('bubble')).toBe('none paper note cloud pixel wax starry candy')
+    expect(ids('mvp')).toBe('none carpet firework petals throne laurel galaxy disco')
     expect(partItems('gift').map((x) => x.id).sort()).toEqual([...GIFTS].sort())
   })
   it('没选动作、特效时那串字和以前一样长；选了的存得下、读得回', () => {
@@ -45,6 +51,19 @@ describe('装扮', () => {
       expect(decodeLook(code, true)).toEqual(l)
     }
     expect(decodeLook(`${plain}zzzzzz000000000099`, true)).toBeNull()
+    // 举手、床、名牌、气泡、MVP 舞台又是后来加的，再多十位
+    for (const l of [{ ...DEFAULT_LOOK, raise: 'flag' }, { ...DEFAULT_LOOK, crop, accuse: 'dragon', raise: 'sword', sleep: 'moon' }, { ...DEFAULT_LOOK, sleep: 'tub' }, { ...DEFAULT_LOOK, plate: 'paw', mvp: 'galaxy' }]) {
+      const code = encodeLook(l)
+      expect(code.length).toBe(plain.length + 28)
+      expect(decodeLook(code, true)).toEqual(l)
+    }
+    expect(decodeLook(`${plain}zzzzzz0000000000000000000099`, true)).toBeNull()
+    // 聊天页不带装扮清单，按位置读气泡
+    expect(BUBBLES).toEqual(partItems('bubble').map((x) => x.id))
+    for (const id of BUBBLES) expect(skinOf(encodeLook({ ...DEFAULT_LOOK, crop, bubble: id }))).toBe(id)
+    expect(skinOf(plain)).toBe('none')
+    expect(skinOf(undefined)).toBe('none')
+    expect(decodeLook(`${plain}zzzzzz00000000000003`, true)).toBeNull()
   })
   it('道具：免费的都能扔，其余看战绩和抽卡', () => {
     const none = { plays: [], hosted: [], owned: [] as string[] }

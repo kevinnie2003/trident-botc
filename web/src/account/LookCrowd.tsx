@@ -1,6 +1,6 @@
 // 对局里的人穿着装扮出场：开局前站在一起、获胜方合影、MVP 登场、被扔道具。没装扮的画一个灰色小人。
 // 只用公开的东西（座位、昵称、头像），不按角色、阵营换样子，夜里不画，看不出谁是谁
-import { memo, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { MicOff } from 'lucide-react'
 import { rounded } from '../ui/kit'
 import { t } from '../i18n'
@@ -10,6 +10,8 @@ import { Entrance } from './lookEffects'
 import { LookFigure, LookScene } from './LookFigure'
 import { MoveFigure } from './MoveFigure'
 import { useTalking } from '../remote/talking'
+import { hasMvpArt, MvpArt } from './MvpArt'
+import { PlateFrame, plateStyle } from './Plate'
 
 const scenes: Record<string, string> = {}
 /** 只有背景的一套，给大画面垫底 */
@@ -47,13 +49,17 @@ export function TalkMark({ seat }: { seat: number }) {
 }
 
 /** 站成一群时的名字牌，昵称要写全：stack 是一行写不下，座位号和昵称分两行，字按长度缩小 */
-export function NameTag({ p, width, stack, style, children }: { p: CrowdPerson; /** 最多多宽 */ width: number; stack: boolean; style?: CSSProperties; children?: ReactNode }) {
-  if (!stack) return <span style={{ ...crowdTag, maxWidth: width, flexShrink: 0, ...style }}><TalkMark seat={p.seat} />{tagOf(p)}{children}</span>
+export function NameTag({ p, width, stack, style: given, children }: { p: CrowdPerson; /** 最多多宽 */ width: number; stack: boolean; style?: CSSProperties; children?: ReactNode }) {
+  const plate = useMemo(() => (dressed(p.avatar) ? decodeLook(p.avatar)?.plate : undefined) ?? 'none', [p.avatar]), own = plateStyle(plate)
+  // 有名牌的外面套一层，位置给外面那层；自己、死人、投票时的底色盖过名牌的，边框留着
+  const { marginTop, marginBottom, zIndex, ...look } = given ?? {}, style = own ? { ...own, ...(look.background ? { color: '#fff' } : null), ...look } : given
+  const framed = (tag: ReactNode) => (own ? <PlateFrame id={plate} narrow={stack} style={{ marginTop, marginBottom, zIndex }}>{tag}</PlateFrame> : tag)
+  if (!stack) return framed(<span style={{ ...crowdTag, maxWidth: width, flexShrink: 0, ...(own ? { padding: '0 8px' } : null), ...style }}><TalkMark seat={p.seat} />{tagOf(p)}{children}</span>)
   const size = nameSize(p.name, width)
-  return (
+  return framed(
     <span style={{ ...crowdTag, width: 'max-content', maxWidth: width, flexShrink: 0, borderRadius: 9, padding: '1px 2px 2px', minWidth: 26, textAlign: 'center', ...rounded(size, 800), lineHeight: 1.15, whiteSpace: 'normal', overflowWrap: 'anywhere', display: '-webkit-box', WebkitBoxOrient: 'vertical', WebkitLineClamp: 3, ...style }}>
       <span style={{ display: 'block', ...rounded(11, 900), lineHeight: 1.1 }}><TalkMark seat={p.seat} />{p.seat === HOST_SEAT ? null : p.seat + 1}{children}</span>{p.name}
-    </span>
+    </span>,
   )
 }
 
@@ -117,15 +123,18 @@ export function LookCrowd({ people, bg, fill, width, max = 150, live, stage, onP
 
 /** MVP 登场：舞台上的全身，下面写名字。并列的站在一起 */
 export function MvpStage({ people, title, children }: { people: CrowdPerson[]; title: string; children: ReactNode }) {
-  const { ref, w } = useBox()
+  const { ref, w, h } = useBox(), uid = useId().replace(/[^a-zA-Z0-9]/g, '')
   const size = Math.floor(Math.min(230, (w - 16) / people.length))
+  // 并列的，用第一个换过舞台的人的；脚踩在哪按人多高算
+  const art = people.map((p) => (dressed(p.avatar) ? decodeLook(p.avatar)?.mvp : undefined) ?? 'none').find(hasMvpArt), floor = Math.max(200, 14 + size * TALL) - size * TALL * (16 / 286)
   return (
     <div ref={ref} style={{ position: 'relative', borderRadius: 16, overflow: 'hidden', background: '#15131c', color: '#fff' }}>
-      <div style={{ position: 'absolute', inset: 0 }}><LookScene code={scene('stage')} part="bg" /></div>
+      {art ? <MvpArt id={art} uid={uid} w={w} h={h} floor={floor} /> : <div style={{ position: 'absolute', inset: 0 }}><LookScene code={scene('stage')} part="bg" /></div>}
       {/* 人站在字上面，脚被压暗的那一截盖住一点 */}
       <div style={{ position: 'relative', display: 'flex', justifyContent: 'center', alignItems: 'flex-end', minHeight: 200, paddingTop: 14, animation: people.some((p) => enterOf(p.avatar) !== 'none') ? undefined : 'st-rise .6s cubic-bezier(.2,.8,.2,1) both' }}>
         {size > 0 ? people.map((p) => <Entrance key={p.seat} id={enterOf(p.avatar)} size={size}><Person avatar={p.avatar} size={size} live moves /></Entrance>) : null}
       </div>
+      {art ? <MvpArt id={art} uid={uid} w={w} h={h} floor={floor} front /> : null}
       <div style={{ position: 'relative', marginTop: -46, padding: '46px 16px 14px', background: 'linear-gradient(to top, rgba(0,0,0,.92) 60%, rgba(0,0,0,0))', display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ ...rounded(14, 900), color: '#ffd36b' }}>{title}</div>
         {children}

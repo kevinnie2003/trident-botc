@@ -21,6 +21,12 @@ export function useNightText(seat: number): NightView | undefined {
   return useTonight() ? view : undefined
 }
 
+/** 这一行 AI 写好了、现在还准 */
+export const useNightReady = (info: OrderInfo): boolean => {
+  const ready = useNightAI((s) => s.rows[nightRowKey(info)]?.state === 'ready')
+  return useTonight() && ready
+}
+
 /** 真信息还是假信息、因为什么 */
 const reason = ({ fake, why }: NightView) => (fake ? (why ? t('假信息：{why}', { why }) : t('假信息')) : why ? t('真信息：{why}', { why }) : t('真信息'))
 const waiting = (v: NightView) => (v.state === 'wait' ? t('对方选择后显示') : v.state === 'busy' ? t('局势变化，正在更新…') : t('局势变化，轮到时更新'))

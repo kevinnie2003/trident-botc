@@ -1,0 +1,13 @@
+/* 夜里的床（Bed.tsx）。动得都很慢：夜里的页面要暗、要静，谁醒着看不出来 */
+.ts-breath { animation: ts-breath 3.6s ease-in-out infinite; }
+@keyframes ts-breath { 0%, 100% { translate: 0 0 } 50% { translate: 0 2.5px } }
+.ts-z { opacity: 0; animation: ts-z 4.2s calc(var(--i) * .7s + var(--k) * -.9s) ease-out infinite; }
+@keyframes ts-z { 0% { opacity: 0; translate: 0 8px } 18% { opacity: 1 } 60% { opacity: 1 } 85%, 100% { opacity: 0; translate: 10px -34px } }
+.bed-rock { transform-origin: 100px -40px; animation: bed-rock 5s ease-in-out infinite; }
+@keyframes bed-rock { 0%, 100% { transform: rotate(-2.5deg) } 50% { transform: rotate(2.5deg) } }
+.bed-drift { animation: bed-drift 5.5s calc(var(--i) * -1.7s) ease-in-out infinite; }
+@keyframes bed-drift { 0%, 100% { translate: -3px 0 } 50% { translate: 3px -3px } }
+.bed-bubble { opacity: 0; animation: bed-bubble 5s calc(var(--i) * -1s) linear infinite; }
+@keyframes bed-bubble { 0% { opacity: 0; translate: 0 10px } 20%, 75% { opacity: .9 } 100% { opacity: 0; translate: 6px -46px } }
+.bed-still * { animation: none !important; } .bed-still .ts-z { opacity: 0; } .bed-still .bed-bubble { opacity: .9; }
+@media (prefers-reduced-motion: reduce) { .ts-breath, .ts-z, .bed-rock, .bed-drift, .bed-bubble { animation: none; } .ts-z, .bed-bubble { opacity: 1; } }

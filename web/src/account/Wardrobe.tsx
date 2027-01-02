@@ -32,19 +32,19 @@ import { RarityGem, RarityTag } from './RarityTag'
 const dim = (pct: number) => `color-mix(in srgb, var(--ink) ${pct}%, transparent)`
 type Tab = AnyPart | 'outfit'
 const SLOT_NAMES: Record<Tab, () => string> = {
-  outfit: () => t('搭配'), move: () => t('动作'), death: () => t('死亡##装扮'), enter: () => t('登场##装扮'), accuse: () => t('提名##装扮'), accused: () => t('被提名##装扮'), gift: () => t('道具'),
+  outfit: () => t('搭配'), move: () => t('动作'), death: () => t('死亡##装扮'), enter: () => t('登场##装扮'), accuse: () => t('提名##装扮'), accused: () => t('被提名##装扮'), raise: () => t('举手##装扮'), sleep: () => t('床##装扮'), plate: () => t('名牌##装扮'), bubble: () => t('气泡##装扮'), mvp: () => 'MVP', gift: () => t('道具'),
   hair: () => t('发型'), face: () => t('表情##装扮'), wear: () => t('衣服'), hat: () => t('帽子'), back: () => t('背饰'), hand: () => t('手持'), pet: () => t('宠物'), bg: () => t('背景##装扮'), frame: () => t('头像框'),
 }
 /** 两级分类：上面一排五大类，一屏放得下；下面一排是这一类里的。以后加部位放进某一大类，上面不再加 */
 const NAV: { name: () => string; tabs: Tab[] }[] = [
   { name: () => t('形象##装扮'), tabs: ['hair', 'face', 'wear', 'hat', 'hand', 'back'] },
-  { name: () => t('场景##装扮'), tabs: ['pet', 'bg', 'frame'] },
-  { name: () => t('特效##装扮'), tabs: ['move', 'enter', 'accuse', 'accused', 'death'] },
+  { name: () => t('场景##装扮'), tabs: ['pet', 'bg', 'sleep', 'frame', 'plate', 'bubble'] },
+  { name: () => t('特效##装扮'), tabs: ['move', 'enter', 'accuse', 'accused', 'raise', 'death', 'mvp'] },
   { name: () => t('道具'), tabs: ['gift'] },
   { name: () => t('搭配'), tabs: ['outfit'] },
 ]
 /** 上面的大图要演一遍的 */
-const STAGED = ['move', 'death', 'enter', 'accuse', 'accused', 'gift'] as const
+const STAGED = ['move', 'death', 'enter', 'accuse', 'accused', 'raise', 'sleep', 'plate', 'bubble', 'mvp', 'gift'] as const
 const isStaged = (x: Tab): x is (typeof STAGED)[number] => (STAGED as readonly string[]).includes(x)
 const TEAM_TEXT = {
   townsfolk: (n: number) => t('当过 {n} 次镇民', { n }), outsider: (n: number) => t('当过 {n} 次外来者', { n }), minion: (n: number) => t('当过 {n} 次爪牙', { n }),
@@ -225,7 +225,7 @@ export function Wardrobe({ onClose, wear, outfit, draw = false }: { onClose: () 
       {NAV[nav].tabs.length > 1 ? (
         <div className="scroll-hidden" style={{ display: 'flex', gap: isEnglish ? 18 : 22, overflowX: 'auto', flexShrink: 0, margin: compact ? '-4px -16px 0' : '-4px 0 0', padding: compact ? '0 16px' : '0 2px' }}>
           {NAV[nav].tabs.map((s) => (
-            <button key={s} aria-pressed={tab === s} onClick={() => setTab(s)} style={{ ...rounded(15, tab === s ? 900 : 700), position: 'relative', height: 36, padding: '0 1px', flexShrink: 0, whiteSpace: 'nowrap', color: tab === s ? 'var(--ink)' : dim(55), boxShadow: tab === s ? 'inset 0 -2.5px var(--ink)' : 'none' }}>{SLOT_NAMES[s]()}{isNew(s) ? <NewMark top={4} right={-7} /> : null}</button>
+            <button key={s} aria-pressed={tab === s} onClick={(e) => { setTab(s); e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }) }} style={{ ...rounded(15, tab === s ? 900 : 700), position: 'relative', height: 36, padding: '0 1px', flexShrink: 0, whiteSpace: 'nowrap', color: tab === s ? 'var(--ink)' : dim(55), boxShadow: tab === s ? 'inset 0 -2.5px var(--ink)' : 'none' }}>{SLOT_NAMES[s]()}{isNew(s) ? <NewMark top={4} right={-7} /> : null}</button>
           ))}
         </div>
       ) : null}

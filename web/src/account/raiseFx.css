@@ -1,0 +1,28 @@
+/* 举手特效（RaiseFx.tsx）。手举着就一直演，只动 transform、opacity */
+.rs .rs-in { transform-origin: 0 0; animation: rs-in .35s cubic-bezier(.3, 1.5, .5, 1) both; }
+@keyframes rs-in { from { opacity: 0; transform: scale(.2) } }
+.rs .rs-sway { transform-origin: 0 0; animation: rs-sway 1.8s ease-in-out infinite; }
+@keyframes rs-sway { 0%, 100% { transform: rotate(2deg) } 50% { transform: rotate(-5deg) } }
+.rs .rs-pulse { transform-box: fill-box; transform-origin: center; animation: rs-pulse 1.5s ease-in-out infinite; }
+@keyframes rs-pulse { 0%, 100% { transform: scale(.88) } 50% { transform: scale(1.12) } }
+.rs .rs-turn { transform-origin: 0 0; animation: rs-turn 7s linear infinite; }
+@keyframes rs-turn { to { transform: rotate(360deg) } }
+.rs .rs-flap { transform-origin: 0 20px; animation: rs-flap 1.1s ease-in-out infinite; }
+@keyframes rs-flap { 0%, 100% { transform: skewY(5deg) scaleX(1) } 50% { transform: skewY(-7deg) scaleX(.86) } }
+.rs .rs-float { animation: rs-float 2.2s calc(var(--i) * -.7s) ease-in-out infinite; }
+@keyframes rs-float { 0%, 100% { transform: translate(-3px, 4px) } 50% { transform: translate(3px, -5px) } }
+.rs .rs-flame { transform-origin: 0 0; animation: rs-flame .5s ease-in-out infinite alternate; }
+@keyframes rs-flame { from { transform: scale(1.04, .94) skewX(4deg) } to { transform: scale(.94, 1.1) skewX(-5deg) } }
+.rs .rs-rise { opacity: 0; animation: rs-rise 1.8s calc(var(--i) * -.3s) linear infinite; }
+@keyframes rs-rise { 0% { opacity: 0; transform: translateY(16px) scale(.4) } 25%, 60% { opacity: 1 } 100% { opacity: 0; transform: translateY(-46px) scale(.8) } }
+.rs .rs-glint { opacity: 0; animation: rs-glint 2.1s calc(var(--i) * -.3s) ease-in-out infinite; }
+@keyframes rs-glint { 0%, 50%, 100% { opacity: 0; transform: scale(.2) } 25% { opacity: 1; transform: scale(1) rotate(45deg) } }
+.rs .rs-shine { opacity: 0; animation: rs-shine 2.2s .5s ease-in infinite; }
+@keyframes rs-shine { 0%, 50% { opacity: 0; transform: translateY(26px) } 58% { opacity: .95 } 82% { opacity: .95 } 90%, 100% { opacity: 0; transform: translateY(-84px) } }
+.rs .rs-ring { transform-origin: 0 0; opacity: 0; animation: rs-ring 2s calc(var(--i, 0) * -1s) ease-out infinite; }
+@keyframes rs-ring { 0% { opacity: 0; transform: scale(.4) } 20% { opacity: 1 } 100% { opacity: 0; transform: scale(1.25) } }
+.rs .rs-spit { transform-origin: 0 0; animation: rs-spit .7s calc(var(--i) * -.05s) ease-out infinite; }
+@keyframes rs-spit { 0% { opacity: 0; transform: scale(.25) } 20%, 75% { opacity: 1 } 100% { opacity: 0; transform: scale(1.15) } }
+.rs-still * { animation: none !important; } .rs-still :is(.rs-rise, .rs-glint) { opacity: 1; }
+.rs-still .rs-shine { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .rs * { animation: none !important; } .rs :is(.rs-rise, .rs-glint) { opacity: 1; } .rs :is(.rs-shine, .rs-ring) { opacity: 0; } }

@@ -20,7 +20,7 @@ import { isGrimoireViewer } from '../net/grimoire'
 import { t } from '../i18n'
 import { openNotepadWith } from '../overlays/Notepad'
 import { Bluffs } from '../mobile/InfoPage'
-import { NightLine } from './NightAI'
+import { NightLine, useNightReady } from './NightAI'
 import { ChooseSheet, rememberedChoose } from './ChooseSheet'
 import { InfoSheet } from './InfoSheet'
 import { MarkButtons } from './MarkButtons'
@@ -166,6 +166,8 @@ function SeatActions({ info, stop }: { info: OrderInfo; stop: (e: React.PointerE
   const known = { me: seat, ...(answer ? { picked: answer.picks ?? [], roles: answer.rolePicks ?? [] } : {}) }
 
   const openChat = () => openWhisper(seat, false, info)
+  // AI 已经写好的，“发信息”直接带出那句；没写好、不准了才按魔典填空
+  const written = useNightReady(info)
   const asks = steps.flatMap((s) => (s.k === 'ask' && !s.of ? [s.ask] : []))
   const dueAsks = groups.flatMap((g) => g.steps.flatMap((s) => (s.k === 'ask' && !s.of ? [!!g.now] : []))).flatMap((due, i) => (due ? [i] : []))
   const due = (k: DutyStep['k']) => groups.some((g) => g.now && g.steps.some((s) => s.k === k))
@@ -195,7 +197,7 @@ function SeatActions({ info, stop }: { info: OrderInfo; stop: (e: React.PointerE
         return button(`ask${n}`, asks.length > 1 && what ? t('让他选 {what}', { what }) : t('让他选'), () => setChoosing({ guess: s.ask, key: n ? `${name}#${n}` : name }))
       }
       // 有几种说法的只放一个按钮，进去再挑
-      if (s.k === 'info' && !told) { told = true; return button('info', room ? t('发信息') : t('写信息'), () => setTelling(infos), can || !room) }
+      if (s.k === 'info' && !told) { told = true; return button('info', room ? t('发信息') : t('写信息'), () => (room && written ? openChat() : setTelling(infos)), can || !room) }
       return null
     }),
   ])

@@ -17,14 +17,10 @@
 .ts-walk { animation: ts-walk .5s ease-out both; }
 @keyframes ts-walk { from { translate: var(--from) 24px; opacity: 0; scale: .8 } }
 .ts-stand :is(.dt-doorL, .dt-doorR) { animation: none !important; }
-.ts-breath { animation: ts-breath 3.6s ease-in-out infinite; }
-@keyframes ts-breath { 0%, 100% { translate: 0 0 } 50% { translate: 0 2.5px } }
-.ts-z { opacity: 0; animation: ts-z 4.2s calc(var(--i) * .7s + var(--k) * -.9s) ease-out infinite; }
-@keyframes ts-z { 0% { opacity: 0; translate: 0 8px } 18% { opacity: 1 } 60% { opacity: 1 } 85%, 100% { opacity: 0; translate: 10px -34px } }
 .ts-hung { position: absolute; left: 50%; padding: 0; background: none; display: flex; flex-direction: column; align-items: center; opacity: 1; }
 .ts-swing { position: relative; display: block; transform-origin: 50% 0; animation: ts-swing 3.4s ease-in-out infinite; }
 @keyframes ts-swing { 0%, 100% { rotate: -5deg } 50% { rotate: 5deg } }
-@media (prefers-reduced-motion: reduce) { .ts-swing, .ts-ghost, .ts-breath, .ts-z, .ts-raised, .ts-up, .ts-walk, .ts-round, .ts-now::after { animation: none; } .ts-z { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ts-swing, .ts-ghost, .ts-raised, .ts-up, .ts-walk, .ts-round, .ts-now::after { animation: none; } }
 
 /* 表情包 */
 .sticker-man { filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff) drop-shadow(0 1px 2px rgba(0, 0, 0, .35)); }
@@ -32,20 +28,4 @@
 .sticker-mark { animation: ts-mark 1.6s calc(var(--i, 0) * .2s) ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes ts-mark { 0%, 100% { translate: 0 0 } 50% { translate: 0 -5px } }
 
-/* 只在场面里用的几个动作：举手、指人、吓一跳、摊手 */
-.mv-raise .mv-l { animation: mv-raise-l 1.8s ease-in-out infinite; }
-@keyframes mv-raise-l { 0%, 100% { transform: rotate(150deg) } 50% { transform: rotate(140deg) } }
-.mv-point .mv-r { animation: mv-point-r 1.6s ease-in-out infinite; }
-@keyframes mv-point-r { 0%, 100% { transform: rotate(-66deg) } 50% { transform: rotate(-72deg) } }
-.mv-point .mv-b { animation: mv-point-b 1.6s ease-in-out infinite; }
-@keyframes mv-point-b { 0%, 100% { transform: rotate(3deg) } 50% { transform: rotate(5deg) } }
-.mv-gasp .mv-b { animation: mv-gasp-b 1.2s ease-in-out infinite; }
-@keyframes mv-gasp-b { 0%, 100% { transform: rotate(3deg) } 50% { transform: rotate(4.5deg) translateY(-2px) } }
-.mv-gasp .mv-l { animation: mv-gasp-l 1.2s ease-in-out infinite; }
-@keyframes mv-gasp-l { 0%, 100% { transform: rotate(38deg) } 50% { transform: rotate(48deg) } }
-.mv-vow .mv-l { animation: mv-vow-l 2.6s ease-in-out infinite; }
-@keyframes mv-vow-l { 0%, 100% { transform: rotate(-58deg) } 50% { transform: rotate(-62deg) } }
-.mv-vow .mv-h { animation: mv-heart-h 2.6s ease-in-out infinite; }
-.mv-eye .mv-h { animation: mv-eye-h 2.4s ease-in-out infinite; }
-@keyframes mv-eye-h { 0%, 100% { transform: rotate(-7deg) } 45%, 60% { transform: rotate(7deg) translateX(3px) } }
 .sticker-still * { animation-play-state: paused !important; animation-delay: -0.7s !important; }

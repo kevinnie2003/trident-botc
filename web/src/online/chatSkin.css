@@ -1,0 +1,25 @@
+/* 聊天气泡（chatSkin.ts）。颜色自己定死，深色、浅色模式一样；字要看得清，花样放在角上 */
+.cb { position: relative; display: block; border: 0 !important; isolation: isolate; }
+.cb::before, .cb::after { content: ''; position: absolute; pointer-events: none; }
+.cb-paper { color: #4a2f12 !important; background: linear-gradient(90deg, rgba(150, 100, 40, .28), transparent 9%, transparent 91%, rgba(150, 100, 40, .28)), #f3e2bb !important; border-radius: 5px !important; padding: 10px 15px !important; margin: 4px 5px; box-shadow: inset 0 0 0 1.5px #c79f5f; }
+.cb-paper::before, .cb-paper::after { left: -5px; right: -5px; height: 8px; border-radius: 5px; background: linear-gradient(#f9eccb, #cfa868); box-shadow: 0 0 0 1.5px #a67c3c; }
+.cb-paper::before { top: -4px; } .cb-paper::after { bottom: -4px; }
+.cb-note { color: #40330a !important; background: linear-gradient(315deg, transparent 11px, #ffe27a 11.5px) !important; border-radius: 3px !important; padding: 13px 14px 11px !important; margin-top: 6px; }
+.cb-note::before { top: -6px; left: 50%; width: 46px; height: 13px; margin-left: -23px; background: rgba(120, 190, 200, .78); transform: rotate(-3deg); border-radius: 2px; }
+.cb-note::after { right: 0; bottom: 0; border: 8px solid; border-color: #d9b340 transparent transparent #d9b340; }
+.cb-cloud { color: #2a3b5c !important; background: #dfeafb !important; border-radius: 22px !important; padding: 10px 17px !important; margin: 9px 4px 6px; }
+.cb-cloud::before { z-index: -1; left: 14px; top: -7px; width: 26px; height: 26px; border-radius: 50%; background: #dfeafb; box-shadow: 24px -2px 0 2px #dfeafb; }
+.cb-cloud::after { z-index: -1; right: 12px; bottom: -6px; width: 22px; height: 22px; border-radius: 50%; background: #dfeafb; box-shadow: -22px 1px 0 1px #dfeafb; }
+.cb-pixel { color: #16233a !important; background: #fdfdf4 !important; border-radius: 0 !important; padding: 9px 13px !important; margin: 5px; box-shadow: 0 -4px #2b4a7d, 0 4px #2b4a7d, -4px 0 #2b4a7d, 4px 0 #2b4a7d, inset -3px -3px #c9d5ea; }
+.cb-pixel::before { right: 9px; bottom: -11px; width: 8px; height: 4px; background: #2b4a7d; } .cb-pixel::after { right: 9px; bottom: -7px; width: 12px; height: 4px; background: #2b4a7d; }
+.cb-wax { color: #3b2a22 !important; background: #fbf3e4 !important; border-radius: 7px !important; padding: 10px 30px 10px 14px !important; margin-bottom: 5px; box-shadow: inset 0 0 0 1.5px #d4bfa0, inset 0 0 0 4px #fbf3e4, inset 0 0 0 5px #e5d3b6; }
+.cb-wax::before { right: -5px; bottom: -6px; width: 26px; height: 26px; border-radius: 48% 52% 55% 45% / 52% 46% 54% 48%; background: radial-gradient(circle at 36% 32%, #e2606a, #b0202f 55%, #861420); }
+.cb-wax::after { right: 2px; bottom: 1px; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 2px #7d121d; background: #c33543; }
+.cb-starry { color: #fdf6dc !important; background: radial-gradient(circle at 12% 24%, #fff 0 1px, transparent 1.6px), radial-gradient(circle at 78% 18%, #ffe9a6 0 1.4px, transparent 2px), radial-gradient(circle at 34% 84%, #cfe0ff 0 1.2px, transparent 1.8px), radial-gradient(circle at 62% 70%, #fff 0 .9px, transparent 1.5px), radial-gradient(circle at 92% 62%, #cfe0ff 0 1px, transparent 1.6px), linear-gradient(125deg, #1b2358, #452a7a 60%, #7a3a86) !important; border-radius: 16px !important; padding: 11px 17px !important; margin: 7px 5px 3px; box-shadow: inset 0 0 0 1.5px #f0c552; }
+.cb-starry::before { left: -7px; top: -9px; width: 21px; height: 21px; border-radius: 50%; background: radial-gradient(circle at 74% 34%, transparent 8px, #ffd95e 8.6px); }
+.cb-starry::after { right: -6px; bottom: -6px; width: 18px; height: 18px; background: #ffe9a6; clip-path: polygon(50% 0, 59% 41%, 100% 50%, 59% 59%, 50% 100%, 41% 59%, 0 50%, 41% 41%); animation: cb-wink 3s ease-in-out infinite; }
+@keyframes cb-wink { 50% { scale: .6; opacity: .7 } }
+.cb-candy { color: #6b1f3d !important; background: linear-gradient(#ffd3e1, #ffb7cf) !important; border-radius: 13px !important; padding: 9px 15px !important; margin: 2px 13px; box-shadow: inset 0 0 0 2px #e8668f, inset 0 0 0 4px #fff0f5; }
+.cb-candy::before, .cb-candy::after { top: 50%; width: 14px; height: 26px; margin-top: -13px; background: repeating-linear-gradient(0deg, #e8668f 0 4px, #f9a3bf 4px 8px); }
+.cb-candy::before { left: -13px; clip-path: polygon(0 0, 100% 36%, 100% 64%, 0 100%, 30% 50%); } .cb-candy::after { right: -13px; clip-path: polygon(100% 0, 0 36%, 0 64%, 100% 100%, 70% 50%); }
+@media (prefers-reduced-motion: reduce) { .cb-starry::after { animation: none; } }
