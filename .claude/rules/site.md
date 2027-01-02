@@ -14,6 +14,8 @@ paths:
 - 手机底栏是首页、剧本、对局、社区、我的。角色大全在“剧本”的标题上切换，战绩和说书记录只在“对局”。加一页要同时改 `SiteTopBar` 的 `PATHS`、`vite.config.ts` 的 `HOME_PAGES`、`sw.js` 的 `PAGES`。剧本库手机上一行三个。
 - 根目录的 `sw.js` 范围盖住整个站，只处理主网站的路由，别的一律不碰。页面里用 `offline.ts` 的 `activeWorker(scope)`，不要用 `navigator.serviceWorker.ready`。
 - 图标全站只有一个，源文件 `docs/icon/h-site.svg`，用 `tools/readme-images/icons.mjs` 导出。
+- 手机首页整页是夜景（浅色模式也是，用户选的），颜色用 `home/nightParts.tsx` 的 `NIGHT_VARS`；钟楼、月亮画在 `home/TownNight.tsx`，月亮在钟楼右边、不被卡片挡住。玩家和说书人两块卡片一样显眼。
+- 手机底栏是液态玻璃（`ui/glass.tsx`）。iPhone 的浏览器不认 `backdrop-filter` 里的 SVG 滤镜，写了会整块不模糊，所以边缘折射只给 Chrome。
 - 首页的标题字体 `title.woff2` 切过字，改标题要重新切。
 - 界面改了位置，新手教程（`tutorial/demo.ts`）圈的地方要跟着看一遍。规则教程强调这是逻辑游戏，不盘场外。
 - 相克有两种写法（单独一条 `a jinxed`，和写在角色身上的 `jinxes`），读和写都要顾到。

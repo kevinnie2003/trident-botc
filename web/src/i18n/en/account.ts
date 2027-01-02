@@ -397,7 +397,6 @@ export default {
   '邀请好友': 'Invite friends',
   '你仍在房间 {code} 入座，加入新房间将离开原座位。': 'You are seated in room {code}. Joining another room releases that seat.',
   '留在 {code}': 'Stay in {code}',
-  '好友在的房间': 'Friends in rooms',
 
   // 年度总结（account/yearReview.ts、YearReviewPage.tsx、YearPoster.tsx、YearReviewEntry.tsx）
   '年度总结': 'Year in Review',

@@ -18,10 +18,11 @@ import { SFIcon } from '../ui/SFIcon'
 import { isEnglish, t } from '../i18n'
 import { CommunityPreview } from './CommunityPreview'
 import { joinOnline, openGame, resumeGame } from './launch'
-import { CodeBoxes, NightButton, NightCard, NightLabel, NightRow, NightSky, SiteName } from './nightParts'
+import { CodeBoxes, NIGHT_VARS, NightButton, NightCard, NightRow, SiteName } from './nightParts'
 import { TutorialCards } from '../tutorial/TutorialPicker'
 import { useDesktop } from '../ui/desktop'
 import { TAB_PAD } from './tabBar'
+import { GROUND, SKY, TownNight } from './TownNight'
 
 // 徽章图标很大，画好首页再下载
 const StatsSummary = lazy(() => import('../account/StatsSummary').then((m) => ({ default: m.StatsSummary })))
@@ -58,21 +59,26 @@ export function HomeTab({ narrow, right, onStart, onAist, onImage, onGames, onLi
       </div>
     </div>
   )
+  // 手机：整页都是夜景（2027-01-02 用户选的）。不放社区（用户定过别再加东西），下面标签栏里有
+  if (narrow) return (
+    <div className="scroll-hidden" style={{ ...NIGHT_VARS, position: 'relative', flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', paddingBottom: TAB_PAD, background: `linear-gradient(180deg, ${GROUND} 320px, #0c1228)` }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px 0', position: 'absolute', zIndex: 2, left: 0, right: 0 }}>
+        <img src={APP_ICON} alt="" width={36} height={36} draggable={false} style={{ display: 'block', flexShrink: 0, borderRadius: 8 }} />
+        <SiteName size={20} />
+        {right}
+      </div>
+      <Banner narrow onStart={onStart} onAist={onAist} />
+      <div style={{ maxWidth: 900, margin: '0 auto', padding: '24px 0 12px' }}><Scripts narrow onLibrary={onLibrary} /></div>
+      <Footer />
+    </div>
+  )
   return (
-    <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: narrow ? `0 0 ${TAB_PAD}` : '24px 28px 28px' }}>
-      <div style={{ maxWidth: narrow ? 560 : 1200, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: narrow ? 0 : 20, position: 'relative' }}>
-        {narrow ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '14px 18px 0', flexShrink: 0, position: 'absolute', zIndex: 2, left: 0, right: 0, color: '#fff', ['--muted' as string]: 'rgba(255,255,255,.62)', ['--paper' as string]: 'rgba(255,255,255,.14)', ['--ink' as string]: '#fff' }}>
-            <img src={APP_ICON} alt="" width={36} height={36} draggable={false} style={{ display: 'block', flexShrink: 0, borderRadius: 8 }} />
-            <SiteName size={20} />
-            {right}
-          </div>
-        ) : null}
-        <Banner narrow={narrow} onStart={onStart} onAist={onAist} />
-        <div style={{ display: 'grid', gridTemplateColumns: narrow ? 'minmax(0, 1fr)' : 'minmax(0, 2.1fr) minmax(0, 1fr)', gap: narrow ? 14 : 20, ...(narrow ? { position: 'relative', marginTop: -28, paddingTop: 26, borderRadius: '28px 28px 0 0', background: 'var(--mainbg)' } : null) }}>
-          {narrow ? <Scripts narrow onLibrary={onLibrary} /> : <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}><Scripts narrow={false} onLibrary={onLibrary} />{posts}</div>}
-          {/* 手机首页不放社区（用户定过别再加东西），下面标签栏里有 */}
-          {narrow ? null : <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}><Panel><Mine onMe={onMe} onGames={onGames} /></Panel><Tools onImage={onImage} onGames={onGames} /></div>}
+    <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: '24px 28px 28px' }}>
+      <div style={{ maxWidth: 1200, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <Banner narrow={false} onStart={onStart} onAist={onAist} />
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2.1fr) minmax(0, 1fr)', gap: 20 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}><Scripts narrow={false} onLibrary={onLibrary} />{posts}</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}><Panel><Mine onMe={onMe} onGames={onGames} /></Panel><Tools onImage={onImage} onGames={onGames} /></div>
         </div>
         <Footer />
       </div>
@@ -96,36 +102,28 @@ function Banner({ narrow, desktop = false, onStart, onAist }: { narrow: boolean;
   const roomRow = room && !room.old ? (
     <NightRow title={t('房间 {code}', { code: room.code })} sub={room.ended ? t('对局已结束') : t('当前仍在房间中')} button={room.ended ? t('看结算') : t('回到房间')} onClick={() => { location.href = ONLINE }} />
   ) : null
-  const friendRows = friends.length ? (
-    <div>
-      <NightLabel>{t('好友在的房间')}</NightLabel>
-      {friends.slice(0, 3).map((r) => (
-        <NightRow
-          key={r.code} title={r.names} sub={t('在 {code}', { code: r.code })} button={t('进入')} onClick={() => joinOnline(r.code)}
-          left={<LazyAvatar avatar={r.people[0].avatar} name={r.people[0].name} size={32} />}
-        />
-      ))}
-    </div>
-  ) : null
+  const friendRows = friends.slice(0, 3).map((r) => (
+    <NightRow
+      key={r.code} quiet title={r.names} sub={t('在 {code}', { code: r.code })} button={t('进入')} onClick={() => joinOnline(r.code)}
+      left={<LazyAvatar avatar={r.people[0].avatar} name={r.people[0].name} size={34} />}
+    />
+  ))
   const noRelay = relayURL() ? null : <div style={{ ...rounded(14, 700), color: '#ffb4a8' }}>{t('联机功能暂不可用')}</div>
 
   const storyteller = (
-    <NightCard
-      narrow={narrow} title={t('我是说书人')} sub={t('选择剧本并完成配板后开局')}
-      right={desktop ? null : <NightButton small ghost onClick={startTutorial}>{t('新手教程')}</NightButton>}
-    >
+    <NightCard title={t('我是说书人')} sub={t('选择剧本并完成配板后开局')} onTeach={desktop ? undefined : startTutorial}>
       {game ? <NightRow title={gameName} sub={gameSub} button={t('继续带局')} onClick={resumeGame} /> : null}
       <div style={{ display: 'flex', gap: 10, marginTop: 'auto' }}>
-        <NightButton onClick={onStart} style={{ flex: 1.5 }}>{t('开始说书')}</NightButton>
+        <NightButton onClick={onStart} style={{ flex: 1.5, padding: '0 12px' }}>{t('开始说书')}</NightButton>
         <NightButton ghost onClick={onAist} style={{ flex: 1, padding: '0 12px' }}>{t('AI 说书')}</NightButton>
       </div>
     </NightCard>
   )
   const player = (
-    <NightCard narrow={narrow} title={t('我是玩家')} sub={t('向说书人获取房间号')} right={desktop ? null : <NightButton small ghost onClick={startPlayerTutorial}>{t('新手教程')}</NightButton>}>
+    <NightCard title={t('我是玩家')} sub={t('向说书人获取房间号')} onTeach={desktop ? undefined : startPlayerTutorial}>
       {roomRow}
       {noRelay}
-      <div style={{ marginTop: 'auto' }}><CodeBoxes row={!narrow} button={t('进房间')} onJoin={joinOnline} /></div>
+      <div style={{ marginTop: 'auto' }}><CodeBoxes button={t('进房间')} onJoin={joinOnline} /></div>
       {friendRows}
     </NightCard>
   )
@@ -133,23 +131,28 @@ function Banner({ narrow, desktop = false, onStart, onAist }: { narrow: boolean;
   // 名字左上角已经有了，这里不再放大标题（2026-12-29 用户定的），读屏的还要有一个
   const name = <h1 style={{ position: 'absolute', width: 1, height: 1, margin: 0, overflow: 'hidden', clipPath: 'inset(50%)' }}>{t('三叉戟')}</h1>
 
-  // 月亮在下面、钟楼右边，不和钟楼叠在一起，也不被卡片挡住（2026-12-29 用户定的）
+  // 夜景的高度跟着屏幕：iPhone 浏览器上下有两条栏，矮的时候两块卡片也要整个露在底栏上面
   if (narrow) return (
-    <NightSky moon={{ width: 48, height: 48, left: 'min(67% + 42px, 100% - 68px)', bottom: 72 }} skyline="auto" lift={28} stars="100%" style={{ padding: '76px 14px 138px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <>
       {name}
-      {player}
-      {storyteller}
-    </NightSky>
+      <div style={{ overflow: 'hidden', background: SKY }}><TownNight style={{ height: 'clamp(200px, 39dvh, 350px)' }} /></div>
+      <div style={{ position: 'relative', maxWidth: 872, margin: '-14px auto 0', padding: '0 14px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(330px, 100%), 1fr))', alignItems: friends.length ? 'start' : 'stretch', gap: 12 }}>
+        {player}
+        {storyteller}
+      </div>
+    </>
   )
-  // 大屏：两块并排，右边留给钟楼和月亮。平时一样高；列了好友的房间时玩家那块会高很多，说书人那块不跟着拉长
+  // 大屏：两块并排，右边留给钟楼和月亮，房子一直接到卡片后面。列了好友的房间时玩家那块会高一些，说书人那块不跟着拉长
   return (
-    <NightSky moon={{ width: 'clamp(74px, 6.6vw, 100px)', aspectRatio: '1', right: desktop ? '3%' : '2.6%', bottom: 'clamp(74px, 6.4vw, 104px)' }} skyline="auto" pan={-274} stars="72%" style={{
-      borderRadius: desktop ? 26 : 30, padding: desktop ? '40px 36px 84px' : '32px 28px 84px', minHeight: 280, boxSizing: 'border-box', display: 'grid', alignItems: friends.length ? 'start' : 'stretch', gap: desktop ? 20 : 16, gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) 21%',
+    <div style={{
+      ...NIGHT_VARS, position: 'relative', isolation: 'isolate', overflow: 'hidden', flexShrink: 0, background: SKY, borderRadius: desktop ? 26 : 30, minHeight: desktop ? 340 : 320, boxSizing: 'border-box', padding: desktop ? '36px 36px 44px' : '28px 28px 36px',
+      display: 'grid', alignContent: 'center', alignItems: friends.length ? 'start' : 'stretch', gap: desktop ? 20 : 16, gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr) 30%',
     }}>
+      <div style={{ position: 'absolute', zIndex: -1, right: 0, top: 0, bottom: 0, width: '34%' }}><TownNight style={{ height: '100%' }} /></div>
       {name}
       {player}
       {storyteller}
-    </NightSky>
+    </div>
   )
 }
 

@@ -14,6 +14,7 @@ import { isDarkNow, useSettings } from '../settings/store'
 import { RULES } from '../site'
 import { AlertHost, alertShowing } from '../ui/Alert'
 import { rounded } from '../ui/kit'
+import { GlassBar } from '../ui/glass'
 import { SFIcon } from '../ui/SFIcon'
 import { ToastHost } from '../ui/Toasts'
 import { closeTopLayer, startBackLayers, syncBackLayers, useBackLayer } from '../ui/backLayer'
@@ -27,6 +28,7 @@ import { HomeTab } from './HomeTab'
 import { InstallTip } from './InstallTip'
 import { ImageScript, OwnScripts } from './OwnScripts'
 import { useCovered } from './tabBar'
+import { NIGHT_TOP } from './TownNight'
 import { OPEN_IMPORT } from '../ai/openPick'
 import { OPEN_RULES } from '../tutorial/ask'
 import { TutorialPicker } from '../tutorial/TutorialPicker'
@@ -96,6 +98,14 @@ export function HomeApp() {
   }
 
   useEffect(() => { document.documentElement.dataset.theme = dark ? 'dark' : 'light' }, [dark])
+  // 手机首页整页是夜景，最上面的状态栏也跟着是夜空的颜色
+  const night = narrow && tab === 'home' && !rules
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]'), day = meta?.content
+    if (!night || !meta || day === undefined) return
+    meta.content = NIGHT_TOP
+    return () => { meta.content = day }
+  }, [night])
   const show = (next: Tab) => { setTab(next); setSeen((l) => (l.includes(next) ? l : [...l, next])) }
   /** 开着新手规则时点了别的栏：规则页跟着关上 */
   const leaveRules = () => { rulesPushed.current = false; setRules(false) }
@@ -181,7 +191,7 @@ export function HomeApp() {
   return (
     <div style={{
       ...({ '--tabpad': bar ? 'calc(96px + env(safe-area-inset-bottom) * .5)' : undefined } as React.CSSProperties),
-      position: 'fixed', inset: 0, display: 'flex', flexDirection: desktop ? 'row' : 'column', background: 'var(--mainbg)', color: 'var(--ink)',
+      position: 'fixed', inset: 0, display: 'flex', flexDirection: desktop ? 'row' : 'column', background: night ? NIGHT_TOP : 'var(--mainbg)', color: 'var(--ink)',
       paddingTop: 'env(safe-area-inset-top)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)',
     }}>
       {desktop ? <SideNav current={rules ? 'rules' : tab} onGo={go} onRules={openRules} onSearch={() => setSearching(true)} />
@@ -213,7 +223,7 @@ export function HomeApp() {
         </div>
       ) : null}
       </div>
-      {bar ? <TabBar tab={tab === 'roles' ? 'library' : tab} onGo={go} /> : null}
+      {bar ? <TabBar tab={tab === 'roles' ? 'library' : tab} dark={dark || night} onGo={go} /> : null}
       {searching ? (
         <Suspense fallback={null}>
           <SearchPalette onClose={() => setSearching(false)} onScript={(id) => openLibrary(id)} onRole={openRole} onAllScripts={(q) => openLibrary('', false, false, false, q)} />
@@ -231,15 +241,16 @@ export function HomeApp() {
   )
 }
 
-function TabBar({ tab, onGo }: { tab: Tab; onGo: (t: Tab) => void }) {
+function TabBar({ tab, dark, onGo }: { tab: Tab; dark: boolean; onGo: (t: Tab) => void }) {
+  const at = TABS.findIndex((x) => x.id === tab)
   return (
-    <nav style={{ position: 'absolute', zIndex: 20, left: 16, right: 16, bottom: 'calc(14px + env(safe-area-inset-bottom) * .5)', padding: 5, borderRadius: 999, display: 'flex', background: 'color-mix(in srgb, var(--paper) 78%, transparent)', backdropFilter: 'blur(24px) saturate(1.8)', WebkitBackdropFilter: 'blur(24px) saturate(1.8)', boxShadow: '0 10px 34px rgba(0,0,0,.13), 0 0 0 .5px color-mix(in srgb, var(--ink) 10%, transparent)' }}>
-      {TABS.map((x) => (
-        <NavLink key={x.id} id={x.id} on={tab === x.id} onGo={onGo} style={{ flex: '1 1 0', minWidth: 0, height: 52, borderRadius: 999, background: tab === x.id ? 'color-mix(in srgb, var(--ink) 8%, transparent)' : undefined, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
-          <SFIcon name={x.icon} size={23} weight={tab === x.id ? 'bold' : 'regular'} />
-          <span style={rounded(10.5, tab === x.id ? 900 : 700)}>{x.title}</span>
+    <GlassBar n={TABS.length} at={at} dim={dark} onPick={(i) => { if (i !== at) onGo(TABS[i].id) }} style={{ position: 'absolute', zIndex: 20, left: 16, right: 16, maxWidth: 560, margin: '0 auto', bottom: 'calc(14px + env(safe-area-inset-bottom) * .5)', ...(dark ? { ['--ink' as string]: '#fff' } : null) }}>
+      {(shown, held) => TABS.map((x, i) => (
+        <NavLink key={x.id} id={x.id} on={i === shown} onGo={onGo} style={{ position: 'relative', zIndex: 1, flex: '1 1 0', minWidth: 0, height: 52, color: i === shown ? 'var(--ink)' : 'color-mix(in srgb, var(--ink) 74%, transparent)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, transform: held && i === shown ? 'scale(1.12)' : undefined, transition: 'transform .2s, color .2s' }}>
+          <SFIcon name={x.icon} size={23} weight={i === shown ? 'bold' : 'regular'} />
+          <span style={rounded(10.5, i === shown ? 900 : 700)}>{x.title}</span>
         </NavLink>
       ))}
-    </nav>
+    </GlassBar>
   )
 }

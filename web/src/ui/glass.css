@@ -1,0 +1,37 @@
+/* 液态玻璃：浮在内容上的一块透明玻璃，边上一圈高光。Chrome（安卓、电脑）再加边缘折射（glass.tsx），Safari 的 backdrop-filter 不支持折射，只有模糊和高光 */
+.glass {
+  --hi: rgba(255,255,255,.95); --hi2: rgba(255,255,255,.55);
+  background: linear-gradient(180deg, rgba(255,255,255,.62), rgba(255,255,255,.42));
+  -webkit-backdrop-filter: blur(12px) saturate(1.7) brightness(1.05); backdrop-filter: blur(12px) saturate(1.7) brightness(1.05);
+  box-shadow: 0 12px 34px rgba(0,0,0,.17), 0 1px 4px rgba(0,0,0,.07), inset 0 -9px 14px -11px rgba(0,0,0,.2), inset 0 8px 12px -9px #fff;
+}
+.glass::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.2px; pointer-events: none; z-index: 2;
+  background: linear-gradient(160deg, var(--hi) 0%, var(--hi2) 22%, rgba(255,255,255,.12) 48%, var(--hi2) 76%, var(--hi) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.glass.dim {
+  --hi: rgba(255,255,255,.5); --hi2: rgba(255,255,255,.2);
+  background: linear-gradient(180deg, rgba(58,60,68,.46), rgba(22,23,28,.5));
+  box-shadow: 0 12px 34px rgba(0,0,0,.5), inset 0 8px 12px -10px rgba(255,255,255,.35), inset 0 -9px 14px -11px rgba(0,0,0,.6);
+}
+
+/* 选中那一格底下的水滴：换格时滑过去，拖着走时鼓起来 */
+.glass-drop { position: absolute; z-index: 0; top: 5px; bottom: 5px; left: 5px; border-radius: 999px; pointer-events: none; transition: transform .5s cubic-bezier(.3,1.45,.45,1); }
+.glass-drop > span {
+  position: absolute; inset: 0; border-radius: inherit; background: color-mix(in srgb, var(--ink) 9%, transparent); transition: transform .32s cubic-bezier(.3,1.6,.5,1), background .2s, box-shadow .2s;
+  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.35);
+}
+.glass-drop.go > span { animation: glass-stretch .46s ease-out; }
+.glass-drop.held { transition-duration: .09s; transition-timing-function: linear; }
+.glass-drop.held > span {
+  transform: scale(1.1, 1.17); background: linear-gradient(180deg, rgba(255,255,255,.5), rgba(255,255,255,.16));
+  box-shadow: 0 6px 18px rgba(0,0,0,.16), inset 0 0 0 1px rgba(255,255,255,.75), inset 0 6px 9px -6px #fff, inset 0 -6px 9px -6px rgba(0,0,0,.18);
+}
+.dim .glass-drop > span { background: rgba(255,255,255,.15); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.2); }
+.dim .glass-drop.held > span { background: linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,.08)); box-shadow: 0 6px 18px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.4); }
+@keyframes glass-stretch { 35% { transform: scale(1.22, .88); } 70% { transform: scale(.95, 1.05); } }
+@media (prefers-reduced-motion: reduce) { .glass-drop, .glass-drop > span { transition: none; animation: none !important; } }
+@media (prefers-reduced-transparency: reduce) { .glass, .glass.dim { background: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+/* 夜景上的玻璃卡片 */
+.glass.night { -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); background: linear-gradient(180deg, rgba(150,172,232,.2), rgba(120,142,206,.12)); box-shadow: inset 0 8px 14px -11px rgba(255,255,255,.4); }

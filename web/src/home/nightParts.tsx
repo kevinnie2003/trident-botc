@@ -1,8 +1,10 @@
-// 首页最上面的夜空：月亮、星星、底下一排屋顶和钟楼。浅色、深色模式都是夜里
+// 夜空上的部件：首页的两块玻璃卡片、房间号，新手规则页的夜空。浅色、深色模式都是夜里
 import { useRef, useState } from 'react'
 import { CODE_LENGTH, normalizeCode } from '../net/protocol'
 import { rounded } from '../ui/kit'
+import { SFIcon } from '../ui/SFIcon'
 import { isEnglish, t } from '../i18n'
+import '../ui/glass.css'
 import './home.css'
 
 /** 标题用的宋体只带了首页要用的这几个字（home.css 里的 Trident Title），改了标题要重做字体 */
@@ -35,14 +37,12 @@ const ROOFS = [
 ] as const
 const H = 190
 
-/** pan：整排往左挪这么多（负数往右），钟楼跟着换位置，空出来的一头再接一排。height 是 auto 时按宽度整幅画，不裁掉塔尖，屏幕窄时最矮 80 */
-function Skyline({ height, pan = 0, lift = 0 }: { height: number | 'auto'; pan?: number; lift?: number }) {
+function Skyline({ height }: { height: number }) {
   const path = ROOFS.map(([x, w, h, r]) => `M${x} ${H}V${H - h}L${x + w / 2} ${H - h - r}L${x + w} ${H - h}V${H}Z`).join('')
   return (
-    <svg aria-hidden viewBox={`${pan} 0 1200 ${H}`} preserveAspectRatio="xMidYMax slice" style={{ position: 'absolute', left: 0, bottom: lift - 1, width: '100%', height, minHeight: height === 'auto' ? 80 : undefined, pointerEvents: 'none' }}>
+    <svg aria-hidden viewBox={`0 0 1200 ${H}`} preserveAspectRatio="xMidYMax slice" style={{ position: 'absolute', left: 0, bottom: -1, width: '100%', height, pointerEvents: 'none' }}>
       <g fill="#05070f">
         <path d={path} />
-        {pan ? <path d={path} transform={`translate(${pan > 0 ? 1180 : -1180})`} /> : null}
         {/* 钟楼 */}
         <path d={`M664 ${H}V92H660V84H668V60L692 8L716 60V84H724V92H720V${H}Z`} />
         <rect x="691" y="-4" width="2" height="16" />
@@ -50,14 +50,14 @@ function Skyline({ height, pan = 0, lift = 0 }: { height: number | 'auto'; pan?:
       <circle cx="692" cy="76" r="11.5" fill="#f3cf7c" />
       <path d="M692 76V68.5M692 76L697 79" stroke="#3a2608" strokeWidth="1.8" strokeLinecap="round" fill="none" />
       <g fill="#f3cf7c" opacity=".75">
-        {[[58, 160], [221, 158], [391, 156], [560, 158], [614, 168], [688, 122], [827, 156], [1112, 160], ...(pan < 0 ? [[-226, 162], [-68, 160]] : [])].map(([x, y]) => <rect key={x} x={x} y={y} width="7" height="9" rx="1" />)}
+        {[[58, 160], [221, 158], [391, 156], [560, 158], [614, 168], [688, 122], [827, 156], [1112, 160]].map(([x, y]) => <rect key={x} x={x} y={y} width="7" height="9" rx="1" />)}
       </g>
     </svg>
   )
 }
 
-/** stars：星星只画在上面这么高的地方，免得落在下面的字上像脏点；lift：下面有这么高被内容盖住，屋顶往上抬 */
-export function NightSky({ moon, skyline, pan, lift, stars, children, style }: { moon: React.CSSProperties; skyline: number | 'auto'; pan?: number; lift?: number; stars: string; children: React.ReactNode; style?: React.CSSProperties }) {
+/** 新手规则页最上面的夜空（首页的在 TownNight.tsx）。stars：星星只画在上面这么高的地方，免得落在下面的字上像脏点 */
+export function NightSky({ moon, skyline, stars, children, style }: { moon: React.CSSProperties; skyline: number; stars: string; children: React.ReactNode; style?: React.CSSProperties }) {
   return (
     <div style={{
       position: 'relative', overflow: 'hidden', isolation: 'isolate', flexShrink: 0, color: '#fff',
@@ -67,11 +67,16 @@ export function NightSky({ moon, skyline, pan, lift, stars, children, style }: {
         {STARS.map((s, i) => <circle key={i} cx={`${s.x}%`} cy={`${s.y}%`} r={s.r} fill="#fff" opacity={s.o} />)}
       </svg>
       <div aria-hidden style={{ position: 'absolute', zIndex: -1, borderRadius: '50%', background: 'radial-gradient(circle at 38% 34%, #fbfaf0, #e6e8ea 55%, #c3cbda)', boxShadow: '0 0 70px 14px rgba(178,200,246,.32)', ...moon }} />
-      <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: -1 }}><Skyline height={skyline} pan={pan} lift={lift} /></div>
+      <div aria-hidden style={{ position: 'absolute', inset: 0, zIndex: -1 }}><Skyline height={skyline} /></div>
       {children}
     </div>
   )
 }
+
+/** 首页一直是夜里：浅色模式下，夜景上的东西也用这套深色 */
+export const NIGHT_VARS = {
+  color: '#fff', '--ink': '#fff', '--muted': 'rgba(255,255,255,.66)', '--paper': 'rgba(255,255,255,.14)', '--panel2': 'rgba(255,255,255,.1)', '--line': 'rgba(255,255,255,.14)', '--accent': '#fff', '--accentInk': NIGHT_INK,
+} as React.CSSProperties
 
 /** 白底的主要按钮、半透明的次要按钮 */
 export function NightButton({ children, href, onClick, ghost = false, small = false, style }: { children: React.ReactNode; href?: string; onClick?: () => void; ghost?: boolean; small?: boolean; style?: React.CSSProperties }) {
@@ -83,8 +88,8 @@ export function NightButton({ children, href, onClick, ghost = false, small = fa
   return href ? <a href={href} draggable={false} style={look}>{children}</a> : <button onClick={onClick} style={look}>{children}</button>
 }
 
-/** 四格房间号：看得见的是四个格子，真正输入的是盖在上面的一个透明的框。没填满时点“进房间”回到框里 */
-export function CodeBoxes({ button, onJoin, row = false }: { button: string; onJoin: (code: string) => void; /** 格子和按钮排成一行（大屏） */ row?: boolean }) {
+/** 四位房间号和“进房间”排成一行：看得见的是四个字，真正输入的是盖在上面的一个透明的框。没填满时点“进房间”回到框里 */
+export function CodeBoxes({ button, onJoin }: { button: string; onJoin: (code: string) => void }) {
   const ref = useRef<HTMLInputElement>(null)
   const [text, setText] = useState('')
   const [focused, setFocused] = useState(false)
@@ -94,13 +99,12 @@ export function CodeBoxes({ button, onJoin, row = false }: { button: string; onJ
   // 拼音键盘上四个字母还没选定（拼字没结束）也能直接点按钮
   const go = () => { if (value.length === CODE_LENGTH) onJoin(value); else ref.current?.focus() }
   return (
-    <div style={{ display: 'flex', flexDirection: row ? 'row' : 'column', gap: 10 }}>
-      <div style={{ position: 'relative', flex: row ? 1 : undefined, display: 'grid', gridTemplateColumns: `repeat(${CODE_LENGTH}, 1fr)`, gap: row ? 6 : 8 }}>
+    <div style={{ display: 'flex', gap: 10 }}>
+      <div style={{ position: 'relative', flex: 1.5, minWidth: 0, height: 50, borderRadius: 999, background: 'rgba(255,255,255,.1)', display: 'flex', alignItems: 'center', justifyContent: 'space-evenly', padding: '0 12px', boxShadow: focused ? 'inset 0 0 0 1.5px rgba(255,255,255,.7)' : undefined }}>
         {Array.from({ length: CODE_LENGTH }, (_, i) => (
-          <span key={i} aria-hidden style={{
-            ...rounded(row ? 22 : 25, 900), height: row ? 48 : 58, borderRadius: row ? 14 : 18, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(255,255,255,.1)',
-            border: `1px solid ${focused && i === Math.min(value.length, CODE_LENGTH - 1) ? '#fff' : 'transparent'}`, color: value[i] ? '#fff' : 'rgba(255,255,255,.32)',
-          }}>{value[i] ?? (focused ? '' : <span style={{ width: 14, height: 3, borderRadius: 2, background: 'rgba(255,255,255,.22)' }} />)}</span>
+          <span key={i} aria-hidden style={{ ...rounded(23, 900), width: 26, display: 'flex', justifyContent: 'center' }}>
+            {value[i] ?? <span style={{ width: 16, height: 3, borderRadius: 2, background: focused && i === value.length ? '#fff' : 'rgba(255,255,255,.3)' }} />}
+          </span>
         ))}
         <input
           ref={ref} aria-label={t('4位房间号')} className="code-boxes-input"
@@ -113,40 +117,37 @@ export function CodeBoxes({ button, onJoin, row = false }: { button: string; onJ
           autoCapitalize="characters" autoCorrect="off" autoComplete="off" spellCheck={false} inputMode="text"
         />
       </div>
-      <NightButton onClick={go} style={row ? { padding: '0 17px' } : undefined}>{button}</NightButton>
+      <NightButton onClick={go} style={{ flex: 1, padding: '0 12px' }}>{button}</NightButton>
     </div>
   )
 }
 
-/** 夜空里的一行：左边头像，两行字，右边小按钮 */
-export function NightRow({ left, title, sub, button, onClick }: { left?: React.ReactNode; title: React.ReactNode; sub: string; button: string; onClick: () => void }) {
+/** 夜空里的一行：左边头像，两行字，右边小按钮。quiet：按钮不抢眼（好友的房间） */
+export function NightRow({ left, title, sub, button, onClick, quiet = false }: { left?: React.ReactNode; title: React.ReactNode; sub: string; button: string; onClick: () => void; quiet?: boolean }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 11, padding: '11px 0', borderTop: '1px solid rgba(255,255,255,.14)' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
       {left}
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ ...rounded(15, 800), whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</div>
         <div style={{ ...rounded(12.5, 500), color: FAINT, marginTop: 1 }}>{sub}</div>
       </div>
-      <NightButton small onClick={onClick}>{button}</NightButton>
+      <NightButton small ghost={quiet} onClick={onClick}>{button}</NightButton>
     </div>
   )
 }
 
-export const NightLabel = ({ children }: { children: React.ReactNode }) => <div style={{ ...rounded(13, 600), color: FAINT, paddingBottom: 6 }}>{children}</div>
-
-/** 夜空上的一块：说书人、玩家各一块，一样大小、一样分量（2026-12-19 用户要的：以前“打开魔典”比“进房间”不显眼） */
-export function NightCard({ title, sub, right, narrow, children }: { title: string; sub: string; right?: React.ReactNode; narrow: boolean; children: React.ReactNode }) {
+/** 夜景上的一块玻璃：说书人、玩家各一块，一样的样子、一样分量（2026-12-19 用户要的）。onTeach：右上角的新手教程 */
+export function NightCard({ title, sub, onTeach, children }: { title: string; sub: string; onTeach?: () => void; children: React.ReactNode }) {
   return (
-    <div style={{
-      display: 'flex', flexDirection: 'column', gap: narrow ? 12 : 14, padding: narrow ? '18px 18px 18px' : '20px 22px 22px', borderRadius: 26,
-      background: 'rgba(150,172,228,.14)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)',
-    }}>
+    <div className="glass dim night" style={{ position: 'relative', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14, padding: '17px 18px 18px', borderRadius: 28 }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
         <div style={{ flex: 1, minWidth: 0 }}>
-          <div style={rounded(21, 900)}>{title}</div>
-          <div style={{ ...rounded(13.5, 500), color: FAINT, marginTop: 3 }}>{sub}</div>
+          <div style={rounded(20, 900)}>{title}</div>
+          <div style={{ ...rounded(13, 500), color: FAINT, marginTop: 2 }}>{sub}</div>
         </div>
-        {right}
+        {onTeach ? (
+          <button onClick={onTeach} style={{ ...rounded(13.5, 700), color: 'rgba(255,255,255,.74)', display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0, whiteSpace: 'nowrap', margin: '-7px -8px 0 0', padding: '10px 8px' }}>{t('新手教程')}<SFIcon name="chevron.right" size={11} weight="bold" /></button>
+        ) : null}
       </div>
       {children}
     </div>
