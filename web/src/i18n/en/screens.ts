@@ -74,6 +74,8 @@ export default {
   '给剧本评分': 'Rate this script',
   '可随时修改': 'You can change it anytime',
   '最热': 'Popular',
+  'B站': 'Bilibili',
+  '{n} 赞': '{n:like|likes}',
   '{n} 份': '{n:script|scripts}',
   '开过 {n} 局': 'Played {n:time|times}',
   '暂无收藏，可在剧本详情页点击星标收藏。': 'No favorites yet. Open a script and tap the star icon to save it.',

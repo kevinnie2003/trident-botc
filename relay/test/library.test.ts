@@ -243,10 +243,15 @@ describe('剧本库', () => {
     const dates = { [was.id]: 86_400_000, [up.id]: 1, 没有的: 1, [r.body[1].id]: 'x' }
     expect((await call('/admin/library/dates', { body: { dates } })).status).toBe(404)
     expect((await call('/admin/library/dates', { token: 'test-admin', body: { dates } })).body).toEqual({ set: 1 })
+    // B站点赞数也一样
+    const likes = { [was.id]: 120, [up.id]: 9, 没有的: 1, [r.body[1].id]: -1 }
+    expect((await call('/admin/library/likes', { body: { likes } })).status).toBe(404)
+    expect((await call('/admin/library/likes', { token: 'test-admin', body: { likes } })).body).toEqual({ set: 1 })
     await call('/admin/library', { token: 'test-admin', body: { scripts: [{ ...scripts[0], id: was.id }] } })
     const dated = await list()
     expect(dated.find((e) => e.id === was.id)!.born).toBe(86_400_000)
     expect(dated.find((e) => e.id === up.id)!.born).toBeUndefined()
+    expect(dated.filter((e) => e.likes !== undefined).map((e) => [e.id, e.likes])).toEqual([[was.id, 120]])
 
     const lib = env.LIBRARY.get(env.LIBRARY.idFromName('global'))
     const gz = await lib.exportGz()

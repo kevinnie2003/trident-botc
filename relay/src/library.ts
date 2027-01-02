@@ -44,7 +44,7 @@ const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) =>
 /** 嵌着的图标只当图片发出去；svg 里能写脚本，不发 */
 const DATA_IMAGE = /^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=]+)$/
 
-type Row = { id: string; name: string; author: string; roles: string; counts: string; icons: string; tag: string; at: number; born: number | null; logo: string; up: number; plays: number | null; rn: number | null; ra: number | null }
+type Row = { id: string; name: string; author: string; roles: string; counts: string; icons: string; tag: string; at: number; born: number | null; likes: number | null; logo: string; up: number; plays: number | null; rn: number | null; ra: number | null }
 export type Feedback = { n: number; id: string; name: string; author: string; kind: string; text: string; contact: string; at: number }
 
 /** 目录、打分接口里的评分：平均分留两位，几个人打的 */
@@ -87,7 +87,9 @@ export class Library extends DurableObject<object> {
     const sql = ctx.storage.sql
     sql.exec('CREATE TABLE IF NOT EXISTS scripts (id TEXT PRIMARY KEY, name TEXT NOT NULL, author TEXT NOT NULL, roles TEXT NOT NULL, counts TEXT NOT NULL, icons TEXT NOT NULL, tag TEXT NOT NULL, logo TEXT NOT NULL, at INTEGER NOT NULL, user_id TEXT, key TEXT NOT NULL, data BLOB NOT NULL)')
     // born：剧本发布的时间（tools/library/dates.mjs 填），没填就按加进来的时间排
-    if (!sql.exec<{ name: string }>('PRAGMA table_info(scripts)').toArray().some((c) => c.name === 'born')) sql.exec('ALTER TABLE scripts ADD COLUMN born INTEGER')
+    // likes：B站那一期帖子的点赞数（tools/library/likes.mjs 填），没填就不写
+    const has = new Set(sql.exec<{ name: string }>('PRAGMA table_info(scripts)').toArray().map((c) => c.name))
+    for (const c of ['born', 'likes']) if (!has.has(c)) sql.exec(`ALTER TABLE scripts ADD COLUMN ${c} INTEGER`)
     // logo 的图（data: 网址）。不放进每天的备份：一共十几 MB，丢了只是改成显示文字
     sql.exec('CREATE TABLE IF NOT EXISTS logos (id TEXT PRIMARY KEY, data TEXT NOT NULL)')
     // 反馈。name、author 记当时的，剧本删了也知道说的是哪份。留了联系方式，所以不放进备份，处理完就删
@@ -138,8 +140,8 @@ export class Library extends DurableObject<object> {
 
   async index(): Promise<{ text: string; tag: string }> {
     if (!this.indexCache) {
-      const list = this.sql.exec<Row>('SELECT s.id, name, author, roles, counts, icons, tag, logo, at, born, user_id IS NOT NULL AS up, p.n AS plays, r.n AS rn, r.a AS ra FROM scripts s LEFT JOIN plays p ON p.id = s.id LEFT JOIN (SELECT id, COUNT(*) AS n, AVG(stars) AS a FROM ratings GROUP BY id) r ON r.id = s.id').toArray()
-        .map((r): LibraryEntry => ({ id: r.id, name: r.name, author: r.author, roles: JSON.parse(r.roles), counts: JSON.parse(r.counts), demonIcons: JSON.parse(r.icons), tags: cleanTags(r.tag), at: r.at, ...(r.born === null ? {} : { born: r.born }), ...(r.up ? { uploaded: true as const } : {}), ...(r.logo ? { logo: r.logo } : {}), ...(r.plays ? { plays: r.plays } : {}), ...(r.rn ? { rating: ratingOf(r.rn, r.ra) ?? undefined } : {}) }))
+      const list = this.sql.exec<Row>('SELECT s.id, name, author, roles, counts, icons, tag, logo, at, born, likes, user_id IS NOT NULL AS up, p.n AS plays, r.n AS rn, r.a AS ra FROM scripts s LEFT JOIN plays p ON p.id = s.id LEFT JOIN (SELECT id, COUNT(*) AS n, AVG(stars) AS a FROM ratings GROUP BY id) r ON r.id = s.id').toArray()
+        .map((r): LibraryEntry => ({ id: r.id, name: r.name, author: r.author, roles: JSON.parse(r.roles), counts: JSON.parse(r.counts), demonIcons: JSON.parse(r.icons), tags: cleanTags(r.tag), at: r.at, ...(r.born === null ? {} : { born: r.born }), ...(r.likes ? { likes: r.likes } : {}), ...(r.up ? { uploaded: true as const } : {}), ...(r.logo ? { logo: r.logo } : {}), ...(r.plays ? { plays: r.plays } : {}), ...(r.rn ? { rating: ratingOf(r.rn, r.ra) ?? undefined } : {}) }))
       const text = JSON.stringify({ list })
       this.indexCache = { text, tag: `"${(await hash(text)).slice(0, 16)}"` }
     }
@@ -217,8 +219,8 @@ export class Library extends DurableObject<object> {
     const same = this.sql.exec<{ id: string; user_id: string | null }>('SELECT id, user_id FROM scripts WHERE key = ?', key).toArray()[0]
     // 自己传过的，再传同名同作者的是改版：换成新的，编号不变。管理接口导入的写明换哪一份
     const old = userId
-      ? this.sql.exec<{ id: string; at: number; born: number | null }>('SELECT id, at, born FROM scripts WHERE user_id = ? AND name = ? AND author = ?', userId, name.slice(0, MAX_NAME), author.slice(0, MAX_AUTHOR)).toArray()[0]
-      : typeof raw.id === 'string' ? this.sql.exec<{ id: string; at: number; born: number | null }>('SELECT id, at, born FROM scripts WHERE id = ? AND user_id IS NULL', raw.id).toArray()[0] : undefined
+      ? this.sql.exec<{ id: string; at: number; born: number | null; likes: number | null }>('SELECT id, at, born, likes FROM scripts WHERE user_id = ? AND name = ? AND author = ?', userId, name.slice(0, MAX_NAME), author.slice(0, MAX_AUTHOR)).toArray()[0]
+      : typeof raw.id === 'string' ? this.sql.exec<{ id: string; at: number; born: number | null; likes: number | null }>('SELECT id, at, born, likes FROM scripts WHERE id = ? AND user_id IS NULL', raw.id).toArray()[0] : undefined
     const tag = cleanTags(raw.tags, userId ? UPLOAD_TAGS : undefined).join(',')
     if (same && !(old && same.id === old.id)) {
       // 重新导入剧本大全：已经有的只更新特点（大家上传的不动）
@@ -236,8 +238,8 @@ export class Library extends DurableObject<object> {
     const given = typeof raw.logo === 'string' ? raw.logo.trim() : ''
     const image = given.length <= MAX_LOGO && DATA_IMAGE.test(given) ? given : ''
     const logo = image ? EMBEDDED : /^https?:\/\//i.test(given) && given.length <= 600 ? given : ''
-    this.sql.exec('INSERT OR REPLACE INTO scripts (id, name, author, roles, counts, icons, tag, logo, at, born, user_id, key, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      id, name.slice(0, MAX_NAME), author.slice(0, MAX_AUTHOR), JSON.stringify(roles), JSON.stringify(counts), JSON.stringify(demonIcons.map((u) => (u.startsWith('http') ? u : DATA_IMAGE.test(u) ? EMBEDDED : ''))), tag, logo, now, old?.born ?? null, userId, key, data)
+    this.sql.exec('INSERT OR REPLACE INTO scripts (id, name, author, roles, counts, icons, tag, logo, at, born, likes, user_id, key, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      id, name.slice(0, MAX_NAME), author.slice(0, MAX_AUTHOR), JSON.stringify(roles), JSON.stringify(counts), JSON.stringify(demonIcons.map((u) => (u.startsWith('http') ? u : DATA_IMAGE.test(u) ? EMBEDDED : ''))), tag, logo, now, old?.born ?? null, old?.likes ?? null, userId, key, data)
     if (image) this.sql.exec('INSERT OR REPLACE INTO logos (id, data) VALUES (?, ?)', id, image)
     else this.sql.exec('DELETE FROM logos WHERE id = ?', id)
     this.changed()
@@ -278,12 +280,12 @@ export class Library extends DurableObject<object> {
     return { id }
   }
 
-  /** 填剧本发布的时间（毫秒，null 是清掉）。大家上传的不动，按上传时间排 */
-  async setBorn(dates: Record<string, unknown>): Promise<{ set: number }> {
+  /** 填剧本发布的时间（毫秒）或者 B站点赞数，null 是清掉。大家上传的不动 */
+  async fill(column: 'born' | 'likes', values: Record<string, unknown>): Promise<{ set: number }> {
     let set = 0
-    for (const [id, at] of Object.entries(dates)) {
-      if (at !== null && !(typeof at === 'number' && Number.isInteger(at) && at >= 0)) continue
-      set += this.sql.exec('UPDATE scripts SET born = ? WHERE id = ? AND user_id IS NULL', at, id).rowsWritten ? 1 : 0
+    for (const [id, v] of Object.entries(values)) {
+      if (v !== null && !(typeof v === 'number' && Number.isInteger(v) && v >= 0)) continue
+      set += this.sql.exec(`UPDATE scripts SET ${column} = ? WHERE id = ? AND user_id IS NULL`, v, id).rowsWritten ? 1 : 0
     }
     this.indexCache = null
     return { set }

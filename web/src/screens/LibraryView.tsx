@@ -115,7 +115,7 @@ function shareScript(entry: LibraryEntry) {
     .catch(() => showAlert({ title: t('剧本链接'), message: url, buttons: [{ label: t('好') }] }))
 }
 
-const SORTS: [LibrarySort, string][] = [['default', t('默认')], ['new', t('最新')], ['hot', t('最热')], ['rating', t('评分')]]
+const SORTS: [LibrarySort, string][] = [['default', t('默认')], ['new', t('最新')], ['hot', t('最热')], ['rating', t('评分')], ['bili', t('B站')]]
 
 /** embedded：放在主网站的“剧本”一栏里，一直在，没有“关闭”；focusSearch：打开就停在搜索框里（点首页的搜索框过来的）；title：换掉“剧本库”这几个字；head：没搜、没选时放在列表最上面 */
 export function LibraryContent({ openId, startPicking, startQuery = '', startTeam = '', upload, embedded = false, focusSearch = false, title, head, onRoles, ai = false, onClose, onUse, onLogin }: { openId: string; startPicking: boolean; /** 一打开就搜这个（从角色大全过来的） */ startQuery?: string; /** startQuery 是哪个类型的角色：只列用到他的，改了搜的字才照常搜 */ startTeam?: string; upload?: Item[]; embedded?: boolean; focusSearch?: boolean; title?: string; /** 导入自己的剧本；upload：上传到剧本库 */ head?: (upload: () => void) => React.ReactNode; /** 手机上：标题里切到角色大全 */ onRoles?: () => void; /** 给 AI 说书选剧本 */ ai?: boolean; onClose: () => void; onUse: (items: Item[]) => void; onLogin: () => void }) {
@@ -261,7 +261,7 @@ export function LibraryContent({ openId, startPicking, startQuery = '', startTea
   const tags = TAGS.filter(([v]) => list?.some((e) => hasTag(e, v)))
 
   const sorts = tag === 'star' ? null : SORTS.map(([v, label]) => (
-    <button key={v} aria-pressed={sort === v} onClick={() => { setSort(v); setShown(PAGE) }} style={{ ...rounded(15, sort === v ? 900 : 600), color: sort === v ? 'var(--ink)' : dim(60), padding: '8px 7px', marginRight: v === 'rating' ? -7 : 0 }}>{label}</button>
+    <button key={v} aria-pressed={sort === v} onClick={() => { setSort(v); setShown(PAGE) }} style={{ ...rounded(15, sort === v ? 900 : 600), color: sort === v ? 'var(--ink)' : dim(60), padding: '8px 7px', marginRight: v === 'bili' ? -7 : 0 }}>{label}</button>
   ))
   const setChips = sets.map((s) => (
     <button key={s} aria-pressed={only === s} onClick={() => change(() => setSet(only === s ? '' : s))} style={{
@@ -332,9 +332,10 @@ export function LibraryContent({ openId, startPicking, startQuery = '', startTea
                 </div>}
               </div>
             ))}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4, margin: '0 0 8px' }}>
-              <div style={{ ...heading, margin: 0, flex: 1, minWidth: 0 }}>{shelf.length ? t('全部剧本') : t('{n} 份', { n: found.length })}</div>
-              {sorts}
+            {/* 英文手机上一行放不下，排序换到下一行 */}
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0 4px', margin: '0 0 8px' }}>
+              <div style={{ ...heading, margin: 0, flex: '1 0 auto' }}>{shelf.length ? t('全部剧本') : t('{n} 份', { n: found.length })}</div>
+              <div style={{ display: 'flex', gap: 4, marginLeft: 'auto' }}>{sorts}</div>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: desktop ? GRID : `repeat(auto-fill, minmax(${compact ? 102 : 150}px, 1fr))`, gap: compact ? '18px 10px' : '22px 16px' }}>
               {found.slice(0, shown).map((e) => <ScriptCard key={e.id} entry={e} roles={query ? matchedRoles(e, query) : []} sort={tag === 'star' ? 'default' : sort} big={desktop} on={desktop && openEntry?.id === e.id} onClick={() => setOpenEntry(e)} />)}
@@ -385,7 +386,7 @@ const oneLine: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellips
 const GRID = 'repeat(auto-fill, minmax(164px, 1fr))'
 
 /** 一份剧本的封面。搜角色时写出对上的是哪个角色 */
-function ScriptCard({ entry: e, roles = [], sort = 'default', big = false, on = false, onClick }: { entry: LibraryEntry; roles?: string[]; /** 按最热排时写开过几局，按评分排时写几分 */ sort?: LibrarySort; /** 电脑大屏上的，封面高一些 */ big?: boolean; /** 右边正开着这一份 */ on?: boolean; onClick?: () => void }) {
+function ScriptCard({ entry: e, roles = [], sort = 'default', big = false, on = false, onClick }: { entry: LibraryEntry; roles?: string[]; /** 按最热排时写开过几局，按评分排时写几分，按B站排时写点赞数 */ sort?: LibrarySort; /** 电脑大屏上的，封面高一些 */ big?: boolean; /** 右边正开着这一份 */ on?: boolean; onClick?: () => void }) {
   const compact = useCompact()
   return (
     <button data-script={e.id} aria-pressed={big ? on : undefined} onClick={onClick} disabled={!onClick} style={{
@@ -398,6 +399,7 @@ function ScriptCard({ entry: e, roles = [], sort = 'default', big = false, on = 
         <span style={{ ...rounded(compact ? 12 : 13), color: dim(62), ...oneLine }}>{e.author || t('无名作者')}</span>
         {sort === 'rating' && e.rating ? <span style={{ ...rounded(compact ? 12 : 13, 800), ...oneLine }}>{ratingText(e.rating)}</span> : null}
         {sort === 'hot' && e.plays ? <span style={{ ...rounded(compact ? 12 : 13, 800), ...oneLine }}>{t('开过 {n} 局', { n: e.plays })}</span> : null}
+        {sort === 'bili' && e.likes ? <span style={{ ...rounded(compact ? 12 : 13, 800), ...oneLine }}>{t('{n} 赞', { n: e.likes })}</span> : null}
         {roles.length ? <span style={{ ...rounded(compact ? 12 : 13, 800), ...oneLine }}>{roles.map((r, i) => <span key={r} style={{ color: roleColor(e, r), marginLeft: i ? 6 : 0 }}>{r}</span>)}</span> : null}
       </span>
     </button>

@@ -218,9 +218,9 @@ export async function handleAdmin(request: Request, env: Env, parts: string[], u
   }
   if (parts[1] === 'library') {
     const lib = libraryOf(env)
-    if (parts.length === 3 && parts[2] === 'dates' && method === 'POST') {
-      const dates = ((await request.json().catch(() => null)) as { dates?: unknown } | null)?.dates
-      const r = await lib.setBorn(dates && typeof dates === 'object' ? dates as Record<string, unknown> : {})
+    if (parts.length === 3 && (parts[2] === 'dates' || parts[2] === 'likes') && method === 'POST') {
+      const values = ((await request.json().catch(() => null)) as Record<string, unknown> | null)?.[parts[2]]
+      const r = await lib.fill(parts[2] === 'dates' ? 'born' : 'likes', values && typeof values === 'object' ? values as Record<string, unknown> : {})
       await forgetListings(request.url)
       return json(r)
     }

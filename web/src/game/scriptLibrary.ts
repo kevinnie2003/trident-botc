@@ -23,6 +23,8 @@ export interface LibraryEntry {
   at: number
   /** 剧本发布的时间（毫秒），“最新”按它排；没有就按 at，0 是查不到、多半很早 */
   born?: number
+  /** B站“钟楼剧本博物馆”那一期的点赞数，没有不写 */
+  likes?: number
   /** 大家用它玩完了几局（结束游戏时记），没有不写 */
   plays?: number
   /** 大家打的分，没人打不写 */

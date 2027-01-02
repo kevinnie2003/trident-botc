@@ -71,6 +71,8 @@ describe('剧本库怎么排', () => {
     expect(sortLibrary([entry('补的旧的', { at: day * 9, born: day }), entry('查不到', { at: day * 9, born: 0 }), ...list.slice(3, 4)], 'new').map((e) => e.name)).toEqual(['新加的', '补的旧的', '查不到'])
     expect(names('hot')).toEqual(['热门', '甲', '暗流涌动', '新加的', '乙'])
     expect(names('default')[0]).toBe('暗流涌动')
+    // B站：点赞多的在前，没有点赞数的最后，照默认排
+    expect(sortLibrary([...list, entry('赞少', { likes: 3 }), entry('赞多', { likes: 90 })], 'bili').map((e) => e.name).slice(0, 3)).toEqual(['赞多', '赞少', '暗流涌动'])
     expect(list[0].name).toBe('乙')
   })
 })
