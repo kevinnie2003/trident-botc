@@ -19,8 +19,8 @@ export function GiftTarget({ avatar, what, size, n, ms }: { avatar: string; what
   if (what === 'ducks') return <div style={{ position: 'relative', width: size, height: h }}><Person avatar={avatar} size={size} live /><Ducks w={size} y={h * 0.98} size={size * 0.27} /></div>
   const flower = what === 'flower', spell = SPELLS.includes(what), code = flower ? encodeLook({ ...look, hand: 'none' }) : avatar
   // 手在画面的 (150, 170)；脸和胸口在 (100, 90) 到 (100, 180)
-  // 水桶扣在头上，王冠戴在头顶
-  const at = flower ? { x: 0.75, y: 0.66 } : spell ? { x: 0.5, y: 0.55 } : what === 'bucket' ? { x: 0.5, y: 0.35 } : what === 'crown' ? { x: 0.5, y: 0.2 } : { x: 0.36 + (n % 29) / 100, y: 0.36 + (n % 23) / 100 }
+  // 水桶、咖啡杯扣在头上，王冠戴在头顶
+  const at = flower ? { x: 0.75, y: 0.66 } : spell ? { x: 0.5, y: 0.55 } : what === 'bucket' ? { x: 0.5, y: 0.35 } : what === 'crown' ? { x: 0.5, y: 0.2 } : what === 'cappuccino' ? { x: 0.5, y: 0.27 } : { x: 0.36 + (n % 29) / 100, y: 0.36 + (n % 23) / 100 }
   const s = size * (flower ? 0.46 : spell ? 0.95 : what === 'meteor' ? 0.66 : 0.62), icon = Math.max(30, size * (what === 'meteor' ? 0.5 : 0.34)), side = n % 2 ? 1 : -1
   const place = (k: number): CSSProperties => ({ position: 'absolute', left: size * at.x - k / 2, top: h * at.y - k / 2, width: k, height: k })
   // 陨石从天上掉下来，别的从下面扔上来

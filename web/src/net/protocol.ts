@@ -1154,7 +1154,7 @@ export interface RoomInfo {
 
 /** 玩家互相扔着玩的道具。哪几样要解锁在 account/look.ts 的 GIFT_ITEMS，中转收到时核对 */
 export const GIFTS = ['egg', 'tomato', 'flower', 'pie', 'confetti', 'pillow', 'bucket', 'bomb', 'crown',
-  'frog', 'shrink', 'bighead', 'ball', 'boomerang', 'fireworks', 'meteor', 'ducks', 'highfive', 'cheers', 'duel'] as const
+  'frog', 'shrink', 'bighead', 'ball', 'boomerang', 'fireworks', 'meteor', 'ducks', 'highfive', 'cheers', 'duel', 'cappuccino'] as const
 export type GiftKind = (typeof GIFTS)[number]
 /** 要对方回应的：先问一声，对方点了，两个人一起做；不点就自己消失。不能对说书人用 */
 export const INVITES: readonly GiftKind[] = ['highfive', 'cheers', 'duel']

@@ -618,6 +618,7 @@ export default {
   '奶油派': 'Cream pie',
   '彩带': 'Confetti',
   '水桶': 'Bucket',
+  '卡布奇诺': 'Cappuccino',
   '枕头': 'Pillow',
   '空翻': 'Backflip',
   '飞吻': 'Blow a kiss',

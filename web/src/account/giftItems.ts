@@ -14,6 +14,7 @@ export const GIFT_ITEMS = [
   it('bomb', () => t('炸弹'), { by: 'draw', prize: 'gift.bomb', rarity: 2 }), it('crown', () => t('王冠'), { by: 'draw', prize: 'gift.crown', rarity: 2 }),
   it('ball', () => t('弹力球'), { by: 'draw', prize: 'gift.ball', rarity: 1 }), it('shrink', () => t('缩小药水'), { by: 'draw', prize: 'gift.shrink', rarity: 1 }), it('bighead', () => t('大头药水'), { by: 'draw', prize: 'gift.bighead', rarity: 1 }),
   it('frog', () => t('青蛙药水'), { by: 'draw', prize: 'gift.frog', rarity: 2 }), it('fireworks', () => t('烟花##道具'), { by: 'draw', prize: 'gift.fireworks', rarity: 2 }), it('meteor', () => t('陨石##道具'), { by: 'draw', prize: 'gift.meteor', rarity: 2 }),
+  it('cappuccino', () => t('卡布奇诺'), { by: 'draw', prize: 'gift.cappuccino', rarity: 1 }),
 ]
 
 /** 砸中以后又砸到谁：弹力球再弹一两个人（也可能弹回扔的人），回旋镖三次有一次砸到自己。seats 是有人坐的座位 */

@@ -707,6 +707,7 @@ export default {
   '奶油派##句中': 'a cream pie',
   '彩带##句中': 'confetti',
   '水桶##句中': 'a bucket of water',
+  '卡布奇诺##句中': 'a cappuccino',
   '枕头##句中': 'a pillow',
   '炸弹##句中': 'a bomb',
   '王冠##句中': 'a crown',

@@ -13,7 +13,7 @@ import { LazyDucks, LazyFireworks, LazyPairScene } from '../account/LazyAvatar'
 
 const giftSaid: Record<GiftKind, string> = { bucket: t('水桶##句中'), egg: t('鸡蛋##句中'), tomato: t('番茄##句中'), flower: t('鲜花##句中'), pie: t('奶油派##句中'), confetti: t('彩带##句中'), pillow: t('枕头##句中'),
   bomb: t('炸弹##句中'), crown: t('王冠##句中'),
-  frog: t('青蛙药水##句中'), shrink: t('缩小药水##句中'), bighead: t('大头药水##句中'), ball: t('弹力球##句中'), boomerang: t('回旋镖##句中'), meteor: t('陨石##句中'), fireworks: '', ducks: '', highfive: '', cheers: '', duel: '' }
+  frog: t('青蛙药水##句中'), shrink: t('缩小药水##句中'), bighead: t('大头药水##句中'), ball: t('弹力球##句中'), boomerang: t('回旋镖##句中'), meteor: t('陨石##句中'), cappuccino: t('卡布奇诺##句中'), fireworks: '', ducks: '', highfive: '', cheers: '', duel: '' }
 /** 对方按的那个字 */
 const reply: Partial<Record<GiftKind, string>> = { highfive: t('击掌'), cheers: t('干杯'), duel: t('决斗') }
 function lineText(g: Gift, me: number, nameOf: Names): string {
@@ -43,7 +43,9 @@ function seatAt(seat: number): { x: number; y: number; r: number } | null {
 }
 
 /** 飞过去、落下来 */
-function Throw({ gift, from, to, size }: { gift: Gift; from: { x: number; y: number }; to: { x: number; y: number }; size: number }) {
+function Throw({ gift, from, to: mid, size: full }: { gift: Gift; from: { x: number; y: number }; to: Spot; size: number }) {
+  // 咖啡杯只扣在头上，露出脸和身子
+  const cup = gift.what === 'cappuccino', size = cup ? full * 0.72 : full, to = cup ? { ...mid, y: mid.y - mid.r * 0.56 } : mid
   const small = Math.min(56, size * 0.6), at = (s: number): React.CSSProperties => ({ position: 'absolute', left: to.x - s / 2, top: to.y - s / 2, width: s, height: s })
   return (
     <>
