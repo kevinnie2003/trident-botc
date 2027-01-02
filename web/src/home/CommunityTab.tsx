@@ -1,31 +1,27 @@
 // 社区（网址 /community/）：组局、分享对局和剧本、讨论。谁都能看，登录了能发帖、回复、报名。
+// 手机、平板上点开帖子盖住列表；电脑上左边列表、右边帖子，没点的时候右边是第一条。
 // ?post=<编号> 直接看这个帖子；?new=script|game|hosted|year&id=<编号> 打开就写帖子（net/community.ts 的 composePath）
-import { RoundButton } from '../ui/ActionSheet'
 import { useEffect, useRef, useState } from 'react'
 import { useAccount } from '../net/account'
-import { communityPath, deleteComment, deletePost, fetchPost, fetchPosts, joinMeet, reportPost, sendComment, votePost, type PostFilter } from '../net/community'
-import { MAX_COMMENT, REPORT_KINDS, voted, type PostAuthor, type PostComment, type PostDetail, type PostSummary, type Vote, type Votes } from '../game/community'
-import { LazyAvatar, LazyLook } from '../account/LazyAvatar'
-import { isLook } from '../account/look'
+import { communityPath, fetchPosts, joinMeet, type PostFilter } from '../net/community'
+import type { PostAuthor, PostDetail, PostSummary, Vote } from '../game/community'
 import { useCompact } from '../ui/compact'
 import { showAlert } from '../ui/Alert'
-import { AccentButton } from '../ui/HomeKit'
 import { rounded } from '../ui/kit'
-import { PlainTextArea } from '../ui/PlainTextArea'
 import { LoadState } from '../ui/LoadState'
 import { SFIcon } from '../ui/SFIcon'
-import { showToast } from '../ui/Toasts'
 import { useBackLayer } from '../ui/backLayer'
-import { isEnglish, t } from '../i18n'
+import { useDesktop } from '../ui/desktop'
+import { t } from '../i18n'
 import { CommunityAbout } from './CommunityPreview'
 import { Compose, type ComposeStart } from './Compose'
-import { Byline, GameBlock, GreyTag, KindTag, KINDS, MeetBlock, oneLine, openKinds, ScriptBlock } from './PostParts'
-import { friendSheet, modSheet } from './communityActions'
+import { KINDS, openKinds } from './PostParts'
+import { castVote, sharePost } from './communityActions'
 import { ModPage } from './ModPage'
-import { YearBlock } from './YearBlock'
-import { LookGrid, LookPeek, TryOn } from './LookPost'
+import { PostPage } from './PostPage'
+import { PostRow } from './PostRow'
+import { LookGrid, LookPeek } from './LookPost'
 import { TAB_PAD, useCoverTabs } from './tabBar'
-import { VoteButtons, VoteCounts } from './Votes'
 
 const filters = (): [PostFilter, string][] => [['', t('全部')], ...openKinds().map((k): [PostFilter, string] => [k, KINDS[k].name])]
 const column: React.CSSProperties = { width: '100%', maxWidth: 680, margin: '0 auto', boxSizing: 'border-box' }
@@ -41,6 +37,7 @@ function composeInURL(): ComposeStart | null {
 
 export function CommunityTab({ openId, onScript, onLogin }: { openId?: string; onScript: (id: string) => void; onLogin: () => void }) {
   const compact = useCompact()
+  const desktop = useDesktop()
   const user = useAccount((s) => s.user)
   const [filter, setFilter] = useState<PostFilter>('')
   const [page, setPage] = useState<{ filter: PostFilter; list: PostSummary[]; more: boolean } | null>(null)
@@ -51,6 +48,8 @@ export function CommunityTab({ openId, onScript, onLogin }: { openId?: string; o
   const [busy, setBusy] = useState(false)
   const [open, setOpen] = useState(() => openId || postInURL())
   const [compose, setCompose] = useState<ComposeStart | null>(null)
+  /** 在列表里点了赞、报了名：右边开着的帖子重新读 */
+  const [stamp, setStamp] = useState(0)
   /** 点了谁的头像看全身 */
   const [peek, setPeek] = useState<PostAuthor | null>(null)
   // 换了类别以后，先回来的旧结果不要
@@ -93,256 +92,59 @@ export function CommunityTab({ openId, onScript, onLogin }: { openId?: string; o
   useBackLayer(!!compose, () => setCompose(null))
   useCoverTabs('community', mod || !!open || !!compose)
   const list = page?.filter === filter ? page.list : null
-  const pad = compact ? 16 : 28
+  const pad = compact ? 16 : 20
+  /** 列表和帖子并排 */
+  const split = desktop && !mod
+  const shown = open || (split ? list?.[0]?.id ?? '' : '')
 
+  const change = (id: string, next: Partial<PostSummary>) => setPage((p) => p && { ...p, list: p.list.map((x) => (x.id === id ? { ...x, ...next } : x)) })
+  const fresh = (id: string) => { if (id === shown) setStamp((n) => n + 1) }
+  const seen = (d: PostDetail) => change(d.id, { likes: d.likes, dislikes: d.dislikes, vote: d.vote, comments: d.comments, joined: d.joined, ...(d.meet ? { in: d.in } : {}), pinned: d.pinned, hidden: d.hidden })
+  const gone = () => { setPage((p) => p && { ...p, list: p.list.filter((x) => x.id !== shown) }); close() }
+  const vote = (p: PostSummary) => (v: Vote) => need(() => { void castVote(p.id, p, v, ({ likes, dislikes, vote }) => change(p.id, { likes, dislikes, vote })).then(() => fresh(p.id)) })()
+  /** 报上名就打开帖子：联系方式、还有谁去都在里面 */
+  const join = (p: PostSummary) => need(() => { joinMeet(p.id, true).then(() => { change(p.id, { in: true, joined: p.joined + 1 }); fresh(p.id); show(p.id) }, fail(t('报名失败'))) })
+
+  const tab = (f: PostFilter, name: string) => (
+    <button key={f} aria-pressed={filter === f} onClick={(e) => { setFilter(f); e.currentTarget.scrollIntoView({ inline: 'nearest', block: 'nearest' }) }} style={{
+      ...rounded(15.5, filter === f ? 900 : 700), flexShrink: 0, padding: '10px 0 9px', borderRadius: 0, borderBottom: `3px solid ${filter === f ? 'var(--ink)' : 'transparent'}`, color: filter === f ? 'var(--ink)' : 'var(--muted)',
+    }}>{name}</button>
+  )
+  const round: React.CSSProperties = { width: 42, height: 42, borderRadius: '50%', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' }
   return (
-    <>
-      <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', display: open || mod ? 'none' : 'block', padding: `${compact ? 14 : 30}px ${pad}px ${TAB_PAD}` }}>
-        <div style={{ ...column, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 4px' }}>
+    <div style={{ flex: 1, minHeight: 0, display: 'flex', background: 'var(--paper)' }}>
+      <div className="scroll-hidden scroll-y" style={{ ...(split ? { width: 'clamp(390px, 36vw, 500px)', flexShrink: 0, borderRight: '1px solid var(--line)' } : { flex: 1, minWidth: 0 }), overflowY: 'auto', overflowX: 'hidden', display: !split && (open || mod) ? 'none' : 'block', paddingBottom: TAB_PAD }}>
+        <div style={column}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: `${compact ? 14 : 24}px ${pad}px 2px` }}>
             <span style={{ ...rounded(compact ? 30 : 28, 900), flex: 1 }}>{t('社区')}</span>
-            {admin && user ? <button aria-label={t('管理')} onClick={() => setMod(true)} style={{ ...rounded(15, 800), height: 40, minWidth: 40, padding: compact ? 0 : '0 14px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}><SFIcon name="checkmark.shield" size={compact ? 19 : 16} />{compact ? null : t('管理')}</button> : null}
-            <AccentButton onClick={need(() => setCompose({ kind: filter === 'mine' || !filter ? 'talk' : filter, id: '' }))} style={{ height: 40, padding: '0 16px' }}><SFIcon name="pencil" size={16} weight="bold" />{t('发帖')}</AccentButton>
+            {admin && user ? <button aria-label={t('管理')} onClick={() => setMod(true)} style={{ ...round, background: 'var(--panel2)', color: 'var(--ink)' }}><SFIcon name="checkmark.shield" size={19} /></button> : null}
+            <button aria-label={t('发帖')} onClick={need(() => setCompose({ kind: filter === 'mine' || !filter ? 'talk' : filter, id: '' }))} style={{ ...round, background: 'var(--accent)', color: 'var(--accentInk)' }}><SFIcon name="pencil" size={18} weight="bold" /></button>
           </div>
-          <div className="scroll-hidden" style={{ display: 'flex', gap: 6, overflowX: 'auto', flexShrink: 0, margin: `0 -${pad}px`, padding: `0 ${pad}px` }}>
-            {[...filters(), ...(user ? [['mine', t('我的##社区')] as [PostFilter, string]] : [])].map(([f, name]) => (
-              <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)} style={{ ...rounded(14.5, filter === f ? 900 : 700), flexShrink: 0, padding: '8px 12px', borderRadius: 999, background: filter === f ? 'var(--ink)' : 'transparent', color: filter === f ? 'var(--paper)' : 'var(--muted)' }}>{name}</button>
-            ))}
+          <div className="scroll-hidden" style={{ position: 'sticky', top: 0, zIndex: 2, display: 'flex', gap: 22, overflowX: 'auto', padding: `0 ${pad}px`, background: 'var(--paper)', borderBottom: '1px solid var(--line)' }}>
+            {filters().map(([f, name]) => tab(f, name))}{user ? tab('mine', t('我的##社区')) : null}
           </div>
-          {list && filter === 'look' ? <LookGrid posts={list} onOpen={show} /> : list?.map((p) => <PostCard key={p.id} post={p} admin={admin} onOpen={() => show(p.id)} onPeek={() => setPeek(p.author)} />)}
+          {list && filter === 'look' ? <div style={{ padding: `16px ${pad}px` }}><LookGrid posts={list} onOpen={show} /></div> : list?.map((p, i) => (
+            <PostRow
+              key={p.id} post={p} admin={admin} kind={!filter || filter === 'mine'} on={split && p.id === shown} first={!i}
+              onOpen={() => show(p.id)} onPeek={() => setPeek(p.author)} onVote={vote(p)} onJoin={join(p)} onShare={() => sharePost(p.id)}
+            />
+          ))}
           {list && !list.length ? (
-            <div style={{ background: 'var(--paper)', borderRadius: 20, padding: '6px 20px' }}>
-              {filter ? <div style={{ ...muted, padding: '26px 0', textAlign: 'center' }}>{filter === 'meet' ? t('暂无组局') : t('暂无帖子')}</div> : <CommunityAbout plain />}
+            <div style={{ padding: `6px ${pad}px` }}>
+              {filter ? <div style={{ ...muted, padding: '40px 0', textAlign: 'center' }}>{filter === 'meet' ? t('暂无组局') : t('暂无帖子')}</div> : <CommunityAbout plain />}
             </div>
           ) : null}
           {error ? (
             <LoadState error={error} onRetry={() => load(filter)} />
           ) : !list ? <LoadState /> : page?.more ? (
-            <button disabled={busy} onClick={() => load(filter, list)} style={{ ...rounded(15, 800), color: 'var(--ink)', padding: 14 }}>{busy ? t('正在读取…') : t('加载更多')}</button>
+            <button disabled={busy} onClick={() => load(filter, list)} style={{ ...rounded(15, 800), display: 'block', width: '100%', color: 'var(--ink)', padding: 16, borderTop: '1px solid var(--line)' }}>{busy ? t('正在读取…') : t('加载更多')}</button>
           ) : null}
         </div>
       </div>
-      {open ? <PostPage key={open} id={open} onBack={close} onScript={onScript} askLogin={askLogin} />
-        : mod ? <ModPage onBack={closeMod} onOpen={show} /> : null}
+      {shown ? <PostPage key={shown} id={shown} aside={split} stamp={stamp} onBack={close} onGone={gone} onSeen={seen} onScript={onScript} askLogin={askLogin} />
+        : mod ? <div style={{ flex: 1, minWidth: 0, display: 'flex', background: 'var(--mainbg)' }}><ModPage onBack={closeMod} onOpen={show} /></div> : null}
       {peek ? <LookPeek author={peek} onClose={() => setPeek(null)} askLogin={user ? undefined : askLogin} /> : null}
       {compose ? <Compose start={compose} onClose={() => setCompose(null)} onSent={(id) => { setCompose(null); load(filter); show(id) }} /> : null}
-    </>
-  )
-}
-
-/** admin：管理员看到的藏起来的帖子多半是别人的，写“已隐藏”；写的人自己看到“已隐藏，仅自己可见” */
-function PostCard({ post: p, admin, onOpen, onPeek }: { post: PostSummary; admin: boolean; onOpen: () => void; onPeek: () => void }) {
-  const compact = useCompact()
-  return (
-    <button onClick={onOpen} style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%', boxSizing: 'border-box', padding: 16, borderRadius: 24, background: 'var(--paper)', color: 'var(--ink)', textAlign: 'left' }}>
-      <span style={{ width: '100%' }}><Byline author={p.author} at={p.at} onAvatar={onPeek}>{p.pinned ? <GreyTag icon="pin" text={t('置顶##标签')} short={compact && isEnglish} /> : null}{p.hidden ? <GreyTag red text={admin ? t('已隐藏') : t('已隐藏，仅自己可见')} /> : null}<KindTag kind={p.kind} /></Byline></span>
-      <span style={{ ...rounded(17.5, 900), lineHeight: 1.35, overflowWrap: 'anywhere' }}>{p.title}</span>
-      {p.text ? <span style={{ ...rounded(15, 500), lineHeight: 1.55, color: 'var(--muted)', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', overflowWrap: 'anywhere' }}>{p.text}</span> : null}
-      <Blocks post={p} />
-      {p.comments || p.likes || p.dislikes ? (
-        <span style={{ ...rounded(13, 700), color: 'var(--muted)', display: 'flex', alignItems: 'center', gap: 14 }}>
-          <VoteCounts of={p} />
-          {p.comments ? <span>{t('{n} 条回复', { n: p.comments })}</span> : null}
-        </span>
-      ) : null}
-    </button>
-  )
-}
-
-function Blocks({ post, full = false, onScript }: { post: PostSummary; full?: boolean; onScript?: (id: string) => void }) {
-  const s = post.script
-  return (
-    <>
-      {post.meet ? <span style={{ width: '100%' }}><MeetBlock post={post} /></span> : null}
-      {post.game ? <span style={{ width: '100%' }}><GameBlock game={post.game} full={full} /></span> : null}
-      {post.year ? <span style={{ width: '100%' }}><YearBlock card={post.year} author={post.author} full={full} /></span> : null}
-      {post.look ? <span style={{ display: 'flex', justifyContent: full ? 'center' : 'flex-start' }}><LazyLook live={full} code={post.look} size={full ? 250 : 132} radius={full ? 20 : 14} /></span> : null}
-      {s ? <ScriptBlock script={s} onOpen={onScript ? () => onScript(s.id) : undefined} /> : null}
-    </>
-  )
-}
-
-const REPORT: Record<(typeof REPORT_KINDS)[number], string> = { spam: t('广告、刷屏'), abuse: t('辱骂、骚扰'), privacy: t('泄露他人隐私'), other: t('其他问题') }
-
-function PostPage({ id, onBack, onScript, askLogin }: { id: string; onBack: () => void; onScript: (id: string) => void; askLogin: () => void }) {
-  const compact = useCompact()
-  const user = useAccount((s) => s.user)
-  const [post, setPost] = useState<PostDetail | null>(null)
-  const [error, setError] = useState('')
-  const [text, setText] = useState('')
-  const [busy, setBusy] = useState(false)
-  /** 正在回哪一条；空的是回帖子 */
-  const [re, setRe] = useState<PostComment | null>(null)
-  /** 展开了全部回复的楼 */
-  const [opened, setOpened] = useState<number[]>([])
-  const input = useRef<HTMLDivElement>(null)
-  const scroller = useRef<HTMLDivElement>(null)
-  const load = () => fetchPost(id).then((p) => { setPost(p); setError('') }, (e: Error) => setError(e.message))
-  useEffect(() => { void load() }, [id, user?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const send = async () => {
-    if (!user) { askLogin(); return }
-    if (busy || !text.trim()) return
-    setBusy(true)
-    try {
-      const { n } = await sendComment(id, text.trim(), re?.n)
-      setText(''); setRe(null)
-      if (re) setOpened((o) => [...o, re.root ?? re.n])
-      await load()
-      requestAnimationFrame(() => document.getElementById(`reply-${n}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }))
-    } catch (e) { fail(t('发送失败'))(e as Error) }
-    setBusy(false)
-  }
-  const join = (on: boolean) => {
-    if (!user) { askLogin(); return }
-    setBusy(true)
-    joinMeet(id, on).catch(fail(on ? t('报名失败') : t('取消报名失败'))).finally(() => { void load().then(() => setBusy(false)) })
-  }
-  const report = (n?: number) => {
-    if (!user) { askLogin(); return }
-    showAlert({
-      title: n === undefined ? t('举报这个帖子') : t('举报这条回复'), message: t('由管理员处理，发布者不会得知举报人。'), sheet: true,
-      buttons: [...REPORT_KINDS.map((k) => ({ label: REPORT[k], action: () => { reportPost(id, k, n).then(() => showToast({ id: 'reported', group: 'reported', title: t('举报已提交') })).catch(fail(t('发送失败'))) } })), { label: t('取消'), role: 'cancel' as const }],
-    })
-  }
-  // 在点的那一下里就选中输入框，不然 iPhone 不弹键盘
-  const answer = (c: PostComment) => { if (!user) { askLogin(); return } setRe(c); input.current?.focus() }
-  const remove = (what: string, work: () => Promise<unknown>, done: () => void) => showAlert({
-    title: what, message: t('删除后无法恢复。'),
-    buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('删除'), role: 'destructive', action: () => { work().then(done).catch(fail(t('删除失败'))) } }],
-  })
-  /** 点名字：穿了装扮的先看全身（里面能加好友），别的直接加好友；自己的不弹 */
-  const ask = (a: PostAuthor, n: number | undefined, anchor?: HTMLElement | null) => { if (!user) { askLogin(); return } friendSheet(a.name, id, n, anchor, { owner: post?.owner, role: a.role, changed: () => void load() }) }
-  const [peek, setPeek] = useState<{ a: PostAuthor; n?: number; mine?: boolean } | null>(null)
-  const befriend = (a: PostAuthor, n?: number) => (e: React.MouseEvent<HTMLElement>) => { if (isLook(a.avatar)) setPeek({ a, n }); else ask(a, n, e.currentTarget) }
-  /** 先显示点了的样子，没成再改回来；n 是哪条回复 */
-  const vote = (now: Votes, n?: number) => (v: Vote) => {
-    if (!user) { askLogin(); return }
-    const put = ({ likes, dislikes, vote }: Votes) => setPost((p) => p && (n === undefined ? { ...p, likes, dislikes, vote } : { ...p, thread: p.thread.map((c) => (c.n === n ? { ...c, likes, dislikes, vote } : c)) }))
-    const next = voted(now, v)
-    put(next)
-    votePost(id, next.vote ?? 0, n).then(put, (e: Error) => { put(now); fail(t('操作失败'))(e) })
-  }
-  const manage = (target: string, o: { post: boolean; hidden?: boolean; pinned?: boolean; mine?: boolean; role?: PostAuthor['role'] }) => (e: React.MouseEvent<HTMLElement>) => modSheet({
-    ...o, owner: post?.owner, target, anchor: e.currentTarget,
-    done: (action) => {
-      showToast({ id: 'mod', group: 'mod', title: action === 'pin' ? t('已置顶') : action === 'unpin' ? t('已取消置顶') : action === 'ok' ? t('已审核通过') : action === 'ban' ? t('已删除并封禁') : t('已删除') })
-      if (o.post && (action === 'remove' || action === 'ban')) onBack(); else void load()
-    },
-  })
-  const share = () => {
-    const url = new URL(communityPath(id), location.href).href
-    if (navigator.share) { void navigator.share({ url }).catch(() => { /* 取消了 */ }); return }
-    navigator.clipboard.writeText(url).then(() => showToast({ id: 'post-link', group: 'post-link', title: t('链接已复制') })).catch(() => showAlert({ title: t('帖子链接'), message: url, buttons: [{ label: t('好') }] }))
-  }
-
-  const pad = compact ? 16 : 28
-  const over = !!post?.meet && post.meet.when < Date.now() - 3 * 3600_000
-  const full = !!post?.meet && post.joined >= post.meet.need
-  const small: React.CSSProperties = { ...rounded(13, 700), color: 'var(--muted)', padding: '4px 0' }
-  const tools = (c: PostComment) => (<>
-    <VoteButtons small of={c} onVote={vote(c, c.n)} />
-    <button onClick={() => answer(c)} style={small}>{t('回复')}</button>
-    {c.mine || post?.mine ? <button onClick={() => remove(t('删除这条回复？'), () => deleteComment(id, c.n), () => { if (re?.n === c.n) setRe(null); void load() })} style={small}>{t('删除')}</button> : null}
-    {c.mine ? null : <button onClick={() => report(c.n)} style={small}>{t('举报')}</button>}
-    {post?.admin ? <button onClick={manage(`${id}#${c.n}`, { post: false, hidden: c.hidden, mine: c.mine, role: c.author.role })} style={small}>{t('管理')}</button> : null}
-  </>)
-  return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-      <div style={{ flexShrink: 0, padding: `${compact ? 8 : 20}px ${pad}px 8px` }}>
-        <div style={{ ...column, display: 'flex', alignItems: 'center', gap: 12 }}>
-          <RoundButton icon="chevron.left" label={t('返回')} onClick={onBack} />
-          <span style={{ ...rounded(21, 900), flex: 1 }}>{post ? KINDS[post.kind].name : t('社区')}</span>
-          {post ? <RoundButton icon="square.and.arrow.up" label={t('分享')} onClick={share} /> : null}
-        </div>
-      </div>
-      <div ref={scroller} className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: `0 ${pad}px 20px` }}>
-        <div style={{ ...column, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {!post ? <LoadState error={error} onRetry={() => { void load() }} /> : (<>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 18, borderRadius: 24, background: 'var(--paper)' }}>
-              <Byline author={post.author} at={post.at} size={32} onName={post.mine ? (isLook(post.author.avatar) ? () => setPeek({ a: post.author, mine: true }) : undefined) : befriend(post.author)}>
-                {post.pinned ? <GreyTag icon="pin" text={t('置顶##标签')} /> : null}{post.hidden ? <GreyTag red text={post.mine ? t('已隐藏，仅自己可见') : t('已隐藏')} /> : null}
-              </Byline>
-              <div className="selectable-text" style={{ ...rounded(21, 900), lineHeight: 1.35, overflowWrap: 'anywhere' }}>{post.title}</div>
-              {post.text ? <div className="selectable-text" style={{ ...rounded(16, 500), lineHeight: 1.65, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{post.text}</div> : null}
-              <Blocks post={post} full onScript={onScript} />
-                            {post.contact ? <div className="selectable-text" style={{ ...rounded(15, 800), overflowWrap: 'anywhere' }}>{t('联系方式：{contact}', { contact: post.contact })}</div> : null}
-              {post.people?.length ? (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 14px', alignItems: 'center' }}>
-                  <span style={muted}>{t('已报名')}</span>
-                  {post.people.map((p, i) => <span key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, ...rounded(14, 800) }}><LazyAvatar avatar={p.avatar} name={p.name} size={24} />{p.name}</span>)}
-                </div>
-              ) : null}
-              {post.meet && !post.mine && !over ? (
-                post.in ? <button disabled={busy} onClick={() => join(false)} style={{ ...rounded(16, 800), height: 46, borderRadius: 13, background: 'var(--panel2)', color: 'var(--ink)' }}>{t('取消报名')}</button>
-                  : <AccentButton disabled={busy || full} onClick={() => join(true)} style={{ height: 46 }}>{full ? t('名额已满') : t('报名')}</AccentButton>
-              ) : null}
-              <div style={{ display: 'flex', gap: 10 }}><VoteButtons of={post} onVote={vote(post)} />{post.look && !post.mine ? <TryOn code={post.look} askLogin={user ? undefined : askLogin} /> : null}</div>
-              <div style={{ display: 'flex', gap: 18 }}>
-                {post.mine ? <button onClick={() => remove(t('删除这个帖子？'), () => deletePost(id), onBack)} style={{ ...small, color: 'var(--warningRed)' }}>{t('删除')}</button> : <button onClick={() => report()} style={small}>{t('举报')}</button>}
-                {post.mine ? null : <button onClick={(e) => ask(post.author, undefined, e.currentTarget)} style={small}>{t('加好友')}</button>}
-                {post.admin ? <button onClick={manage(id, { post: true, hidden: post.hidden, pinned: post.pinned, mine: post.mine, role: post.author.role })} style={small}>{t('管理')}</button> : null}
-              </div>
-            </div>
-            <div style={{ ...rounded(16, 900), padding: '6px 4px 0' }}>{post.thread.length ? t('{n} 条回复', { n: post.thread.length }) : t('暂无回复')}</div>
-            {post.thread.length ? (
-              <div style={{ background: 'var(--paper)', borderRadius: 20, padding: '2px 18px' }}>
-                {floors(post.thread).map(({ n, top, inner }, i) => {
-                  const all = opened.includes(n) || inner.length <= INNER_SHOWN + 1
-                  return (
-                    <div key={n} style={{ padding: '14px 0 8px', borderTop: i ? '1px solid var(--line)' : undefined }}>
-                      {top ? <Comment comment={top} onName={top.mine ? undefined : befriend(top.author, top.n)}>{tools(top)}</Comment> : <div style={muted}>{t('该回复已删除')}</div>}
-                      {inner.length ? (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, margin: '8px 0 6px 12px', paddingLeft: 12, borderLeft: '2px solid var(--line)' }}>
-                          {(all ? inner : inner.slice(0, INNER_SHOWN)).map((c) => <Comment key={c.n} comment={c} small onName={c.mine ? undefined : befriend(c.author, c.n)}>{tools(c)}</Comment>)}
-                          {all ? null : <button onClick={() => setOpened((o) => [...o, n])} style={{ ...small, color: 'var(--ink)', alignSelf: 'flex-start' }}>{t('展开其余 {n} 条回复', { n: inner.length - INNER_SHOWN })}</button>}
-                        </div>
-                      ) : null}
-                    </div>
-                  )
-                })}
-              </div>
-            ) : null}
-          </>)}
-        </div>
-      </div>
-      {peek ? <LookPeek author={peek.a} mine={peek.mine} onClose={() => setPeek(null)} askLogin={user ? undefined : askLogin} onFriend={peek.mine ? undefined : () => { const { a, n } = peek; setPeek(null); ask(a, n) }} /> : null}
-      {post ? (
-        <div style={{ flexShrink: 0, borderTop: '1px solid var(--line)', background: 'var(--paper)', padding: `8px ${pad}px` }}>
-          {re ? (
-            <div style={{ ...column, display: 'flex', alignItems: 'center', gap: 6, padding: '0 0 6px 14px' }}>
-              <span style={{ ...rounded(13, 700), ...oneLine, color: 'var(--muted)', flex: 1, minWidth: 0 }}>{t('回复 {name}：{text}', { name: re.author.name, text: re.text })}</span>
-              <button aria-label={t('取消')} onClick={() => setRe(null)} style={{ width: 34, height: 28, color: 'var(--muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><SFIcon name="xmark" size={14} weight="bold" /></button>
-            </div>
-          ) : null}
-          <div style={{ ...column, display: 'flex', alignItems: 'flex-end', gap: 8 }}>
-            <PlainTextArea ref={input} value={text} onChange={setText} maxLength={MAX_COMMENT} placeholder={user ? t('写回复') : t('登录后可回复')} style={{ ...rounded(16, 600), flex: 1, minWidth: 0, minHeight: 22, maxHeight: 120, overflowY: 'auto', lineHeight: '22px', padding: '10px 14px', borderRadius: 18, background: 'var(--panel2)' }} />
-            <AccentButton disabled={busy || (!!user && !text.trim())} onClick={() => { void send() }} style={{ height: 42 }}>{user ? t('发送') : t('登录')}</AccentButton>
-          </div>
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
-/** 楼里的回复多了先只列几条 */
-const INNER_SHOWN = 3
-/** 按楼分：最外面一条和收在它下面的。外面那条删了的，里面的还在，top 就空着 */
-function floors(thread: PostComment[]) {
-  const map = new Map<number, { n: number; top?: PostComment; inner: PostComment[] }>()
-  const floor = (n: number) => { let f = map.get(n); if (!f) map.set(n, f = { n, inner: [] }); return f }
-  for (const c of thread) { if (c.root) floor(c.root).inner.push(c); else floor(c.n).top = c }
-  return [...map.values()].sort((a, b) => a.n - b.n)
-}
-
-function Comment({ comment: c, small = false, onName, children }: { comment: PostComment; small?: boolean; onName?: (e: React.MouseEvent<HTMLElement>) => void; children: React.ReactNode }) {
-  return (
-    <div id={`reply-${c.n}`} style={{ display: 'flex', flexDirection: 'column', gap: small ? 3 : 6 }}>
-      <Byline author={c.author} at={c.at} size={small ? 22 : 26} onName={onName}>{c.hidden ? <GreyTag red text={c.mine ? t('已隐藏，仅自己可见') : t('已隐藏')} /> : null}{c.op ? <span style={{ ...rounded(12, 800), padding: '2px 7px', borderRadius: 7, background: 'var(--panel2)', color: 'var(--muted)' }}>{t('楼主')}</span> : null}</Byline>
-      <div className="selectable-text" style={{ ...rounded(small ? 15 : 15.5, 500), lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
-        {c.to ? <span style={{ color: 'var(--muted)', fontWeight: 700 }}>{t('回复 {name}：', { name: c.to })}</span> : null}{c.text}
-      </div>
-      <div style={{ display: 'flex', gap: 16 }}>{children}</div>
     </div>
   )
 }

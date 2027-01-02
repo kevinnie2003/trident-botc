@@ -6,7 +6,7 @@ import type { Ask, Entry, FabledState, Game, Mail, Ruling, Side } from './types'
 /** traveler 是中途加入的旅行者的角色，大家都知道 */
 export interface PublicSeat { alive: boolean; ghost: boolean; traveler?: string }
 /** 大家都看到的事 */
-type Shown = Extract<Entry, { k: 'phase' | 'act' | 'nominate' | 'vote' | 'executed' | 'dawn' | 'over' | 'reply' | 'sorry' | 'poll' | 'polled' | 'fiddler' | 'duel' | 'duelled' | 'exile' | 'exiled' }> | Omit<Extract<Entry, { k: 'join' }>, 'side'> | { at: string; time?: number; k: 'say'; text: string }
+type Shown = Extract<Entry, { k: 'phase' | 'act' | 'nominate' | 'vote' | 'executed' | 'dawn' | 'over' | 'reply' | 'sorry' | 'poll' | 'polled' | 'fiddler' | 'duel' | 'duelled' | 'exile' | 'exiled' }> | Omit<Extract<Entry, { k: 'join' }>, 'side'> | { at: string; time?: number; k: 'say'; text: string; /** 夜里当场公布的 */ now?: true }
 /** i 是全部公开的事里的第几条 */
 export type PublicEntry = Shown & { i: number }
 /** 只有他看到的 */
@@ -18,6 +18,8 @@ export type PrivateEntry = { time?: number } & (
   | { at: string; k: 'joined'; side: Side }
   /** 说书人的更正，人人都收到 */
   | { at: string; k: 'sorry'; text: string }
+  /** 夜里当场公布的，人人都收到 */
+  | { at: string; k: 'heard'; text: string }
   | { at: string; k: 'mine'; role: string; line: string; reply: Extract<Entry, { k: 'reply' }>['reply'] }
 )
 
@@ -84,7 +86,7 @@ const openEntry = (e: Entry): Shown[] => {
     case 'phase': case 'act': case 'nominate': case 'vote': case 'executed': case 'dawn': case 'over': case 'sorry': case 'poll': case 'polled': case 'fiddler': case 'duel': case 'duelled': case 'exile': case 'exiled': return [e]
     case 'join': { const { side: _side, ...open } = e; return [open] }
     case 'reply': return e.open ? [e] : []
-    case 'op': return e.op.do === 'say' ? [{ at: e.at, time: e.time, k: 'say', text: e.op.text }] : []
+    case 'op': return e.op.do === 'say' ? [{ at: e.at, time: e.time, k: 'say', text: e.op.text, ...(e.op.now ? { now: true as const } : {}) }] : []
     default: return []
   }
 }
@@ -97,6 +99,7 @@ const shownRole = (g: Game, seat: number, role: string) => (g.log.some((e) => e.
 const ownEntry = (g: Game, e: Entry, seat: number): PrivateEntry[] => {
   const on = { at: e.at, time: e.time }
   if (e.k === 'sorry') return seat < 0 ? [] : [e]
+  if (e.k === 'op' && e.op.do === 'say' && e.op.now) return seat < 0 ? [] : [{ ...on, k: 'heard', text: e.op.text }]
   if (e.k === 'join') return e.seat === seat ? [{ ...on, k: 'joined', side: e.side }] : []
   if (e.k === 'failed') return e.seat === seat ? [{ ...on, k: 'failed' }] : []
   if (e.k === 'reply') return e.seat === seat ? [{ ...on, k: 'mine', role: shownRole(g, seat, e.role), line: e.line, reply: e.reply }] : []

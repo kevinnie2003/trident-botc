@@ -23,7 +23,7 @@ export interface MvpSeat {
   avatar?: string
 }
 
-const seatName = (i: number, s?: MvpSeat) => (s?.nick ? t('{n}号 {name}', { n: i + 1, name: s.nick }) : t('{n}号', { n: i + 1 }))
+export const seatName = (i: number, s?: MvpSeat) => (s?.nick ? t('{n}号 {name}', { n: i + 1, name: s.nick }) : t('{n}号', { n: i + 1 }))
 
 /**
  * mine：我投了谁；onPick 有就能投（入座的玩家，公布前）：先点一个人，再点“确认”才投出去，投了就不能改（2026-12-12 用户定的）；

@@ -165,7 +165,8 @@ export function firstNightInfo(kind: 'minion' | 'demon', table: FirstNightTable,
   const items = kind === 'minion'
     ? (poppy ? [] : awake.map((seat) => ({
       seat,
-      text: t('恶魔是 {seats}', { seats: seatsText(sorted([...demons, ...magicians])) })
+      // 没有人拿着恶魔牌的（小怪宝、召唤师），不能留一句空的“恶魔是”
+      text: (demons.length + magicians.length ? t('恶魔是 {seats}', { seats: seatsText(sorted([...demons, ...magicians])) }) : t('没有玩家是恶魔'))
         + (awake.length > 1 ? '\n' + t('你的爪牙同伴：{seats}', { seats: seatsText(awake.filter((m) => m !== seat)) }) : ''),
     })))
     : [

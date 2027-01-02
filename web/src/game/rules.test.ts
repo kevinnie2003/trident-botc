@@ -113,6 +113,11 @@ describe('firstNightInfo：首夜爪牙信息和恶魔信息', () => {
     expect(d.notes).toEqual([])
   })
 
+  it('没有人拿着恶魔牌（小怪宝）：写明没有，不留空', () => {
+    expect(textsBySeat(firstNightInfo('minion', table([洗衣妇, 投毒者, 间谍, 厨师])))).toEqual({ 2: '没有玩家是恶魔\n你的爪牙同伴：3号', 3: '没有玩家是恶魔\n你的爪牙同伴：2号' })
+    expect(textsBySeat(firstNightInfo('minion', table([洗衣妇, 投毒者, 魔术师, 厨师])))).toEqual({ 2: '恶魔是 3号' })
+  })
+
   it('只有一个爪牙时不写同伴', () => {
     const d = firstNightInfo('minion', table([洗衣妇, 小恶魔, 投毒者, 厨师]))
     expect(textsBySeat(d)).toEqual({ 3: '恶魔是 2号' })

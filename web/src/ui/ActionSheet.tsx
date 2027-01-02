@@ -53,7 +53,7 @@ export function ActionSheet({ title, sub, actions = [], children, onClose }: { t
 }
 
 /** 圆形的图标按钮：关闭、返回、更多、分享，全站一个样 */
-export function RoundButton({ icon, label, onClick, size = 40, style, ...rest }: { icon: string; label: string; onClick: () => void; size?: number; style?: React.CSSProperties } & Pick<React.HTMLAttributes<HTMLButtonElement>, 'aria-pressed'>) {
+export function RoundButton({ icon, label, onClick, size = 40, style, ...rest }: { icon: string; label: string; onClick: (e: React.MouseEvent<HTMLElement>) => void; size?: number; style?: React.CSSProperties } & Pick<React.HTMLAttributes<HTMLButtonElement>, 'aria-pressed'>) {
   return (
     <button {...rest} aria-label={label} onClick={onClick} style={{ width: size, height: size, borderRadius: '50%', background: 'var(--panel2)', color: 'var(--ink)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, ...style }}>
       <SFIcon name={icon} size={Math.round(size * 0.45)} weight="bold" />

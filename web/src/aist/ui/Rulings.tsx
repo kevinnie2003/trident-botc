@@ -2,7 +2,7 @@
 import { t } from '../../i18n'
 import { rounded } from '../../ui/kit'
 import type { Ruling } from '../types'
-import { atText, opLine, rulingTitle, wakeLine } from './words'
+import { atText, opLine, rulingTitle, setupLines, wakeLine } from './words'
 
 const small: React.CSSProperties = { ...rounded(13, 700), color: 'var(--muted)', lineHeight: 1.45 }
 
@@ -17,6 +17,11 @@ export function Rulings({ list }: { list: readonly Ruling[] }) {
             <span style={{ ...rounded(15, 900), flex: 1, minWidth: 0, lineHeight: 1.35 }}>{rulingTitle(r)}</span>
             <span style={{ ...small, flexShrink: 0 }}>{atText(r.at)}</span>
           </div>
+          {setupLines(r).map((x) => (
+            <div key={x.label} style={{ ...rounded(14, 700), lineHeight: 1.45, display: 'flex', gap: 10 }}>
+              <span style={{ ...small, flexShrink: 0, minWidth: 54, lineHeight: 'inherit' }}>{x.label}</span><span style={{ minWidth: 0 }}>{x.roles.join(t('、'))}</span>
+            </div>
+          ))}
           {r.ops.map((op, k) => <div key={k} style={{ ...rounded(14, 700), lineHeight: 1.4 }}>{opLine(op)}</div>)}
           {r.wakes?.map((w, k) => (
             <div key={`w${k}`} style={{ ...rounded(14, 700), lineHeight: 1.4 }}>{wakeLine(w)}{w.why ? <span style={{ ...small, marginLeft: 6 }}>{w.why}</span> : null}</div>

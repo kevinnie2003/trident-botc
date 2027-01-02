@@ -21,7 +21,7 @@ import { showAlert } from '../../ui/Alert'
 import { rounded } from '../../ui/kit'
 import { LAST_GAP, NOMS_GAP, VOTE_LEAD, VOTE_STEP, nightLeast, type Input, type Refused } from '../engine'
 import { canNominateStoryteller, roleOf } from '../table'
-import { noReply, type RolePlan, type Script } from '../types'
+import { noReply, sameRule, type RolePlan, type Script } from '../types'
 import type { View } from '../view'
 import { EndView, type AIEnd } from '../../player/EndView'
 import { Rulings } from './Rulings'
@@ -96,6 +96,8 @@ export function PlayTable(p: TableProps) {
   // 结束了直接到结算页，没看完的在记录里
   const card = view.phase === 'over' ? null : seen === 0 ? (role ? 'role' : null) : cards[seen - 1] ?? null
   const see = () => setSeen(seen + 1)
+  // 今晚当场公布的（哈迪寂亚选了谁），看完卡片还留在夜晚页上
+  const heard = view.phase === 'night' ? view.log.flatMap((e) => (e.k === 'say' && e.now ? [e.text] : [])) : []
   // 中途换了角色：和刚发角色一样长按才看
   const changed = card && card !== 'role' && card.k === 'became' && card.role ? roleOf(script, card.role) : undefined
   useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(''), 2600); return () => window.clearTimeout(timer) }, [toast])
@@ -167,7 +169,7 @@ export function PlayTable(p: TableProps) {
         : card && card !== 'role' ? <Told e={card} onDone={see} />
         : view.ask ? <AskPanel key={`${view.phase}${view.n}${view.mine.length}`} view={view} script={script} names={names} me={me} send={send} />
         : view.last ? <LastCall view={view} me={me} send={send} />
-        : view.phase === 'night' ? <NightView {...(view.joining ? { title: t('等待加入'), sub: t('你将以旅行者身份加入，说书人会在白天给你角色和阵营。') } : { sub: t('今晚至少持续 {n} 分钟。', { n: nightLeast(view.seats.filter((s) => !s.traveler).length, view.n) / 60_000 }) })} />
+        : view.phase === 'night' ? <NightView {...(view.joining ? { title: t('等待加入'), sub: t('你将以旅行者身份加入，说书人会在白天给你角色和阵营。') } : { title: heard.length ? heard.map((x, i) => <div key={i} style={{ fontSize: 20, textWrap: 'balance' }}>{x}</div>) : undefined, sub: t('今晚至少持续 {n} 分钟。', { n: nightLeast(view.seats.filter((s) => !s.traveler).length, view.n) / 60_000 }) })} />
         : view.joining ? <><TownNote title={t('等待加入')} sub={t('你将以旅行者身份加入，说书人会在白天给你角色和阵营。')} /><TownDay hung={false} roles={travelers(view)} /></>
         : <Daytime {...p} send={send} text={text} setText={setText} onAct={() => setOpen('act')} onLog={() => setOpen('log')} />}
     </SeatPage>
@@ -190,14 +192,14 @@ function OpeningCard({ id, view, script }: Pick<TableProps, 'id' | 'view' | 'scr
       {fabled.some((f) => f.on) ? <div style={{ ...box, gap: 10 }}>
         <div style={head}>{t('传奇、奇遇角色：在场')}</div>
         {fabled.filter((f) => f.on).map((f) => (
-          <div key={f.name} style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+          <div key={`${f.name}${f.no ?? 0}`} style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             <span style={rounded(17, 900)}>{f.name}</span>
-            <span style={{ ...rounded(14, 600), lineHeight: 1.45 }}>{script.rules.find((r) => r.name === f.name)?.text}</span>
+            <span style={{ ...rounded(14, 600), lineHeight: 1.45 }}>{(script.rules.find((_, i) => sameRule(script.rules, i, f)) ?? script.rules.find((r) => r.name === f.name))?.text}</span>
             {f.say ? <span style={{ ...rounded(14, 800), lineHeight: 1.45 }}>{f.say}</span> : null}
           </div>
         ))}
       </div> : null}
-      {off.length ? <div style={box}><div style={head}>{t('传奇、奇遇角色：不在场')}</div><div style={{ ...rounded(16, 800), lineHeight: 1.4 }}>{off.map((f) => f.name).join(t('、'))}</div></div> : null}
+      {off.length ? <div style={box}><div style={head}>{t('传奇、奇遇角色：不在场')}</div><div style={{ ...rounded(16, 800), lineHeight: 1.4 }}>{[...new Set(off.map((f) => f.name))].join(t('、'))}</div></div> : null}
       {view.excluded?.length ? <div style={box}><div style={head}>{t('AI 说书暂不支持，本局不会出现')}</div><div style={{ ...rounded(16, 800), lineHeight: 1.4 }}>{view.excluded.join(t('、'))}</div></div> : null}
     </PopCard>
   )
@@ -227,9 +229,9 @@ function Told({ e, onDone }: { e: View['mine'][number]; onDone: () => void }) {
         {/* 整本魔典、一长段话：字小一点、靠左，从头开始看 */}
         <div style={text.length > 90 || text.split('\n').length > 5
           ? { ...rounded(17, 700), lineHeight: 1.6, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', textAlign: 'left', alignSelf: 'stretch', margin: 'auto 0' }
-          : { ...rounded(text.length > 40 ? 24 : text.length > 14 ? 32 : 46, 900), lineHeight: 1.35, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{text}</div>
+          : { ...rounded(text.length > 40 ? 24 : text.length > 14 ? 32 : 46, 900), lineHeight: 1.35, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', ...(e.k === 'heard' ? { wordBreak: 'keep-all', textWrap: 'balance' } : {}) }}>{text}</div>
       </div>
-      <OffTableNote />
+      {e.k === 'heard' ? null : <OffTableNote />}
       <button style={bigButton()} onClick={onDone}>{t('知道了')}</button>
     </>
   )

@@ -10,7 +10,7 @@ export const seatText = (names: Names, i: number) => (i < 0 ? t('说书人') : n
 const no = (i: number) => (i < 0 ? t('说书人') : t('{n}号', { n: i + 1 }))
 const nos = (l: readonly number[]) => l.map(no).join(t('、'))
 /** N1、D2 这种阶段 */
-export const atText = (at: string) => (at === 'end' ? t('结束') : at[0] === 'N' ? t('第{n}夜', { n: at.slice(1) }) : t('第{n}天', { n: at.slice(1) }))
+export const atText = (at: string) => (at === 'end' ? t('结束') : at === 'setup' ? t('开局') : at[0] === 'N' ? t('第{n}夜', { n: at.slice(1) }) : t('第{n}天', { n: at.slice(1) }))
 /** 群名、阵营名是存在局里的中文 */
 export const groupName = (name: string) => (name === '邪恶阵营' ? t('邪恶阵营') : name) // i18n-ignore 左边比较的是数据
 
@@ -56,6 +56,7 @@ export function privateText(e: PrivateEntry): { title: string; text: string } {
     case 'joined': return { title: t('你的阵营'), text: sideName(e.side) }
     case 'failed': return { title: t('说书人给你的信息'), text: t('这次没有得到结果') }
     case 'sorry': return { title: t('说书人更正'), text: e.text.replace(/^说书人更正[：:]\s*/, '') } // i18n-ignore 左边匹配的是 AI 写的字
+    case 'heard': return { title: t('说书人公告'), text: e.text }
     case 'mine': return { title: e.role, text: replyText(e.reply) }
     case 'became': {
       const lines = [e.role && t('你变成了 {role}', { role: e.role }), e.side && t('你现在属于{side}阵营', { side: sideName(e.side) }), e.gain && (e.until ? t('你得到了 {role} 的能力，{when}失效', { role: e.gain, when: e.until === 'dawn' ? t('天亮时') : t('黄昏时') }) : t('你得到了 {role} 的能力', { role: e.gain })), e.lose && t('你失去了 {role} 的能力', { role: e.lose }), e.ability && t('你的能力变成：{text}', { text: e.ability })]
@@ -87,6 +88,19 @@ export function rulingTitle(r: Ruling): string {
     case 'win': return t('判定胜负')
     case 'fix': return t('更正：{what}', { what: e.wrong })
   }
+}
+/** 开局安排：程序随机抽了哪几个，AI 换掉、补上了哪些。以前的局没记，是空的 */
+export function setupLines(r: Ruling): { label: string; roles: string[] }[] {
+  const e = root(r.event)
+  if (e.k !== 'setup' || !e.drawn?.length || !e.bag) return []
+  const { drawn, bag } = e, rest = [...bag]
+  // 同一个角色可能放了不止一张，一张张对
+  const kept = drawn.filter((x) => { const i = rest.indexOf(x); if (i >= 0) rest.splice(i, 1); return i >= 0 })
+  return [
+    { label: t('随机抽到'), roles: drawn },
+    { label: t('AI 换掉'), roles: drawn.filter((x) => !kept.includes(x)) },
+    { label: t('AI 补上'), roles: rest },
+  ].filter((x) => x.roles.length)
 }
 /** 夜里叫不叫他 */
 export function wakeLine(w: Wake): string {

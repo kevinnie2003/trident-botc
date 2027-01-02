@@ -38,6 +38,8 @@ const REPORTS_PER_DAY = 30
 const DAY = 24 * 60 * 60 * 1000
 /** 开始以后多久还算“没结束”，列表里还看得到、还能报名 */
 const MEET_GRACE = 3 * 60 * 60 * 1000
+/** 一个帖子、一条回复最多列多少个点赞的人 */
+const LIKERS = 100
 /** 列表里正文给多少字 */
 const PREVIEW = 160
 /** 同一个帖子隔多久才再推送一次 */
@@ -46,7 +48,7 @@ const PUSH_GAP = 5 * 60 * 1000
 type Row = { id: string; user_id: string; kind: string; title: string; text: string; data: string; contact: string; when_at: number | null; at: number; hidden: number; comments: number; joined: number; pinned: number; likes: number; dislikes: number }
 /** 还没换成名字的：author 先放账号编号 */
 type Raw<T> = Omit<T, 'author'> & { user: string }
-type RawComment = Omit<Raw<PostComment>, 'to'> & { toUser?: string }
+type RawComment = Omit<Raw<PostComment>, 'to' | 'likers'> & { toUser?: string; likedBy?: string[] }
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 12)
 const COLS = 'p.id, p.user_id, p.kind, p.title, p.text, p.data, p.contact, p.when_at, p.at, p.hidden, (SELECT COUNT(*) FROM comments c WHERE c.post = p.id AND c.hidden = 0) AS comments, (SELECT COUNT(*) FROM joins j WHERE j.post = p.id) AS joined, (SELECT COUNT(*) FROM likes k WHERE k.post = p.id AND k.v = 1) AS likes, (SELECT COUNT(*) FROM likes k WHERE k.post = p.id AND k.v = -1) AS dislikes, (SELECT COUNT(*) FROM pins WHERE pins.post = p.id) AS pinned'
 /** 管理记录留多少条 */
@@ -131,9 +133,19 @@ export class Community extends DurableObject<object> {
 
   private voteOf(target: string, userId: string): number { return this.sql.exec<{ v: number }>('SELECT v FROM likes WHERE post = ? AND user_id = ?', target, userId).toArray()[0]?.v ?? 0 }
 
+  /** 谁点了赞，先点的在前。踩不在这里：谁踩的不给任何人看 */
+  private likersOf(target: string): string[] { return this.sql.exec<{ user_id: string }>('SELECT user_id FROM likes WHERE post = ? AND v = 1 ORDER BY at LIMIT ?', target, LIKERS).toArray().map((x) => x.user_id) }
+
   private summary(r: Row, full = false, viewer?: string): Raw<PostSummary> {
     const more = JSON.parse(r.data) as Pick<PostDraft, 'meet' | 'game' | 'script' | 'year' | 'look'>
     return { id: r.id, kind: r.kind as PostDraft['kind'], title: r.title, text: full || r.text.length <= PREVIEW ? r.text : `${r.text.slice(0, PREVIEW)}…`, ...more, at: r.at, user: r.user_id, comments: r.comments, joined: r.joined, ...votesOf(r.likes, r.dislikes, viewer ? this.voteOf(r.id, viewer) : 0), ...(r.pinned ? { pinned: true as const } : {}), ...(r.hidden ? { hidden: true as const } : {}) }
+  }
+
+  /** 组局：是不是我发的、我报没报名（列表里的“报名”按这个显示） */
+  private meetOf(r: Row, viewer?: string): { mine?: true; in?: true } {
+    if (r.kind !== 'meet' || !viewer) return {}
+    if (r.user_id === viewer) return { mine: true }
+    return this.count('joins WHERE post = ? AND user_id = ?', r.id, viewer) > 0 ? { in: true } : {}
   }
 
   async list(kind: string, before: number, viewer?: string, now = Date.now()): Promise<{ list: Raw<PostSummary>[]; more: boolean; admin?: true; owner?: true }> {
@@ -145,14 +157,14 @@ export class Community extends DurableObject<object> {
         : this.sql.exec<Row>(`SELECT ${COLS} FROM posts p WHERE p.hidden = 0 AND p.at < ? AND p.id NOT IN (SELECT post FROM pins) ORDER BY p.at DESC LIMIT ?`, before || now + DAY, PAGE + 1).toArray()
     // “全部”的第一页最上面是置顶的帖子，后面的页不再列
     const pinned = !kind && !before ? this.sql.exec<Row>(`SELECT ${COLS} FROM posts p JOIN pins ON pins.post = p.id WHERE p.hidden = 0 ORDER BY pins.at DESC`).toArray() : []
-    return { list: [...pinned, ...rows.slice(0, PAGE)].map((r) => this.summary(r, false, viewer)), more: rows.length > PAGE, ...(this.isAdmin(viewer) ? { admin: true as const } : {}), ...(this.roleOf(viewer) === 'owner' ? { owner: true as const } : {}) }
+    return { list: [...pinned, ...rows.slice(0, PAGE)].map((r) => ({ ...this.summary(r, false, viewer), ...this.meetOf(r, viewer) })), more: rows.length > PAGE, ...(this.isAdmin(viewer) ? { admin: true as const } : {}), ...(this.roleOf(viewer) === 'owner' ? { owner: true as const } : {}) }
   }
 
   async mine(userId: string): Promise<Raw<PostSummary>[]> {
-    return this.sql.exec<Row>(`SELECT ${COLS} FROM posts p WHERE p.user_id = ? ORDER BY p.at DESC LIMIT 200`, userId).toArray().map((r) => this.summary(r, false, userId))
+    return this.sql.exec<Row>(`SELECT ${COLS} FROM posts p WHERE p.user_id = ? ORDER BY p.at DESC LIMIT 200`, userId).toArray().map((r) => ({ ...this.summary(r, false, userId), ...this.meetOf(r, userId) }))
   }
 
-  async detail(id: string, userId?: string): Promise<(Raw<Omit<PostDetail, 'thread' | 'people'>> & { thread: RawComment[]; people?: string[] }) | null> {
+  async detail(id: string, userId?: string): Promise<(Raw<Omit<PostDetail, 'thread' | 'people' | 'likers'>> & { thread: RawComment[]; people?: string[]; likedBy: string[] }) | null> {
     const r = this.visible(id, userId)
     if (!r) return null
     const admin = this.isAdmin(userId)
@@ -160,11 +172,11 @@ export class Community extends DurableObject<object> {
       .map((c): RawComment => ({ n: c.n, text: c.text, at: c.at, user: c.user_id, ...(c.user_id === userId ? { mine: true as const } : {}), ...(c.user_id === r.user_id ? { op: true as const } : {}), ...(c.root ? { root: c.root } : {}), ...(c.re_user ? { toUser: c.re_user } : {}), ...(c.hidden ? { hidden: true as const } : {}) }))
     // “#”后面一位是“$”，这样只扫这个帖子的回复
     const votes = new Map(this.sql.exec<{ post: string; up: number; down: number; mine: number }>('SELECT post, SUM(v = 1) AS up, SUM(v = -1) AS down, SUM(CASE WHEN user_id = ? THEN v ELSE 0 END) AS mine FROM likes WHERE post > ? AND post < ? GROUP BY post', userId ?? '', `${id}#`, `${id}$`).toArray().map((x) => [x.post, x]))
-    for (const c of thread) { const x = votes.get(`${id}#${c.n}`); if (x) Object.assign(c, votesOf(x.up, x.down, x.mine)) }
+    for (const c of thread) { const x = votes.get(`${id}#${c.n}`); if (x) Object.assign(c, votesOf(x.up, x.down, x.mine), x.up ? { likedBy: this.likersOf(`${id}#${c.n}`) } : {}) }
     const mine = !!userId && r.user_id === userId
     const joined = !!userId && this.count('joins WHERE post = ? AND user_id = ?', id, userId) > 0
     return {
-      ...this.summary(r, true, userId), thread, ...(mine ? { mine: true as const } : {}), ...(joined ? { in: true as const } : {}), ...(admin ? { admin: true as const } : {}), ...(this.roleOf(userId) === 'owner' ? { owner: true as const } : {}),
+      ...this.summary(r, true, userId), thread, likedBy: this.likersOf(id), ...(mine ? { mine: true as const } : {}), ...(joined ? { in: true as const } : {}), ...(admin ? { admin: true as const } : {}), ...(this.roleOf(userId) === 'owner' ? { owner: true as const } : {}),
       ...(mine || joined ? { ...(r.contact ? { contact: r.contact } : {}), people: this.sql.exec<{ user_id: string }>('SELECT user_id FROM joins WHERE post = ? ORDER BY at', id).toArray().map((j) => j.user_id) } : {}),
     }
   }
@@ -254,7 +266,7 @@ export class Community extends DurableObject<object> {
     return { ok: true, ...(notify ? { notify } : {}) }
   }
 
-  /** 赞、踩、取消，一人一票，后点的算。不推送，也不告诉别人是谁点的 */
+  /** 赞、踩、取消，一人一票，后点的算。不推送；谁赞的打开帖子都看得到，谁踩的不告诉任何人 */
   async vote(id: string, n: number | null, userId: string, v: Vote | 0, now = Date.now()): Promise<Result<Votes>> {
     if (!this.visible(id, userId)) return GONE
     if (n !== null && !this.count('comments WHERE post = ? AND n = ? AND (hidden = 0 OR user_id = ?)', id, n, userId)) return { error: '该回复已删除' }
@@ -294,7 +306,7 @@ export class Community extends DurableObject<object> {
   /** 这个人的帖子各有谁点了赞（新帖在前）。只给管理口令用；踩不在这里，谁踩的不给任何人看 */
   async likedBy(userId: string): Promise<{ id: string; title: string; at: number; users: string[] }[]> {
     return this.sql.exec<{ id: string; title: string; at: number }>('SELECT id, title, at FROM posts WHERE user_id = ? ORDER BY at DESC', userId).toArray()
-      .map((p) => ({ ...p, users: this.sql.exec<{ user_id: string }>('SELECT user_id FROM likes WHERE post = ? AND v = 1 ORDER BY at', p.id).toArray().map((x) => x.user_id) }))
+      .map((p) => ({ ...p, users: this.likersOf(p.id) }))
   }
 
   /** 管理口令和管理员都走这里。by 是哪个管理员（管理口令是 BACKSTAGE），记进管理记录 */
@@ -458,9 +470,11 @@ export async function handleCommunity(request: Request, env: Env, parts: string[
   const me = await viewer()
   const d = await db.detail(parts[1].slice(0, 40), me?.id)
   if (!d) return json(GONE, 404)
-  const people = await withRoles(db, await accounts.profiles([d.user, ...d.thread.flatMap((c) => (c.toUser ? [c.user, c.toUser] : [c.user])), ...(d.people ?? [])]))
-  const { people: ids, thread, ...post } = d
-  return json({ ...named(post, people), thread: thread.map(({ toUser, ...c }) => ({ ...named(c, people), ...(toUser ? { to: (people[toUser] ?? NOBODY).name } : {}) })), ...(ids ? { people: ids.map((id) => people[id] ?? NOBODY) } : {}) })
+  const people = await withRoles(db, await accounts.profiles([d.user, ...d.thread.flatMap((c) => (c.toUser ? [c.user, c.toUser] : [c.user])), ...(d.people ?? []), ...d.likedBy, ...d.thread.flatMap((c) => c.likedBy ?? [])]))
+  const { people: ids, thread, likedBy, ...post } = d
+  // 删了账号的不列
+  const likers = (list: string[] = []) => { const l = list.flatMap((id) => people[id] ?? []); return l.length ? { likers: l } : {} }
+  return json({ ...named(post, people), ...likers(likedBy), thread: thread.map(({ toUser, likedBy: liked, ...c }) => ({ ...named(c, people), ...likers(liked), ...(toUser ? { to: (people[toUser] ?? NOBODY).name } : {}) })), ...(ids ? { people: ids.map((id) => people[id] ?? NOBODY) } : {}) })
 }
 
 /** 登录了的：/me/community/… */

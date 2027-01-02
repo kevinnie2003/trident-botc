@@ -106,14 +106,23 @@ describe('社区', () => {
     expect(left).toEqual([{ post: id }])
   })
 
-  it('管理口令查谁点了赞：只有赞，没有踩；网页上只有总数', async () => {
+  it('谁点了赞都看得到（帖子、回复），谁点了踩不给任何人看', async () => {
     const me = await login('楼主'), a = await login('点赞的'), b = await login('点踩的'), id = await post(me.token, talk())
     await call(`/me/community/${id}/like`, { token: a.token, body: { v: 1 } })
     await call(`/me/community/${id}/like`, { token: b.token, body: { v: -1 } })
     const path = `/admin/community/likes?user=${me.user.id}`
     expect((await call(path, { token: 'test-admin' })).body).toMatchObject([{ id, title: '聊聊', likes: ['点赞的'] }])
     for (const token of [undefined, me.token]) expect((await call(path, { token })).status).not.toBe(200)
-    expect(JSON.stringify((await get(id, me.token)).body)).not.toContain('点赞的')
+    const { n } = (await call<{ n: number }>(`/me/community/${id}/comments`, { token: a.token, body: { text: '第一条' } })).body
+    await call(`/me/community/${id}/like`, { token: me.token, body: { v: 1, n } })
+    await call(`/me/community/${id}/like`, { token: b.token, body: { v: -1, n } })
+    // 没登录的也一样
+    for (const token of [undefined, me.token]) {
+      const { body } = await get(id, token)
+      expect(body).toMatchObject({ likes: 1, dislikes: 1, likers: [{ name: '点赞的' }], thread: [{ likes: 1, dislikes: 1, likers: [{ name: '楼主' }] }] })
+      expect(JSON.stringify(body)).not.toContain('点踩的')
+      expect(JSON.stringify(body)).not.toContain(a.user.id)
+    }
   })
 
   it('组局：报名了才看得到联系方式，满了报不上，能取消', async () => {
@@ -126,6 +135,10 @@ describe('社区', () => {
     await join(a.token)
     await join(a.token)
     expect((await get(id, a.token)).body).toMatchObject({ in: true, joined: 1, contact: 'wx-abc', people: [{ name: '甲甲' }] })
+    // 列表里也知道自己报没报名，但不给联系方式和名单
+    const row = (await call('/community?kind=meet', { token: a.token })).body.list.find((p: PostSummary) => p.id === id)
+    expect(row).toMatchObject({ in: true, joined: 1 })
+    expect(row.contact ?? row.people).toBeUndefined()
     expect((await get(id, c.token)).body.people).toBeUndefined()
     await join(b.token)
     expect((await join(c.token)).body.error).toBe('报名人数已满')

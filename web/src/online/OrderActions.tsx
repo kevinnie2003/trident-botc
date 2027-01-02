@@ -1,7 +1,8 @@
 // 夜晚顺序每一行下面的联机按钮：发信息、让他选（人和角色都不选就是让他打字回答），间谍和寡妇还能发魔典；首夜的爪牙信息和恶魔信息预先写好、改完再发
 import { useEffect, useRef, useState } from 'react'
 import { game, useGame } from '../game/store'
-import type { OrderInfo } from '../game/types'
+import type { Character, OrderInfo } from '../game/types'
+import { isRoleName } from '../game/roleNames'
 import { team2Int } from '../game/loadScript'
 import { bluffLine, firstNightInfo, hasBlankLine, NO_BLUFFS, seatIs } from '../game/rules'
 import { wakeIfTonight } from '../game/actions'
@@ -81,6 +82,7 @@ function NotepadInfo({ kind, stop }: { kind: 'minion' | 'demon'; stop: (e: React
   const states = useGame((s) => s.playersStates)
   const alive = useGame((s) => s.playersIsAlive)
   const bluffs = useGame((s) => s.notPresentedGoodCharacters)
+  const playable = useGame((s) => s.playableCharacters)
   const { items, notes } = infoFor(kind, { players, states, alive, bluffs })
   const seats = (list: number[]) => list.map((i) => t('{n}号', { n: i + 1 })).join(t('、'))
   const texts = kind === 'minion'
@@ -95,12 +97,16 @@ function NotepadInfo({ kind, stop }: { kind: 'minion' | 'demon'; stop: (e: React
             {x.label ? t('{who} 写进记事本', { who: x.label }) : t('写进记事本')}
           </button>
         ))}
-        {!texts.length ? <span style={dim}>{t('场上没有这类角色')}</span> : null}
+        {!texts.length ? <span style={dim}>{kind === 'demon' ? noDemonText(players, playable) : t('场上没有这类角色')}</span> : null}
       </div>
       {texts.length ? notes.map((n, i) => <span key={i} style={dim}>{n}</span>) : null}
     </div>
   )
 }
+
+/** 没有人拿着恶魔牌，剧本里有小怪宝：首夜跳过爪牙信息、恶魔信息，也没有伪装（官方写法），说明一句，免得以为漏发 */
+const noDemonText = (players: Character[], playable: Character[]) =>
+  (!players.some((c) => c.team === 'demon') && playable.some((c) => isRoleName(c.name, '小怪宝')) ? t('小怪宝在场时，邪恶阵营没有伪装') : t('场上没有这类角色')) // i18n-ignore 角色名
 
 export function OrderActions({ info }: { info: OrderInfo }) {
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -117,6 +123,7 @@ export function OrderActions({ info }: { info: OrderInfo }) {
   const states = useGame((s) => s.playersStates)
   const alive = useGame((s) => s.playersIsAlive)
   const bluffs = useGame((s) => s.notPresentedGoodCharacters)
+  const playable = useGame((s) => s.playableCharacters)
   const firstNight = useGame((s) => s.firstNightOrder)
   const stop = (e: React.PointerEvent | React.MouseEvent) => e.stopPropagation()
   // 没开房间（断线重连时房间还在，按钮留着、变灰）
@@ -138,7 +145,7 @@ export function OrderActions({ info }: { info: OrderInfo }) {
       <div onPointerDown={stop} onPointerUp={stop} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 5 }}>
         <button style={{ ...chip, opacity: ready ? 1 : 0.35 }} disabled={!ready} onClick={open}>{sent.length ? t('再发一次…') : t('发到手机…')}</button>
         {status ? <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 70%, transparent)' }}>{status}</span> : null}
-        {!seated ? <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{items.length ? t('有人还没入座') : t('场上没有这类角色')}</span> : null}
+        {!seated ? <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{items.length ? t('有人还没入座') : kind === 'demon' ? noDemonText(players, playable) : t('场上没有这类角色')}</span> : null}
         {held && items.length ? <span style={{ ...rounded(13, 600), color: 'color-mix(in srgb, currentColor 60%, transparent)' }}>{held}</span> : null}
         {draft ? <DraftSheet draft={draft} info={info} onClose={() => setDraft(null)} /> : null}
       </div>

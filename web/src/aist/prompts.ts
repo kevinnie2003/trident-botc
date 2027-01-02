@@ -4,7 +4,7 @@ import { postDrawCraft, setupRules, storytellerCraft } from '../ai/craft'
 import { tipsText } from '../ai/knowledge'
 import { openOffer, type Deed } from './deeds'
 import type { Refused } from './engine'
-import { abilityNow, consults, onceADay, planNote } from './ops'
+import { abilityNow, consults, lastPicks, onceADay, planNote, tellsPick } from './ops'
 import { lifeText, slots } from './night'
 import { active, atheist, canAct, clock, counts, deceived, doingAt, doomed, impairs, isDemon, isInfoRow, lateFirst, living, noEvil, offstage, planOf, swapsRoles, rightsOf, roleOf, rowKey, secretVote, storytellerExecuted, teamOf, watching } from './table'
 import type { Ask, Entry, Event, Game, NightDo, Op, Reply, RolePlan, Script, Wake } from './types'
@@ -13,7 +13,7 @@ const TEAM: Record<string, string> = { townsfolk: '镇民', outsider: '外来者
 const no = (i: number) => (i < 0 ? '说书人' : `${i + 1}号`)
 const nos = (l: readonly number[]) => l.map(no).join('、') || '没有'
 const sideCN = (s: string) => (s === 'good' ? '善良' : '邪恶')
-export const phaseCN = (at: string) => (at === 'end' ? '结束' : at[0] === 'N' ? (at === 'N1' ? '首夜' : `第 ${at.slice(1)} 夜`) : `第 ${at.slice(1)} 天白天`)
+export const phaseCN = (at: string) => (at === 'end' ? '结束' : at === 'setup' ? '开局' : at[0] === 'N' ? (at === 'N1' ? '首夜' : `第 ${at.slice(1)} 夜`) : `第 ${at.slice(1)} 天白天`)
 
 const usable = (s: Script) => s.characters.filter((c) => ['townsfolk', 'outsider', 'minion', 'demon'].includes(c.team))
 function roleLines(s: Script, more?: (c: Character) => string): string {
@@ -184,7 +184,7 @@ const OPS = `【动作】写在 ops 里，按先后执行：
 {"do":"seem","seat":3,"alive":false} 大家以为他死了，其实活着（僵怖）
 {"do":"tell","seat":3,"text":"有","info":true,"fake":false} 只告诉他一个人。靠能力得到的信息写 "info": true，并写明 fake；别的通知不写 info。今晚后面还会叫到他的，等轮到他时再告诉他，不要提前发
 {"do":"ask","seat":3,"ask":{...}} 再问他一件事，他回答后你会接着判定，ask 的写法见下面。要先看内容才能选的（女武神的死亡名单），把内容写进 line。要当众选的（月之子、呆瓜）加 "open": true
-{"do":"say","text":"……"} 当众宣布。夜里写的，天亮才宣布
+{"do":"say","text":"……"} 当众宣布。夜里写的，天亮才宣布。能力写明大家当晚就得知的，加 "now": true，马上公布到每个人的手机上，见【当众宣布和私下告诉】
 {"do":"tell","seat":3,"grimoire":true} 让他看魔典（间谍、寡妇）。座位、角色、标记由程序写，不会抄错。他醉酒中毒时不用这个，自己写一份像样的假魔典，每个座位一行
 {"do":"votes","count":5} 只在算票时用，把票数改成这个数
 {"do":"noVote"} 只在有人提名时用，这次提名不发言也不投票（暴乱这类“被提名的玩家立即死亡”），提名照常继续
@@ -233,6 +233,11 @@ export function judgeSystem(g: Game): string {
 - 可以公开的事要宣布：有人公开发动能力，就宣布他做了什么、看得见的结果是什么。例如“5号 造谣：2号是恶魔”“4号 用猎手的能力选择了 7号，没有事情发生”“3号 声称自己是爪牙，猜 6号 是落难少女，没有猜中”。
 - 有人假装自己是某个角色来公开发动能力，宣布的话和真的一样，不要露出他是假的。私下来问的不一样，不是谁来问都给，照【现在】写的办。
 - 宣布里不说谁的真实角色、谁醉酒中毒、为什么没有效果。
+- 夜里就要公布的：能力写了“所有玩家都会得知……”，又没写等到黎明、白天的，他选完就用 say 加 "now": true 公布，不要留到天亮。原文让大家知道什么就写什么，多的不写，不带他的座位号：
+  - 恐惧之灵：第一次选、换了人才公布，只写“恐惧之灵选择了一名玩家”，不说选了谁；和上次一样就不公布。
+  - 哈迪寂亚：照他选的先后一个个来，前一个人选完生死才公布下一个。他选了 2号、5号、7号，同一次里按顺序写六个动作：say“哈迪寂亚选择了 2号”，ask 2号，say“哈迪寂亚选择了 5号”，ask 5号，say“哈迪寂亚选择了 7号”，ask 7号。ask 都用 "options": ["生","死"]，line 写“哈迪寂亚选择了你，你选择活着吗？”。程序等前一个答完才公布、才问下一个，三个都答完再交给你判：选死的死亡（本来就死了的不变），已经死了的选生就复活；然后这三个人都活着的，三个人都死亡。选中的人已经死了也要问。
+- 别的能力也是先公布、再问人的，照原文的先后写，程序按你写的顺序走。谁选了什么不告诉别人，谁死了、复活了照常天亮公布。
+- 行动的人醉酒中毒、以为自己是这个角色其实不是的，能力没有效果：不公布，也不问被他选中的人。
 - 告诉玩家的话越短越好，能用一个词就不用一句话，不写“你得知”“今晚”，不加句号，不解释：“有”“没有”“2”“善良”“邪恶”“占卜师”“3号”“1号或5号 是 酒鬼”“占卜师 珀”。换了角色、阵营的，程序会告诉他，不用再写。
 - 一次给两条信息的（博学者），写成两行，开头用“1. ”“2. ”，和人自己打字一样，不用带圈的数字和别的符号。
 
@@ -487,7 +492,7 @@ ${deadText(g)}${later()}`
       return `夜里轮到 ${e.seat < 0 ? '' : `${no(e.seat)} `}${e.role}。
 ${about(e.role, e.seat)}${tip ? `\n夜晚提示：${tip}` : ''}
 ${e.seat < 0 ? offstage(g).includes(e.role) ? '这个角色不在场，看它不在场时的能力现在要不要用。' : c ? '这个角色没有人拿着。' : '这是这个剧本的特殊规则。' : standText(g, e.seat, e.role)}
-${e.reply ? `他的选择：${replyText(e.reply)}` : '还没有问过他。条件没到、今晚没有他的事的，ops 写空数组，他不会知道；要他选的，用 ask 问他。'}
+${e.reply ? `他的选择：${replyText(e.reply)}${tellsPick(abilityNow(g, e.seat, e.role)) ? `\n他上次选的：${nos(lastPicks(g, e.seat, e.role))}。这个能力写了所有玩家都会得知，该公布的现在就用 say 加 "now": true 公布。` : ''}` : '还没有问过他。条件没到、今晚没有他的事的，ops 写空数组，他不会知道；要他选的，用 ask 问他。'}
 ${deadText(g)}${g.lastCall && g.phase === 'night' ? '\n这是天亮前补叫的，照顺序他本来应该更早行动。他的行动会改变今晚已经发生的事时，一起改：不该死的写 revive，该死的写 die，别人得到的信息因此不对的，用 tell 重新给，开头写“更正：”。改动影响到的人都在记录里。' : ''}${later()}`
     }
     case 'missed': return missedText(g, e.seat)
@@ -542,6 +547,9 @@ function groupText(g: Game): string {
   return lines.length ? `\n\n【邪恶方的群聊】最近说的\n${lines.map((l) => l.text).join('\n')}` : ''
 }
 
+/** 夜里写的宣布记录里看不到，不说的话它会再写一遍 */
+const heldText = (g: Game) => { const l = g.phase === 'night' ? g.held.filter((x) => !x.sorry) : []; return l.length ? `\n已经排好、天亮时会宣布的，不要再写：\n${l.map((x) => `- ${x.text}`).join('\n')}` : '' }
+
 export const eventPrompt = (g: Game, e: Event): string => `【魔典】
 ${grimoire(g)}
 
@@ -549,7 +557,7 @@ ${grimoire(g)}
 ${g.log.map(entryText).join('\n') || '（还没有）'}${groupText(g)}
 
 【现在】${phaseCN(`${g.phase === 'night' ? 'N' : 'D'}${g.n}`)}
-${eventText(g, e)}`
+${eventText(g, e)}${heldText(g)}`
 
 export const fixPrompt = (problems: readonly string[]): string => `程序核对时发现这些地方可能不对：
 ${problems.map((p) => `- ${p}`).join('\n')}

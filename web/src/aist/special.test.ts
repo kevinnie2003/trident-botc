@@ -548,3 +548,16 @@ test('只有首个白天能用的能力，天亮时私下告诉本人：只说�
   expect(d.g.n).toBe(2)
   expect(all()).toEqual([['D1 杂耍艺人的能力只能在今天使用'], [], [], [], [], [], ['D2 杂耍艺人的能力只能在今天使用'], []])
 })
+
+test('几条相克都叫灯神：各说各的，不都写成第一条', async () => {
+  const s: Script = { ...script, rules: [1, 2, 3].map((n) => ({ name: '灯神', text: `规则${n}`, fabled: true as const })) }
+  const said = [1, 2, 3].map((n) => ({ name: '灯神', on: true, say: `相克${n}。` }))
+  const { list, bad } = readFabled(said, s)
+  expect([bad, list.map((f) => f.say)]).toEqual([[], ['相克1。', '相克2。', '相克3。']])
+  expect(withFabled(s, list).rules.map((r) => r.text)).toEqual(['规则1（开局已公布：相克1。）', '规则2（开局已公布：相克2。）', '规则3（开局已公布：相克3。）'])
+  // 只写了一条的，别的也在场，不用再问
+  expect(readFabled(said.slice(0, 1), s)).toEqual({ bad: [], list: [{ name: '灯神', on: true, say: '相克1。' }, { name: '灯神', on: true, no: 1 }, { name: '灯神', on: true, no: 2 }] })
+  const d = desk(table8, undefined, (g) => { g.fabled = list }, undefined, { on: s })
+  await d.t.start()
+  expect(viewOf(d.g, 3).log).toContainEqual(expect.objectContaining({ k: 'say', text: '传奇、奇遇角色：灯神在场。灯神：相克1。灯神：相克2。灯神：相克3' }))
+})

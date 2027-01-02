@@ -14,13 +14,10 @@ import { showAlert } from '../ui/Alert'
 import { Confetti } from '../ui/Confetti'
 import { rounded, STChoice } from '../ui/kit'
 import { AccountLine } from './bars'
+import { EndVote } from './EndVote'
+import { sent } from './sent'
 import { PerfFromFinal, PerfCard, RateScript, EndAchievements, FinalReview, PlayerRecapMaker, ShareEnd } from './lazyParts'
 
-/** 断网时点了没发出去：说一声。选的还留着，连上后再点一次。发出去了返回 true，按钮上写“发送中…” */
-const sent = (ok: boolean) => {
-  if (!ok) showAlert({ title: t('连接失败'), message: t('发送失败，请等待重新连接后再试。'), buttons: [{ label: t('好') }] })
-  return ok
-}
 const winnerText = (w: string) => (w === 'evil' ? t('邪恶阵营胜利') : t('善良阵营胜利'))
 /** AI 说书的结算和联机一样，再多几样：判定的分页、存图分享（没有说书人替大家存；owner 是房主，图里和说书人存的一样有全场成就；onReveal 是房主公布 MVP、赞踩）。试玩局不记战绩，自己生成复盘 */
 export interface AIEnd { owner?: boolean; onReveal?: (what: 'mvp' | 'rating') => void; rulings: { label: string; view: React.ReactNode }; maker?: React.ReactNode; foot?: React.ReactNode; trial?: boolean }
@@ -56,6 +53,7 @@ export function EndView({ ai }: { ai?: AIEnd } = {}) {
   const won = seat >= 0 && seat < ended.results.length ? ended.results[seat] : null
   // AI 说书的局：投票定了计入才有战绩和成就
   const held = !!ended.count && ended.count.result !== true
+  const people = names.map((nick, i) => ({ nick, role: final?.roles?.[i], avatar: avatars[i] }))
   const color = ended.winner === 'evil' ? 'var(--demon)' : 'var(--townsfolk)'
 
   return (
@@ -85,7 +83,7 @@ export function EndView({ ai }: { ai?: AIEnd } = {}) {
       {ended.mvp && (ended.mvp.total > 0 || ended.mvp.winners) ? (<div data-tour="mvp">
         <MvpCard
           mvp={ended.mvp}
-          seats={names.map((nick, i) => ({ nick, role: final?.roles?.[i], avatar: avatars[i] }))}
+          seats={people}
           mine={mine}
           me={seat}
           onPick={seat >= 0 && !ended.mvp.winners ? (i) => sent(voteMvp(i)) : undefined}
@@ -108,6 +106,8 @@ export function EndView({ ai }: { ai?: AIEnd } = {}) {
         <div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在读取复盘…')}</div>
       ) : <Suspense fallback={<div style={{ ...rounded(15, 600), opacity: 0.6, textAlign: 'center' }}>{t('正在读取复盘…')}</div>}><FinalReview final={final} talk={talk} noRecap={ai?.maker ? '' : recap === 'busy' ? t('正在生成 AI 复盘…') : recap ? t('AI 复盘生成失败') : ai ? t('该局暂无 AI 复盘') : undefined} extra={ai && [ai.rulings]} maker={ai?.maker ?? (seat >= 0 && recap !== 'busy' ? <Suspense fallback={null}><PlayerRecapMaker final={final} ai={!!ai} /></Suspense> : undefined)} /></Suspense>}
       {ai?.foot}
+      {/* 教程里跟着说明卡片投，不弹 */}
+      {code === PLAYER_DEMO_CODE ? null : <EndVote id={gameId} canVote={seat >= 0} seats={people} />}
     </div>
   )
 }

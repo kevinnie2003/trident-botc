@@ -130,8 +130,8 @@ export type Op =
   /** 私下告诉一个人。info 是能力得来的信息，要写是真是假 */
   | { do: 'tell'; seat: number; text: string; info: boolean; fake: boolean; /** text 是程序写的整本魔典（间谍） */ grimoire?: true }
   | { do: 'ask'; seat: number; ask: Ask; open: boolean }
-  /** 当众宣布。夜里的天亮再说 */
-  | { do: 'say'; text: string }
+  /** 当众宣布。夜里的天亮再说；now 是能力写明大家当晚就得知的（恐惧之灵、哈迪寂亚），马上公布 */
+  | { do: 'say'; text: string; now?: true }
   /** 算票时把票数改成这个 */
   | { do: 'votes'; count: number }
   /** 拉群：现在只由玩家自己拉，以前的局的记录里有 */
@@ -145,7 +145,8 @@ export type Event =
   /** 连着几个只得知信息的，一次判完（少等几次） */
   | { k: 'learn'; items: { seat: number; role: string }[] }
   /** 配板、开局安排：只用来在记录里写理由，不判定 */
-  | { k: 'setup' }
+  /** 开局配板。drawn 程序随机抽来当起点的角色，bag 最后放进去的（含没有人拿着的）；以前的局没有 */
+  | { k: 'setup'; drawn?: string[]; bag?: string[] }
   /** 入夜后先想好今晚叫谁、怎么问 */
   | { k: 'night' }
   /** 夜里轮到一个角色。seat 是 -1 的没有人拿着：小怪宝，不在场也有事的角色（重力），夜里有事的特殊规则 */
@@ -207,15 +208,22 @@ export type Entry = { at: string; time?: number } & (
 )
 
 /** 剧本带的传奇、奇遇角色这一局在不在场，玩家看自己的角色之前公布。say 是能力要求当众说的（探戈指定的角色） */
-export interface FabledState { name: string; on: boolean; say?: string }
+export interface FabledState { name: string; on: boolean; say?: string; /** 同名的第几个（几条相克都叫“灯神”），第一个不写 */ no?: number }
+/** 剧本里和它对应的那条规则 */
+export const sameRule = (rules: Script['rules'], i: number, f: FabledState) => rules[i].name === f.name && rules.slice(0, i).filter((r) => r.name === f.name).length === (f.no ?? 0)
 
 /** 一次判定：结束后所有人能看到，也能说哪条判错了。wakes 是 AI 安排今晚叫谁、不叫谁 */
 export interface Ruling { at: string; event: Event; why: string; wakes?: Wake[]; ops: Op[]; /** 代码核对时提过的问题 */ asked: string[]; failed?: boolean; /** 从问 AI 到判完用了多少毫秒，重问、等 Key 修好的时间都算 */ ms?: number }
 
+/** 问了谁什么 */
+export interface Asked { seat: number; role: string; ask: Ask; open?: boolean }
+/** 一轮：先当场公布，再问 */
+export interface Turn { says: string[]; asks: Asked[] }
+
 /** 在等什么 */
 export type Wait =
-  /** 等这几个人回答，answers 按座位存 */
-  | { t: 'answer'; asks: { seat: number; role: string; ask: Ask; open?: boolean }[]; answers: Record<number, Reply>; then: Event }
+  /** 等这几个人回答，answers 按座位存。next 是答完再公布、再问的（哈迪寂亚：一个人选完生死才公布下一个），had 是前面几轮的回答 */
+  | { t: 'answer'; asks: Asked[]; answers: Record<number, Reply>; then: Event; next?: Turn[]; had?: Extract<Event, { k: 'answers' }>['items'] }
   /** 他写了一段话，AI 说说自己的理解，等他点对或者重写 */
   | { t: 'confirm'; seat: number; role: string; ask: Ask; reply: Reply; understood: string; then: Event }
   /** 夜里没有在叫谁，安静等着：lead 是入夜后还没开始叫人，别的是都行动完了、今晚的时间还没够。玩家看不出来 */

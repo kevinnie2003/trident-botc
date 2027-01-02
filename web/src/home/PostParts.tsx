@@ -1,13 +1,10 @@
-// 社区帖子里共用的几块：类别标签、组局的时间地点、一局的结果、剧本，首页、列表和帖子页都用
+// 社区帖子里共用的几块：类别、身份标、一局的结果、剧本，首页、发帖和社区都用。社区自己的版式在 FeedBlocks.tsx
 import { useEffect, useState } from 'react'
-import { LazyAvatar } from '../account/LazyAvatar'
-import { isLook } from '../account/look'
-import { POST_KINDS, type CommunityRole, type GameCard, type MeetInfo, type PostAuthor, type PostKind, type PostSummary } from '../game/community'
+import { POST_KINDS, type CommunityRole, type GameCard, type MeetInfo, type PostKind, type PostSummary } from '../game/community'
 import { reviewOpen, reviewTucked } from '../account/yearReviewOpen'
 import type { LibraryEntry } from '../game/scriptLibrary'
 import { teamInk } from '../game/teams'
 import { fetchLibrary } from '../net/library'
-import { listTimeText } from '../online/gameTime'
 import { LibraryCover } from '../screens/LibraryCover'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
@@ -24,6 +21,8 @@ export const KINDS: Record<PostKind, { name: string; icon: string; color: string
 /** 能发、能筛的类别：年度总结只在能打开、横幅还没收起的那几天 */
 export const openKinds = (): PostKind[] => POST_KINDS.filter((k) => k !== 'year' || (reviewOpen() && !reviewTucked()))
 export const tint = (color: string) => `color-mix(in srgb, ${color} 14%, var(--paper))`
+/** 白底上的浅灰块（深色里是稍亮一点的，--mainbg 在深色里是纯黑） */
+export const SOFT = 'color-mix(in srgb, var(--ink) 5%, var(--paper))'
 export const oneLine: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }
 export const clamp = (lines: number): React.CSSProperties => ({ display: '-webkit-box', WebkitLineClamp: lines, WebkitBoxOrient: 'vertical', overflow: 'hidden' })
 
@@ -32,31 +31,13 @@ export function GreyTag({ icon, text, red = false, short = false }: { icon?: str
   return <span style={{ ...rounded(12, 800), flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 3, padding: '3px 7px', borderRadius: 8, background: red ? 'color-mix(in srgb, var(--warningRed) 12%, var(--paper))' : 'var(--panel2)', color: red ? 'var(--warningRed)' : 'var(--muted)' }}>{icon ? <SFIcon name={icon} size={11} weight="bold" /> : null}{short ? <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' }}>{text}</span> : text}</span>
 }
 
-export function KindTag({ kind }: { kind: PostKind }) {
-  const k = KINDS[kind]
-  return <span style={{ ...rounded(12, 800), flexShrink: 0, padding: '3px 8px', borderRadius: 8, color: k.color, background: tint(k.color) }}>{k.name}</span>
-}
-
-/** 写的人和时间。onName：点头像、名字（帖子页里点了加好友） */
 /** 名字旁边的站长、管理员 */
 export function RoleBadge({ role }: { role?: CommunityRole }) {
   if (!role) return null
   const owner = role === 'owner'
   return (
-    <span style={{ ...rounded(11.5, 800), padding: owner ? '2px 7px' : '2px 7px 2px 5px', borderRadius: 7, flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 3, background: owner ? 'var(--ink)' : 'var(--panel2)', color: owner ? 'var(--paper)' : 'var(--ink)' }}>
+    <span style={{ ...rounded(11.5, 800), padding: owner ? '2px 7px' : '2px 7px 2px 5px', borderRadius: 7, flexShrink: 0, display: 'inline-flex', alignItems: 'center', gap: 3, background: 'var(--panel2)', color: 'var(--ink)' }}>
       {owner ? null : <SFIcon name="checkmark.shield" size={12} />}{owner ? t('站长') : t('管理员')}
-    </span>
-  )
-}
-
-export function Byline({ author, at, size = 26, onName, onAvatar, children }: { author: PostAuthor; at: number; size?: number; onName?: (e: React.MouseEvent<HTMLElement>) => void; /** 点头像看全身：列表里整张卡片是按钮，头像单独点 */ onAvatar?: () => void; children?: React.ReactNode }) {
-  const face = <LazyAvatar avatar={author.avatar} name={author.name} size={size} />
-  const who = <>{onAvatar && isLook(author.avatar) ? <span onClick={(e) => { e.stopPropagation(); onAvatar() }} style={{ flexShrink: 0, cursor: 'pointer', borderRadius: '50%' }}>{face}</span> : face}<span style={{ ...rounded(14, 800), ...oneLine }}>{author.name}</span><RoleBadge role={author.role} /></>
-  return (
-    <span style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-      {onName ? <button onClick={onName} style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, color: 'var(--ink)', padding: 0 }}>{who}</button> : who}
-      <span style={{ ...rounded(13, 600), color: 'var(--muted)', flexShrink: 0 }}>{listTimeText(at)}</span>
-      <span style={{ flex: 1 }} />{children}
     </span>
   )
 }
@@ -71,22 +52,6 @@ export function meetLeft(p: Pick<PostSummary, 'meet' | 'joined'>): string {
   if (p.meet.when < Date.now() - 3 * 3600_000) return t('已结束')
   const left = p.meet.need - p.joined
   return left > 0 ? t('还差 {n} 人', { n: left }) : t('名额已满')
-}
-
-export function MeetBlock({ post }: { post: Pick<PostSummary, 'meet' | 'joined'> }) {
-  if (!post.meet) return null
-  const row = (icon: string, text: React.ReactNode) => (
-    <span style={{ display: 'flex', alignItems: 'flex-start', gap: 9, ...rounded(15, 700), lineHeight: 1.4 }}>
-      <SFIcon name={icon} size={17} color="var(--muted)" style={{ marginTop: 2, flexShrink: 0 }} /><span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{text}</span>
-    </span>
-  )
-  return (
-    <span style={{ display: 'flex', flexDirection: 'column', gap: 7, padding: '12px 14px', borderRadius: 14, background: 'var(--mainbg)' }}>
-      {row('clock', meetTime(post.meet))}
-      {row('mappin', post.meet.place)}
-      {row('person.2', meetLeft(post))}
-    </span>
-  )
 }
 
 /** 一局：哪边赢、几天、每个座位的角色。full 是帖子页里全列出来 */
@@ -129,7 +94,7 @@ export function ScriptBlock({ script, onOpen }: { script: { id: string; name: st
   useEffect(() => { let alive = true; libraryOnce().then((l) => { if (alive) setEntry(l.find((e) => e.id === script.id) ?? null) }, () => {}); return () => { alive = false } }, [script.id])
   const Box = onOpen ? 'button' : 'span'
   return (
-    <Box onClick={onOpen} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', boxSizing: 'border-box', padding: 8, borderRadius: 14, background: 'var(--mainbg)', color: 'var(--ink)', textAlign: 'left' }}>
+    <Box onClick={onOpen} style={{ display: 'flex', alignItems: 'center', gap: 12, width: '100%', boxSizing: 'border-box', padding: 8, borderRadius: 18, background: SOFT, color: 'var(--ink)', textAlign: 'left' }}>
       {entry ? <LibraryCover compact entry={entry} style={{ width: 84, height: 56, borderRadius: 10, overflow: 'hidden', flexShrink: 0 }} /> : <span style={{ width: 84, height: 56, borderRadius: 10, background: 'var(--panel2)', flexShrink: 0 }} />}
       <span style={{ minWidth: 0, flex: 1 }}>
         <span style={{ ...rounded(15.5, 800), display: 'block', ...oneLine }}>{entry?.name ?? script.name}</span>

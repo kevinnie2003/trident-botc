@@ -16,6 +16,7 @@ export default {
   '（还没选恶魔伪装）': '(no Demon bluffs chosen yet)',
   '疯子：{seats}': 'Lunatic: {seats}',
   '恶魔是 {seats}': 'The Demon is {seats}',
+  '没有玩家是恶魔': 'No player is the Demon',
   '你的爪牙同伴：{seats}': 'Your fellow Minions: {seats}',
   '你的爪牙：{seats}': 'Your Minions: {seats}',
   '，不会收到爪牙信息': ' and does not get Minion info',

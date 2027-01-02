@@ -10,6 +10,7 @@ import { canTravel } from './unable'
 import { tagTexts } from '../game/tagChoices'
 import type { Character, Reminder } from '../game/types'
 import type { FabledState, Game, RolePlan, Script, Seat, Side } from './types'
+import { sameRule } from './types'
 
 type Rand = () => number
 
@@ -96,23 +97,24 @@ export function plainBag(script: Script, players: number, rand: Rand): string[] 
 
 const seatOf = (script: Script, card: string): Seat => ({ card, role: card, side: evilTeam(teamOf(script, card)) ? 'evil' : 'good', alive: true, seen: true, ghost: true, marks: [], gains: [] })
 
-const allFabled = (s: Script): FabledState[] => s.rules.filter((r) => r.fabled).map((r) => ({ name: r.name, on: true }))
+const allFabled = (s: Script): FabledState[] => s.rules.filter((r) => r.fabled).map((r, i, l) => { const no = l.slice(0, i).filter((x) => x.name === r.name).length; return { name: r.name, on: true, ...(no ? { no } : {}) } })
 /** 读传奇、奇遇角色在不在场。写进剧本的都在场，AI 只能把做不到的（cannot）写成不在场。没写到的算在场，漏了的、写错的放进 bad */
 export function readFabled(v: unknown, script: Script): { list: FabledState[]; bad: string[] } {
   const got = Array.isArray(v) ? v.filter(isObj) : [], bad: string[] = []
   const list = allFabled(script).flatMap((f): FabledState[] => {
-    const x = got.find((r) => typeof r.name === 'string' && r.name.trim() === f.name)
-    if (!x) { bad.push(`fabled 里没有写“${f.name}”在不在场`); return [f] }
+    // 同名的按先后一个对一个，少写的算在场
+    const same = got.filter((r) => typeof r.name === 'string' && r.name.trim() === f.name), x = same[f.no ?? 0]
+    if (!x) { if (!same.length) bad.push(`fabled 里没有写“${f.name}”在不在场`); return [f] }
     const say = typeof x.say === 'string' ? x.say.trim().slice(0, 120) : ''
     const on = x.on !== false || x.cannot !== true
-    return x.skip === true ? [] : [{ name: f.name, on, ...(on && say ? { say } : {}) }]
+    return x.skip === true ? [] : [{ ...f, on, ...(on && say ? { say } : {}) }]
   })
   return { list, bad }
 }
 /** 这一局用的剧本：不在场的、只是署名的传奇角色去掉，当众说过的写在规则后面 */
 export const withFabled = (script: Script, list: readonly FabledState[]): Script => ({
-  ...script, rules: script.rules.flatMap((r) => {
-    const f = list.find((x) => x.name === r.name)
+  ...script, rules: script.rules.flatMap((r, i) => {
+    const f = list.find((x) => sameRule(script.rules, i, x))
     return !r.fabled ? [r] : !f?.on ? [] : [f.say ? { ...r, text: `${r.text}（开局已公布：${f.say}）` } : r] // i18n-ignore 写给 AI 的
   }),
 })
@@ -227,7 +229,8 @@ export async function dealGame(ai: AI, full: Script, read: RolePlan[], players: 
 }
 async function dealFrom(ai: AI, script: Script, plans: RolePlan[], players: number, rand: Rand): Promise<Game> {
   let bag: string[] = [], extras: string[] = [], why = '', sure = false, fabled = allFabled(script)
-  const bagged = await twice(ai, 'bag', bagSystem, bagUser(script, players, plans, starters(script, players, rand)), (r) => {
+  const drawn = starters(script, players, rand)
+  const bagged = await twice(ai, 'bag', bagSystem, bagUser(script, players, plans, drawn), (r) => {
     bag = names(r.bag); extras = names(r.extras); why = typeof r.why === 'string' ? r.why.slice(0, 300) : ''
     const bad = [...bag, ...extras].filter((x) => !PLAYED.includes(teamOf(script, x))).map((x) => `剧本里没有角色“${x}”`)
     if (bag.length !== players) bad.push(`bag 要正好 ${players} 张，现在是 ${bag.length} 张`)
@@ -246,7 +249,7 @@ async function dealFrom(ai: AI, script: Script, plans: RolePlan[], players: numb
     const dealt = await twice(ai, 'deal', dealSystem, dealUser(here, cards, extras, why, absent(script, [...cards, ...extras], 5, rand)), (r) => {
       g = { ...blankGame(here, used, cards), extras, ...(fabled.length ? { fabled } : {}) }
       const bad = arrange(g, r)
-      if (!bad.length) g.rulings.push({ at: 'setup', event: { k: 'setup' }, why: [why, typeof r.why === 'string' ? r.why.slice(0, 300) : ''].filter(Boolean).join('\n'), ops: [], asked: [] })
+      if (!bad.length) g.rulings.push({ at: 'setup', event: { k: 'setup', drawn, bag: [...bag, ...extras] }, why: [why, typeof r.why === 'string' ? r.why.slice(0, 300) : ''].filter(Boolean).join('\n'), ops: [], asked: [] })
       return bad
     })
     if (dealt && g) return g

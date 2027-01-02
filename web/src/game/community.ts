@@ -75,6 +75,13 @@ export function voted(now: Votes, v: Vote): Votes {
   return { likes: n(now.likes, 1), dislikes: n(now.dislikes, -1), vote: next }
 }
 export interface PostAuthor { name: string; avatar?: string; role?: CommunityRole }
+/** 谁点了赞，先点的在前，谁都看得到（用户 2027-01-02）。踩只给总数，谁踩的不给任何人看 */
+export interface Liked { likers?: PostAuthor[] }
+/** 我点了赞或者取消以后的名单（网页先改，不等中转） */
+export function likersNow(now: readonly PostAuthor[] | undefined, me: PostAuthor, on: boolean): PostAuthor[] {
+  const others = (now ?? []).filter((p) => p.name !== me.name)
+  return on ? [...others, (now ?? []).find((p) => p.name === me.name) ?? me] : others
+}
 /** 列表里的一条；正文太长只给开头。不带账号编号（有编号就能加好友、看到在哪个房间） */
 export interface PostSummary extends Omit<PostDraft, 'contact'>, Votes {
   id: string
@@ -87,8 +94,12 @@ export interface PostSummary extends Omit<PostDraft, 'contact'>, Votes {
   pinned?: true
   /** 举报的人多先藏起来了（只有发帖的人和管理员看得到） */
   hidden?: true
+  /** 我发的（列表里只有组局才写） */
+  mine?: true
+  /** 组局：我报名了 */
+  in?: true
 }
-export interface PostComment extends Votes {
+export interface PostComment extends Votes, Liked {
   n: number
   text: string
   at: number
@@ -103,11 +114,8 @@ export interface PostComment extends Votes {
   /** 举报的人多先藏起来了（只有写的人和管理员看得到） */
   hidden?: true
 }
-export interface PostDetail extends PostSummary {
+export interface PostDetail extends PostSummary, Liked {
   thread: PostComment[]
-  mine?: true
-  /** 我报名了 */
-  in?: true
   /** 我是社区管理员（站长也算） */
   admin?: true
   /** 我是站长 */

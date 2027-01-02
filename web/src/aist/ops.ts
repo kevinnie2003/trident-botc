@@ -1,4 +1,5 @@
 // AI 判定的结果：读成能用的动作、核对有没有问题、执行。不合规则的动作在这里拦下，不会进到局里
+import { isRoleName } from '../game/roleNames'
 import type { ChooseSettings } from '../net/choose'
 import { ANY_COUNT, CHOOSE_TEAMS } from '../net/choose'
 import { active, atheist, canAct, clock, deceived, impairs, isCannibal, isDemon, living, planOf, protects, roleOf, rowKey, showsFirst, standing, storytellerExecuted, swaps, teamOf, evilTeam } from './table'
@@ -149,7 +150,7 @@ export function readOps(reply: unknown, g: Game, by: number, role: string): Read
         break
       }
       case 'ask': { const ask = readAsk(x.ask); if (!ask) return say('ask 没有写要他选什么'); ops.push({ do: 'ask', seat, ask, open: x.open === true }); break }
-      case 'say': { const text = str(x.text, 200); if (!text) return say('没有写宣布什么'); ops.push({ do: 'say', text }); break }
+      case 'say': { const text = str(x.text, 200); if (!text) return say('没有写宣布什么'); ops.push({ do: 'say', text, ...(x.now === true && g.phase === 'night' ? { now: true as const } : {}) }); break }
       case 'votes': { const count = Number(x.count); if (!Number.isInteger(count)) return say('count 要写整数'); ops.push({ do: 'votes', count }); break }
       case 'endNoms': case 'noVote': ops.push({ do: x.do }); break
       case 'win': {
@@ -177,6 +178,44 @@ export const grimoireText = (g: Game): string => [
  * 照规则看有没有说不通的地方，问 AI 一次“确定吗”。只问，不改它的结果：剧本里总有例外（刺客无视保护、涡流让信息全错），
  * 第二次还这么写就照办
  */
+/** 能力写明选完大家当晚就得知的（恐惧之灵、哈迪寂亚）。写着黎明、白天才公布的不算 */
+export const tellsPick = (ability: string) => ability.split(/[。；;]/).some((x) => /所有(玩家|人).{0,8}(得知|知道).*选/.test(x) && !/黎明|天亮|昨晚|白天/.test(x))
+/** 话里提到的座位 */
+const seatsIn = (text: string) => [...text.matchAll(/(\d+)\s*号/g)].map((m) => Number(m[1]) - 1)
+/** 一串座位换成 #，去掉标点和“昨晚”，看是不是同一句话 */
+const stem = (text: string) => text.replace(/\d+\s*号(?:[\s、，和]*\d+\s*号)*/g, '#').replace(/[\s、，。和！!,.]|昨晚|今晚|昨夜|夜里/g, '')
+/** 今晚已经当场公布过，或者排好天亮公布的。一个个公布过的，合起来再说一遍也算 */
+export function saidTonight(g: Game, text: string): boolean {
+  const at = clock(g), before = [...g.log.flatMap((e) => (e.at === at && e.k === 'op' && e.op.do === 'say' && e.op.now ? [e.op.text] : [])), ...g.held.flatMap((x) => (x.sorry ? [] : [x.text]))]
+  const s = stem(text), same = before.filter((x) => stem(x) === s), seats = new Set(same.flatMap(seatsIn))
+  // 提到两拨人的（2号 对 5号 做了什么），谁对谁要一样
+  return s.split('#').length > 2 ? same.some((x) => seatsIn(x).join() === seatsIn(text).join()) : same.length > 0 && seatsIn(text).every((i) => seats.has(i))
+}
+/** 只是说谁死了、谁复活了：天亮时程序已经公布过 */
+export function onlyDeaths(text: string, dead: readonly number[], back: readonly number[]): boolean {
+  const s = stem(text), seats = seatsIn(text), list = /^#死亡?了?$/.test(s) ? dead : /^#复活了?$/.test(s) ? back : []
+  return seats.length > 0 && seats.every((i) => list.includes(i))
+}
+/** 夜里当场公布的写得对不对：该公布的没写、留到了天亮，不该公布的写了 */
+function reviewNow(g: Game, event: Event, act: Event, ops: readonly Op[]): string[] {
+  if (g.phase !== 'night' || act.k !== 'wake') return []
+  const out: string[] = [], ability = abilityNow(g, act.seat, act.role), says = ops.flatMap((x) => (x.do === 'say' && !saidTonight(g, x.text) ? [x] : [])), now = says.filter((x) => x.now)
+  const r = act.reply, s = g.seats[act.seat]
+  if (now.length && !/所有(玩家|人)|大家|公开|当众|宣布/.test(ability)) out.push(`${act.role}的能力没有写大家当晚会得知，say 不要加 "now": true`)
+  if (/选择了新的/.test(ability) && now.some((x) => seatsIn(x.text).length)) out.push(`${act.role}的能力只让大家得知他选择了新的玩家，不能说出选了谁`)
+  if (isRoleName(act.role, '哈迪寂亚') && now.some((x) => new Set(seatsIn(x.text)).size > 1)) out.push('哈迪寂亚选的三个人要一个个公布：公布第一个、问他生死，再公布第二个、问他，再到第三个')
+  if (!r || r.skipped || !r.seats.length || !tellsPick(ability)) return out
+  // 能力没有效果的，公布这件事也没有
+  if (s && (impairs(g, act.seat).length || (deceived(s) && s.role !== act.role))) {
+    if (says.length || ops.some((x) => x.do === 'ask' && x.seat !== act.seat)) out.push(`${no(act.seat)}的能力现在没有效果，不要公布，也不要去问被他选中的人`)
+  } else if (event.k === 'wake' && says.length > now.length) out.push(`${act.role}的能力写了所有玩家都会得知，这是当晚就公布的，say 要加 "now": true`)
+  else if (event.k === 'wake' && !says.length) {
+    const last = lastPicks(g, act.seat, act.role)
+    if (r.seats.length !== last.length || r.seats.some((i) => !last.includes(i))) out.push(`${act.role}的能力写了所有玩家都会得知，他这次选的和上次不一样，却没有用 say 加 "now": true 公布`)
+  }
+  return out
+}
+
 export function review(g: Game, event: Event, ops: Op[]): string[] {
   const out: string[] = []
   const dying = new Set<number>()
@@ -188,6 +227,7 @@ export function review(g: Game, event: Event, ops: Op[]): string[] {
   if (act.k === 'wake' && act.seat >= 0 && off(act.seat) && ops.some((x) => ['die', 'role', 'gain', 'side', 'revive', 'win'].includes(x.do) || (x.do === 'mark' && x.mark.by === act.seat && x.mark.kind !== 'used' && x.mark.kind !== 'note'))) {
     out.push(`${no(act.seat)}${why(act.seat)}，他的行动不应该有实际效果`)
   }
+  out.push(...reviewNow(g, event, act, ops))
   // 连着两晚选同一个人的（普卡）：旧的毒解了，今晚新下的还在
   if (act.k === 'wake' && act.reply) for (const op of ops) {
     const old = op.do === 'unmark' && act.reply.seats.includes(op.seat) && g.seats[op.seat].marks.find((m) => m.text === op.text && m.kind === 'impair' && m.by === act.seat)
@@ -214,7 +254,7 @@ export function review(g: Game, event: Event, ops: Op[]): string[] {
     if (op.do === 'tell' && op.fake && /醉酒|中毒|假信息|错误信息/.test(op.text)) out.push(`告诉${no(op.seat)}的话里露出了他的信息是假的`)
     if (op.do === 'say') {
       // 当众宣布里带出了某个座位的真实角色
-      g.seats.forEach((s, i) => { if (!s.traveler && op.text.includes(no(i)) && op.text.includes(s.role) && !(event.k === 'act' && event.seat === i && event.role === s.role)) out.push(`当众宣布里说出了${no(i)}的真实角色`) })
+      g.seats.forEach((s, i) => { if (!s.traveler && op.text.includes(no(i)) && op.text.includes(s.role) && !(event.k === 'act' && event.seat === i && event.role === s.role) && !(op.now && act.k === 'wake' && act.role === s.role && act.reply?.seats.includes(i))) out.push(`当众宣布里说出了${no(i)}的真实角色`) })
     }
     if (op.do === 'win' && event.k === 'execute' && event.seat < 0) {
       const side = storytellerExecuted(g)
@@ -226,8 +266,8 @@ export function review(g: Game, event: Event, ops: Op[]): string[] {
       if (usual !== op.side && (event.k !== 'win' || then)) out.push(usual ? `按一般规则这时是${usual === 'good' ? '善良' : '邪恶'}获胜。${then}改变结果的那个能力，在分出胜负的那一刻有没有因为醉酒中毒失效` : '按一般规则游戏还没有结束，是哪个角色的能力让游戏现在结束的')
     }
   }
-  // 夜里不叫死了的人，除非他的能力死后还有用
-  if (g.phase === 'night') for (const op of ops) if (op.do === 'ask' && !op.open && !g.seats[op.seat].alive && !canAct(g, op.seat)) out.push(`${no(op.seat)}已经死了，夜里不再叫他`)
+  // 夜里不叫死了的人，除非他的能力死后还有用，或者刚被选中、要他自己决定生死（哈迪寂亚）
+  if (g.phase === 'night') for (const op of ops) if (op.do === 'ask' && !op.open && !g.seats[op.seat].alive && !canAct(g, op.seat) && !(act.k === 'wake' && act.reply?.seats.includes(op.seat))) out.push(`${no(op.seat)}已经死了，夜里不再叫他`)
   if (g.day.executed !== null && g.phase === 'day' && ops.some((x) => x.do === 'execute')) out.push('今天已经处决过了，一天只处决一个人')
   if (event.k === 'execute' && event.seat >= 0 && !ops.some((x) => x.do === 'execute' || x.do === 'win')) out.push(`没有写 execute。${no(event.seat)}被处决了但没有死的，也要写，加 "dies": false`)
   if (event.k === 'execute' && event.seat < 0 && !ops.some((x) => x.do === 'win')) out.push('说书人被处决，游戏结束，要写 win')

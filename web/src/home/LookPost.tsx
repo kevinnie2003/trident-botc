@@ -18,9 +18,9 @@ export const LazyWardrobe = lazyPart<{ onClose: () => void; outfit?: string }>((
 /** “装扮”一类的列表：一格一个人 */
 export function LookGrid({ posts, onOpen }: { posts: PostSummary[]; onOpen: (id: string) => void }) {
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: 12 }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '20px 12px' }}>
       {posts.map((p) => (
-        <button key={p.id} onClick={() => onOpen(p.id)} style={{ display: 'flex', flexDirection: 'column', gap: 9, padding: 10, borderRadius: 20, background: 'var(--paper)', color: 'var(--ink)', textAlign: 'left', minWidth: 0 }}>
+        <button key={p.id} onClick={() => onOpen(p.id)} style={{ display: 'flex', flexDirection: 'column', gap: 9, padding: 0, borderRadius: 16, color: 'var(--ink)', textAlign: 'left', minWidth: 0 }}>
           <span className="look-fill" style={{ width: '100%', aspectRatio: '1 / 1.43', borderRadius: 14, overflow: 'hidden', display: 'block' }}>{p.look ? <LazyLook code={p.look} size={150} radius={14} /> : null}</span>
           <span style={{ ...rounded(15, 900), ...oneLine, width: '100%', padding: '0 3px', boxSizing: 'border-box' }}>{p.title}</span>
           <span style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '0 3px 3px', boxSizing: 'border-box', ...rounded(13, 700), color: 'var(--muted)' }}>

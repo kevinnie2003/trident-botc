@@ -1,14 +1,14 @@
 // AI 说书的流程：什么时候叫谁、问什么、什么时候交给 AI 判定、提名投票怎么走。
 // 整局的状态是 game（能存成 JSON），服务器重启后接着跑。玩家的操作一个个排队处理，AI 判定时进来的操作等它判完
 import { INFO_FROM, atheist, canJoin, canNominateStoryteller, clock, deceived, doomed, exileNeed, guessPlan, isDemon, isInfoRow, justLearns, lastChance, living, need, planOf, protects, readyNeed, rightsOf, roleOf, rowKey, secretVote, standing, teamOf, voteOrder, watching } from './table'
-import { abilityNow, apply, checkReply, expire, fallback, isObj, lastPicks, readOps, readPlans, review, type Read, type ReplyFault, illNow, onceADay } from './ops'
+import { abilityNow, apply, checkReply, expire, fallback, isObj, lastPicks, onlyDeaths, readOps, readPlans, review, saidTonight, type Read, type ReplyFault, illNow, onceADay } from './ops'
 import { arrange, readWakes, reviewMissed, reviewNight, reviewRest, slots, usualNight } from './night'
 import { mustAsk, openOffer, readDeeds, type Deed } from './deeds'
 import { deedFault, deedText, dmFix, dmPrompt, dmSystem, eventPrompt, fixPrompt, judgeSystem, understandPrompt, understandSystem } from './prompts'
 import { aiExtractJSON } from '../ai/json'
 import { isEmoji, putReaction } from '../game/emoji'
 import { VOTE_LATE, VOTE_LEAD, VOTE_STEP, VOTE_TAIL } from '../game/pointer'
-import { noReply, type Entry, type Event, type Game, type Mail, type Op, type Planned, type Reply, type RolePlan, type Side, type Wait, type Wake } from './types'
+import { noReply, type Asked, type Entry, type Event, type Game, type Mail, type Op, type Planned, type Reply, type RolePlan, type Side, type Turn, type Wait, type Wake } from './types'
 
 /** 没有人提名，过多久结束今天的提名 */
 export const NOMS_GAP = 15_000
@@ -156,8 +156,9 @@ export class Table {
     const on = g.fabled?.filter((f) => f.on) ?? [], off = g.fabled?.filter((f) => !f.on) ?? []
     if (g.excluded?.length) this.note({ k: 'op', op: { do: 'say', text: `本局不会出现：${g.excluded.join('、')}` } }) // i18n-ignore 当众宣布的话
     if (on.length || off.length) {
-      const says = [on.length && `${on.map((f) => f.name).join('、')}在场`, off.length && `${off.map((f) => f.name).join('、')}不在场`].filter(Boolean).join('，') // i18n-ignore 当众宣布的话
-      this.note({ k: 'op', op: { do: 'say', text: [`传奇、奇遇角色：${says}`, ...on.flatMap((f) => (f.say ? [`${f.name}：${f.say}`] : []))].join('。') } }) // i18n-ignore 同上
+      const named = (l: typeof on) => [...new Set(l.map((f) => f.name))].join('、')
+      const says = [on.length && `${named(on)}在场`, off.length && `${named(off)}不在场`].filter(Boolean).join('，') // i18n-ignore 当众宣布的话
+      this.note({ k: 'op', op: { do: 'say', text: [`传奇、奇遇角色：${says}`, ...on.flatMap((f) => (f.say ? [`${f.name}：${f.say.replace(/。+$/, '')}`] : []))].join('。') } }) // i18n-ignore 同上
     }
     // 开局就另有能力的（炼金术士、科学怪人的恶魔），本人要知道是哪个
     g.seats.forEach((s, seat) => s.gains.forEach((role) => this.note({ k: 'op', op: { do: 'gain', seat, role, tell: !s.gained?.[role]?.unsaid } })))
@@ -504,7 +505,13 @@ export class Table {
     const r = w.answers[one.seat]
     g.wait = null
     if (w.then.k === 'fiddler') { this.duel(one.seat, r); return }
-    if (w.then.k !== 'wake' || w.asks.length > 1 || w.then.reply || w.then.seat !== one.seat) { g.todo.unshift({ k: 'answers', about: w.then, items: w.asks.map((a) => ({ seat: a.seat, line: a.ask.line ?? '', reply: w.answers[a.seat] })) }); return }
+    const items = [...(w.had ?? []), ...w.asks.map((a) => ({ seat: a.seat, line: a.ask.line ?? '', reply: w.answers[a.seat] }))]
+    const next = [...(w.next ?? [])]
+    for (let turn = next.shift(); turn; turn = next.shift()) {
+      for (const text of turn.says) this.note({ k: 'op', op: { do: 'say', text, now: true } })
+      if (turn.asks.length) { g.wait = { t: 'answer', asks: turn.asks, answers: {}, then: w.then, next, had: items }; return }
+    }
+    if (w.then.k !== 'wake' || w.asks.length > 1 || items.length > 1 || w.then.reply || w.then.seat !== one.seat) { g.todo.unshift({ k: 'answers', about: w.then, items }); return }
     const then: Event = { ...w.then, reply: r }
     if (!r.text.trim() || r.skipped) { g.todo.unshift(then); return }
     const said = await this.request('understand', understandSystem(g), [understandPrompt(g, one.seat, one.role, r)])
@@ -744,7 +751,7 @@ export class Table {
     this.note({ k: 'phase' })
     const { dead, back } = this.changes()
     this.note({ k: 'dawn', dead, back })
-    for (const x of g.held.splice(0)) this.note(x.sorry ? { k: 'sorry', text: x.text } : { k: 'op', op: { do: 'say', text: x.text } })
+    for (const x of g.held.splice(0)) if (x.sorry || !onlyDeaths(x.text, dead, back)) this.note(x.sorry ? { k: 'sorry', text: x.text } : { k: 'op', op: { do: 'say', text: x.text } })
     // 只有首个白天能用的，天亮就告诉他：提名只等 15 秒，那时再说来不及
     for (const { seat, role } of lastChance(g)) this.note({ k: 'op', op: { do: 'tell', seat, text: `${role}的能力只能在今天使用`, info: false, fake: false } }) // i18n-ignore 和 AI 写的话一样存在局里
     this.askHeld()
@@ -929,7 +936,7 @@ export class Table {
 
   private async perform(ops: readonly Op[], event?: Event) {
     const g = this.game, ill = illNow(g)
-    const asks: Extract<Wait, { t: 'answer' }>['asks'] = []
+    const asks: Asked[] = [], next: Turn[] = []
     let win: Extract<Op, { do: 'win' }> | undefined
     const about = event?.k === 'answers' ? event.about : event, fixing = about?.k === 'fix' || about?.k === 'missed'
     if (this.done()) return this.afterwards(ops)
@@ -944,11 +951,15 @@ export class Table {
         const s = g.seats[op.seat], own = deceived(s) ? s.card : s.role
         const role = act && 'role' in act ? act.role : act?.k === 'learn' ? act.items.find((q) => q.seat === op.seat)?.role ?? own : own
         if (op.open && g.phase === 'night' && event) g.heldAsks.push({ seat: op.seat, role, ask: op.ask, then: event })
-        else if (!asks.some((a) => a.seat === op.seat)) asks.push({ seat: op.seat, role, ask: op.ask, ...(op.open ? { open: true } : {}) })
+        else if (!(next.at(-1)?.asks ?? asks).some((a) => a.seat === op.seat)) (next.at(-1)?.asks ?? asks).push({ seat: op.seat, role, ask: op.ask, ...(op.open ? { open: true } : {}) })
         continue
       }
       if (op.do === 'noVote') { const last = g.day.noms.at(-1); if (last && g.phase === 'day') last.skip = true; continue }
-      if (op.do === 'say' && g.phase === 'night') { g.held.push({ text: op.text, ...(fixing ? { sorry: true } : {}) }); continue }
+      // 今晚已经公布过、排好天亮公布的，不再说一遍
+      if (op.do === 'say' && g.phase === 'night' && !fixing && saidTonight(g, op.text)) continue
+      // 公布、问人、再公布：后面的等前一个人答完（哈迪寂亚）
+      if (op.do === 'say' && op.now && !fixing && asks.length) { const last = next.at(-1); if (last && !last.asks.length) last.says.push(op.text); else next.push({ says: [op.text], asks: [] }); continue }
+      if (op.do === 'say' && g.phase === 'night' && (fixing || !op.now)) { g.held.push({ text: op.text, ...(fixing ? { sorry: true } : {}) }); continue }
       if (op.do === 'say' && fixing) { this.note({ k: 'sorry', text: op.text }); continue }
       if (op.do === 'endNoms' || op.do === 'execute') { g.day.ended = true; if (g.wait?.t === 'noms' || g.wait?.t === 'talk' || g.wait?.t === 'speech') g.wait = null }
       if (op.do === 'execute') { g.day.executed = op.seat; if (!op.dies) g.day.lived = true }
@@ -962,7 +973,7 @@ export class Table {
     if (asks.length && event) {
       // 白天追问时，讨论、提名和发言先停下，答完再接着
       if (g.wait?.t === 'talk' || g.wait?.t === 'noms' || g.wait?.t === 'speech') g.paused = g.wait
-      g.wait = { t: 'answer', asks, answers: {}, then: event }
+      g.wait = { t: 'answer', asks, answers: {}, then: event, ...(next.length ? { next } : {}) }
       return
     }
     await this.checkWin(ill)

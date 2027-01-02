@@ -1,11 +1,24 @@
 // 社区里点名字加好友、管理员处理帖子和回复（删除、封禁、放出来、置顶）。帖子页和“待处理”共用
-import { askFriend, moderate } from '../net/community'
+import { askFriend, communityPath, moderate, votePost } from '../net/community'
 import { alertInputValue, showAlert, type AlertButton } from '../ui/Alert'
 import { showToast } from '../ui/Toasts'
-import type { CommunityRole, ModAction } from '../game/community'
+import { voted, type CommunityRole, type ModAction, type Vote, type Votes } from '../game/community'
 import { t } from '../i18n'
 
 const fail = (title: string) => (e: Error) => showAlert({ title, message: e.message, buttons: [{ label: t('好') }] })
+/** 赞、踩：先显示点了的样子，没成再改回来；n 是哪条回复 */
+export function castVote(id: string, now: Votes, v: Vote, put: (next: Votes) => void, n?: number) {
+  const next = voted(now, v)
+  put(next)
+  return votePost(id, next.vote ?? 0, n).then(put, (e: Error) => { put(now); fail(t('操作失败'))(e) })
+}
+
+export function sharePost(id: string) {
+  const url = new URL(communityPath(id), location.href).href
+  if (navigator.share) { void navigator.share({ url }).catch(() => { /* 取消了 */ }); return }
+  navigator.clipboard.writeText(url).then(() => showToast({ id: 'post-link', group: 'post-link', title: t('链接已复制') })).catch(() => showAlert({ title: t('帖子链接'), message: url, buttons: [{ label: t('好') }] }))
+}
+
 const cancel: AlertButton = { label: t('取消'), role: 'cancel' }
 
 /**

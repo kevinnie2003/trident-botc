@@ -8,6 +8,10 @@
 }
 .desk button:focus-visible, .desk a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
+/* 社区列表的一条：整条都能点 */
+.desk .post-row:hover { background: color-mix(in srgb, var(--ink) 2%, transparent); }
+.desk .post-row[aria-current] { box-shadow: inset 4px 0 var(--ink); }
+
 /* 手机上藏着的滚动条，用鼠标的要看得见 */
 .desk .scroll-y { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ink) 24%, transparent) transparent; }
 .desk .scroll-y::-webkit-scrollbar { display: block; width: 10px; }

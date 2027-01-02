@@ -11,6 +11,7 @@ import { saveOf } from './record'
 import { cannotOpen, lacking } from './unable'
 import { publicState } from './public'
 import { inboxOf, inputOf, roomInfo } from './ui/room'
+import { atText, setupLines } from './ui/words'
 import { openLog, viewOf } from './view'
 
 /** 恶魔选谁谁死，其他什么也不做 */
@@ -674,6 +675,22 @@ test('配板的起点每局随机抽，写给 AI；伪装的候选不在场', as
   const pool = /【恶魔伪装】.*?：(.*?)。/.exec(seen[1])![1].split('、')
   expect(pool.length).toBeGreaterThan(2)
   expect(pool.filter((x) => table8.includes(x))).toEqual([])
+})
+
+test('开局安排记下随机抽到的和最后的配板，以前的局没有也不出错', async () => {
+  const g = await dealGame(async (q) => (q.kind === 'bag' ? JSON.stringify({ bag: table8, extras: [], why: '换了一个' }) : JSON.stringify({ swaps: [], bluffs: ['猎手', '博学者', '圣徒'], why: '' })), script, plans, 8, seeded(120))
+  const r = g.rulings.find((x) => x.event.k === 'setup')
+  if (!r || r.event.k !== 'setup') throw new Error('没有开局安排')
+  const { drawn = [], bag } = r.event
+  // 1 恶魔、1 爪牙、1 外来者、2 镇民
+  expect(drawn).toHaveLength(5)
+  expect(bag).toEqual(table8)
+  const [first, ...rest] = setupLines(r), of = (label: string) => rest.find((x) => x.label === label)?.roles ?? []
+  expect(first).toEqual({ label: '随机抽到', roles: drawn })
+  expect([...of('AI 换掉')].sort()).toEqual(drawn.filter((x) => !table8.includes(x)).sort())
+  expect([...of('AI 补上')].sort()).toEqual(table8.filter((x) => !drawn.includes(x)).sort())
+  expect(atText('setup')).toBe('开局')
+  expect(setupLines({ ...r, event: { k: 'setup' } })).toEqual([])
 })
 
 test('恶魔伪装不用罂粟种植者：互认过就知道不在场；在场有人让他们不认识的才可以', async () => {
