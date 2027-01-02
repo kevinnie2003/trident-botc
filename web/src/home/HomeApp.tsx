@@ -2,7 +2,7 @@
 // 电脑大屏是左边的导航（SideNav）加全站搜索（SearchPalette）。
 // 每块一个网址（打包时各放一份 index.html，vite.config.ts 的 HOME_PAGES），切换不刷新页面；首页以外的用到时才下载。
 // 全站只有这一个首页：说书人从这里选剧本开局，玩家从这里输房间号；魔典、联机不在局里、房间里就回到这里（launch.ts）
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { lazy, memo, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { AccountChip } from '../account/AccountCard'
 import { takeFriendLink } from '../account/friendLink'
 import { takeReviewLink, YearReviewHost } from '../account/yearReviewOpen'
@@ -59,6 +59,9 @@ const useNarrow = () => useSyncExternalStore((cb) => { mq.addEventListener('chan
 const rulesNow = () => location.pathname.replace(/\/$/, '') === RULES.replace(/\/$/, '')
 const tabNow = (): Tab => (Object.keys(PATHS) as Tab[]).find((x) => PATHS[x].replace(/\/$/, '') === location.pathname.replace(/\/$/, '')) ?? 'home'
 
+/** 一栏的内容。看不见的时候不跟着重画：打开过的页面都留着，换一次栏全部重画一遍，手机上会停住半秒 */
+const Kept = memo(function Kept({ children }: { on: boolean; children: React.ReactNode }) { return children }, (_, next) => !next.on)
+
 startBackLayers()
 
 /** 从 AI 说书的房间过来换剧本：/library/?aist=房间号，读过就从网址里去掉 */
@@ -106,7 +109,9 @@ export function HomeApp() {
     meta.content = NIGHT_TOP
     return () => { meta.content = day }
   }, [night])
-  const show = (next: Tab) => { setTab(next); setSeen((l) => (l.includes(next) ? l : [...l, next])) }
+  // 换到另一栏时 round 也加一：首页、对局、我的每次进来都重新读一遍
+  const shownTab = useRef(tab)
+  const show = (next: Tab) => { if (next !== shownTab.current) { shownTab.current = next; setRound((n) => n + 1) } setTab(next); setSeen((l) => (l.includes(next) ? l : [...l, next])) }
   /** 开着新手规则时点了别的栏：规则页跟着关上 */
   const leaveRules = () => { rulesPushed.current = false; setRules(false) }
   const go = (next: Tab) => {
@@ -184,7 +189,7 @@ export function HomeApp() {
 
   const page = (id: Tab, body: React.ReactNode) => (seen.includes(id) ? (
     <div key={id} style={{ flex: 1, minHeight: 0, display: tab === id && !(rules && !narrow) ? 'flex' : 'none', flexDirection: 'column' }}>
-      <Suspense fallback={<div style={{ ...rounded(15, 700), color: 'var(--muted)', margin: 'auto' }}>{t('正在读取…')}</div>}>{body}</Suspense>
+      <Suspense fallback={<div style={{ ...rounded(15, 700), color: 'var(--muted)', margin: 'auto' }}>{t('正在读取…')}</div>}><Kept on={tab === id}>{body}</Kept></Suspense>
     </div>
   ) : null)
 
@@ -197,7 +202,7 @@ export function HomeApp() {
       {desktop ? <SideNav current={rules ? 'rules' : tab} onGo={go} onRules={openRules} onSearch={() => setSearching(true)} />
         : narrow ? null : <SiteTopBar current={rules ? null : tab} onGo={go} right={login} />}
       <div className={desktop ? 'desk' : undefined} style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-      {page('home', <HomeTab key={tab === 'home' ? round : 'home'} narrow={narrow} right={login} onStart={() => openLibrary('', false, false, true)} onAist={() => openLibrary('', false, false, true, '', '', true)} onImage={() => setImage(true)} onGames={() => go('games')} onLibrary={openLibrary} onPost={openPost} onMe={() => go('me')} />)}
+      {page('home', <HomeTab key={round} narrow={narrow} right={login} onStart={() => openLibrary('', false, false, true)} onAist={() => openLibrary('', false, false, true, '', '', true)} onImage={() => setImage(true)} onGames={() => go('games')} onLibrary={openLibrary} onPost={openPost} onMe={() => go('me')} />)}
       {page('library', (
         <div style={{ flex: 1, minHeight: 0, width: '100%', maxWidth: desktop ? undefined : 1256, margin: '0 auto', display: 'flex', flexDirection: 'column', position: 'relative' }}>
           <LibraryContent
@@ -214,9 +219,9 @@ export function HomeApp() {
           <RolesView key={rolesRound} onLibrary={narrow ? () => go('library') : undefined} onScript={(id) => openLibrary(id)} onScripts={(r) => openLibrary('', false, false, false, r.name, r.team)} />
         </div>
       ))}
-      {page('games', <GamesTab key={tab === 'games' ? round : 'games'} wide={!narrow} onHome={() => go('home')} onStart={() => openLibrary('', false, false, true)} onLogin={() => go('me')} />)}
+      {page('games', <GamesTab key={round} wide={!narrow} onHome={() => go('home')} onStart={() => openLibrary('', false, false, true)} onLogin={() => go('me')} />)}
       {page('community', <CommunityTab key={community.key} openId={community.openId} onScript={openLibrary} onLogin={() => go('me')} />)}
-      {page('me', <MeTab key={tab === 'me' ? round : 'me'} />)}
+      {page('me', <MeTab key={round} />)}
       {rules ? (
         <div style={narrow ? { position: 'fixed', inset: 0, zIndex: 50 } : { flex: 1, minHeight: 0, position: 'relative' }}>
           <Suspense fallback={null}><RulesPage onClose={closeRules} overlay={narrow} /></Suspense>
@@ -244,9 +249,9 @@ export function HomeApp() {
 function TabBar({ tab, dark, onGo }: { tab: Tab; dark: boolean; onGo: (t: Tab) => void }) {
   const at = TABS.findIndex((x) => x.id === tab)
   return (
-    <GlassBar n={TABS.length} at={at} dim={dark} onPick={(i) => { if (i !== at) onGo(TABS[i].id) }} style={{ position: 'absolute', zIndex: 20, left: 16, right: 16, maxWidth: 560, margin: '0 auto', bottom: 'calc(14px + env(safe-area-inset-bottom) * .5)', ...(dark ? { ['--ink' as string]: '#fff' } : null) }}>
-      {(shown, held) => TABS.map((x, i) => (
-        <NavLink key={x.id} id={x.id} on={i === shown} onGo={onGo} style={{ position: 'relative', zIndex: 1, flex: '1 1 0', minWidth: 0, height: 52, color: i === shown ? 'var(--ink)' : 'color-mix(in srgb, var(--ink) 74%, transparent)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, transform: held && i === shown ? 'scale(1.12)' : undefined, transition: 'transform .2s, color .2s' }}>
+    <GlassBar n={TABS.length} at={at} dim={dark} onPick={(i) => onGo(TABS[i].id)} style={{ position: 'absolute', zIndex: 20, left: 16, right: 16, maxWidth: 560, margin: '0 auto', bottom: 'calc(14px + env(safe-area-inset-bottom) * .5)', ...(dark ? { ['--ink' as string]: '#fff' } : null) }}>
+      {(shown, held, pick) => TABS.map((x, i) => (
+        <NavLink key={x.id} id={x.id} on={i === shown} onGo={() => pick(i)} style={{ position: 'relative', zIndex: 1, flex: '1 1 0', minWidth: 0, height: 52, color: i === shown ? 'var(--ink)' : 'color-mix(in srgb, var(--ink) 74%, transparent)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, transform: held && i === shown ? 'scale(1.12)' : undefined, transition: 'transform .2s, color .2s' }}>
           <SFIcon name={x.icon} size={23} weight={i === shown ? 'bold' : 'regular'} />
           <span style={rounded(10.5, i === shown ? 900 : 700)}>{x.title}</span>
         </NavLink>

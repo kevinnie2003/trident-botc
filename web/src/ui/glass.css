@@ -16,22 +16,25 @@
   box-shadow: 0 12px 34px rgba(0,0,0,.5), inset 0 8px 12px -10px rgba(255,255,255,.35), inset 0 -9px 14px -11px rgba(0,0,0,.6);
 }
 
-/* 选中那一格底下的水滴：换格时滑过去，拖着走时鼓起来 */
-.glass-drop { position: absolute; z-index: 0; top: 5px; bottom: 5px; left: 5px; border-radius: 999px; pointer-events: none; transition: transform .5s cubic-bezier(.3,1.45,.45,1); }
-.glass-drop > span {
-  position: absolute; inset: 0; border-radius: inherit; background: color-mix(in srgb, var(--ink) 9%, transparent); transition: transform .32s cubic-bezier(.3,1.6,.5,1), background .2s, box-shadow .2s;
-  box-shadow: inset 0 0 0 .5px rgba(255,255,255,.35);
-}
-.glass-drop.go > span { animation: glass-stretch .46s ease-out; }
-.glass-drop.held { transition-duration: .09s; transition-timing-function: linear; }
-.glass-drop.held > span {
-  transform: scale(1.1, 1.17); background: linear-gradient(180deg, rgba(255,255,255,.5), rgba(255,255,255,.16));
+/* 选中那一格底下的水滴：换格时滑过去，拖着走时鼓起来。只动 transform 和 opacity，不然手机上每帧都要重画整条玻璃 */
+.glass-drop { position: absolute; z-index: 0; top: 5px; bottom: 5px; left: 5px; border-radius: 999px; pointer-events: none; will-change: transform; transition: transform .42s cubic-bezier(.25,1.25,.4,1); }
+.glass-drop.held { transition: none; }
+.glass-drop > span, .glass-drop i { position: absolute; inset: 0; border-radius: inherit; }
+.glass-drop > span { will-change: transform; }
+.glass-drop i { transition: opacity .2s, transform .3s cubic-bezier(.3,1.5,.5,1); }
+.glass-drop i:first-child { background: color-mix(in srgb, var(--ink) 9%, transparent); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.35); }
+.glass-drop i:last-child {
+  opacity: 0; will-change: transform, opacity; background: linear-gradient(180deg, rgba(255,255,255,.5), rgba(255,255,255,.16));
   box-shadow: 0 6px 18px rgba(0,0,0,.16), inset 0 0 0 1px rgba(255,255,255,.75), inset 0 6px 9px -6px #fff, inset 0 -6px 9px -6px rgba(0,0,0,.18);
 }
-.dim .glass-drop > span { background: rgba(255,255,255,.15); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.2); }
-.dim .glass-drop.held > span { background: linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,.08)); box-shadow: 0 6px 18px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.4); }
-@keyframes glass-stretch { 35% { transform: scale(1.22, .88); } 70% { transform: scale(.95, 1.05); } }
-@media (prefers-reduced-motion: reduce) { .glass-drop, .glass-drop > span { transition: none; animation: none !important; } }
+.glass-drop.held i { transform: scale(1.1, 1.17); }
+.glass-drop.held i:first-child { opacity: 0; }
+.glass-drop.held i:last-child { opacity: 1; }
+.dim .glass-drop i:first-child { background: rgba(255,255,255,.15); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.2); }
+.dim .glass-drop i:last-child { background: linear-gradient(180deg, rgba(255,255,255,.3), rgba(255,255,255,.08)); box-shadow: 0 6px 18px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.4); }
+@media (prefers-reduced-motion: reduce) { .glass-drop, .glass-drop i { transition: none; } }
 @media (prefers-reduced-transparency: reduce) { .glass, .glass.dim { background: var(--paper); -webkit-backdrop-filter: none; backdrop-filter: none; } }
 /* 夜景上的玻璃卡片 */
 .glass.night { -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); background: linear-gradient(180deg, rgba(150,172,232,.2), rgba(120,142,206,.12)); box-shadow: inset 0 8px 14px -11px rgba(255,255,255,.4); }
+/* 手机首页的卡片底下几乎是纯色，模糊看不出来，省掉 */
+@media (max-width: 939px), (max-height: 499px) { .glass.night { -webkit-backdrop-filter: none; backdrop-filter: none; } }
