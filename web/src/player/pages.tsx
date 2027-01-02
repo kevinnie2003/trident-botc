@@ -37,8 +37,9 @@ import { useDraft } from './drafts'
 
 export const whisperLabel = { ability: t('申请发动能力'), talk: t('申请私聊'), text: '' }
 /** 私信说书人：和说书人的全部往来（以前单独的“记录”页也并进来了），下面写 */
-export function WhisperPage({ onClose, top, under }: { onClose: () => void; /** 放在往来上面的（AI 说书的局） */ top?: React.ReactNode; /** 放在某一条气泡下面的 */ under?: (id: string) => React.ReactNode }) {
-  useBackLayer(true, onClose)
+export function WhisperPage({ onClose, top, under }: { /** 不给就是常驻在电脑版右边的（PlayersPage、NotesPage 这几页都一样） */ onClose?: () => void; /** 放在往来上面的（AI 说书的局） */ top?: React.ReactNode; /** 放在某一条气泡下面的 */ under?: (id: string) => React.ReactNode }) {
+  useBackLayer(!!onClose, () => onClose?.())
+  const docked = !onClose, box = useRef<HTMLDivElement>(null)
   const sent = usePlayer((s) => s.sent)
   const waiting = usePlayer((s) => s.sending)
   const canSend = useCanSendImage()
@@ -73,15 +74,15 @@ export function WhisperPage({ onClose, top, under }: { onClose: () => void; /** 
     }
     return out.sort((a, b) => a.at - b.at)
   }, [sent, inbox, myName])
-  // 开着这一页时发来的文字，显示出来就算看过了（页面在前台才算）
+  // 开着这一页时发来的文字，显示出来就算看过了（页面在前台才算）。常驻在电脑版右边时，正在这里打字才算，不然中间的大字一闪就没了
   useEffect(() => {
     const fresh = inbox.filter((m) => m.kind === 'text' && !m.readAt && !m.cancelled)
     if (!fresh.length) return
-    const mark = () => { if (document.visibilityState === 'visible') fresh.forEach((m) => ackMessage(m.id)) }
+    const mark = () => { if (document.visibilityState === 'visible' && (!docked || box.current?.contains(document.activeElement))) fresh.forEach((m) => ackMessage(m.id)) }
     mark()
     document.addEventListener('visibilitychange', mark)
     return () => document.removeEventListener('visibilitychange', mark)
-  }, [inbox])
+  }, [inbox, docked])
   const count = lines.length + sending.length
   const stamps = useMemo(() => chatStamps(lines.map((l) => l.at)), [lines])
   useEffect(() => {
@@ -118,10 +119,10 @@ export function WhisperPage({ onClose, top, under }: { onClose: () => void; /** 
     )
   }
   return (
-    <div data-tour="whisper-page" style={{ ...page, zIndex: 40, gap: 10 }}>
+    <div ref={box} data-tour="whisper-page" style={{ ...page, zIndex: 40, gap: 10 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ ...rounded(22, 900), flex: 1 }}>{t('私信说书人')}</div>
-        <CloseButton onClick={onClose} />
+        {onClose ? <CloseButton onClick={onClose} /> : null}
       </div>
       <OffTableNote />
       {top}
@@ -148,13 +149,13 @@ export const statBox: React.CSSProperties = {
   flex: 1, display: 'flex', flexDirection: 'column', gap: 2, padding: '8px 12px', borderRadius: 14, minWidth: 0,
   background: 'color-mix(in srgb, var(--ink) 8%, transparent)',
 }
-export function PlayersPage({ onClose }: { onClose: () => void }) {
-  useBackLayer(true, onClose)
+export function PlayersPage({ onClose }: { onClose?: () => void }) {
+  useBackLayer(!!onClose, () => onClose?.())
   return (
     <div data-tour="players-page" style={{ ...page, zIndex: 40, gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center' }}>
         <div style={{ ...rounded(22, 900), flex: 1 }}>{t('玩家列表')}</div>
-        <CloseButton onClick={onClose} />
+        {onClose ? <CloseButton onClick={onClose} /> : null}
       </div>
       <PlayersList />
       <SpectatorList />
@@ -284,8 +285,8 @@ export function PlayersList() {
   )
 }
 /** 这一局剧本的全部角色能力和夜晚顺序：和说书人手机上的“全部角色能力”是同一页 */
-export function ScriptPage({ onClose, notes, tags }: { onClose: () => void; notes?: Record<string, string>; tags?: Record<string, string> }) {
-  useBackLayer(true, onClose)
+export function ScriptPage({ onClose, notes, tags }: { onClose?: () => void; notes?: Record<string, string>; tags?: Record<string, string> }) {
+  useBackLayer(!!onClose, () => onClose?.())
   const script = usePlayer((s) => s.script)
   const data = useMemo<LayoutData>(() => {
     const toChars = (list: ScriptCharacter[] | undefined) => (list ?? []).map((c) => makeCharacter({
@@ -376,8 +377,8 @@ function LayoutButton({ value, onChange }: { value: SeatMode; onChange: (v: Seat
     >{LAYOUTS.find(([v]) => v === value)?.[1]}<SFIcon name="chevron.down" size={12} weight="bold" /></button>
   )
 }
-export function NotesPage({ onClose }: { onClose: () => void }) {
-  useBackLayer(true, onClose)
+export function NotesPage({ onClose }: { onClose?: () => void }) {
+  useBackLayer(!!onClose, () => onClose?.())
   const [tab, setTabState] = useState<NotesTab>(() => (readKey(NOTES_TAB_KEY) === 'text' ? 'text' : 'grimoire'))
   const setTab = (v: NotesTab) => { setTabState(v); writeKey(NOTES_TAB_KEY, v) }
   const [layout, setLayoutState] = useState<SeatMode>(() => LAYOUTS.find(([v]) => v === readKey(NOTES_LAYOUT_KEY))?.[0] ?? 'ring')
@@ -394,7 +395,7 @@ export function NotesPage({ onClose }: { onClose: () => void }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
         <div style={{ ...rounded(22, 900), flex: 1 }}>{t('笔记')}</div>
         {tab === 'text' ? <span style={{ ...rounded(13, 700), color: 'color-mix(in srgb, currentColor 55%, transparent)' }}>{saved ? t('已自动保存') : t('存储空间已满')}</span> : <LayoutButton value={layout} onChange={setLayout} />}
-        <CloseButton onClick={onClose} />
+        {onClose ? <CloseButton onClick={onClose} /> : null}
       </div>
       {tab === 'grimoire' ? <Suspense fallback={<div style={{ flex: 1 }} />}><SeatNotes layout={layout} /></Suspense> : (<>
       <PlainTextArea

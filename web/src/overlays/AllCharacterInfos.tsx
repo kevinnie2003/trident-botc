@@ -159,23 +159,30 @@ export function CharacterInfosPage({ data, name, author, notes, tags, plain, onC
   tags?: Record<string, string>
   /** 不放剧本图、点角色不开资料（打包成单个网页的试玩局，下载不了东西） */
   plain?: boolean
-  onClose: () => void
+  /** 不给就是常驻在玩家页电脑版右边的 */
+  onClose?: () => void
 }) {
   const compact = useCompact()
   const [sheet, setSheet] = useState(false)
   useBackLayer(sheet, () => setSheet(false))
+  const image = plain ? undefined : <HeaderButton icon="photo" label={t('剧本图')} onClick={() => setSheet(true)} />
   return (
     <>
-      <Page
+      {!onClose ? (
+        <div className="scroll-hidden" style={{ position: 'absolute', inset: 0, overflowY: 'auto', padding: '14px 16px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}><div style={{ ...rounded(22, 900), flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{name || t('全部角色能力')}</div>{image}</div>
+          <CharacterInfosBody data={data} columns={1} notes={notes} tags={tags} plain={plain} />
+        </div>
+      ) : <Page
         title={t('全部角色能力')}
         zIndex={115}
         width={900}
         onClose={onClose}
-        right={plain ? undefined : <HeaderButton icon="photo" label={t('剧本图')} onClick={() => setSheet(true)} />}
+        right={image}
         bodyStyle={{ padding: compact ? '12px 12px calc(24px + env(safe-area-inset-bottom))' : '14px 20px 24px', gap: 14 }}
       >
         <CharacterInfosBody data={data} columns={compact ? 1 : 2} notes={notes} tags={tags} plain={plain} />
-      </Page>
+      </Page>}
       {sheet ? (
         <ScriptSheetPage zIndex={125} onClose={() => setSheet(false)}
           items={charactersToScript([...data.playableCharacters.filter((c) => c.team !== 'traveler'), ...data.travelersInPlay, ...data.fabledInPlay], data.jinxes ?? [], data.infoOrder, name, author)} />

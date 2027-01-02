@@ -21,6 +21,8 @@ html[lang='en'] .room-code-input::placeholder { font-size: 20px; letter-spacing:
 /* 玩家页顶栏的三四个按钮：英文字长短不一（Characters、Account），等宽会截掉长的，按字的长短分宽度，字和图标也小一点 */
 html[lang='en'] .player-tab { flex: 1 1 auto !important; padding: 0 5px !important; font-size: 12px !important; gap: 3px !important; }
 html[lang='en'] .player-tab svg { width: 14px; height: 14px; }
+/* 电脑版右边那栏最多六个，英文连图标放不下 */
+html[lang='en'] .seat-dock-tabs svg { display: none !important; }
 /* 玩家页顶栏的默认配置（player/SeatPage.tsx）：窄手机、英文、还写着存活或旁观人数时，类型只写一个字，免得左边那行换行 */
 .seat-setup { gap: 7px; }
 .seat-setup .short { display: none; }
@@ -30,6 +32,11 @@ html[lang='en'] .player-tab svg { width: 14px; height: 14px; }
 }
 @media (max-width: 367px) { .seat-setup { gap: 5px; } .seat-setup .long { display: none; } .seat-setup .short { display: inline; } }
 @media (min-width: 600px) { .seat-setup { gap: 16px; } }
+/* 玩家页电脑版（player/SeatDock.tsx，宽度和 ui/desktop.ts 一样）：页面中间留一栏，右边那一栏里是 16。顶上的按钮和名字排在一行 */
+@media (min-width: 1240px) and (min-height: 560px) and (hover: hover) { :root { --page-pad: max(16px, calc(50% - 390px)); } }
+@media (min-width: 1240px) { .seat-alive { margin-right: 10px; } }
+.seat-tabs-inline { display: flex; gap: 6px; flex-shrink: 0; margin-left: 8px; }
+.seat-tabs-inline > button { flex: none !important; height: 36px !important; padding: 0 14px !important; }
 /* 玩家页铺了小镇底图时（player/TownBackdrop.tsx），按钮、卡片换成半透明的白，和画面连在一起 */
 .on-town { --panel2: rgba(255, 255, 255, .74); --line: transparent; }
 :root[data-theme="dark"] .on-town { --panel2: rgba(255, 255, 255, .1); }

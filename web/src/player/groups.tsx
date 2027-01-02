@@ -146,8 +146,8 @@ export function AskGroupButton({ onClick }: { onClick: () => void }) {
   )
 }
 /** 群聊页：说书人拉进来的人和说书人都能发；几个群就上面切换。右上角可以申请拉群 */
-export function GroupPage({ onClose, direct }: { onClose: () => void; direct?: boolean }) {
-  useBackLayer(true, onClose)
+export function GroupPage({ onClose, direct }: { onClose?: () => void; direct?: boolean }) {
+  useBackLayer(!!onClose, () => onClose?.())
   const groups = usePlayer((s) => s.groups)
   const seat = usePlayer((s) => s.seat)
   const seats = usePlayer((s) => s.room?.seats)
@@ -184,8 +184,8 @@ export function GroupPage({ onClose, direct }: { onClose: () => void; direct?: b
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <div style={{ ...rounded(22, 900), flex: 1 }}>{t('群聊')}</div>
           <MuteButton />
-        <AskGroupButton onClick={() => setAsking(true)} />
-          <CloseButton onClick={onClose} />
+          <AskGroupButton onClick={() => setAsking(true)} />
+          {onClose ? <CloseButton onClick={onClose} /> : null}
         </div>
         <GroupAskStatus />
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10, textAlign: 'center', opacity: 0.6 }}>
@@ -216,7 +216,7 @@ export function GroupPage({ onClose, direct }: { onClose: () => void; direct?: b
         <div style={{ ...rounded(22, 900), flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{groupTitle(g)}</div>
         <MuteButton />
         <AskGroupButton onClick={() => setAsking(true)} />
-        <CloseButton onClick={onClose} />
+        {onClose ? <CloseButton onClick={onClose} /> : null}
       </div>
       {groups.length > 1 ? (
         <div className="scroll-hidden" style={{ display: 'flex', gap: 8, overflowX: 'auto', flexShrink: 0 }}>

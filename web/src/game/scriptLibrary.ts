@@ -19,8 +19,10 @@ export interface LibraryEntry {
   uploaded?: true
   /** 剧本的 logo：网址，或者 EMBEDDED（从 /library/<id>/logo 取）；没有就不写 */
   logo?: string
-  /** 上传的时间（毫秒） */
+  /** 加进剧本库的时间（毫秒） */
   at: number
+  /** 剧本发布的时间（毫秒），“最新”按它排；没有就按 at，0 是查不到、多半很早 */
+  born?: number
   /** 大家用它玩完了几局（结束游戏时记），没有不写 */
   plays?: number
   /** 大家打的分，没人打不写 */

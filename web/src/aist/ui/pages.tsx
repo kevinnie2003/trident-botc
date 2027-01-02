@@ -21,13 +21,13 @@ const note: React.CSSProperties = { ...rounded(13, 600), color: 'var(--muted)', 
 const head: React.CSSProperties = { ...rounded(15, 900), marginTop: 4 }
 const chip = (on: boolean): React.CSSProperties => ({ ...rounded(14, 800), padding: '7px 12px', borderRadius: 12, background: on ? 'var(--ink)' : 'var(--panel2)', color: on ? 'var(--paper)' : 'var(--ink)' })
 
-export function Page({ title, onClose, children, scroll = true }: { title: string; onClose: () => void; children: React.ReactNode; scroll?: boolean }) {
-  useBackLayer(true, onClose)
+export function Page({ title, onClose, children, scroll = true }: { title: string; /** 不给就是常驻在电脑版右边的 */ onClose?: () => void; children: React.ReactNode; scroll?: boolean }) {
+  useBackLayer(!!onClose, () => onClose?.())
   return (
     <div style={{ ...page, zIndex: 41, gap: 12 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }}>
         <div style={{ ...rounded(22, 900), flex: 1 }}>{title}</div>
-        <CloseButton onClick={onClose} />
+        {onClose ? <CloseButton onClick={onClose} /> : null}
       </div>
       <div className="scroll-hidden" style={{ flex: 1, minHeight: 0, overflowY: scroll ? 'auto' : 'hidden', display: 'flex', flexDirection: 'column', gap: 10 }}>{children}</div>
     </div>
@@ -98,7 +98,7 @@ export function FiddleRow({ view, me, send }: Pick<Of, 'view' | 'me'> & { send: 
   )
 }
 
-export function LogPage({ view, names, me, onClose }: Pick<Of, 'view' | 'names' | 'me' | 'onClose'>) {
+export function LogPage({ view, names, me, onClose }: Pick<Of, 'view' | 'names' | 'me'> & { onClose?: () => void }) {
   return <Page title={t('记录')} onClose={onClose} scroll={false}><Feed log={view.log} names={names} me={me} /></Page>
 }
 

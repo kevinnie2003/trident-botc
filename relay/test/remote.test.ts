@@ -205,6 +205,42 @@ describe('线上局', () => {
     await b.waitFor('call', (m) => !m.on)
   })
 
+  it('单独通话：天亮、入夜自动挂断，两边都知道', async () => {
+    const { host, players: [, b] } = await online()
+    host.send({ type: 'phase', phase: '第2夜', night: true })
+    host.send({ type: 'call', seat: 1 })
+    await b.waitFor('call', (m) => m.on)
+    let n = b.log.length
+    host.send({ type: 'phase', phase: '第2天', night: false })
+    await b.waitFor('call', (m) => !m.on, n)
+    await host.waitFor('room', (m) => m.room.phase === '第2天' && m.room.remote?.call === undefined)
+    // 白天接通的，入夜也挂断
+    host.send({ type: 'call', seat: 1 })
+    await host.waitFor('room', (m) => m.room.remote?.call === 1 && !m.room.night)
+    n = b.log.length
+    host.send({ type: 'phase', phase: '第3夜', night: true })
+    await b.waitFor('call', (m) => !m.on, n)
+  })
+
+  it('邀请私聊：只有被邀请的人知道，锁了门也能进；人不在地点里不能邀请', async () => {
+    const { host, players: [a, b, c] } = await online()
+    a.send({ type: 'invite', to: 1 })
+    await b.settle()
+    expect(b.log.some((m) => m.type === 'invite')).toBe(false)
+    a.send({ type: 'go', place: 'tavern' })
+    a.send({ type: 'lock', on: true })
+    a.send({ type: 'invite', to: 1 })
+    expect(await b.waitFor('invite')).toMatchObject({ from: 0, place: 'tavern' })
+    // 30 秒内再请一次不重复弹
+    a.send({ type: 'invite', to: 1 })
+    c.send({ type: 'go', place: 'tavern' })
+    expect(await c.waitFor('remoteNo')).toMatchObject({ why: 'locked' })
+    b.send({ type: 'go', place: 'tavern' })
+    await host.waitFor('room', (m) => m.room.remote?.at?.[1] === 'tavern')
+    expect(b.log.filter((m) => m.type === 'invite')).toHaveLength(1)
+    for (const x of [a, c, host]) expect(x.log.some((m) => m.type === 'invite')).toBe(false)
+  })
+
   it('不用内置语音时不能单独通话，别的照样能用；沿用房间开新的一局，开关留着', async () => {
     const { host, players: [a, b] } = await online(3, false)
     host.send({ type: 'call', seat: 1 })

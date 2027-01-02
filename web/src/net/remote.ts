@@ -8,6 +8,8 @@ export type Place = (typeof PLACES)[number]
 export const isPlace = (v: unknown): v is Place => PLACES.includes(v as Place)
 /** 说书人点了召集，多久以后所有人回到广场 */
 export const RECALL_MS = 30_000
+/** 邀请私聊多久有效 */
+export const INVITE_MS = 30_000
 /** 说书人在这些名单里写 -1 */
 export const TELLER = -1
 

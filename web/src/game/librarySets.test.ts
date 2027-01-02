@@ -67,6 +67,8 @@ describe('剧本库怎么排', () => {
     ]
     const names = (by: 'default' | 'new' | 'hot') => sortLibrary(list, by).map((e) => e.name)
     expect(names('new')).toEqual(['新加的', '暗流涌动', '甲', '热门', '乙'])
+    // 后来补进来的旧剧本按发布的时间排；查不到时间的（0）在最后
+    expect(sortLibrary([entry('补的旧的', { at: day * 9, born: day }), entry('查不到', { at: day * 9, born: 0 }), ...list.slice(3, 4)], 'new').map((e) => e.name)).toEqual(['新加的', '补的旧的', '查不到'])
     expect(names('hot')).toEqual(['热门', '甲', '暗流涌动', '新加的', '乙'])
     expect(names('default')[0]).toBe('暗流涌动')
     expect(list[0].name).toBe('乙')

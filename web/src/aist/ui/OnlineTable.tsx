@@ -146,7 +146,7 @@ export function OnlineTable() {
     <>
       <PlayTable
         key={code} id={code} view={view} script={table.script} plans={table.plans} names={names} me={seat} send={sendAist}
-        line={<RoomLine code={code} />} onAccount={() => setAccount(true)} onMust={() => { setAccount(false); setRules(false) }} corner={menu}
+        line={<RoomLine code={code} />} onAccount={() => setAccount(true)} away={account} onMust={() => { setAccount(false); setRules(false) }} corner={menu}
         notice={<>
           <Stuck code={code} owner={owner} />
           <RemoteNotice bare={stage === 'over'} />

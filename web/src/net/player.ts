@@ -77,6 +77,8 @@ interface PlayerState {
   table: { script: Script; plans: RolePlan[] } | null
   /** 线上局：说书人正在和我单独通话 */
   call: boolean
+  /** 有人邀请我去一个地点私聊，at 是这台设备收到的时刻 */
+  invite: { from: number; place: Place; at: number } | null
   error: string
 }
 
@@ -135,7 +137,7 @@ function writeLastSeat(code: string, seat: number) {
   try { if (seat >= 0) localStorage.setItem(LAST_SEAT_KEY, JSON.stringify({ code, seat })); else localStorage.removeItem(LAST_SEAT_KEY) } catch { /* 存不了就算了 */ }
 }
 
-export const usePlayer = create<PlayerState>(() => ({ code: '', status: 'off', room: null, seat: -1, name: '', call: false, inbox: [], sent: [], script: null, final: null, clockOffset: 0, accountName: null, mvpPick: null, endSeat: null, ratePick: null, countPick: null, lastSeat: -1, groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [], talkStat: null, view: null, table: null, error: '', sending: [], saying: [] }))
+export const usePlayer = create<PlayerState>(() => ({ code: '', status: 'off', room: null, seat: -1, name: '', call: false, invite: null, inbox: [], sent: [], script: null, final: null, clockOffset: 0, accountName: null, mvpPick: null, endSeat: null, ratePick: null, countPick: null, lastSeat: -1, groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [], talkStat: null, view: null, table: null, error: '', sending: [], saying: [] }))
 const set = (patch: Partial<PlayerState>) => usePlayer.setState(patch)
 
 /** 真的房间连中转；新手教程的演示房间（playerDemo.ts）在本机模拟，有一样的 send / stop */
@@ -301,6 +303,9 @@ function onMessage(msg: ServerMessage) {
     case 'call':
       set({ call: msg.on })
       return
+    case 'invite':
+      set({ invite: { from: msg.from, place: msg.place, at: Date.now() } })
+      return
     case 'rtc':
       rtcBus.reply(msg)
       return
@@ -345,7 +350,7 @@ function onMessage(msg: ServerMessage) {
       if (msg.code === 'bad-token') {
         forgetSeat()
         clearOutbox()
-        set({ view: null, seat: -1, call: false, talkStat: null, inbox: [], sent: [], error })
+        set({ view: null, seat: -1, call: false, invite: null, talkStat: null, inbox: [], sent: [], error })
       } else if (msg.code === 'no-room' || msg.code === 'closed') {
         leaveRoom()
         set({ error })
@@ -407,7 +412,7 @@ export function joinRoom(code: string) {
   outbox.clear()
   if (!isPlayerDemo()) for (const [key, m] of loadOutbox(code, seatToken || watchToken)) outbox.set(key, m)
   syncSending()
-  set({ code, room: null, seat: -1, call: false, talkStat: null, inbox: [], sent: [], script: null, view: null, table: null, final: null, lastSeat: readLastSeat(code), groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [], error: '' })
+  set({ code, room: null, seat: -1, call: false, invite: null, talkStat: null, inbox: [], sent: [], script: null, view: null, table: null, final: null, lastSeat: readLastSeat(code), groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [], error: '' })
   setImageAccess(() => ({ code: usePlayer.getState().code, token: seatToken || watchToken }))
   socket = code === PLAYER_DEMO_CODE && isPlayerDemo() ? startPlayerDemo(onMessage, (status) => set({ status })) : new RoomSocket(
     code,
@@ -427,7 +432,7 @@ export function openLocalRoom(code: string, seat: number, name: string, send: (m
   seatToken = watchToken = ''
   outbox.clear()
   syncSending()
-  set({ code, seat, name, status: 'online', room: null, call: false, inbox: [], sent: [], script: null, view: null, table: null, groups: [], groupAsk: null, final: null, mvpPick: null, endSeat: null, ratePick: null, countPick: null, watching: false, error: '' })
+  set({ code, seat, name, status: 'online', room: null, call: false, invite: null, inbox: [], sent: [], script: null, view: null, table: null, groups: [], groupAsk: null, final: null, mvpPick: null, endSeat: null, ratePick: null, countPick: null, watching: false, error: '' })
   socket = { send: (msg) => { send(msg); return true }, stop: () => {} }
   return onMessage
 }
@@ -678,10 +683,12 @@ export function doAct(move: string): boolean {
 
 // ——— 线上局（net/remote.ts）———
 const REMOTE_NO: Record<RemoteNo, () => string> = { locked: () => t('门已上锁'), shut: () => t('现在不能离开广场'), used: () => t('不能提名'), host: () => t('说书人不在线') }
-/** 去一个地点，null 是回广场 */
 /** 内置语音的请求（voice.ts） */
 export const playerRtc = (m: ClientMessage) => !!socket?.send(m)
+/** 去一个地点，null 是回广场 */
 export const goTo = (place: Place | null) => !!socket?.send({ type: 'go', place })
+/** 邀请一名玩家来我所在的地点 */
+export const inviteTo = (to: number) => !!socket?.send({ type: 'invite', to })
 export const lockDoor = (on: boolean) => !!socket?.send({ type: 'lock', on })
 export const nominate = (to: number) => !!socket?.send({ type: 'nominate', to })
 export const raiseHand = (up: boolean) => !!socket?.send({ type: 'hand', up })
@@ -766,7 +773,7 @@ export function changeSeat() {
   writeSaved(null)
   writeLastSeat(usePlayer.getState().code, -1)
   clearOutbox()
-  set({ view: null, seat: -1, call: false, lastSeat: -1, talkStat: null, inbox: [], sent: [], groups: [], groupAsk: null, mvpPick: null, ratePick: null, countPick: null, error: '' })
+  set({ view: null, seat: -1, call: false, invite: null, lastSeat: -1, talkStat: null, inbox: [], sent: [], groups: [], groupAsk: null, mvpPick: null, ratePick: null, countPick: null, error: '' })
   return true
 }
 
@@ -803,5 +810,5 @@ export function leaveRoom(freeSeat = false) {
   writeWatch(null)
   writeLastSeat('', -1)
   clearOutbox()
-  set({ code: '', error: '', status: 'off', room: null, call: false, seat: -1, talkStat: null, inbox: [], sent: [], script: null, view: null, table: null, final: null, accountName: null, lastSeat: -1, groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [] })
+  set({ code: '', error: '', status: 'off', room: null, call: false, invite: null, seat: -1, talkStat: null, inbox: [], sent: [], script: null, view: null, table: null, final: null, accountName: null, lastSeat: -1, groups: [], groupAsk: null, watching: false, watchId: '', watchChat: [], live: null, story: null, talk: [] })
 }

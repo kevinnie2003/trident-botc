@@ -9,14 +9,14 @@ import { SFIcon } from '../ui/SFIcon'
 import { t } from '../i18n'
 import { PushButton, StatusDot, StatusText } from './bars'
 import { GroupButton } from './groups'
-import { bigButton, page, SETUP_PHASE, tabButton, teamName } from './styles'
+import { bigButton, DOCK_WIDTH, page, SETUP_PHASE, tabButton, teamName } from './styles'
 import { TownBackdrop } from './TownBackdrop'
 import { useMyPlace } from '../remote/useRemote'
 
 export type Quick = 'whisper' | 'group' | 'notes'
 
 /** 按钮右上角的小点：有没看过的 */
-export const NewDot = () => <span style={{ position: 'absolute', top: 8, right: 9, width: 7, height: 7, borderRadius: '50%', background: 'var(--ink)', opacity: 0.75 }} />
+export const NewDot = ({ at = [8, 9] }: { at?: [number, number] }) => <span style={{ position: 'absolute', top: at[0], right: at[1], width: 7, height: 7, borderRadius: '50%', background: 'var(--ink)', opacity: 0.75 }} />
 
 /** 上面那排的一个按钮：图标加字 */
 export function SeatTab({ icon, label, aria, dot, tour, onClick }: { icon: string; label: string; aria?: string; dot?: boolean; tour?: string; onClick: () => void }) {
@@ -56,17 +56,18 @@ function SetupCounts() {
   ) : null
 }
 
-export function SeatPage({ town, seat, name, line, corner, tabs, quick, fresh, mark, onOpen, role, layers, children }: {
+export function SeatPage({ town, seat, name, line, corner, tabs, quick, fresh, mark, onOpen, role, layers, dock, children }: {
   /** 底下铺小镇：没有要看、要答的时候 */ town: boolean
   seat: number; name: string
   /** 名字下面那一行 */ line: ReactNode; /** 右上角 */ corner?: ReactNode; tabs: ReactNode
   /** 私信、群聊、笔记放哪：正在看信息、回答时放到上面 */ quick: 'top' | 'bottom' | null
   /** 私信有新的 */ fresh?: boolean; /** 私信按钮上另外画的 */ mark?: ReactNode; onOpen: (what: Quick) => void
-  /** 我的角色那一条 */ role?: ReactNode; /** 盖在上面的页面 */ layers?: ReactNode; children: ReactNode
+  /** 我的角色那一条 */ role?: ReactNode; /** 盖在上面的页面 */ layers?: ReactNode; /** 电脑版右边一直放着的那一栏（SeatDock），有它就没有下面那排按钮 */ dock?: ReactNode; children: ReactNode
 }) {
   const night = usePlayer((s) => !!s.room?.night), place = useMyPlace()
-  return (
-    <div style={{ ...page, gap: 8, paddingTop: 'max(10px, env(safe-area-inset-top))' }}>
+  const top = <>{tabs}<PushButton /></>
+  const body = (
+    <>
       {/* 线上局：在地点里就不画小镇 */}
       {town && !place ? <TownBackdrop night={night} /> : null}
       <div className={town && !place ? 'on-town' : undefined} style={{ display: 'contents' }}>
@@ -86,10 +87,11 @@ export function SeatPage({ town, seat, name, line, corner, tabs, quick, fresh, m
           </div>
           <AliveCount />
           <SetupCounts />
+          {dock ? <div className="seat-tabs-inline">{top}</div> : null}
           {corner}
         </div>
-        <div data-tour="player-tabs" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>{tabs}<PushButton /></div>
-        {quick === 'top' ? (
+        {dock ? null : <div data-tour="player-tabs" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>{top}</div>}
+        {quick === 'top' && !dock ? (
           <div style={{ display: 'flex', gap: 6, flexShrink: 0, marginTop: -2 }}>
             <SeatTab icon="bubble.left.and.bubble.right" label={t('私信')} aria={fresh ? t('私信说书人，有新消息') : t('私信说书人')} dot={fresh} onClick={() => onOpen('whisper')} />
             <GroupButton tab onClick={() => onOpen('group')} />
@@ -99,7 +101,7 @@ export function SeatPage({ town, seat, name, line, corner, tabs, quick, fresh, m
         {children}
         {role}
         {/* 群聊按钮人人都有，没被拉群的点进去是空的：免得有群聊按钮的人（比如邪恶阵营）被人看出来 */}
-        {quick === 'bottom' ? (
+        {quick === 'bottom' && !dock ? (
           <div data-tour="player-actions" style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
             <button data-tour="whisper-button" style={{ ...bigButton(false), flex: 1.5, position: 'relative', padding: '15px 4px' }} onClick={() => onOpen('whisper')}>{t('私信说书人')}{mark}{fresh ? <NewDot /> : null}</button>
             <GroupButton onClick={() => onOpen('group')} />
@@ -107,6 +109,19 @@ export function SeatPage({ town, seat, name, line, corner, tabs, quick, fresh, m
           </div>
         ) : null}
       </div>
+    </>
+  )
+  // 留空的百分比按整个窗口的宽度算，有右边那栏时要先减掉它
+  const side = dock ? `max(16px, calc((100% - ${DOCK_WIDTH}) / 2 - 390px))` : page.paddingLeft
+  // 有没有右边那栏，外面的结构都一样：拖窗口大小时选了一半的不会丢。
+  // 有的时候左边单独一层（zIndex 1）：长按看角色、去私聊这些铺满屏幕的从里面弹出来，要盖得住右边那栏
+  return (
+    <div style={{ ...page, paddingTop: 0, paddingBottom: 0, paddingLeft: 0, paddingRight: 0, flexDirection: 'row' }}>
+      <div style={{
+        position: 'relative', zIndex: dock ? 1 : undefined, flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 8,
+        paddingTop: dock ? 14 : 'max(10px, env(safe-area-inset-top))', paddingBottom: page.paddingBottom, paddingLeft: side, paddingRight: side,
+      }}>{body}</div>
+      {dock}
       {layers}
     </div>
   )

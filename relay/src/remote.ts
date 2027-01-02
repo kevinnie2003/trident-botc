@@ -1,6 +1,6 @@
 // 线上局：谁在哪个地点、门锁、召集、玩家自己提名和举手、全体静音、单独通话。规则在 web/src/net/remote.ts，这里只管改房间里存的那份
 import { VOTE_LATE, VOTE_LEAD, passedBy, voteOrder } from '../../web/src/game/pointer'
-import { RECALL_MS, TELLER, inside, isPlace, placeOf, quiet, roaming, type OpenNoms, type RemoteInfo, type RemoteNo } from '../../web/src/net/remote'
+import { INVITE_MS, RECALL_MS, TELLER, inside, isPlace, placeOf, quiet, roaming, type OpenNoms, type Place, type RemoteInfo, type RemoteNo } from '../../web/src/net/remote'
 import type { ClientMessage, RoomInfo, Trial } from '../../web/src/net/protocol'
 
 /** 房间里和线上局有关的几项 */
@@ -14,6 +14,10 @@ export interface RemoteRoom {
   deadVote?: boolean[]
   /** 全员录音什么时候停的：停下时手上那一段过一会儿才传到 */
   recOff?: number
+  /** 单独通话是夜里还是白天接通的：换了昼夜就挂断 */
+  callNight?: boolean
+  /** 谁邀请谁去哪个地点私聊（座位） */
+  invites?: { from: number; to: number; place: Place; at: number }[]
 }
 /** 换成 net/remote.ts 的规则认得的样子 */
 export const asRoom = (d: RemoteRoom) => ({ remote: d.remote, night: d.night, trial: d.trial, ended: d.ended, seats: d.seats.map((s) => ({ taken: s.token !== null })) as RoomInfo['seats'] })
@@ -25,8 +29,10 @@ export function tidy(d: RemoteRoom, now = Date.now()) {
   if (d.night || d.ended) { delete m.noms; delete m.hush }
   if (!d.trial || d.trial.votes || d.night || d.ended) delete m.poll
   if (!quiet(asRoom(d))) { delete m.floor; delete m.asks }
-  if (m.call !== undefined && (d.ended || !d.seats[m.call]?.token)) delete m.call
-  if (!roaming(asRoom(d)) || (m.recall && now >= m.recall)) { delete m.at; delete m.locked; delete m.recall; return }
+  if (m.call !== undefined && (d.ended || d.callNight !== d.night || !d.seats[m.call]?.token)) delete m.call
+  if (!roaming(asRoom(d)) || (m.recall && now >= m.recall)) { delete m.at; delete m.locked; delete m.recall; delete d.invites; return }
+  d.invites = d.invites?.filter((x) => now - x.at < INVITE_MS)
+  if (!d.invites?.length) delete d.invites
   for (const k of Object.keys(m.at ?? {})) if (Number(k) !== TELLER && !d.seats[Number(k)]?.token) delete m.at![Number(k)]
   if (m.at && !Object.keys(m.at).length) delete m.at
   const open = Object.values(m.at ?? {})
@@ -51,10 +57,10 @@ export function setRemote(d: RemoteRoom, on: unknown, voice: unknown, rec?: unkn
 const seatList = (v: unknown, n: number) => (Array.isArray(v) ? [...new Set(v.filter((x): x is number => Number.isInteger(x) && x >= 0 && (x < n || x === 21)))].slice(0, 22) : [])
 const toggle = (list: number[] | undefined, seat: number, on: boolean) => { const rest = (list ?? []).filter((x) => x !== seat); return on ? [...rest, seat] : rest }
 
-type Result = 'ok' | null | { no: RemoteNo } | { ask: { from: number; to: number } }
+type Result = 'ok' | null | { no: RemoteNo } | { ask: { from: number; to: number } } | { invite: { from: number; to: number; place: Place } }
 /**
  * 处理一条线上局的消息。seat 是谁发的，说书人是 -1。返回 ok 是改了、要存要发，null 是不用管，
- * no 是告诉他为什么不行，ask 是玩家提名，转给说书人那边定
+ * no 是告诉他为什么不行，ask 是玩家提名，转给说书人那边定，invite 是邀请私聊，只发给被邀请的人
  */
 export function remoteMsg(d: RemoteRoom, seat: number, msg: ClientMessage, now = Date.now()): Result {
   const host = seat === TELLER, m = d.remote
@@ -72,7 +78,8 @@ export function remoteMsg(d: RemoteRoom, seat: number, msg: ClientMessage, now =
       if (!isPlace(msg.place)) return null
       if (!roaming(room) || m.recall) return { no: 'shut' }
       if (m.at?.[seat] === msg.place) return null
-      if (!host && m.locked?.includes(msg.place)) return { no: 'locked' }
+      // 里面的人邀请的，锁了门也能进
+      if (!host && m.locked?.includes(msg.place) && !d.invites?.some((x) => x.to === seat && x.place === msg.place && m.at?.[x.from] === x.place)) return { no: 'locked' }
       m.at = { ...m.at, [seat]: msg.place }
       return 'ok'
     }
@@ -81,6 +88,15 @@ export function remoteMsg(d: RemoteRoom, seat: number, msg: ClientMessage, now =
       if (!place || !!m.locked?.includes(place) === !!msg.on) return null
       m.locked = msg.on ? [...(m.locked ?? []), place] : m.locked!.filter((p) => p !== place)
       return 'ok'
+    }
+    case 'invite': {
+      // 邀请去我现在所在的地点
+      const place = placeOf(room, seat, now), to = msg.to
+      if (host || !place || m.recall || to === seat || !Number.isInteger(to) || !d.seats[to]?.token || m.at?.[to] === place) return null
+      // 同一个人过一会儿才能再请
+      if (d.invites?.some((x) => x.from === seat && x.to === to && x.place === place)) return null
+      d.invites = [...(d.invites ?? []), { from: seat, to, place, at: now }]
+      return { invite: { from: seat, to, place } }
     }
     case 'recall': {
       if (!host) return null
@@ -148,6 +164,7 @@ export function remoteMsg(d: RemoteRoom, seat: number, msg: ClientMessage, now =
       if (msg.seat === null) { if (m.call === undefined) return null; delete m.call; return 'ok' }
       if (!m.voice || d.ended || !Number.isInteger(msg.seat) || !d.seats[msg.seat]?.token || m.call === msg.seat) return null
       m.call = msg.seat
+      d.callNight = d.night
       return 'ok'
     }
     default: return null

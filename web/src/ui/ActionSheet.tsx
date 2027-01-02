@@ -1,7 +1,7 @@
 // 几个选项的弹层：手机上从底部出来，大屏居中。“导入”“更多”“筛选”、带过的一局能做什么都用它
 import { createPortal } from 'react-dom'
 import { useBackLayer } from './backLayer'
-import { useCompact } from './compact'
+import { useScreenCompact } from './compact'
 import { rounded } from './kit'
 import { SFIcon } from './SFIcon'
 import { t } from '../i18n'
@@ -10,7 +10,7 @@ export interface SheetAction { icon: string; title: string; sub?: string; danger
 
 /** actions：点了就关掉再做；children：放在选项上面的别的内容（筛选） */
 export function ActionSheet({ title, sub, actions = [], children, onClose }: { title: string; sub?: string; actions?: SheetAction[]; children?: React.ReactNode; onClose: () => void }) {
-  const compact = useCompact()
+  const compact = useScreenCompact()
   useBackLayer(true, onClose)
   return createPortal(
     <div

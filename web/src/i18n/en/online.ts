@@ -44,6 +44,7 @@ export default {
   '私信说书人，有新消息': 'Message Storyteller, new messages',
   '笔记': 'Notes',
   '请看着手机': 'Watch your phone',
+  '请留意屏幕': 'Watch the screen',
   '已入座': 'Seated',
   '等待开局': 'Waiting to start',
   '已入座 {a}/{b}': '{a}/{b} seated',

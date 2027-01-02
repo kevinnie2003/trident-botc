@@ -20,6 +20,7 @@ import { t } from '../i18n'
 import { openNotepadWith } from '../overlays/Notepad'
 import { Bluffs } from '../mobile/InfoPage'
 import { NightLine } from './NightAI'
+import { CallChip } from './RemoteHost'
 
 const chip: React.CSSProperties = {
   ...rounded(14, 800), padding: '5px 12px', borderRadius: 999, background: 'var(--panel2)', color: 'var(--ink)', flexShrink: 0,
@@ -162,6 +163,7 @@ export function OrderActions({ info }: { info: OrderInfo }) {
     <div onPointerDown={stop} onPointerUp={stop} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 5 }}>
       <button style={{ ...chip, opacity: can ? 1 : 0.35 }} disabled={!can} onClick={openChat}>{t('发信息')}</button>
       <button style={{ ...chip, opacity: can ? 1 : 0.35 }} disabled={!can} onClick={choose}>{t('让他选')}</button>
+      <CallChip seat={seat} style={chip} />
       {isGrimoireViewer(info.characterName, players[seat]?.ability, info.reminder) ? (
         <button style={{ ...chip, opacity: can ? 1 : 0.35 }} disabled={!can} onClick={() => confirmGrimoire(seat, info)}>{t('发魔典')}</button>
       ) : null}

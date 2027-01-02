@@ -20,6 +20,7 @@ import { ExtraSetup } from '../panels/ExtraSetup'
 import { townPhase } from '../game/phase'
 import { grimoireAsks, openWhisperList, useHost } from '../net/host'
 import { OfflineBar } from '../online/OfflineBar'
+import { CallBar } from '../online/RemoteHost'
 import { toggleCover, useCover } from '../ui/cover'
 import { GrimoireCover, PanelCover, useCoverSeats } from './GrimoireCover'
 import { t } from '../i18n'
@@ -152,6 +153,7 @@ export function BigTown({ onExit, safeTop, safeBottom }: { onExit: () => void; s
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10, height: '100%', padding: `${safeTop}px 12px ${safeBottom}px` }}>
       <TopBar onExit={onExit} />
       <OfflineBar />
+      <CallBar />
       <div style={{ flex: '1 1 0', minHeight: 0, display: 'flex', gap: 12 }}>
         <div style={{ position: 'relative', flex: '1 1 0', minWidth: 0, display: 'flex' }}>
           {/* 遮挡时座位还挂着，只是看不见、点不到：滑到哪、圆桌点开了谁都不丢 */}

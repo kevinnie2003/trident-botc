@@ -4,4 +4,5 @@ import { useSyncExternalStore } from 'react'
 
 const mq = typeof window !== 'undefined' ? window.matchMedia('(min-width: 1240px) and (min-height: 560px) and (hover: hover)') : null
 const subscribe = (cb: () => void) => { mq?.addEventListener('change', cb); return () => mq?.removeEventListener('change', cb) }
-export const useDesktop = () => useSyncExternalStore(subscribe, () => mq?.matches ?? false, () => false)
+export const isDesktop = () => mq?.matches ?? false
+export const useDesktop = () => useSyncExternalStore(subscribe, isDesktop, () => false)

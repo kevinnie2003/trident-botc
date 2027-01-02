@@ -21,9 +21,10 @@ import { NoticeBanner } from './NoticeBanner'
 import { GiftAsks } from '../ui/GiftLayer'
 import { dressed } from '../account/crowd'
 import { SeatLine, SeatPage, SeatTab } from './SeatPage'
+import { SeatDock, useSeatDock, type DockTab } from './SeatDock'
 import { RoomMenu } from './RoomMenu'
 import { TownSquare } from './TownSquare'
-import { DayView, NightView } from './DayView'
+import { atScreen, DayView, NightView } from './DayView'
 import { RemoteNotice } from '../remote/RemoteBar'
 import { playerLabel, RulesButton, RulesPageButton } from './RoomRules'
 import { t } from '../i18n'
@@ -316,6 +317,7 @@ function SeatedScreen() {
   const unreadSent = usePlayer((s) => s.sent.filter((w) => !w.readAt).length)
   const [showGroup, setShowGroup] = useState(false)
   const ended = !!room?.ended
+  const dock = useSeatDock(ended)
   const started = !!room?.phase && room.phase !== SETUP_PHASE
   // 演示房间的教程替玩家开关页面（“帮我做”、跳过几步时，上一步开着的页面不能盖着下一步）
   useEffect(() => {
@@ -355,8 +357,16 @@ function SeatedScreen() {
     setShowGroup(false)
   }, [pendingId, pendingIsText])
 
+  /** 手机上盖上来，电脑版在右边那一栏里（不给 onClose） */
+  const seatPage = (v: DockTab, onClose?: () => void) => (
+    v === 'whisper' ? <WhisperPage onClose={onClose} /> : v === 'group' ? <GroupPage onClose={onClose} /> : v === 'players' ? <PlayersPage onClose={onClose} />
+      : v === 'roles' ? <ScriptPage onClose={onClose} /> : <NotesPage key={notesEpoch} onClose={onClose} />
+  )
+  // “我的”里看战绩、复盘要用说书人那份数据，和笔记用的是同一处，开着时先收起右边的
+  const dockPage = dock.on ? <SeatDock tabs={['whisper', 'group', 'notes', 'players', 'roles']} tab={dock.tab === 'log' ? 'notes' : dock.tab} onTab={dock.show} fresh={!!pending && waiting.length > 1}>{showAccount ? null : seatPage(dock.tab)}</SeatDock> : null
   return (
     <SeatPage
+      dock={dockPage}
       town={!pending && !ended} seat={seat} name={name} corner={ended ? <ExitRoomButton /> : (
         <RoomMenu
           // 中转记着中途退出的人（noteLeaver），没有别人来坐就照样记战绩
@@ -373,8 +383,10 @@ function SeatedScreen() {
       line={<SeatLine phase={room?.phase ? phaseText(room.phase) : ''} code={code} />}
       // 玩家、角色、我的：图标加字，一眼看得出是什么。收到过的信息在“私信说书人”里看
       tabs={<>
-        <SeatTab icon="person.2" label={t('玩家')} aria={t('玩家列表')} onClick={() => setShowPlayers(true)} />
-        <SeatTab icon="doc.on.doc" label={t('角色')} aria={t('全部角色')} onClick={() => setShowScript(true)} />
+        {dock.on ? null : <>
+          <SeatTab icon="person.2" label={t('玩家')} aria={t('玩家列表')} onClick={() => setShowPlayers(true)} />
+          <SeatTab icon="doc.on.doc" label={t('角色')} aria={t('全部角色')} onClick={() => setShowScript(true)} />
+        </>}
         <RulesButton closeOn={pendingId} />
         {/* 我的：游戏中途也能登录，这局结束时就会记进战绩 */}
         <SeatTab tour="account-tab" icon="person.crop.circle" label={t('我的')} onClick={() => setShowAccount(true)} />
@@ -384,13 +396,13 @@ function SeatedScreen() {
       onOpen={(what) => (what === 'whisper' ? setShowWhisper : what === 'group' ? setShowGroup : setShowNotes)(true)}
       role={!pending && !ended && role ? <RoleHold role={role} lockable={!!room?.phase && room.phase !== SETUP_PHASE} side={<PlayerMic />} /> : null}
       layers={<>
-      {showNotes ? <NotesPage key={notesEpoch} onClose={() => setShowNotes(false)} /> : null}
+      {showNotes && !dock.on ? seatPage('notes', () => setShowNotes(false)) : null}
       {showIntro ? <IntroSheet onClose={() => setShowIntro(false)} onRules={() => { setShowIntro(false); setShowRules(true) }} /> : null}
       {showRules ? <Suspense fallback={null}><RulesPage overlay onClose={() => setShowRules(false)} /></Suspense> : null}
-      {showGroup ? <GroupPage onClose={() => setShowGroup(false)} /> : null}
-      {showWhisper ? <WhisperPage onClose={() => setShowWhisper(false)} /> : null}
-      {showPlayers ? <PlayersPage onClose={() => setShowPlayers(false)} /> : null}
-      {showScript ? <ScriptPage onClose={() => setShowScript(false)} /> : null}
+      {showGroup && !dock.on ? seatPage('group', () => setShowGroup(false)) : null}
+      {showWhisper && !dock.on ? seatPage('whisper', () => setShowWhisper(false)) : null}
+      {showPlayers && !dock.on ? seatPage('players', () => setShowPlayers(false)) : null}
+      {showScript && !dock.on ? seatPage('roles', () => setShowScript(false)) : null}
       <MePage open={showAccount} onClose={() => setShowAccount(false)} onIntro={() => setShowIntro(true)} onRules={() => setShowRules(true)} />
       </>}
     >
@@ -400,7 +412,7 @@ function SeatedScreen() {
       {!pending && !ended && code !== PLAYER_DEMO_CODE ? <FirstHint /> : null}
       {asking && role ? <RoleHold role={role} lockable={!!room?.phase && room.phase !== SETUP_PHASE} side={<PlayerMic />} /> : null}
       {!pending || ended ? <NextRoomBar /> : null}
-      <div data-tour="player-main" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+      <div data-tour="player-main" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', ...(dock.on && pending ? { width: '100%', maxWidth: 600, alignSelf: 'center' } : null) }}>
         {ended ? <EndView /> : pending ? <PendingMessage key={pending.id} message={pending} /> : <Waiting night={!!room?.night} setup={!room?.phase || room.phase === SETUP_PHASE} dealt={!!role} />}
       </div>
     </SeatPage>
@@ -429,7 +441,7 @@ function Waiting({ night, setup, dealt }: { night: boolean; setup: boolean; deal
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, textAlign: 'center' }}>
       <SFIcon name={night ? 'moon' : setup ? 'checkmark.circle.fill' : 'sun.min'} size={56} />
-      <div style={rounded(24, 900)}>{night ? t('请看着手机') : setup ? t('已入座') : t('白天')}</div>
+      <div style={rounded(24, 900)}>{night ? atScreen() : setup ? t('已入座') : t('白天')}</div>
       <div style={{ ...rounded(16, 600), opacity: 0.6, lineHeight: 1.4 }}>
         {night ? t('等待说书人发信息')
           : setup ? t('对局开始后将在此显示角色与信息，请保持页面开启。')

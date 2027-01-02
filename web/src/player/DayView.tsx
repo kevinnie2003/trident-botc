@@ -12,9 +12,10 @@ import { useOwned } from './owned'
 import { playerAvatar, playerLabel } from './RoomRules'
 import { tellerOf, useTellerAvatar } from './teller'
 import { GiftLayer } from '../ui/GiftLayer'
+import { isDesktop } from '../ui/desktop'
 import { mono, rounded } from '../ui/kit'
 import type { Countdown } from './bars'
-import { RemoteRow } from '../remote/RemoteBar'
+import { InviteButton, RemoteRow } from '../remote/RemoteBar'
 import { FloorRow, Nominating, Polling } from '../remote/RemoteDay'
 import { placeName } from '../remote/names'
 import { useAway, useMyPlace, usePlayerClock } from '../remote/useRemote'
@@ -60,7 +61,10 @@ export function TownNote({ title, sub }: { title: ReactNode; sub?: ReactNode }) 
 }
 
 /** 夜里没有信息要看时：上面写在等什么，下面是睡着的小镇 */
-export function NightView({ title = t('请看着手机'), sub = t('等待说书人发信息') }: { /** null 是不写字，旁观用 */ title?: ReactNode; sub?: ReactNode }) {
+/** 夜里等着的那句：电脑版不写“手机” */
+export const atScreen = () => (isDesktop() ? t('请留意屏幕') : t('请看着手机'))
+
+export function NightView({ title = atScreen(), sub = t('等待说书人发信息') }: { /** null 是不写字，旁观用 */ title?: ReactNode; sub?: ReactNode }) {
   const { people } = useTown(), living = useMemo(() => people.filter((p) => !p.dead), [people])
   return (
     <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -119,6 +123,7 @@ export function TownDay({ sky, hung = true, roles, extra, block }: { /** 处决�
   const tray = mine && p?.avatar ? <LazyMoves code={p.avatar} own={moves} onPick={(move) => { if (doAct(move)) setPicked(-1) }} /> : p ? (
     <GiftRow to={p.seat} line none={demo}>
       {extra?.(p.seat)}
+      <InviteButton to={p.seat} who={who} onDone={() => setPicked(-1)} />
       {dressed(p.avatar) ? <button onClick={() => setZoom(p)} style={{ ...rounded(14, 800), flexShrink: 0, height: 42, padding: '0 14px', borderRadius: 12, background: 'var(--ink)', color: 'var(--paper)', whiteSpace: 'nowrap' }}>{t('查看装扮')}</button> : null}
     </GiftRow>
   ) : null

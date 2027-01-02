@@ -27,6 +27,7 @@ import { useOpened } from '../ui/useOpened'
 import { lazyPart } from '../ui/lazyPart'
 import { resendFinal, sendFinal } from '../online/endGame'
 import { seatWho, useHost } from '../net/host'
+import { SeatTalk } from '../online/RemoteHost'
 import { HOST_SEAT } from '../account/crowd'
 import { confirmExit, runTown } from '../town/townLife'
 
@@ -88,6 +89,7 @@ export function TownScreen() {
       <SettingsView open={showSettings} onClose={() => setGame({ showSettings: false, predefinedTags: settings().notepadTags })} />
       {demo ? <DemoTour /> : <TownShortcuts />}
       <RoomPanel />
+      <SeatTalk />
       {/* 说书人只看到底下一行字，不挡顶栏和魔典 */}
       <GiftLine me={HOST_SEAT} nameOf={seatWho} style={{ bottom: 'calc(env(safe-area-inset-bottom) + 66px)', zIndex: 2850 }} />
       <EndReview />

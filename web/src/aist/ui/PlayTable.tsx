@@ -14,6 +14,7 @@ import { NotesPage, PlayersPage, ScriptPage, WhisperPage } from '../../player/pa
 import { PhaseBanner, PopCard } from '../../player/PhaseBanner'
 import { autoClearNotes, autoLock, useNotesEpoch } from '../../player/roleLock'
 import { SeatPage, SeatTab } from '../../player/SeatPage'
+import { SeatDock, useSeatDock, type DockTab } from '../../player/SeatDock'
 import { SETUP_PHASE, bigButton } from '../../player/styles'
 import { usePlayer } from '../../net/player'
 import { showAlert } from '../../ui/Alert'
@@ -45,6 +46,8 @@ export interface TableProps {
   line?: React.ReactNode
   /** 联机时有“我的” */
   onAccount?: () => void
+  /** “我的”开着 */
+  away?: boolean
   /** 有要他马上看的，外面盖着的页面（“我的”、规则）也收起来 */
   onMust?: () => void
   /** 计时下面的提示 */
@@ -76,12 +79,17 @@ function useNow(every = 200) {
 
 export function PlayTable(p: TableProps) {
   const { id, view, script, plans, names, me } = p
-  const [open, setOpen] = useState<Open>('')
+  const [open, setOpenPage] = useState<Open>('')
   const [seen, setSeen] = useSeen('AistSeen', id)
   const [mailSeen, setMailSeen] = useSeen('AistMailSeen', id)
   const [toast, setToast] = useState('')
   // 写到一半被叫去选人，回来还在
   const [text, setText] = useState('')
+  const over = view.phase === 'over'
+  // 电脑版：这几页常驻在右边，点“记录”这些是换到那一页
+  const dock = useSeatDock(over || me < 0 || (seen === 0 && !!view.card))
+  const setOpen = (v: Open) => { if (dock.on && v && v !== 'act') dock.show(v); else setOpenPage(v) }
+  const shown = (v: DockTab) => (dock.on ? dock.tab === v && !p.away : open === v)
   const role = view.card ? roleOf(script, view.card) : undefined
   // 没看过的：先是自己的角色，再是每一条信息
   const cards = view.mine.filter((e) => e.k !== 'mine')
@@ -101,44 +109,49 @@ export function PlayTable(p: TableProps) {
   const replies = view.mail.filter((m) => m.from === 'st').length
   // 说书人回私信时没开着私信页：弹一下，按钮上留一个点
   const [told, setTold] = useState(replies)
-  if (told !== replies) { setTold(replies); if (open !== 'whisper') setToast(t('说书人回复了你的私信')) }
-  useEffect(() => { if (open === 'whisper' && mailSeen < replies) setMailSeen(replies) }) // eslint-disable-line react-hooks/exhaustive-deps
+  if (told !== replies) { setTold(replies); if (!shown('whisper')) setToast(t('说书人回复了你的私信')) }
+  useEffect(() => { if (shown('whisper') && mailSeen < replies) setMailSeen(replies) }) // eslint-disable-line react-hooks/exhaustive-deps
   const fresh = replies > mailSeen
   // 每局自动锁一次身份、清掉上一局的笔记，和联机一样
   const room = usePlayer((s) => s.room)
   useEffect(() => { if (room) { autoLock(room, SETUP_PHASE); autoClearNotes(room, SETUP_PHASE) } }, [room])
   const notesEpoch = useNotesEpoch((s) => s.epoch)
 
-  const over = view.phase === 'over'
   // 正在看信息、回答、投票时只留中间的，私信放到上面，和联机一样
   const busy = over || !!card || !!view.ask || !!view.vote
   const calm = !busy && !view.noms && !view.speech && !view.poll && !view.exile && !view.duel
   const close = () => setOpen('')
   // 打字聊天时地方留给聊天，没有小镇
   const town = !over && !card && !view.ask && !(p.talk && view.phase === 'day')
+  const seatPage = (v: DockTab, onClose?: () => void) => (
+    v === 'players' ? <PlayersPage onClose={onClose} />
+      : v === 'roles' ? <ScriptPage notes={Object.fromEntries(plans.flatMap((x) => (x.note && x.note !== roleOf(script, x.role)?.ability ? [[x.role, x.note]] : [])))} tags={rulingTags(view.excluded, view.fabled)} onClose={onClose} />
+      : v === 'log' ? <LogPage view={view} names={names} me={me} onClose={onClose} />
+      : v === 'group' ? <GroupPage direct onClose={onClose} />
+      : v === 'notes' ? <NotesPage key={notesEpoch} onClose={onClose} />
+      : <WhisperPage onClose={onClose} top={<>
+        <div style={{ ...rounded(13, 600), color: 'var(--muted)', lineHeight: 1.45, flexShrink: 0 }}>{t('可以询问规则、发动能力，或指出判定错误。核实有误时，说书人会公开更正。')}</div>
+        {over ? null : <><ClaimRow view={view} script={script} me={me} send={send} /><FiddleRow view={view} me={me} send={send} /></>}
+      </>} under={(mid) => <OfferRow view={view} id={mid} me={me} send={send} />} />
+  )
   return (
     <SeatPage
+      dock={dock.on ? <SeatDock tabs={['whisper', 'group', 'notes', 'players', 'roles', 'log']} tab={dock.tab} onTab={dock.show} fresh={fresh}>{p.away ? null : seatPage(dock.tab)}</SeatDock> : null}
       town={town} seat={me} name={me < 0 ? script.name : names[me]} corner={p.corner}
       line={p.line ?? atText(`${view.phase === 'night' ? 'N' : 'D'}${view.n}`)}
       tabs={<>
-        <SeatTab icon="person.2" label={t('玩家')} onClick={() => setOpen('players')} />
-        <SeatTab icon="doc.on.doc" label={t('角色')} onClick={() => setOpen('roles')} />
-        <SeatTab icon="list.bullet.clipboard" label={t('记录')} onClick={() => setOpen('log')} />
+        {dock.on ? null : <>
+          <SeatTab icon="person.2" label={t('玩家')} onClick={() => setOpen('players')} />
+          <SeatTab icon="doc.on.doc" label={t('角色')} onClick={() => setOpen('roles')} />
+          <SeatTab icon="list.bullet.clipboard" label={t('记录')} onClick={() => setOpen('log')} />
+        </>}
         {p.onAccount ? <SeatTab icon="person.crop.circle" label={t('我的')} onClick={p.onAccount} /> : null}
       </>}
       // 选人、看信息、投票时也能翻，盖在上面，关掉接着选；还没看自己的角色时没有
       quick={me < 0 || over || card === 'role' ? null : busy ? 'top' : 'bottom'} fresh={fresh} onOpen={setOpen}
       role={calm && role ? <RoleHold role={role} lockable side={<PlayerMic />} /> : null}
       layers={<>
-      {open === 'players' ? <PlayersPage onClose={close} /> : null}
-      {open === 'roles' ? <ScriptPage notes={Object.fromEntries(plans.flatMap((x) => (x.note && x.note !== roleOf(script, x.role)?.ability ? [[x.role, x.note]] : [])))} tags={rulingTags(view.excluded, view.fabled)} onClose={close} /> : null}
-      {open === 'log' ? <LogPage view={view} names={names} me={me} onClose={close} /> : null}
-      {open === 'whisper' ? <WhisperPage onClose={close} top={<>
-        <div style={{ ...rounded(13, 600), color: 'var(--muted)', lineHeight: 1.45, flexShrink: 0 }}>{t('可以询问规则、发动能力，或指出判定错误。核实有误时，说书人会公开更正。')}</div>
-        {over ? null : <><ClaimRow view={view} script={script} me={me} send={send} /><FiddleRow view={view} me={me} send={send} /></>}
-      </>} under={(mid) => <OfferRow view={view} id={mid} me={me} send={send} />} /> : null}
-      {open === 'group' ? <GroupPage direct onClose={close} /> : null}
-      {open === 'notes' ? <NotesPage key={notesEpoch} onClose={close} /> : null}
+      {open && open !== 'act' && !dock.on ? seatPage(open, close) : null}
       {open === 'act' ? <ActPage view={view} script={script} names={names} me={me} onClose={close} plans={plans} send={send} /> : null}
       {/* 还没看自己的角色时不盖上来 */}
       {over ? null : <OpeningCard id={id} view={view} script={script} />}

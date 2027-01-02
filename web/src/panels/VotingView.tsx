@@ -250,6 +250,8 @@ export function VotingView() {
   const day = useDayState()
   const ended = useGame((s) => !!s.gameWinner)
   const polling = usePolling(), remote = useHost((s) => !!s.room?.remote)
+  // 线上局还没计票、也没手动点举手的人：主按钮是“开始计票”，免得误点“记下 0 票”
+  const unpolled = useHost((s) => !!s.room?.remote && !s.room.remote.poll) && !draft.votes.length
   // 加减票平时收着，大多数局用不到；这次投票已经加减过就展开
   const [extraOpen, setExtraOpen] = useState(false)
   const seatsBox = useSheetNeed(!ended && votingPhase !== 2 && draft.from >= 0 && draft.to >= 0)
@@ -464,8 +466,8 @@ export function VotingView() {
           </span>
         }>
           <button style={{ ...barButton(), flex: '0 0 84px' }} onClick={() => nominateFrom(draft.from)}>{t('返回')}</button>
-          <PollButton goal={exile ? need : Math.max(need, day.top + 1)} />
-          <button style={{ ...barButton(true), opacity: polling ? 0.4 : 1 }} disabled={polling} onClick={submitVote}>{t('记下 {n} 票', { n: count })}</button>
+          <PollButton main={unpolled} goal={exile ? need : Math.max(need, day.top + 1)} />
+          <button style={{ ...barButton(!unpolled), opacity: polling ? 0.4 : 1 }} disabled={polling} onClick={submitVote}>{t('记下 {n} 票', { n: count })}</button>
         </Footer>
       </>
     )

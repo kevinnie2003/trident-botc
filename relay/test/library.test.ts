@@ -239,6 +239,14 @@ describe('剧本库', () => {
     expect((await list()).find((e) => e.id === was.id)!.at).toBe(was.at + 1)
     expect((await call<{ otherNight?: number }[]>(`/library/${was.id}`)).body.map((x) => x.otherNight).filter(Boolean)).toEqual([1, 2])
     await call(`/admin/library/${put.body[1].id}`, { method: 'DELETE', token: 'test-admin' })
+    // 填发布的时间：只有管理接口能填，大家上传的不动；换内容以后还在
+    const dates = { [was.id]: 86_400_000, [up.id]: 1, 没有的: 1, [r.body[1].id]: 'x' }
+    expect((await call('/admin/library/dates', { body: { dates } })).status).toBe(404)
+    expect((await call('/admin/library/dates', { token: 'test-admin', body: { dates } })).body).toEqual({ set: 1 })
+    await call('/admin/library', { token: 'test-admin', body: { scripts: [{ ...scripts[0], id: was.id }] } })
+    const dated = await list()
+    expect(dated.find((e) => e.id === was.id)!.born).toBe(86_400_000)
+    expect(dated.find((e) => e.id === up.id)!.born).toBeUndefined()
 
     const lib = env.LIBRARY.get(env.LIBRARY.idFromName('global'))
     const gz = await lib.exportGz()

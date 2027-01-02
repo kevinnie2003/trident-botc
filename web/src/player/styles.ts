@@ -13,8 +13,11 @@ export const teamName: Record<string, string> = {
 export const page: React.CSSProperties = {
   position: 'fixed', inset: 0, display: 'flex', flexDirection: 'column', background: 'var(--mainbg)', color: 'var(--ink)',
   paddingTop: 'max(14px, env(safe-area-inset-top))', paddingBottom: 'max(14px, env(safe-area-inset-bottom))',
-  paddingLeft: 16, paddingRight: 16,
+  // 电脑版中间留一栏（index.css），别的屏幕是 16
+  paddingLeft: 'var(--page-pad, 16px)', paddingRight: 'var(--page-pad, 16px)',
 }
+/** 玩家页电脑版右边那一栏多宽 */
+export const DOCK_WIDTH = 'clamp(400px, 30vw, 500px)'
 /** 电脑、iPad 上不铺满，中间留一栏 */
 export const column: React.CSSProperties = { paddingLeft: 'max(16px, calc(50% - 320px))', paddingRight: 'max(16px, calc(50% - 320px))' }
 export const bigButton = (filled = true, disabled = false): React.CSSProperties => ({

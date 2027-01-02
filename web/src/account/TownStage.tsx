@@ -321,8 +321,9 @@ const Bed = memo(function Bed({ p, size }: { p: TownPerson; size: number }) {
 /** 夜里的主屏：活着的人全都在睡，谁醒着看不出来。压得很暗，免得手机一亮被旁边的人看出来（用户 2026-12-31 要的） */
 export function NightTown({ people }: { people: TownPerson[] }) {
   const { ref, w, h } = useBox(), n = people.length
-  // 挑一排几个人时床最大
-  const [size, cols] = [2, 3, 4, 5].map((k) => [Math.floor(Math.min(w / k - 8, (h / Math.ceil(n / k) - 24) / 1.06, 112)), k]).reduce((a, b) => (b[0] > a[0] ? b : a)), cell = w / cols - 2, stack = stacks(people, cell)
+  // 挑一排几个人时床最大，宽屏上一样大就多排几个，不然两列隔得很远
+  const most = w > 600 ? 150 : 112
+  const [size, cols] = [2, 3, 4, 5].map((k) => [Math.floor(Math.min(w / k - 8, (h / Math.ceil(n / k) - 24) / 1.06, most)), k]).reduce((a, b) => (b[0] > a[0] || (b[0] === a[0] && w / b[1] > 150) ? b : a)), cell = w / cols - 2, stack = stacks(people, cell)
   return (
     <div ref={ref} style={{ flex: 1, minHeight: 0, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignContent: 'flex-end', filter: 'brightness(.5) saturate(.75)' }}>
       {size < 30 ? null : people.map((p) => (

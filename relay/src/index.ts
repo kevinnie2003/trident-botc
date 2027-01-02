@@ -29,7 +29,7 @@ import { handleAdmin } from './admin'
 import { Community, handleCommunity } from './community'
 import { handleLibrary, Library, noteScriptEnded, noteScriptPlayed } from './library'
 import { handleErrors } from './errors'
-import { publicRemote, remoteMsg, setRemote, tidy } from './remote'
+import { publicRemote, remoteMsg, setRemote, tidy, type RemoteRoom } from './remote'
 import { Voice, type VoiceState } from './voice'
 import { TELLER, type RemoteInfo } from '../../web/src/net/remote'
 import { handleTranscribe, gptTranscribe, whisperTranscribe } from './transcribe'
@@ -544,6 +544,8 @@ interface RoomData {
   remote?: RemoteInfo
   /** 全员录音什么时候停的（remote.ts） */
   recOff?: number
+  callNight?: RemoteRoom['callNight']
+  invites?: RemoteRoom['invites']
   /** 内置语音里有谁（voice.ts） */
   voice?: VoiceState
   live?: GrimoireInfo | null
@@ -1502,7 +1504,9 @@ export class Room extends DurableObject<Env> {
   }
 
   private broadcastRoom(data: RoomData, except?: WebSocket) {
-    const room = this.roomInfo(data, except)
+    const call = data.remote?.call, room = this.roomInfo(data, except)
+    // 换了昼夜、结束时自动挂断的（remote.ts 的 tidy）
+    if (call !== undefined && data.remote?.call === undefined) this.tellCall(data, call)
     // 入座的玩家看不到别人在不在线：夜里谁的手机亮着、谁掉线，会让人猜出谁被唤醒了。
     // 说书人照常看；还没入座的人要靠它坐回自己的座位（原来那台手机不在线才能坐回去）
     // 旁观的人名单（AI 说书的房间除外）、成就统计只给说书人；赞踩在说书人公布以后才给大家看
@@ -3561,7 +3565,7 @@ export class Room extends DurableObject<Env> {
       }
 
       // 线上局（remote.ts）：说书人、坐着的玩家都从这里走
-      case 'remote': case 'go': case 'lock': case 'recall': case 'noms': case 'nominate': case 'poll': case 'hand': case 'hush': case 'floor': case 'call': {
+      case 'remote': case 'go': case 'lock': case 'invite': case 'recall': case 'noms': case 'nominate': case 'poll': case 'hand': case 'hush': case 'floor': case 'call': {
         if (who.role !== 'host' && who.role !== 'player') return
         const seat = who.role === 'host' ? TELLER : who.seat, was = data.remote?.call
         const res = remoteMsg(data, seat, msg.type === 'remote' && !this.voice.ready ? { ...msg, voice: false } : msg)
@@ -3573,6 +3577,12 @@ export class Room extends DurableObject<Env> {
           return
         }
         if ('no' in res) { this.send(ws, { type: 'remoteNo', why: res.no }); return }
+        if ('invite' in res) {
+          await this.save(false)
+          const { from, to, place } = res.invite
+          for (const x of this.sockets()) { const w = this.who(x); if (w.role === 'player' && w.seat === to) this.send(x, { type: 'invite', from, place }) }
+          return
+        }
         const hosts = this.sockets().filter((x) => this.who(x).role === 'host')
         if (!hosts.length) this.send(ws, { type: 'remoteNo', why: 'host' })
         for (const x of hosts) this.send(x, { type: 'nominate', ...res.ask })

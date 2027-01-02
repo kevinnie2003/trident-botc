@@ -41,6 +41,9 @@ function useErrors() {
   }, [error])
 }
 
+/** 说书人点了“通话”，还没加入语音的顺便加入 */
+export function joinAsHost() { if (useVoice.getState().state === 'off') { void joinVoice(hostLine); recordSelf(hostLine) } }
+
 /** 还没加入时的整条按钮；加入以后不显示（bare 是没有别处放麦克风按钮的页面，照样显示静音） */
 export function VoiceJoin({ host = false, bare = false }: { host?: boolean; bare?: boolean }) {
   const state = useVoice((s) => s.state), muted = useVoice((s) => s.muted || !s.mic), open = useVoice((s) => s.open)

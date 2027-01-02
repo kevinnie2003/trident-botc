@@ -2,7 +2,7 @@
 // 两边是同一份内容，标题栏一样（标题、右边的按钮、✕）
 import { createPortal } from 'react-dom'
 import { MobileHeader, MobilePage } from '../mobile/MobilePage'
-import { useCompact } from './compact'
+import { useScreenCompact } from './compact'
 
 /** 关掉面板后这一小会儿的点击都不算：不然点外面关掉时，同一下（或手快的第二下）会点到下面的座位 */
 export function swallowTaps(ms = 350) {
@@ -32,7 +32,7 @@ export function Page({ title, onClose, onBackdrop, zIndex, right, children, scro
   /** 大屏上面板多高，默认上下各留一些 */
   height?: string
 }) {
-  const compact = useCompact()
+  const compact = useScreenCompact()
   if (compact) {
     return <MobilePage title={title} onClose={onClose} zIndex={zIndex} right={right} scroll={scroll} bodyStyle={bodyStyle}>{children}</MobilePage>
   }

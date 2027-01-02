@@ -1445,6 +1445,8 @@ export type ClientMessage =
   | { type: 'go'; place: Place | null }
   /** 锁上、打开我所在地点的门 */
   | { type: 'lock'; on: boolean }
+  /** 邀请一名玩家来我所在的地点 */
+  | { type: 'invite'; to: number }
   /** 召集所有人回广场（说书人） */
   | { type: 'recall'; on: boolean }
   /** 开放、结束玩家自己提名（说书人），带上今天提过名的、被提名过的 */
@@ -1513,6 +1515,8 @@ export type ServerMessage =
   | { type: 'remoteNo'; why: RemoteNo }
   /** 说书人正在和我单独通话 */
   | { type: 'call'; on: boolean }
+  /** 有人邀请你去一个地点私聊，只发给被邀请的人 */
+  | { type: 'invite'; from: number; place: Place }
   | RtcReply
   /** 给说书人：几号要提名几号 */
   | { type: 'nominate'; from: number; to: number }

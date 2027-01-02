@@ -12,6 +12,7 @@ import { TimerView } from '../town/TimerView'
 import { UndoToast } from '../town/UndoToast'
 import { useUndo } from '../game/undo'
 import { OfflineBar } from '../online/OfflineBar'
+import { CallBar } from '../online/RemoteHost'
 import { OrderView } from '../panels/OrderView'
 import { useBlockText, VotingView } from '../panels/VotingView'
 import { ExtraSetup } from '../panels/ExtraSetup'
@@ -246,6 +247,7 @@ export function MobileTown({ onExit }: { onExit: () => void }) {
       </div>
 
       <OfflineBar style={{ margin: '0 12px 8px' }} />
+      <CallBar style={{ margin: '0 12px 8px' }} />
 
       {/* 卡片 */}
       <div style={{ position: 'relative', flex: '1 1 0', minHeight: 0, display: 'flex' }}>
