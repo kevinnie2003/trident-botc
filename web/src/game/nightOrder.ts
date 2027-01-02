@@ -3,8 +3,11 @@ import type { Character, GameLogEntry, OrderInfo, Reminder } from './types'
 import { isDeathTag } from './phasePrompts'
 import { demonInfo, minionInfo } from './builtins'
 import { cardIs, isFakeCard, poppyInPlay } from './rules'
+import { whenNow } from './dutyWhen'
+import { nightDuty } from '../net/duty'
 import { disablingTag } from './sourceTags'
 import { realLife } from './life'
+import { deathKinds } from './deaths'
 
 /**
  * 剧本没写“所有爪牙”“恶魔”排第几时用的位置。角色的夜晚顺序有两套编号：一套是一两位数（哲学家 3、疯子 7、国王 9），
@@ -114,6 +117,19 @@ export function tonight(logs: GameLogEntry[]): { woken: Set<string>; died: Set<n
   return { woken, died, today }
 }
 
+/** 算今晚谁不用叫要的那几样，再加上第几夜、白天死的人里谁是处决死的 */
+export function tonightFacts(logs: GameLogEntry[]): { woken: Set<string>; died: Set<number>; today: Set<number>; night: number; executed: Set<number> } {
+  const now = tonight(logs), kinds = now.today.size ? deathKinds(logs) : undefined
+  let night = 0
+  const executed = new Set<number>()
+  for (const l of logs) {
+    if (l.type === 9 || l.type === 11) night++
+    if (l.type === 10) executed.clear()
+    if (l.type === 6 && kinds?.get(l.id) === '被处决' && now.today.has(l.playerNumbers[0] - 1)) executed.add(l.playerNumbers[0] - 1) // i18n-ignore 数据值
+  }
+  return { ...now, night, executed }
+}
+
 /** 挂着“保留能力”这类标记（亡骨魔杀死的爪牙）：死了也照样有能力 */
 const keepsAbility = (effects: string[]) => effects.some((e) => /(保留|恢复|有).{0,2}能力|(has|keeps?|regains?) ability/i.test(e) && !/没有/.test(e)) // i18n-ignore 比较的是剧本里的字
 
@@ -146,6 +162,9 @@ export interface NightTable {
   alive: boolean[]
   died: Set<number>
   today?: Set<number>
+  /** 第几夜、白天处决了谁：看条件到没到（dutyWhen.ts） */
+  night?: number
+  executed?: Set<number>
 }
 
 /** 今晚刚死的、挂上“死亡”标签等天亮再死的 */
@@ -157,7 +176,7 @@ const poppyImpaired = (t: NightTable) => t.seats.some((c, i) => cardIs(c, '罂�
 
 /**
  * “下一个”跳过的（只是不自动叫到，列表里照样能点、能发）：七人以下的局没有爪牙信息、恶魔信息；死了又没有死后能力的；
- * 罂粟种植者在场时的爪牙信息，和罂粟种植者自己（只有他死的当晚要安排爪牙和恶魔相认）
+ * 罂粟种植者在场时的爪牙信息，和罂粟种植者自己（只有他死的当晚要安排爪牙和恶魔相认）；要到某个条件才行动、今晚条件没到的
  */
 export function skipsTonight(r: OrderInfo, table: NightTable): boolean {
   if (r.playerID === -2 && hasPoppy(table) && !poppyImpaired(table)) return true
@@ -168,6 +187,8 @@ export function skipsTonight(r: OrderInfo, table: NightTable): boolean {
     const diedNow = isDying(r.playerID, table) || (!table.alive[r.playerID] && !!table.today?.has(r.playerID))
     return !diedNow || isFakeCard(seat, table.states[r.playerID])
   }
+  const duty = table.night ? nightDuty(seat, table.night === 1) : []
+  if (duty[0]?.k === 'when' && duty.every((s) => s.k !== 'when' || whenNow(s.text, r.playerID, table) === false)) return true
   const ability = seat?.ability ?? ''
   const effects = (table.states[r.playerID] ?? []).map((x) => x.effect)
   if (isDying(r.playerID, table)) return !wakesWhenDying(ability, effects)
@@ -179,9 +200,9 @@ export function skipsTonight(r: OrderInfo, table: NightTable): boolean {
  * 今晚一个都没点过唤醒的不算，那样的说书人是自己记着叫的，不用这个面板
  */
 export function notWoken(s: NightFabled & { playersAssignedCharacters: Character[]; playableCharacters: Character[]; playersStates: Reminder[][]; playersIsAlive: boolean[]; gameState: number; allLogs: GameLogEntry[] }): OrderInfo[] {
-  const { woken, died, today } = tonight(s.allLogs)
+  const { woken, ...now } = tonightFacts(s.allLogs)
   if (!woken.size || (s.gameState !== 1 && s.gameState !== 3)) return []
-  const table: NightTable = { seats: s.playersAssignedCharacters, states: s.playersStates, alive: s.playersIsAlive, died, today }
+  const table: NightTable = { seats: s.playersAssignedCharacters, states: s.playersStates, alive: s.playersIsAlive, ...now }
   return nightOrder(s.playersAssignedCharacters, s.playableCharacters, s.gameState === 1, s).night
     // 罂粟种植者在场时爪牙信息可发可不发，没发的不提醒（投毒者排在后面，毒了他也不用回头补）
     .filter((r) => !isAbsentRow(r.playerID) && !woken.has(nightRowKey(r)) && !skipsTonight(r, table) && !(r.playerID === -2 && hasPoppy(table)))

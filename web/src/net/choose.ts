@@ -3,7 +3,7 @@ import type { RoomMessage } from './protocol'
 import { t } from '../i18n/core' // 中转也会用到，不能带上界面的 i18n
 
 /** 说书人发“让他选”时的设置。notLast（不能选上一晚选过的）、notUsed（不能选以前选过的）只在说书人这边，发的时候换成 notSeats */
-export type ChooseSettings = Pick<RoomMessage, 'count' | 'roles' | 'roleTeams' | 'fewer' | 'oneEach' | 'notSelf' | 'aliveOnly' | 'deadOnly' | 'canSkip' | 'withNote'> & { notLast?: boolean; notUsed?: boolean }
+export type ChooseSettings = Pick<RoomMessage, 'count' | 'roles' | 'roleTeams' | 'fewer' | 'oneEach' | 'notSelf' | 'aliveOnly' | 'deadOnly' | 'canSkip' | 'withNote' | 'options'> & { notLast?: boolean; notUsed?: boolean }
 
 /** 选几名玩家、几个角色写这个数就是“任意”（一局最多 20 个座位） */
 export const ANY_COUNT = 20
@@ -14,14 +14,15 @@ export const chooseTeamLabel = (team: string): string =>
   ({ townsfolk: t('镇民'), outsider: t('外来者'), minion: t('爪牙'), demon: t('恶魔') } as Record<string, string>)[team] ?? team
 
 /** 人和角色都不选：只让他打字回答（以前的“要他发动”），比如失忆者猜能力、巫师许愿 */
-export const isTextChoose = (m: Pick<RoomMessage, 'count' | 'roles'>) => (m.count ?? 1) === 0 && !m.roles
+export const isTextChoose = (m: Pick<RoomMessage, 'count' | 'roles' | 'options'>) => (m.count ?? 1) === 0 && !m.roles && !m.options
 
 /** 要选什么：“1 名玩家、1 个角色”；只打字回答的是空字符串 */
-export function chooseWhat(m: Pick<RoomMessage, 'count' | 'roles' | 'fewer'>): string {
+export function chooseWhat(m: Pick<RoomMessage, 'count' | 'roles' | 'fewer' | 'options'>): string {
   const count = m.count ?? 1
   const roles = m.roles ?? 0
   const players = !count ? '' : count >= ANY_COUNT ? t('任意名玩家') : m.fewer && count > 1 ? t('最多 {n} 名玩家', { n: count }) : t('{n} 名玩家', { n: count })
   const chars = !roles ? '' : roles >= ANY_COUNT ? t('任意个角色') : m.fewer && roles > 1 ? t('最多 {n} 个角色', { n: roles }) : t('{n} 个角色', { n: roles })
+  if (!players && !chars && m.options) return t('一项')
   return players && chars ? t('{a}、{b}', { a: players, b: chars }) : players || chars
 }
 

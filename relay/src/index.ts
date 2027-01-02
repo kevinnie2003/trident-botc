@@ -1,6 +1,7 @@
 // 说书人的联机中转。
 // 每个房间是一个 Durable Object：存座位、说书人发的信息、玩家的已读和选择，
 // 用 WebSocket 推给说书人和玩家。消息格式见 web/src/net/protocol.ts
+import { tally, type BallotVote } from '../../web/src/net/ballot'
 import { DurableObject } from 'cloudflare:workers'
 import {
   CODE_CHARS, CODE_LENGTH, ACT_GAP_MS, ACT_MAX, GIFT_GAP_MS, INVITE_MS, INVITES, GIFTS, IMAGE_WORD, normalizeCode, RULES_MAX, type Gift,
@@ -142,7 +143,15 @@ const roomError = (e: RoomError) => json({ error: e.error, ...(e.code ? { code: 
 const CHOOSE_TEAMS = ['townsfolk', 'outsider', 'minion', 'demon']
 
 /** 让玩家选：选几个人、几个角色、能选哪些角色、不能选自己、只能选活着的、能不能不发动、能不能附带一句话。人和角色都不选就是只打字回答 */
-function chooseOptions(m: { count?: unknown; roles?: unknown; roleTeams?: unknown; fewer?: unknown; oneEach?: unknown; notSelf?: unknown; aliveOnly?: unknown; deadOnly?: unknown; notSeats?: unknown; canSkip?: unknown; withNote?: unknown }) {
+/** 一次投票里每个人现在选的 */
+const ballotVotes = (messages: readonly RoomMessage[], ballot: string): BallotVote[] => messages.filter((m) => m.ballot === ballot && !m.cancelled)
+  .map((m) => ({ seat: m.seat, ...(m.picks ? { picks: m.picks } : {}), ...(m.rolePicks ? { roles: m.rolePicks } : {}), ...(m.reply ? { note: m.reply } : {}), ...(m.skipped ? { skipped: true } : {}) }))
+/** 投票结束：定下来，没投的也收起 */
+function endBallot(messages: readonly RoomMessage[], ballot: string) {
+  for (const m of messages) if (m.ballot === ballot) { m.done = true; m.readAt ??= Date.now() }
+}
+
+function chooseOptions(m: { count?: unknown; roles?: unknown; roleTeams?: unknown; fewer?: unknown; oneEach?: unknown; notSelf?: unknown; aliveOnly?: unknown; deadOnly?: unknown; notSeats?: unknown; canSkip?: unknown; withNote?: unknown; options?: unknown }) {
   const num = (v: unknown, fallback: number, max: number) => Math.max(0, Math.min(max, Math.floor(Number(v ?? fallback)) || 0))
   const roles = num(m.roles, 0, 20) // 20 是“任意个”（net/choose.ts 的 ANY_COUNT）
   const count = num(m.count, 1, MAX_SEATS)
@@ -153,8 +162,10 @@ function chooseOptions(m: { count?: unknown; roles?: unknown; roleTeams?: unknow
   const notSeats = count && Array.isArray(m.notSeats)
     ? [...new Set(m.notSeats.map((x) => Math.floor(Number(x))).filter((x) => x >= 0 && x < MAX_SEATS))].slice(0, MAX_SEATS)
     : []
+  const options = Array.isArray(m.options) ? [...new Set(m.options.map((x) => String(x ?? '').trim().slice(0, 20)).filter(Boolean))].slice(0, 12) : []
   return {
     count,
+    ...(options.length > 1 ? { options } : {}),
     ...(roles ? { roles } : {}),
     ...(roles && teams.length && teams.length < CHOOSE_TEAMS.length ? { roleTeams: teams } : {}),
     ...(m.fewer === true && (count > 1 || roles > 1) ? { fewer: true } : {}),
@@ -164,7 +175,7 @@ function chooseOptions(m: { count?: unknown; roles?: unknown; roleTeams?: unknow
     ...(count && m.deadOnly === true ? { deadOnly: true } : {}),
     ...(notSeats.length ? { notSeats } : {}),
     ...(m.canSkip === true ? { canSkip: true } : {}),
-    ...(m.withNote === true || textOnly ? { withNote: true } : {}),
+    ...(m.withNote === true || textOnly || options.length > 1 ? { withNote: true } : {}),
   }
 }
 
@@ -2300,7 +2311,7 @@ export class Room extends DurableObject<Env> {
   }
 
   private inbox(data: RoomData, seat: number): RoomMessage[] {
-    return data.messages.filter((m) => m.seat === seat)
+    return data.messages.filter((m) => m.seat === seat).map((m) => (m.ballot ? { ...m, votes: ballotVotes(data.messages, m.ballot), ...(m.phase !== data.phase ? { done: true } : {}) } : m))
   }
 
   private inboxMsg(data: RoomData, seat: number): ServerMessage {
@@ -2812,7 +2823,7 @@ export class Room extends DurableObject<Env> {
         if (who.role !== 'player') return
         const m = data.messages.find((x) => x.id === msg.id && x.seat === who.seat)
         // 没有这条、收回了：也回一份 inbox，玩家手机等着回音（等不到会以为断线了），看到收回了就不再重发
-        if (!m || m.cancelled) { this.pushInbox(data, who.seat); return }
+        if (!m || m.cancelled || (m.ballot && (m.done || m.phase !== data.phase))) { this.pushInbox(data, who.seat); return }
         if (!m.readAt) m.readAt = Date.now()
         // 魔典只能看一次：看完就删掉内容，刷新页面也看不到了
         if (m.kind === 'grimoire') delete m.grimoire
@@ -2838,8 +2849,11 @@ export class Room extends DurableObject<Env> {
           if (by) m.by = by
           else delete m.by
         }
+        // 一起投票的：都投了一样的就结束，不一样的等他们改或者说书人定；别人选了什么马上看得到
+        const mates = m.ballot ? ballotVotes(data.messages, m.ballot) : []
+        if (m.ballot && tally(mates).agreed) endBallot(data.messages, m.ballot)
         await this.save()
-        this.pushInbox(data, who.seat)
+        for (const seat of new Set([who.seat, ...mates.map((v) => v.seat)])) this.pushInbox(data, seat)
         this.pushHost(data)
         if (msg.type !== 'ack') this.notifyHost(data, 'reply')
         return
@@ -3454,7 +3468,7 @@ export class Room extends DurableObject<Env> {
           data.messages.push({
             id: String(m.id).slice(0, 64), seat: m.seat, kind: m.kind, text: String(m.text ?? '').slice(0, 2000), ...(m.kind === 'text' ? this.imageOf(data, m.img?.id) : {}),
             count: m.count, role: m.role, step: m.step, phase: data.phase, sentAt: now, ...(grimoire ? { grimoire } : {}),
-            ...(m.kind === 'choose' ? chooseOptions(m) : {}),
+            ...(m.kind === 'choose' ? chooseOptions(m) : {}), ...(m.kind === 'choose' && m.ballot ? { ballot: String(m.ballot).slice(0, 64) } : {}),
           })
           seats.set(m.seat, m.kind)
         }
@@ -3491,6 +3505,17 @@ export class Room extends DurableObject<Env> {
           const role = this.who(ws).role
           if (role === 'player' || role === 'spectator') this.send(ws, { type: 'script', script: data.script })
         }
+        return
+      }
+
+      case 'closeBallot': {
+        if (who.role !== 'host') return
+        const ballot = String(msg.ballot ?? ''), seats = ballotVotes(data.messages, ballot).map((v) => v.seat)
+        if (!ballot || !seats.length) return
+        endBallot(data.messages, ballot)
+        await this.save()
+        for (const seat of seats) this.pushInbox(data, seat)
+        this.pushHost(data)
         return
       }
 

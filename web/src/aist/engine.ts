@@ -1,5 +1,6 @@
 // AI 说书的流程：什么时候叫谁、问什么、什么时候交给 AI 判定、提名投票怎么走。
 // 整局的状态是 game（能存成 JSON），服务器重启后接着跑。玩家的操作一个个排队处理，AI 判定时进来的操作等它判完
+import { ballotOf } from './ballot'
 import { INFO_FROM, atheist, canJoin, canNominateStoryteller, clock, deceived, doomed, exileNeed, guessPlan, isDemon, isInfoRow, justLearns, lastChance, living, need, planOf, protects, readyNeed, rightsOf, roleOf, rowKey, secretVote, standing, teamOf, voteOrder, watching } from './table'
 import { abilityNow, apply, checkReply, expire, fallback, isObj, lastPicks, onlyDeaths, readOps, readPlans, review, saidTonight, type Read, type ReplyFault, illNow, onceADay } from './ops'
 import { arrange, readWakes, reviewMissed, reviewNight, reviewRest, slots, usualNight } from './night'
@@ -28,6 +29,8 @@ export const TALK_GAP = 20_000
 export const TALK_MORE = 60_000
 /** 天亮前留多久，让没被叫醒的人问 */
 export const LAST_GAP = 10_000
+/** 一起投票的都投了、选的不一样：留多久给他们改，一样的马上结束 */
+export const BALLOT_GAP = 20_000
 export { VOTE_LEAD, VOTE_STEP, VOTE_TAIL }
 /** 一个人一天最多公开发动、来问几次（装别的角色也算） */
 export const ACTS_A_DAY = 3
@@ -101,6 +104,7 @@ export function tickAt(g: Game): number | null {
   if (w?.t === 'noms') return w.since + NOMS_GAP
   if (w?.t === 'last') return w.since + LAST_GAP
   if (w?.t === 'rest') return restEnds(g, w)
+  if (w?.t === 'answer') return w.until ? w.until : w.voted && w.asks.every((a) => w.answers[a.seat]) ? w.voted + BALLOT_GAP : null
   return w?.t !== 'vote' ? null : w.locked < g.seats.length ? w.start + VOTE_STEP * (w.locked + 1) : w.start + VOTE_STEP * g.seats.length + VOTE_TAIL
 }
 
@@ -325,12 +329,14 @@ export class Table {
       case 'reply': {
         if (w?.t !== 'answer') return 'late'
         const one = w.asks.find((a) => a.seat === i.seat)
-        if (!one || w.answers[i.seat]) return 'who'
+        if (!one || (w.answers[i.seat] && !one.ballot)) return 'who'
         const fault = checkReply(g, i.seat, one.ask, i.reply, lastPicks(g, i.seat, one.role))
         if (fault) return fault
         // 小提琴手：恶魔要选对立阵营的
         if (w.then.k === 'fiddler' && g.seats[i.reply.seats[0]].side === g.seats[i.seat].side) return 'side'
         w.answers[i.seat] = i.reply
+        // 投票的结束前能改，结束时才记
+        if (one.ballot) { w.voted = this.time(); return null }
         this.note({ k: 'reply', seat: i.seat, role: one.role, line: one.ask.line ?? '', reply: i.reply, ...(one.open ? { open: true } : {}) })
         return null
       }
@@ -433,6 +439,8 @@ export class Table {
         return null
       case 'skip':
         if (w?.t === 'answer') {
+          if (w.voted) w.voted = 1
+          if (w.until) w.until = 1
           for (const a of w.asks) if (!w.answers[a.seat]) {
             w.answers[a.seat] = { ...noReply, skipped: true }
             this.note({ k: 'reply', seat: a.seat, role: a.role, line: a.ask.line ?? '', reply: w.answers[a.seat], ...(a.open ? { open: true } : {}) })
@@ -475,7 +483,13 @@ export class Table {
       this.save(g)
       const w = g.wait
       if (w?.t === 'answer') {
+        const same = () => ballotOf(w.asks.filter((a) => a.ballot).map((a) => ({ seat: a.seat, reply: w.answers[a.seat] }))).agreed
+        if (w.until) {
+          if (this.time() < w.until && !same()) return
+          for (const a of w.asks) w.answers[a.seat] ??= { ...noReply, skipped: true }
+        }
         if (w.asks.some((a) => !w.answers[a.seat])) return
+        if (!w.until && w.voted && this.time() < w.voted + BALLOT_GAP && !same()) return
         await this.answered(w)
         continue
       }
@@ -504,8 +518,9 @@ export class Table {
     const [one] = w.asks
     const r = w.answers[one.seat]
     g.wait = null
+    if (w.voted) for (const a of w.asks) if (a.ballot && !w.answers[a.seat].skipped) this.note({ k: 'reply', seat: a.seat, role: a.role, line: a.ask.line ?? '', reply: w.answers[a.seat] })
     if (w.then.k === 'fiddler') { this.duel(one.seat, r); return }
-    const items = [...(w.had ?? []), ...w.asks.map((a) => ({ seat: a.seat, line: a.ask.line ?? '', reply: w.answers[a.seat] }))]
+    const items = [...(w.had ?? []), ...w.asks.map((a) => ({ seat: a.seat, line: a.ask.line ?? '', reply: w.answers[a.seat], ...(a.ballot ? { ballot: true as const } : {}), ...(a.secs ? { timed: true as const } : {}) }))]
     const next = [...(w.next ?? [])]
     for (let turn = next.shift(); turn; turn = next.shift()) {
       for (const text of turn.says) this.note({ k: 'op', op: { do: 'say', text, now: true } })
@@ -951,7 +966,7 @@ export class Table {
         const s = g.seats[op.seat], own = deceived(s) ? s.card : s.role
         const role = act && 'role' in act ? act.role : act?.k === 'learn' ? act.items.find((q) => q.seat === op.seat)?.role ?? own : own
         if (op.open && g.phase === 'night' && event) g.heldAsks.push({ seat: op.seat, role, ask: op.ask, then: event })
-        else if (!(next.at(-1)?.asks ?? asks).some((a) => a.seat === op.seat)) (next.at(-1)?.asks ?? asks).push({ seat: op.seat, role, ask: op.ask, ...(op.open ? { open: true } : {}) })
+        else if (!(next.at(-1)?.asks ?? asks).some((a) => a.seat === op.seat)) (next.at(-1)?.asks ?? asks).push({ seat: op.seat, role, ask: op.ask, ...(op.open ? { open: true } : {}), ...(op.ballot ? { ballot: true } : {}), ...(op.secs ? { secs: op.secs } : {}) })
         continue
       }
       if (op.do === 'noVote') { const last = g.day.noms.at(-1); if (last && g.phase === 'day') last.skip = true; continue }
@@ -970,10 +985,12 @@ export class Table {
     }
     if (event?.k === 'execute' && event.seat < 0 && win) this.note({ k: 'executed', seat: STORYTELLER })
     if (win) return this.finish(win.side, win.seats)
-    if (asks.length && event) {
+    const secs = Math.max(0, ...asks.map((a) => a.secs ?? 0))
+    // 炸弹炸完已经分出胜负的，不用再投
+    if (asks.length && event && !(secs && standing(g))) {
       // 白天追问时，讨论、提名和发言先停下，答完再接着
       if (g.wait?.t === 'talk' || g.wait?.t === 'noms' || g.wait?.t === 'speech') g.paused = g.wait
-      g.wait = { t: 'answer', asks, answers: {}, then: event, ...(next.length ? { next } : {}) }
+      g.wait = { t: 'answer', asks, answers: {}, then: event, ...(secs ? { until: this.time() + secs * 1000 } : {}), ...(next.length ? { next } : {}) }
       return
     }
     await this.checkWin(ill)

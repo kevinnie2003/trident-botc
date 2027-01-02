@@ -2,7 +2,8 @@
 import { isRoleName } from '../game/roleNames'
 import type { ChooseSettings } from '../net/choose'
 import { ANY_COUNT, CHOOSE_TEAMS } from '../net/choose'
-import { active, atheist, canAct, clock, deceived, impairs, isCannibal, isDemon, living, planOf, protects, roleOf, rowKey, showsFirst, standing, storytellerExecuted, swaps, teamOf, evilTeam } from './table'
+import { dutyGroups, nightDuty } from '../net/duty'
+import { active, atheist, canAct, clock, deceived, impairs, isCannibal, isDemon, lateFirst, living, planOf, protects, roleOf, rowKey, showsFirst, standing, storytellerExecuted, swaps, teamOf, evilTeam } from './table'
 import { MARK_KINDS, TRIGGERS, type Ask, type Event, type Game, type MarkKind, type NightDo, type Op, type Reply, type RolePlan, type Script, type Seat, type Side } from './types'
 
 type Obj = Record<string, unknown>
@@ -105,7 +106,7 @@ export function readOps(reply: unknown, g: Game, by: number, role: string): Read
     const say = (what: string) => { bad.push(`第 ${i + 1} 个动作：${what}`) }
     if (!isObj(x)) return say('不是对象')
     const seat = seatNo(x.seat, n)
-    const needSeat = !['say', 'votes', 'endNoms', 'noVote', 'win'].includes(String(x.do))
+    const needSeat = !['say', 'votes', 'endNoms', 'noVote', 'win', 'ballot'].includes(String(x.do))
     if (needSeat && seat < 0) return say(`座位号 ${str(x.seat, 10) || '没写'} 不对`)
     const roleName = str(x.role, 40)
     const known = () => !!roleOf(g.script, roleName) || (say(`剧本里没有角色“${roleName}”`), false)
@@ -150,6 +151,14 @@ export function readOps(reply: unknown, g: Game, by: number, role: string): Read
         break
       }
       case 'ask': { const ask = readAsk(x.ask); if (!ask) return say('ask 没有写要他选什么'); ops.push({ do: 'ask', seat, ask, open: x.open === true }); break }
+      case 'ballot': {
+        const ask = readAsk(x.ask), who = [...new Set((Array.isArray(x.seats) ? x.seats : []).map((v) => Number(v) - 1))]
+        if (!ask) return say('ballot 没有写要他们选什么')
+        if (!who.length || who.some((s) => !g.seats[s])) return say('ballot 的 seats 要写投票的人的座位号')
+        const secs = Number(x.secs)
+        for (const s of who) ops.push({ do: 'ask', seat: s, ask, open: false, ballot: true, ...(secs > 0 ? { secs: Math.min(120, Math.max(10, Math.round(secs))) } : {}) })
+        break
+      }
       case 'say': { const text = str(x.text, 200); if (!text) return say('没有写宣布什么'); ops.push({ do: 'say', text, ...(x.now === true && g.phase === 'night' ? { now: true as const } : {}) }); break }
       case 'votes': { const count = Number(x.count); if (!Number.isInteger(count)) return say('count 要写整数'); ops.push({ do: 'votes', count }); break }
       case 'endNoms': case 'noVote': ops.push({ do: x.do }); break
@@ -216,6 +225,23 @@ function reviewNow(g: Game, event: Event, act: Event, ops: readonly Op[]): strin
   return out
 }
 
+/** 选完以后还有别人的事：选中的人要自己决定（孟婆、流莺）、要告诉他、几个人一起决定（小怪宝）。能力写明了却没写的问一次。有条件才发生的不问 */
+function reviewDuty(g: Game, event: Event, ops: readonly Op[]): string[] {
+  if (g.phase !== 'night' || event.k !== 'wake') return []
+  const card = roleOf(g.script, event.role), s = g.seats[event.seat], r = event.reply
+  if (!card || (s && (impairs(g, event.seat).length || (deceived(s) && s.role !== event.role)))) return []
+  const steps = dutyGroups(nightDuty(card, g.n === 1 || lateFirst(g, event.seat, event.role))).flatMap((x) => (x.when ? [] : x.steps)), out: string[] = []
+  const asks = ops.flatMap((x) => (x.do === 'ask' ? [x] : [])), asked = asks.map((x) => x.seat), told = ops.flatMap((x) => (x.do === 'tell' ? [x.seat] : []))
+  const picked = r && !r.skipped ? r.seats : []
+  for (const x of steps) {
+    if (x.k === 'ask' && x.together && !asks.some((o) => o.ballot) && asked.length !== 1) out.push(`${event.role}的能力要几个人一起决定，用 ballot 让他们投票`)
+    if (!picked.length) continue
+    if (x.k === 'ask' && x.of === 'picked' && !picked.some((i) => asked.includes(i))) out.push(`${event.role}的能力要被选中的人自己决定，没有用 ask 问${picked.map(no).join('、')}`)
+    if (x.k === 'tell' && x.who === 'picked' && !picked.some((i) => told.includes(i) || asked.includes(i))) out.push(`${event.role}的能力要让被选中的人得知，没有用 tell 告诉${picked.map(no).join('、')}`)
+  }
+  return out
+}
+
 export function review(g: Game, event: Event, ops: Op[]): string[] {
   const out: string[] = []
   const dying = new Set<number>()
@@ -227,7 +253,7 @@ export function review(g: Game, event: Event, ops: Op[]): string[] {
   if (act.k === 'wake' && act.seat >= 0 && off(act.seat) && ops.some((x) => ['die', 'role', 'gain', 'side', 'revive', 'win'].includes(x.do) || (x.do === 'mark' && x.mark.by === act.seat && x.mark.kind !== 'used' && x.mark.kind !== 'note'))) {
     out.push(`${no(act.seat)}${why(act.seat)}，他的行动不应该有实际效果`)
   }
-  out.push(...reviewNow(g, event, act, ops))
+  out.push(...reviewNow(g, event, act, ops), ...reviewDuty(g, event, ops))
   // 连着两晚选同一个人的（普卡）：旧的毒解了，今晚新下的还在
   if (act.k === 'wake' && act.reply) for (const op of ops) {
     const old = op.do === 'unmark' && act.reply.seats.includes(op.seat) && g.seats[op.seat].marks.find((m) => m.text === op.text && m.kind === 'impair' && m.by === act.seat)

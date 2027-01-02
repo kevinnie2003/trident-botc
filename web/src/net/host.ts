@@ -1269,10 +1269,10 @@ export type ChooseOptions = ChooseSettings
 export function lastPicks(seat: number, all = false): number[] {
   const { messages, room } = useHost.getState()
   const phase = room?.phase ?? ''
-  if (all) return [...new Set(messages.flatMap((m) => (m.seat === seat && m.kind === 'choose' && !m.cancelled && m.phase !== phase ? m.picks ?? [] : [])))].sort((a, b) => a - b)
+  if (all) return [...new Set(messages.flatMap((m) => (m.seat === seat && m.kind === 'choose' && !m.cancelled && !isFollowAsk(m) && m.phase !== phase ? m.picks ?? [] : [])))].sort((a, b) => a - b)
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i]
-    if (m.seat !== seat || m.kind !== 'choose' || m.cancelled || m.phase === phase) continue
+    if (m.seat !== seat || m.kind !== 'choose' || m.cancelled || isFollowAsk(m) || m.phase === phase) continue
     return m.skipped ? [] : m.picks ?? []
   }
   return []
@@ -1286,7 +1286,11 @@ export function unansweredChoose(): number[] {
   return [...new Set(seats)].sort((a, b) => a - b)
 }
 
-export function sendChoose(seat: number, settings: ChooseOptions, prompt: string): boolean {
+/** 替别的角色问的（恶魔替理发师选），编号以 f-角色的座位- 开头 */
+const isFollowAsk = (m: RoomMessage) => !!m.step?.startsWith('f-')
+export const followTag = (row: number) => `f-${row}-`
+
+export function sendChoose(seat: number, settings: ChooseOptions, prompt: string, tag = ''): boolean {
   // “不能选上一晚选过的”“不能选以前选过的”在这里换成具体的座位
   const { notLast, notUsed, ...opts } = settings
   const notSeats = (notLast || notUsed) && opts.count ? lastPicks(seat, notUsed) : []
@@ -1294,11 +1298,21 @@ export function sendChoose(seat: number, settings: ChooseOptions, prompt: string
   // 这个阶段已经让他选过、他还没回：多半是没看到发出去又点了一次，或者设置错了改好重发（比如漏了选角色）。
   // 先收回旧的，不管设置一不一样：他手机上先显示最早的那条，不收回就一直停在错的那页
   const { messages, room } = useHost.getState()
-  const old = messages.filter((m) => m.seat === seat && m.kind === 'choose' && !m.readAt && !m.cancelled && m.phase === (room?.phase ?? ''))
+  const old = messages.filter((m) => m.seat === seat && m.kind === 'choose' && !m.readAt && !m.cancelled && isFollowAsk(m) === !!tag && m.phase === (room?.phase ?? ''))
   if (old.length) userSend({ type: 'cancel', ids: old.map((m) => m.id) })
   const log = sentLog(seat, isTextChoose(opts) ? (prompt ? t('请发动能力：{prompt}', { prompt }) : t('请发动能力')) : t('请选 {what}', { what: chooseWhat(opts) }), 'choose')
-  return sendStep({ id: uuid(), seat, kind: 'choose', text: prompt, ...out }, () => addLogs([log]), () => sendChoose(seat, settings, prompt))
+  return sendStep({ id: uuid(), seat, kind: 'choose', text: prompt, ...out }, () => addLogs([log]), () => sendChoose(seat, settings, prompt, tag), tag)
 }
+
+/** 让几个人一起投票决定（net/ballot.ts）。tag 是替哪一行问的 */
+export function sendBallot(seats: number[], role: string, settings: ChooseOptions, tag: string): boolean {
+  const { notLast: _last, notUsed: _used, ...opts } = settings, ballot = uuid()
+  const text = t('{role}：一起选 {what}', { role, what: chooseWhat(opts) }), logs = seats.map((seat) => sentLog(seat, text, 'choose'))
+  const { messages, room } = useHost.getState()
+  for (const old of new Set(messages.filter((m) => m.ballot && !m.done && m.phase === room?.phase && m.step?.startsWith(tag)).map((m) => m.ballot!))) closeBallot(old)
+  return sendStep(seats.map((seat) => ({ id: uuid(), seat, kind: 'choose' as const, text, ...opts, ballot })), () => addLogs(logs), () => sendBallot(seats, role, settings, tag), tag)
+}
+export const closeBallot = (ballot: string) => userSend({ type: 'closeBallot', ballot })
 
 /** 给间谍、寡妇看魔典：发的是此刻魔典的数据。只能看一次：玩家看完、发了新的一份或者天亮，中转都会收回 */
 export function sendGrimoire(seat: number): boolean {
@@ -1363,7 +1377,7 @@ export function messageStatus(m: RoomMessage): string {
 export function lastMessageFor(messages: RoomMessage[], seat: number, phase?: string): RoomMessage | undefined {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i]
-    if (phase !== undefined && (m.phase !== phase || m.kind === 'role' || /^(minion|demon)-/.test(m.step ?? ''))) continue
+    if (phase !== undefined && (m.phase !== phase || m.kind === 'role' || /^(minion|demon|f)-/.test(m.step ?? ''))) continue
     if (m.seat === seat && !m.cancelled) return m
   }
   return undefined

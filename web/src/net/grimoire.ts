@@ -9,7 +9,8 @@ export const GRIMOIRE_VIEWERS = ['间谍', '寡妇'] // i18n-ignore
 /** 自制剧本里改了名的间谍（比如“血染阿瓦隆”的梅林“每个夜晚，你能查看魔典”）：按能力、夜晚提示认 */
 const VIEWS_GRIMOIRE = /查看魔典|看魔典|展示魔典|魔典展示给|look at the grimoire|show (?:them |him |her )?the grimoire/i // i18n-ignore
 export const isGrimoireViewer = (name: string, ability = '', reminder = '') =>
-  GRIMOIRE_VIEWERS.some((role) => isRoleName(name, role)) || VIEWS_GRIMOIRE.test(ability) || VIEWS_GRIMOIRE.test(reminder)
+  // 中文能力写着的照能力，同名但看不了魔典的不算
+  (!/[\u4e00-\u9fff]/.test(ability) && GRIMOIRE_VIEWERS.some((role) => isRoleName(name, role))) || VIEWS_GRIMOIRE.test(ability) || VIEWS_GRIMOIRE.test(reminder)
 
 const role = (c: Character | undefined) => ({ name: c?.name ?? '', imageURL: c?.imageURL ?? '', team: c?.team ?? '' })
 const reminder = (r: Reminder): GrimoireReminder => ({

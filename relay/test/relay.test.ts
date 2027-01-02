@@ -235,6 +235,41 @@ describe('新的一晚', () => {
   })
 })
 
+describe('一起投票', () => {
+  it('互相看得到选了谁，结束前能改；说书人结束、都选了一样的就收起，别人不知道有投票', async () => {
+    const { host, players } = await openRoom(3)
+    const two = (ballot: string) => [0, 1].map((seat) => ({ id: `${ballot}${seat}`, seat, kind: 'choose' as const, text: '', count: 1, ballot }))
+    send(host, two('a'))
+    await players[0].waitFor('inbox', (m) => m.messages.length === 1)
+    players[0].send({ type: 'respond', id: 'a0', picks: [2] })
+    const seen = await players[1].waitFor('inbox', (m) => !!m.messages[0]?.votes?.some((v) => v.picks))
+    expect(seen.messages[0].votes).toEqual([{ seat: 0, picks: [2] }, { seat: 1 }])
+    players[1].send({ type: 'respond', id: 'a1', picks: [1] })
+    await host.waitFor('host', (m) => !!m.messages.find((x) => x.id === 'a1')?.picks)
+    expect(host.hostMessages().some((x) => x.done)).toBe(false)
+    players[1].send({ type: 'respond', id: 'a1', picks: [2] })
+    const end = await host.waitFor('host', (m) => m.messages.length === 2 && m.messages.every((x) => x.done))
+    expect(end.messages.map((x) => x.picks)).toEqual([[2], [2]])
+    send(host, two('b'))
+    await players[0].waitFor('inbox', (m) => m.messages.some((x) => x.id === 'b0'))
+    players[0].send({ type: 'respond', id: 'b0', picks: [1] })
+    await host.waitFor('host', (m) => !!m.messages.find((x) => x.id === 'b0')?.picks)
+    host.send({ type: 'closeBallot', ballot: 'b' })
+    await players[1].waitFor('inbox', (m) => !!m.messages.find((x) => x.id === 'b1')?.done)
+    players[0].send({ type: 'respond', id: 'b0', picks: [0] })
+    await host.settle()
+    expect(host.hostMessages().find((x) => x.id === 'b0')!.picks).toEqual([1])
+  })
+  it('选一项：选项原样发，选的写在 reply 里', async () => {
+    const { host, players } = await openRoom(3)
+    send(host, [{ id: 'o1', seat: 0, kind: 'choose', text: '', count: 0, options: ['左', '右', '左', ''] }])
+    const m = await players[0].waitFor('inbox', (x) => x.messages.length === 1)
+    expect(m.messages[0].options).toEqual(['左', '右'])
+    players[0].send({ type: 'respond', id: 'o1', picks: [], note: '右' })
+    expect((await host.waitFor('host', (x) => !!x.messages[0]?.reply)).messages[0].reply).toBe('右')
+  })
+})
+
 describe('选人、选角色', () => {
   it('设置只留认识的；人和角色都不选就是只打字回答；选的角色、附带的话按设置收；说书人允许才能不发动', async () => {
     const { host, players } = await openRoom(3)

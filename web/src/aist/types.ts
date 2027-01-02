@@ -129,7 +129,7 @@ export type Op =
   | { do: 'seem'; seat: number; alive: boolean }
   /** 私下告诉一个人。info 是能力得来的信息，要写是真是假 */
   | { do: 'tell'; seat: number; text: string; info: boolean; fake: boolean; /** text 是程序写的整本魔典（间谍） */ grimoire?: true }
-  | { do: 'ask'; seat: number; ask: Ask; open: boolean }
+  | { do: 'ask'; seat: number; ask: Ask; open: boolean; ballot?: true; /** 限时几秒，到时候没选的不算（炸弹人） */ secs?: number }
   /** 当众宣布。夜里的天亮再说；now 是能力写明大家当晚就得知的（恐惧之灵、哈迪寂亚），马上公布 */
   | { do: 'say'; text: string; now?: true }
   /** 算票时把票数改成这个 */
@@ -154,7 +154,7 @@ export type Event =
   /** 首夜的爪牙、恶魔互认 */
   | { k: 'info'; draft: { seat: number; text: string }[] }
   /** 追问的回答都到了 */
-  | { k: 'answers'; about: Event; items: { seat: number; line: string; reply: Reply }[] }
+  | { k: 'answers'; about: Event; items: { seat: number; line: string; reply: Reply; ballot?: true; timed?: true }[] }
   /** 有人公开发动能力（也可能是假装的）、私下来问 */
   | { k: 'act'; seat: number; role: string; reply: Reply }
   | { k: 'consult'; seat: number; role: string; reply: Reply }
@@ -216,14 +216,14 @@ export const sameRule = (rules: Script['rules'], i: number, f: FabledState) => r
 export interface Ruling { at: string; event: Event; why: string; wakes?: Wake[]; ops: Op[]; /** 代码核对时提过的问题 */ asked: string[]; failed?: boolean; /** 从问 AI 到判完用了多少毫秒，重问、等 Key 修好的时间都算 */ ms?: number }
 
 /** 问了谁什么 */
-export interface Asked { seat: number; role: string; ask: Ask; open?: boolean }
+export interface Asked { seat: number; role: string; ask: Ask; open?: boolean; /** 和同一轮里别的人一起投票决定（net/ballot.ts）：互相看得到，结束前能改 */ ballot?: true; secs?: number }
 /** 一轮：先当场公布，再问 */
 export interface Turn { says: string[]; asks: Asked[] }
 
 /** 在等什么 */
 export type Wait =
   /** 等这几个人回答，answers 按座位存。next 是答完再公布、再问的（哈迪寂亚：一个人选完生死才公布下一个），had 是前面几轮的回答 */
-  | { t: 'answer'; asks: Asked[]; answers: Record<number, Reply>; then: Event; next?: Turn[]; had?: Extract<Event, { k: 'answers' }>['items'] }
+  | { t: 'answer'; asks: Asked[]; answers: Record<number, Reply>; then: Event; /** 一起投票的：最后一次有人投、改票是什么时候 */ voted?: number; /** 限时的投票到什么时候 */ until?: number; next?: Turn[]; had?: Extract<Event, { k: 'answers' }>['items'] }
   /** 他写了一段话，AI 说说自己的理解，等他点对或者重写 */
   | { t: 'confirm'; seat: number; role: string; ask: Ask; reply: Reply; understood: string; then: Event }
   /** 夜里没有在叫谁，安静等着：lead 是入夜后还没开始叫人，别的是都行动完了、今晚的时间还没够。玩家看不出来 */

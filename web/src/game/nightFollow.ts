@@ -1,17 +1,29 @@
 // 夜里叫完一个角色，还要再唤醒（告知）另一个人的那一步：寡妇让一名善良玩家得知她在场，守夜人、洗脑师选的人要被告知（2026-12-30 说书人要的，以前容易忘）。
 // 纯函数：夜晚顺序（panels/OrderView、online/FollowRow）和天亮前的提醒用。写好的话只是预填，发不发、改不改都由说书人定
-import type { GameLogEntry, OrderInfo } from './types'
-import { isFakeCard, isRoleName, seatIs } from './rules'
+import type { Character, GameLogEntry, OrderInfo } from './types'
+import { usualAbility } from './sameAbility'
+import { cardIs, isFakeCard, isRoleName, poppyInPlay, seatIs } from './rules'
 import { disablingTag } from './sourceTags'
 import { sideOf } from './side'
 import { isAwakeRow, isDying, nextToWake, nightRowKey, skipsTonight, type NightTable } from './nightOrder'
+import { whenNow } from './dutyWhen'
+import { nightDuty, readTemplate, isBlank, type DutyWho } from '../net/duty'
+import { chooseWhat, type ChooseSettings } from '../net/choose'
 import { t } from '../i18n/core'
 
 export interface FollowTable extends NightTable {
   firstNight: boolean
   /** 今晚这个座位在手机上选了谁、哪些角色；没问过、没回应是 undefined */
   picksOf: (seat: number) => { seats: number[]; roles: string[] } | undefined
+  /** 剧本里的角色：没有人拿着的（小怪宝）按名字找 */
+  cards?: readonly Character[]
 }
+
+/** 没有人拿着也在场的：恶魔牌一张都没发，剧本里又有由别人一起照看的恶魔（小怪宝） */
+export const heldByAll = (c: Character | undefined, seats: readonly Character[]): boolean =>
+  // 召唤师、无神论者在场的那局本来就没有恶魔
+  c?.team === 'demon' && seats.some((x) => x.name) && !seats.some((x) => x.team === 'demon' || cardIs(x, '召唤师') || cardIs(x, '无神论者')) && // i18n-ignore
+  nightDuty(c, true).some((s) => s.k === 'ask' && !!s.together)
 
 export interface FollowStep {
   /** 是哪个角色的这一步，存在记录的 source 里（FOLLOW + 角色名） */
@@ -22,6 +34,12 @@ export interface FollowStep {
   from?: number[]
   /** 预填的话 */
   text: string
+  /** 话里还有要填的空：点“发信息”先填（online/InfoSheet.tsx） */
+  template?: string
+  /** 不是告诉他，是要他来选（理发师死后恶魔选两人） */
+  ask?: ChooseSettings
+  /** seats 这几个人一起投票决定 */
+  together?: boolean
   /** 什么情况下才要（“选中恶魔时”、“寡妇中毒或醉酒，可能不生效”） */
   when?: string
   /** 一定要做的：“下一个”停在这一步，天亮前没做会提醒 */
@@ -47,6 +65,9 @@ export const isSkipped = (s: FollowStep, done: Set<string>) => done.has(followKe
 export const isFollowed = (s: FollowStep, done: Set<string>) => isSkipped(s, done) ||
   (s.seats.length ? s.seats.every((i) => done.has(followKey(s.role, i))) : [...done].some((k) => k.startsWith(`${s.role}|`)))
 
+/** 要他选什么：“选 1 名玩家”“选：左 / 右” */
+const askText = (ask: ChooseSettings) => (ask.options && !ask.count && !ask.roles ? t('选一项：{list}', { list: ask.options.join(' / ') }) : chooseWhat(ask) ? t('选 {what}', { what: chooseWhat(ask) }) : t('请发动能力'))
+
 const no = (seat: number) => t('{n}号', { n: seat + 1 })
 const BLANK = '＿＿'
 /** 夜间提示里写着“（选好以后）唤醒那名玩家”的原创角色 */
@@ -55,10 +76,12 @@ const TELLS = /唤醒(?:并告知)?(?:那名|该|这名|被\S{0,8}?选(?:中|择
 /** 夜晚顺序的这一行后面还要唤醒谁 */
 export function followSteps(row: OrderInfo, table: FollowTable): FollowStep[] {
   const { seats, states, alive, firstNight } = table
-  const me = row.playerID, card = seats[me]
-  if (me < 0 || !card) return []
+  const loose = row.playerID < 0 ? table.cards?.find((c) => c.name === row.characterName) : undefined
+  const me = row.playerID, card = seats[me] ?? (heldByAll(loose, seats) ? loose : undefined)
+  if (!card) return []
   const role = card.name
-  const is = (name: string) => isRoleName(role, name)
+  const usual = usualAbility(card)
+  const is = (name: string) => usual && isRoleName(role, name)
   const all = seats.map((_, i) => i)
   const live = (i: number) => !!alive[i] && !isDying(i, table)
   const demons = all.filter((i) => seats[i].team === 'demon' && !seatIs(seats[i], states[i], '疯子') && live(i)) // i18n-ignore
@@ -87,6 +110,45 @@ export function followSteps(row: OrderInfo, table: FollowTable): FollowStep[] {
     return step({ seats: [], from: among ?? others, text, when: when ?? t('选中其他玩家时'), due: false })
   }
   const asleep = diedNow || (!alive[me] && !firstNight)
+
+  /** 读过能力写下来的那一份（net/duty.ts）：还要告诉谁、由谁来选。没写过是 undefined */
+  const byDuty = (): FollowStep[] | undefined => {
+    const duty = nightDuty(card, firstNight)
+    if (!duty.length) return undefined
+    // 已经死了的不用管，能力写明死后还有用的、看条件的除外
+    if (me >= 0 && asleep && !duty.some((s) => s.k === 'when') && skipsTonight(row, table)) return []
+    const others = all.filter((i) => i !== me), near = [-1, 1].map((d) => { for (let k = 1; k < seats.length; k++) { const i = (((me + d * k) % seats.length) + seats.length) % seats.length; if (live(i)) return i } return -1 }).filter((i) => i >= 0 && i !== me)
+    const sortUp = (list: number[]) => [...new Set(list)].sort((a, b) => a - b)
+    const whom = (w: DutyWho): { seats: number[]; from?: number[] } => {
+      if (w === 'demon') return { seats: demons.filter((i) => i !== me) }
+      if (w === 'minions') return { seats: minions.filter((i) => i !== me) }
+      if (w === 'evil') return { seats: sortUp([...demons, ...minions]).filter((i) => i !== me) }
+      if (w === 'good') return { seats: [], from: good }
+      if (w === 'beside') return { seats: [], from: sortUp(near) }
+      if (w === 'picked') return chosen ? { seats: chosen.filter((i) => i !== me) } : { seats: [], from: others }
+      if (w === 'first' || w === 'second') { const i = picked?.seats[w === 'first' ? 0 : 1]; return i === undefined ? { seats: [], from: others } : { seats: [i] } }
+      return { seats: [], from: others }
+    }
+    const known = { me, ...(picked ? { picked: picked.seats, roles: picked.roles } : {}) }
+    const rest = me < 0 || duty.some((s) => s.k === 'rest')
+    // 罂粟种植者在场：爪牙互不认识，分开问
+    const strangers = poppyInPlay({ players: seats, states, alive })
+    const selfToo = me >= 0 && !duty.some((s) => s.k === 'ask' && !s.of && s.ask.notSelf)
+    let when = '', off = false, n = 0
+    return duty.flatMap((s): FollowStep[] => {
+      if (s.k === 'when') { const now = whenNow(s.text, me, table); when = now ? '' : s.text; off = now === false; return [] }
+      if (off) return []
+      if (!(s.k === 'tell' && s.who !== 'all') && !(s.k === 'ask' && s.of)) return []
+      // 要被选的人回应的（哈迪寂亚的生死）：选了自己也要问自己
+      const to = s.k === 'ask' && s.of === 'picked' && chosen ? { seats: chosen } : s.k === 'ask' && s.of === 'picked' && selfToo ? { seats: [], from: all } : whom(s.k === 'tell' ? s.who : s.of!), unsure = s.k === 'tell' && ['picked', 'first', 'second'].includes(s.who) && !chosen
+      if (!to.seats.length && !to.from?.length) return []
+      const pieces = s.k === 'tell' ? readTemplate(s.text, known) : []
+      const text = s.k === 'tell' ? pieces.map((p) => (isBlank(p) ? BLANK : p)).join('') : askText(s.ask)
+      const note = [weak, when && t('条件：{text}', { text: when }), unsure ? t('选中其他玩家时') : ''].filter(Boolean).join(t('，'))
+      // 条件到没到由说书人看，不拦“下一个”；他自己不用醒的，“下一个”直接到这一步
+      return [{ role: n++ ? `${role}#${n}` : role, ...to, text, ...(pieces.some(isBlank) && s.k === 'tell' ? { template: s.text } : {}), ...(s.k === 'ask' ? { ask: s.ask } : {}), ...(s.k === 'ask' && s.together && to.seats.length > 1 && !strangers ? { together: true } : {}), ...(note ? { when: note } : {}), due: !note, ...(rest && !note ? { only: true } : {}) }]
+    })
+  }
 
   if (is('守夜人')) return asleep ? [] : told(t('你被守夜人选中，{n}号是守夜人。', { n: me + 1 })) // i18n-ignore
   if (is('驱魔人')) return asleep ? [] : told(t('你被驱魔人选中，{n}号是驱魔人。', { n: me + 1 }), demons, t('选中恶魔时')) // i18n-ignore
@@ -129,6 +191,8 @@ export function followSteps(row: OrderInfo, table: FollowTable): FollowStep[] {
   if (is('理发师')) return !firstNight && diedNow ? step({ seats: demons, text: t('理发师死亡，你可以选择两名玩家交换角色。'), only: true }) : [] // i18n-ignore
   if (is('帽匠')) return !firstNight && diedNow ? step({ seats: [...demons, ...minions].sort((a, b) => a - b), text: t('帽匠死亡，你可以选择变成新的爪牙或恶魔角色。'), only: true }) : [] // i18n-ignore
   if (is('农夫')) return !firstNight && diedTonight ? step({ seats: [], from: good, text: t('你变成了农夫。'), only: true }) : [] // i18n-ignore
+  const written = byDuty()
+  if (written) return written
   if (!asleep && TELLS.test(row.reminder)) return told(t('{role}的能力对你生效。', { role }))
   return []
 }

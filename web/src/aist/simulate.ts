@@ -63,7 +63,7 @@ export function fakeAI(r: Rand, chaos = 0): AI {
         if (w.k !== 'wake') return []
         if (w.seat < 0) {
           const minions = g.seats.map((_, i) => i).filter((i) => g.seats[i].alive && g.seats[i].side === 'evil')
-          if (e.k === 'wake') return minions.map((seat) => ({ do: 'ask', seat: at(seat), ask: { seats: 1, line: '由谁照看' } })) // i18n-ignore 测试用
+          if (e.k === 'wake') return minions.length ? [{ do: 'ballot', seats: minions.map(at), ask: { seats: 1, line: '由谁照看' } }] : [] // i18n-ignore 测试用
           const who = minions[0]
           return who === undefined ? [] : [{ do: 'mark', seat: at(who), mark: '照看小怪宝', kind: 'demon', until: 'dusk', by: 0 }, ...(g.n > 1 ? pickN(living(g), 1, r).map((s) => ({ do: 'die', seat: at(s) })) : [])] // i18n-ignore 测试用
         }

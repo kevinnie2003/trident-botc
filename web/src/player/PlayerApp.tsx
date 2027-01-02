@@ -338,7 +338,7 @@ function SeatedScreen() {
   const notesEpoch = useNotesEpoch((s) => s.epoch)
 
   // 还没回复的，最早的那条先处理。选人、回答时没有“退出”（2026-12-29 去掉的）：要翻的都放在上面，盖在选人页上看，关掉接着选
-  const waiting = useMemo(() => inbox.filter((m) => !m.readAt && !m.cancelled && shownKind(m)), [inbox])
+  const waiting = useMemo(() => inbox.filter((m) => (m.ballot ? !m.done : !m.readAt) && !m.cancelled && shownKind(m)), [inbox])
   const pending = waiting.at(0)
   const asking = !ended && (pending?.kind === 'choose' || pending?.kind === 'ask')
   const role = useMemo(() => [...inbox].reverse().find((m) => m.kind === 'role' && !m.cancelled)?.role, [inbox])

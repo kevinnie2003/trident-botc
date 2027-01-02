@@ -386,24 +386,65 @@ test('酒鬼照手里的牌叫，给他真信息会被问一次', async () => {
   expect(viewOf(d.g, 2).card).toBe('厨师')
 })
 
-test('小怪宝：爪牙各选各的，夜里没选好不算恶魔死了', async () => {
+test('小怪宝：爪牙一起投票，互相看得到、能改，不一样的等一会按多数，夜里没选好不算恶魔死了', async () => {
   const cards = ['占卜师', '投毒者', '厨师', '僧侣', '洗脑师', '守鸦人', '士兵', '共情者']
   const d = desk(cards, (e) => {
     if (e.k === 'execute') return [{ do: 'execute', seat: e.seat + 1 }]
-    if (e.k === 'wake' && e.seat < 0) return [2, 5].map((seat) => ({ do: 'ask', seat, ask: { seats: 1, line: '由谁照看小怪宝' } }))
+    if (e.k === 'wake' && e.seat < 0) return [{ do: 'ballot', seats: [2, 5], ask: { seats: 1, line: '由谁照看小怪宝' } }]
     return e.k === 'answers' ? [{ do: 'mark', seat: e.items[0].reply.seats[0] + 1, mark: '照看小怪宝', kind: 'demon', until: 'dusk', by: 0 }] : []
   }, (g) => { g.extras = ['小怪宝'] })
   await d.t.start()
   expect(standing(d.g)).toBeNull()
   expect(d.g.groups).toEqual([])
   expect(d.g.wait).toMatchObject({ t: 'answer', asks: [{ seat: 1 }, { seat: 4 }] })
-  await d.reply(4, { seats: [1] })
+  await d.reply(4, { seats: [4] })
   expect(d.g.wait).toMatchObject({ t: 'answer' })
+  expect(viewOf(d.g, 1).ask?.votes).toEqual([{ seat: 1 }, { seat: 4, picks: [4], roles: [] }])
+  expect(viewOf(d.g, 0).ask).toBeUndefined()
+  // 都投了但不一样：留时间改，改成一样的马上结束
   await d.reply(1, { seats: [1] })
+  expect(d.g.wait).toMatchObject({ t: 'answer' })
+  expect(tickAt(d.g)).toBeGreaterThan(0)
+  await d.reply(4, { seats: [1] })
+  expect(d.sent.at(-1)![0]).toContain('投票结果：2号（2 票，共 2 票）')
   expect(d.g.seats[1].marks[0]).toMatchObject({ kind: 'demon' })
   await d.toDay(); await d.open()
   await d.vote(0, 1, [0, 2, 3, 5, 6]); await d.wait(NOMS_GAP)
   expect(d.g.over?.side).toBe('good')
+})
+
+test('炸弹人被处决：炸到剩三人，所有人限时投票，票最多的死；平票没有人死，直接入夜', async () => {
+  const cards = ['占卜师', '炸弹人', '厨师', '僧侣', '小恶魔', '守鸦人', '士兵', '共情者']
+  const play = async () => {
+    const d = desk(cards, (e, g) => {
+      if (e.k === 'execute') return [{ do: 'execute', seat: 2 }, ...[1, 4, 6, 7].map((seat) => ({ do: 'die', seat })), { do: 'say', text: '炸弹人爆炸' }, { do: 'ballot', seats: g.seats.map((_, i) => i + 1), secs: 30, ask: { seats: 1, only: 'alive', line: '选择一名玩家' } }]
+      if (e.k !== 'answers') return []
+      const votes = new Map<number, number>()
+      for (const x of e.items) for (const s of x.reply.seats) votes.set(s, (votes.get(s) ?? 0) + 1)
+      const most = Math.max(0, ...votes.values()), top = [...votes].filter(([, n]) => n === most)
+      return top.length === 1 ? [{ do: 'die', seat: top[0][0] + 1 }] : []
+    })
+    await d.t.start(); await d.toDay(); await d.open()
+    await d.vote(0, 1, [0, 2, 3, 5, 6]); await d.wait(NOMS_GAP)
+    expect(d.g.wait).toMatchObject({ t: 'answer', asks: { length: 8 } })
+    expect(d.g.seats.filter((s) => s.alive)).toHaveLength(3)
+    return d
+  }
+  const d = await play()
+  expect(viewOf(d.g, 0).ask?.until).toBe(tickAt(d.g))
+  // 死了的也能选，只能选活着的
+  expect(await d.go({ t: 'reply', seat: 0, reply: { ...noReply, seats: [3] } })).not.toBeNull()
+  await d.reply(0, { seats: [4] }); await d.reply(1, { seats: [4] }); await d.reply(2, { seats: [7] })
+  expect(d.g.wait).toMatchObject({ t: 'answer' })
+  await d.wait(30_000)
+  expect(d.sent.some((x) => x[0].includes('5号 票数最多（2 票，共 3 票）'))).toBe(true)
+  expect(d.g.over?.side).toBe('good')
+  const e = await play()
+  await e.reply(0, { seats: [4] }); await e.reply(1, { seats: [7] })
+  await e.wait(30_000)
+  expect(e.sent.some((x) => x[0].includes('5号、8号平票') && x[0].includes('没有人票数最多'))).toBe(true)
+  expect(e.g).toMatchObject({ phase: 'night', over: null })
+  expect(e.g.seats.filter((s) => s.alive)).toHaveLength(3)
 })
 
 test('说书人从不拉群：互认以后没有，AI 想拉也拉不了；邪恶玩家夜里自己拉，别人看不到', async () => {
@@ -412,7 +453,7 @@ test('说书人从不拉群：互认以后没有，AI 想拉也拉不了；邪�
   expect(d.g).toMatchObject({ phase: 'night', groups: [] })
   expect(readOps({ why: '', ops: [{ do: 'group', seats: [2, 5], name: '' }] }, d.g, -1, '').bad).toHaveLength(1)
   expect(await d.go({ t: 'group', seat: 4, name: '', seats: [1] })).toBeNull()
-  // 普通玩家拉的群，说的话不给 AI
+  // 所有群 AI 都看得到，写明群里有谁
   expect(await d.go({ t: 'group', seat: 0, name: '', seats: [2] })).toBeNull()
   expect(await d.go({ t: 'chat', seat: 0, group: '2', text: '我是占卜师' })).toBeNull()
   expect(await d.go({ t: 'chat', seat: 4, group: '1', text: '我跳猎手' })).toBeNull()
@@ -425,7 +466,8 @@ test('说书人从不拉群：互认以后没有，AI 想拉也拉不了；邪�
   expect(viewOf(d.g, 0).groups).toMatchObject([{ id: '2' }])
   await d.reply(1, { seats: [0] })
   expect(d.sent.at(-1)![0]).toContain('5号：我跳猎手')
-  expect(d.sent.at(-1)![0]).not.toContain('1号：我是占卜师')
+  expect(d.sent.at(-1)![0]).toContain('1号：我是占卜师')
+  expect(d.sent.at(-1)![0]).toMatch(/1号 善良、3号 善良/)
   // 说书人自己说的那句不用给 AI 看
   expect(d.sent.at(-1)![0]).not.toContain('可在此商量')
 })

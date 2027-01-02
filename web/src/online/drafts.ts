@@ -4,6 +4,7 @@
  */
 import { useState } from 'react'
 import { game, useGame } from '../game/store'
+import type { OrderInfo } from '../game/types'
 import { openWhisper, useHost } from '../net/host'
 
 const drafts = new Map<string, string>()
@@ -16,9 +17,9 @@ export function useDraft(who: string): [string, (v: string) => void] {
 }
 export const useSeatDraft = (seat: number) => useDraft(seatKey(seat))
 
-/** 打开和这个座位的私信，先写好这句话，改完再发。follow：是哪个角色的“接着唤醒”，发了就算唤醒 */
-export function writeTo(seat: number, text: string, follow?: string) {
+/** 打开和这个座位的私信，先写好这句话，改完再发。follow：是哪个角色的“接着唤醒”，发了就算唤醒。row：从夜晚顺序的哪一行来的 */
+export function writeTo(seat: number, text: string, follow?: string, row?: OrderInfo) {
   drafts.set(`${game().gameID}|${seatKey(seat)}`, text)
-  openWhisper(seat)
+  openWhisper(seat, false, row)
   if (follow) useHost.setState({ chatFollow: { seat, role: follow } })
 }

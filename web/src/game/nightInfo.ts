@@ -2,7 +2,7 @@
 // 什么时候让 AI 写在 ai/nightAuto.ts，怎么写在 ai/nightWrite.ts
 import type { Character, GameLogEntry, OrderInfo, Reminder } from './types'
 import type { RoomMessage } from '../net/protocol'
-import { nightOrder, nightRowKey, skipsTonight, tonight, type NightTable } from './nightOrder'
+import { nightOrder, nightRowKey, skipsTonight, tonightFacts, type NightTable } from './nightOrder'
 import { isDeathTag } from './phasePrompts'
 
 /** AI 给一个人写的：直接是 text；要先选人的，把每种选法的答案一次写好，选完马上能用 */
@@ -66,8 +66,8 @@ export interface NightGame {
 
 /** 今晚要叫的、坐着人的，按顺序。死了又没有死后能力的、今晚刚被杀的不在里面，不给他们准备信息 */
 export function nightRows(s: NightGame): OrderInfo[] {
-  const { died, today } = tonight(s.allLogs)
-  const table: NightTable = { seats: s.playersAssignedCharacters, states: s.playersStates, alive: s.playersIsAlive, died, today }
+  const { died, today, night, executed } = tonightFacts(s.allLogs)
+  const table: NightTable = { seats: s.playersAssignedCharacters, states: s.playersStates, alive: s.playersIsAlive, died, today, night, executed }
   return nightOrder(s.playersAssignedCharacters, s.playableCharacters, s.gameState === 1).night
     .filter((r) => r.playerID >= 0 && !skipsTonight(r, table))
 }

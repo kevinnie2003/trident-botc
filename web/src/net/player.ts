@@ -745,7 +745,7 @@ function confirmInbox(messages: RoomMessage[], sent: Whisper[]) {
     if (m.type === 'ack' || m.type === 'reply' || m.type === 'respond') {
       const x = byId.get(m.id)
       // 没有这条了、收回了，也不用再发
-      if (!x || x.cancelled || (m.type === 'respond' ? x.picks !== undefined : !!x.readAt)) outbox.delete(key)
+      if (!x || x.cancelled || (m.type === 'respond' ? (x.ballot && !x.done ? JSON.stringify(x.picks) === JSON.stringify(m.picks) && !!x.skipped === !!m.skip : x.picks !== undefined) : !!x.readAt)) outbox.delete(key)
     }
   }
   keepOutbox()

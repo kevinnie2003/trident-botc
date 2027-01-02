@@ -9,7 +9,7 @@ import { tipsText } from './knowledge'
 import { aiTimeline, recentLines } from './logText'
 import { grimoireText, scriptText, seatingText } from './recapPrompt'
 import { votesByDay } from './recapVotes'
-import { isDying, nightOrder, skipsTonight, tonight } from '../game/nightOrder'
+import { isDying, nightOrder, skipsTonight, tonightFacts } from '../game/nightOrder'
 
 // MARK: 整理上下文
 
@@ -158,8 +158,8 @@ ${scriptText(ctx.playableCharacters, true)}${characterTipsSection(ctx.playableCh
 
 export function nightUser(ctx: AIGameContext, { rows, picks, before }: { rows: OrderInfo[]; picks: NightPicks; before: NightInfo[] }): string {
   const firstNight = ctx.gameState === 1
-  const { died, today } = tonight(ctx.logs)
-  const table = { seats: ctx.players, states: ctx.playerTags, alive: ctx.alive, died, today }
+  const { died, today, night, executed: hanged } = tonightFacts(ctx.logs)
+  const table = { seats: ctx.players, states: ctx.playerTags, alive: ctx.alive, died, today, night, executed: hanged }
   const picked = (seat: number) => {
     const p = picks[seat]
     if (!p) return ''

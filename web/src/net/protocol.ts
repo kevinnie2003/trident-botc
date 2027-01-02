@@ -1,4 +1,5 @@
 // 联机系统的消息格式：网页（说书人、玩家）和中转服务（relay/）共用这一份
+import type { BallotVote } from './ballot'
 import type { OpenNoms, Place, RemoteInfo, RemoteNo } from './remote'
 import type { TalkEdit, TalkPart } from '../game/transcript'
 import type { TableCount } from '../game/voting'
@@ -143,6 +144,13 @@ export interface RoomMessage {
   canSkip?: boolean
   /** 选人时可以附带一句话（写在 reply 里） */
   withNote?: boolean
+  /** 几个选项里挑一个（左、右，生、死），选的写在 reply 里。没刷新的旧网页不认，看到的是打字回答 */
+  options?: string[]
+  /** 几个人一起投票决定的（net/ballot.ts）：同一次投票的几条编号一样。done 是结束了，在这之前可以改 */
+  ballot?: string
+  done?: boolean
+  /** 同一次投票里每个人选了什么，中转发给投票的人时才有 */
+  votes?: BallotVote[]
   role?: RoleInfo
   /** 魔典（kind 是 grimoire）。玩家看完、有了更新的一份或者天亮了，中转会把它删掉，只留下“看过魔典”这条记录 */
   grimoire?: GrimoireInfo
@@ -1391,6 +1399,8 @@ export type ClientMessage =
   // 说书人
   | { type: 'seats'; count: number }
   | { type: 'phase'; phase: string; night: boolean }
+  /** 结束一次投票：票就定下来，玩家手机上收起 */
+  | { type: 'closeBallot'; ballot: string }
   | { type: 'send'; messages: Omit<RoomMessage, 'sentAt' | 'seenAt' | 'readAt' | 'picks' | 'rolePicks' | 'skipped' | 'phase' | 'cancelled' | 'reply'>[] }
   | { type: 'cancel'; ids: string[] }
   | { type: 'script'; script: ScriptInfo }

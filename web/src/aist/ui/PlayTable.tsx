@@ -239,7 +239,7 @@ function Told({ e, onDone }: { e: View['mine'][number]; onDone: () => void }) {
 
 /** 要他回答的：选人、选角色、写一段话、几个选项里挑一个；写的话 AI 复述一遍，由他确认 */
 function AskPanel({ view, script, names, me, send }: Pick<TableProps, 'view' | 'script' | 'names' | 'me'> & { send: (i: Input) => void }) {
-  const a = view.ask!
+  const a = view.ask!, now = useNow()
   const role = roleOf(script, a.role)
   const reply = (r: Partial<typeof noReply>) => send({ t: 'reply', seat: me, reply: { ...noReply, ...r } })
   const line = a.ask.line || role?.ability || ''
@@ -255,7 +255,7 @@ function AskPanel({ view, script, names, me, send }: Pick<TableProps, 'view' | '
       </>
     )
   }
-  if (a.ask.options) {
+  if (a.ask.options && !a.votes) {
     return (
       <>
         <div style={center}>
@@ -271,8 +271,8 @@ function AskPanel({ view, script, names, me, send }: Pick<TableProps, 'view' | '
   return (
     <ChoosePanel
       m={{ ...a.ask, id: `${view.phase}${view.n}${a.role}`, text: line === a.role ? line : `${a.role}${t('：')}${line}`, notSeats: last?.k === 'mine' ? last.reply.seats : undefined }}
-      characters={script.characters.filter((c) => !view.excluded?.includes(c.name))} seats={view.seats.length} seatNames={[...names]} alive={view.seats.map((s) => s.alive)} mySeat={me} noteNeeded={a.ask.withNote}
-      onSend={(x) => reply({ seats: x.picks, roles: x.roles, text: x.note, skipped: x.skip })}
+      characters={script.characters.filter((c) => !view.excluded?.includes(c.name))} seats={view.seats.length} seatNames={[...names]} alive={view.seats.map((s) => s.alive)} mySeat={me} noteNeeded={a.ask.withNote} votes={a.votes} until={a.until ? Math.max(0, Math.ceil((a.until - now) / 1000)) : undefined}
+      onSend={(x) => reply({ seats: x.picks, roles: x.roles, ...(a.ask.options ? { option: x.note } : { text: x.note }), skipped: x.skip })}
     />
   )
 }

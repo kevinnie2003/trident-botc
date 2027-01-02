@@ -1,4 +1,6 @@
 // 一名玩家（或旁观的人）能看到什么。服务器只发这个，真实角色、标记、判定理由在结束前不离开服务器
+import { voteOf } from './ballot'
+import type { BallotVote } from '../net/ballot'
 import type { GroupInfo, PublicDeath } from '../net/protocol'
 import { clock, exileNeed, need, readyNeed, rightsOf, secretVote, teamOf, voteOrder } from './table'
 import type { Ask, Entry, FabledState, Game, Mail, Ruling, Side } from './types'
@@ -51,7 +53,7 @@ export interface View {
   log: PublicEntry[]
   mine: PrivateEntry[]
   /** 轮到他回答的；AI 复述等他确认时带 understood */
-  ask?: { role: string; ask: Ask; open?: boolean; understood?: string }
+  ask?: { role: string; ask: Ask; open?: boolean; understood?: string; /** 一起投票的：每个人现在选了什么 */ votes?: BallotVote[]; /** 限时的到什么时候 */ until?: number }
   /** 正在等什么。夜里只说在进行，不说轮到谁 */
   stage: 'night' | 'busy' | 'talk' | 'noms' | 'speech' | 'vote' | 'poll' | 'exile' | 'duel' | 'over'
   /** 中途加入，还在等说书人给角色 */
@@ -135,7 +137,7 @@ export function viewOf(g: Game, seat: number): View {
   const me = g.seats[seat]
   const mine = g.log.flatMap((e) => ownEntry(g, e, seat))
   const told = mine.findLast((e) => (e.k === 'became' && !!e.side) || e.k === 'joined')
-  const ask = w?.t === 'answer' ? w.asks.find((a) => a.seat === seat && !w.answers[seat]) : undefined
+  const ask = w?.t === 'answer' ? w.asks.find((a) => a.seat === seat && (a.ballot || !w.answers[seat])) : undefined
   const night = g.phase === 'night'
   const log = openLog(g)
   const exiling = w?.t === 'exile' ? Object.values(w.votes) : [], fiddling = w?.t === 'duel' || (w?.t === 'answer' && w.then.k === 'fiddler'), polls = w?.t === 'poll' ? Object.values(w.votes) : []
@@ -152,7 +154,7 @@ export function viewOf(g: Game, seat: number): View {
     ...(!me && seat >= 0 && seat < g.seats.length + (g.joins ?? 0) ? { joining: true as const } : {}),
     ...(told && 'side' in told && told.side && (me?.traveler || told.side !== (['minion', 'demon'].includes(teamOf(g.script, me.card)) ? 'evil' : 'good')) ? { side: told.side } : {}),
     log: g.over ? log.map((e) => (e.k === 'vote' ? { ...e, secret: undefined } : e)) : log.filter((e) => e.at === now || ((KEPT as readonly string[]).includes(e.k) && (e.k !== 'exiled' || e.ok))).map((e) => (e.k === 'vote' && e.secret ? { ...e, voters: [], ghosts: [], count: 0 } : e)), mine,
-    ...(ask ? { ask: { role: shownRole(g, seat, ask.role), ask: ask.ask, ...(ask.open ? { open: true } : {}) } } : w?.t === 'confirm' && w.seat === seat ? { ask: { role: shownRole(g, seat, w.role), ask: w.ask, understood: w.understood } } : {}),
+    ...(ask ? { ask: { role: shownRole(g, seat, ask.role), ask: ask.ask, ...(ask.open ? { open: true } : {}), ...(ask.ballot && w?.t === 'answer' ? { votes: w.asks.filter((a) => a.ballot).map((a) => voteOf(a.seat, w.answers[a.seat])), ...(w.until ? { until: w.until } : {}) } : {}) } } : w?.t === 'confirm' && w.seat === seat ? { ask: { role: shownRole(g, seat, w.role), ask: w.ask, understood: w.understood } } : {}),
     stage: g.phase === 'over' ? 'over' : night || w?.t === 'last' || w?.t === 'rest' ? 'night' : !w || w.t === 'answer' || w.t === 'confirm' ? 'busy' : w.t,
     ...(night ? (w?.t === 'last' ? { last: { since: w.since, asked: !!g.lastCall?.asked.some((x) => x.seat === seat) } } : {}) : {
       ...(w?.t === 'talk' ? { talk: { ready: w.ready, need: readyNeed(g) } } : {}),

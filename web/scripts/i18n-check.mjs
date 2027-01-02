@@ -77,9 +77,12 @@ for (const f of files) {
   // 没包 t() 的中文：先把 t('...') 整个去掉，再找含中文的行
   // 规则里按中文名认角色的调用（seatIs(c, states, '疯子') 这种）不算没翻
   const rest = code.replace(keyRe, 't()').replace(ROLE_CALL, 'role()')
+  // 一整段都是故意的：i18n-ignore-start 到 i18n-ignore-end
+  let off = false
+  const ignored = originalLines.map((line) => { if (/i18n-ignore-start/.test(line)) off = true; else if (/i18n-ignore-end/.test(line)) off = false; return off || /i18n-ignore/.test(line) })
   rest.split('\n').forEach((line, i) => {
     // 行尾写 // i18n-ignore 表示这行的中文是故意的（比如认中文剧本里的角色名）
-    if (han.test(line) && !/i18n-ignore/.test(originalLines[i] ?? '')) { if (!quiet) console.log(`${rel}:${i + 1}: 没翻：${line.trim().slice(0, 100)}`); raw++ }
+    if (han.test(line) && !ignored[i]) { if (!quiet) console.log(`${rel}:${i + 1}: 没翻：${line.trim().slice(0, 100)}`); raw++ }
   })
 }
 if (!quiet || missing) console.log(`\n缺英文 ${missing} 处，没包 t() 的中文 ${raw} 行，字典 ${Object.keys(dict).length} 条`)

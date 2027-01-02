@@ -3,8 +3,8 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { useGame } from '../game/store'
 import type { OrderInfo, Reminder } from '../game/types'
 import { teamIdInk } from '../game/teams'
-import { isAbsentRow, isAwakeRow, isDying, nextToWake, nightOrder, nightRowKey, skipsTonight, tonight, type NightTable } from '../game/nightOrder'
-import { followSteps, isFollowed, nextStep, type FollowStep } from '../game/nightFollow'
+import { isAbsentRow, isAwakeRow, isDying, nextToWake, nightOrder, nightRowKey, skipsTonight, tonightFacts, type NightTable } from '../game/nightOrder'
+import { followSteps, heldByAll, isFollowed, nextStep, type FollowStep } from '../game/nightFollow'
 import { wake, wakeFollow } from '../game/actions'
 import { CachedImage } from '../ui/CachedImage'
 import { SFIcon } from '../ui/SFIcon'
@@ -17,14 +17,15 @@ import { showAlert } from '../ui/Alert'
 import { OrderActions } from '../online/OrderActions'
 import { FollowRow } from '../online/FollowRow'
 import { useFollow } from '../online/follow'
+import { useDuties } from '../online/duties'
 import { NightAIBar } from '../online/NightAI'
 import { t } from '../i18n'
 
 const soft = 'color-mix(in srgb, var(--ink) 50%, transparent)'
 
 /** “4号 投毒者”，没有座位的（所有爪牙、恶魔、传奇角色）只写名字 */
-const rowTitle = (info: OrderInfo) =>
-  `${info.playerID >= 0 ? `${t('{n}号', { n: info.playerID + 1 })} ` : isAbsentRow(info.playerID) ? `${t('不在场')} ` : ''}${info.characterName}`
+const rowTitle = (info: OrderInfo, loose = false) =>
+  `${info.playerID >= 0 ? `${t('{n}号', { n: info.playerID + 1 })} ` : isAbsentRow(info.playerID) && !loose ? `${t('不在场')} ` : ''}${info.characterName}`
 
 /** 这个人身上的标签（中毒、醉酒这类），给信息时一眼看到该不该给假的；“死亡”不列，名字后面已经写了 */
 function RowTags({ tags }: { tags: Reminder[] }) {
@@ -42,8 +43,10 @@ function RowTags({ tags }: { tags: Reminder[] }) {
   )
 }
 
-function NightRow({ info, ability, isAlive, dying = false, awake, done, quiet, tags = [], follow }: {
+function NightRow({ info, loose, ability, isAlive, dying = false, awake, done, quiet, tags = [], follow }: {
   info: OrderInfo
+  /** 没有人拿着、但是在场（小怪宝） */
+  loose?: boolean
   /** 角色能力：点图标看。“所有爪牙”“恶魔”那两行没有 */
   ability?: string
   isAlive: boolean
@@ -77,13 +80,13 @@ function NightRow({ info, ability, isAlive, dying = false, awake, done, quiet, t
           aria-label={t('{name} 能力', { name: info.characterName })}
           // 不算点这一行，免得成了唤醒
           onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}
-          onClick={(e) => { e.stopPropagation(); showAlert({ title: rowTitle(info), message: ability, buttons: [{ label: t('知道了'), role: 'cancel' }] }) }}
+          onClick={(e) => { e.stopPropagation(); showAlert({ title: rowTitle(info, loose), message: ability, buttons: [{ label: t('知道了'), role: 'cancel' }] }) }}
           style={{ display: 'flex', flexShrink: 0, borderRadius: '50%', opacity: faded ? 0.4 : 1 }}
         ><CachedImage url={info.imageURL} size={compact ? 36 : 40} disc /></button>
       ) : <span style={{ display: 'flex', flexShrink: 0, opacity: faded ? 0.4 : 1 }}><CachedImage url={info.imageURL} size={compact ? 36 : 40} disc /></span>}
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', color: faded ? soft : 'var(--ink)' }}>
         <div style={{ ...rounded(compact ? 18 : 19, 800), whiteSpace: 'pre-wrap' }}>
-          {rowTitle(info)}{isAlive && !dying ? null : <span style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>{`  ${dying ? t('今晚死亡') : t('已死亡')}`}</span>}
+          {rowTitle(info, loose)}{isAlive && !dying ? null : <span style={{ ...rounded(14, 700), color: 'var(--warningRed)' }}>{`  ${dying ? t('今晚死亡') : t('已死亡')}`}</span>}
         </div>
         {quiet ? null : <RowTags tags={tags} />}
         <div style={{ ...rounded(15, 600), letterSpacing: -0.3 }}>{info.reminder}</div>
@@ -134,11 +137,13 @@ export function OrderView() {
   const [showIdle, setShowIdle] = useState(false)
 
   const { night, idle } = nightOrder(seats, playable, firstNight, { characters, fabled, selectedFabledCharacters })
-  const { woken, died, today } = tonight(allLogs)
+  const { woken, died, today, night: nth, executed } = tonightFacts(allLogs)
   // 正在看的是不是今晚该用的那一张（第一夜看“第一晚”，之后看“其他晚”）
   const isTonight = firstNight === (gameState === 1)
   const isAwake = (r: OrderInfo) => (isTonight ? isAwakeRow(r, awakeID, woken) : r.playerID === awakeID)
-  const absent = (r: OrderInfo) => isAbsentRow(r.playerID)
+  // 没有人拿着、由爪牙照看的小怪宝是在场的
+  const loose = (r: OrderInfo) => isAbsentRow(r.playerID) && heldByAll(playable.find((c) => c.name === r.characterName), seats)
+  const absent = (r: OrderInfo) => isAbsentRow(r.playerID) && !loose(r)
   const absentCount = [...night, ...idle].filter(absent).length
   const shown = (r: OrderInfo) => showAbsent || !absent(r)
   const rows = night.filter(shown)
@@ -148,9 +153,10 @@ export function OrderView() {
   // 在场的看座位上的牌，不在场的、传奇角色按名字找
   const abilityOf = (r: OrderInfo) => (seats[r.playerID] ?? [...playable, ...fabled].find((c) => c.name === r.characterName))?.ability
   const aliveOf = (id: number) => (id >= 0 ? !!alive[id] : true)
-  const table: NightTable = { seats, states, alive, died, today }
+  const table: NightTable = { seats, states, alive, died, today, night: nth, executed }
   // 今晚刚死的、挂上“死亡”标签等天亮再死的：那一行写“今晚死亡”
   const dying = (id: number) => isTonight && isDying(id, table)
+  useDuties()
   const follow = useFollow()
   const stepsOf = (r: OrderInfo): FollowStep[] => (follow ? followSteps(r, follow.table) : [])
   const upNext = !isTonight ? undefined : follow ? nextStep(rows, awakeID, woken, follow.done, follow.table) : { row: nextToWake(rows, awakeID, woken, (r) => skipsTonight(r, table)) }
@@ -191,9 +197,9 @@ export function OrderView() {
           {rows.map((info) => {
             const steps = stepsOf(info)
             return <NightRow
-              key={nightRowKey(info)} info={info} ability={abilityOf(info)} isAlive={aliveOf(info.playerID)} dying={dying(info.playerID)} quiet={absent(info)} tags={info.playerID >= 0 ? states[info.playerID] : undefined}
+              key={nightRowKey(info)} info={info} loose={loose(info)} ability={abilityOf(info)} isAlive={aliveOf(info.playerID)} dying={dying(info.playerID)} quiet={absent(info)} tags={info.playerID >= 0 ? states[info.playerID] : undefined}
               awake={isAwake(info)} done={isTonight && (woken.has(nightRowKey(info)) || (steps.length > 0 && steps.every((x) => x.only && isFollowed(x, follow!.done))))}
-              follow={steps.length ? steps.map((x) => <FollowRow key={x.role} step={x} done={follow!.done} current={x.role === nextFollow?.role && next === info} />) : undefined}
+              follow={steps.length ? steps.map((x) => <FollowRow key={x.role} row={info} step={x} done={follow!.done} current={x.role === nextFollow?.role && next === info} />) : undefined}
             />
           })}
           {idlePresent.length ? (
@@ -233,7 +239,7 @@ export function OrderView() {
           ) : next ? (
             <button data-tour="order.next" style={bar} onClick={() => wake(next)}>
               <span style={{ flexShrink: 0, ...rounded(15, 700) }}>{woken.size ? t('下一个') : t('第一个')}</span>
-              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{rowTitle(next)}</span>
+              <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{rowTitle(next, loose(next))}</span>
             </button>
           ) : (
             <button style={bar} onClick={askGoDay}><SFIcon name="sun.min" size={20} />{t('唤醒完毕，天亮')}</button>

@@ -3,6 +3,7 @@ import { isUnable, unableRoles } from './unable'
 import { restsWhenDead, wakesWhenDying } from '../game/nightOrder'
 import { defaultSetup } from '../game/defaultSetup'
 import type { Character } from '../game/types'
+import { nightDuty } from '../net/duty'
 import { guessChoose } from '../net/guessChoose'
 import { isRoleName } from '../game/roleNames'
 import type { Ask, Game, Mark, NightDo, RolePlan, Script, Seat, Side, Trigger } from './types'
@@ -258,6 +259,9 @@ export function guessDayAsk(c: Character): Ask | undefined {
 /** AI 没读到、读坏了的角色，按能力文字猜一个处理方式 */
 export function guessPlan(c: Character): RolePlan {
   const night = (first: boolean): NightDo => {
+    // 读过能力写下来的那一份：第一步就是问他本人的照它问，别的（看条件、得知、问别人、由说书人定）让 AI 当场判
+    const duty = nightDuty(c, first)[0]
+    if (duty) return duty.k === 'ask' && !duty.of ? { ...duty.ask } : 'judge'
     if (!(first ? c.firstNightOrder : c.otherNightOrder)) return 'no'
     const ask = guessChoose(c.ability, first ? c.firstNightReminder : c.otherNightReminder, first)
     // 有条件才行动的、要当众选的，先让 AI 看条件到了没有

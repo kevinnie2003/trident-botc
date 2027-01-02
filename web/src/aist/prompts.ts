@@ -1,4 +1,7 @@
 // AI 说书的提示词，和把桌上的情况写成文字给 AI 看。system 整局不变（能让 Claude 记住，便宜也快），会变的都放在 user 里
+import { ballotOf } from './ballot'
+import { choiceText } from '../net/ballot'
+import { dutyHint } from '../net/duty'
 import type { Character } from '../game/types'
 import { postDrawCraft, setupRules, storytellerCraft } from '../ai/craft'
 import { tipsText } from '../ai/knowledge'
@@ -52,11 +55,13 @@ export const planSystem = `你是血染钟楼（Blood on the Clocktower）的说
 
 每个角色写这些：
 ${PLAN_FIELDS}
-- cannot：这一局你听不到玩家说话，也看不到现场，只有手机。能力必须靠这些才能判的写 true：疯狂地证明，说出秘密短语或关键词，公开宣读，对别人的提问有没有回答，表演、鼓掌、游戏比赛，换座位，把房间分成区域。带这种角色的剧本不能开局，所以只在真的办不到时写。公开猜测、公开发动能力、猜拳、写一段话问说书人，这些在手机上能做，不算。
+- cannot：这一局你听不到玩家说话，也看不到现场，只有手机。能力必须靠这些才能判的写 true：疯狂地证明，说出秘密短语或关键词，公开宣读，对别人的提问有没有回答，表演、鼓掌、游戏比赛，换座位，把房间分成区域。大家用手指指人的（炸弹人）能用手机投票，不算。带这种角色的剧本不能开局，所以只在真的办不到时写。公开猜测、公开发动能力、猜拳、写一段话问说书人，这些在手机上能做，不算。
 - note：一两句话说清楚你会怎么判，说书人能决定的地方你打算怎么决定。写给所有玩家看，不要抄一遍能力；拿着这个角色的玩家一律写“他”，不写“你”。没有要说的写空字符串。能力原文没写不能是谁的，不要自己加“不会选恶魔”“只选善良玩家”这类限制：大家都看得到，能反复用的能力问几次就把邪恶玩家排除出来了。
 - unclear：能力文字有两种以上读法的写 true，note 里写你按哪一种算。
 
 ${ASK_FORMAT}
+
+有的角色后面带【参考】：别人逐条读能力原文写的处理，问谁、问完给什么答案、还要告诉谁都写了。它和能力原文对得上就照它做，note 里写上问完以后要做的事（给答案、告诉被选的人、由你决定的结果）；对不上以能力原文为准。
 
 ${JSON_ONLY}要你写的角色每个都要写，不要写别的角色，角色名和剧本完全一样：
 {"roles": [
@@ -66,12 +71,16 @@ ${JSON_ONLY}要你写的角色每个都要写，不要写别的角色，角色�
 rules_cannot 写【相克和特殊规则】里同样办不到、而且每局都会用到的那几条的名字，没有就空着。小提琴手由程序处理，不算办不到；说书人可以选择不用的传奇、奇遇角色（天使、佛教徒这类）也不算，配板时会定为不在场。
 rules_day 写【相克和特殊规则】里要玩家在白天自己来用的，没有就空着。每条写 role（规则的名字）、day、dayAsk、note，写法和角色一样，例如公爵夫人：{"role": "公爵夫人", "day": "private", "dayAsk": {"seats": 2, "line": "选择一起拜访的另外两名玩家"}, "note": ""}。`
 
+const hints = (s: Script, roles: readonly string[]): string => {
+  const list = s.characters.filter((c) => roles.includes(c.name)).map((c) => [c.name, dutyHint(c)]).filter(([, x]) => x)
+  return list.length ? `【参考】\n${list.map(([n, x]) => `- ${n}：${x}`).join('\n')}\n\n` : ''
+}
 /** 几个角色一组分开读：roles 是这一组，rules 是这一组要不要管特殊规则 */
 export const planUser = (s: Script, roles: readonly string[], rules: boolean): string => `剧本：${s.name}
 
 ${roleLines(s, (c) => `（首夜顺序 ${c.firstNightOrder || '无'}，其他夜晚 ${c.otherNightOrder || '无'}${c.firstNightReminder || c.otherNightReminder ? `；提示：${[c.firstNightReminder && `首夜 ${c.firstNightReminder}`, c.otherNightReminder && `其他夜晚 ${c.otherNightReminder}`].filter(Boolean).join(' / ')}` : ''}）`)}${rulesText(s)}
 
-这次只写这 ${roles.length} 个角色的处理方式：${roles.join('、')}。其他角色另外写，但判断时要考虑到它们。${rules ? '' : 'rules_cannot、rules_day 这次空着。'}`
+${hints(s, roles)}这次只写这 ${roles.length} 个角色的处理方式：${roles.join('、')}。其他角色另外写，但判断时要考虑到它们。${rules ? '' : 'rules_cannot、rules_day 这次空着。'}`
 
 // MARK: 配板、开局
 
@@ -184,6 +193,7 @@ const OPS = `【动作】写在 ops 里，按先后执行：
 {"do":"seem","seat":3,"alive":false} 大家以为他死了，其实活着（僵怖）
 {"do":"tell","seat":3,"text":"有","info":true,"fake":false} 只告诉他一个人。靠能力得到的信息写 "info": true，并写明 fake；别的通知不写 info。今晚后面还会叫到他的，等轮到他时再告诉他，不要提前发
 {"do":"ask","seat":3,"ask":{...}} 再问他一件事，他回答后你会接着判定，ask 的写法见下面。要先看内容才能选的（女武神的死亡名单），把内容写进 line。要当众选的（月之子、呆瓜）加 "open": true
+{"do":"ballot","seats":[2,5,9],"ask":{...}} 让这几个人一起投票决定一件事：每人手机上互相看得到选了谁，能改，投完把结果告诉你。爪牙一起决定的（小怪宝）用它，不要分开 ask。加 "secs": 30 是限时 30 秒，到时候没选的不算（炸弹人）
 {"do":"say","text":"……"} 当众宣布。夜里写的，天亮才宣布。能力写明大家当晚就得知的，加 "now": true，马上公布到每个人的手机上，见【当众宣布和私下告诉】
 {"do":"tell","seat":3,"grimoire":true} 让他看魔典（间谍、寡妇）。座位、角色、标记由程序写，不会抄错。他醉酒中毒时不用这个，自己写一份像样的假魔典，每个座位一行
 {"do":"votes","count":5} 只在算票时用，把票数改成这个数
@@ -225,7 +235,7 @@ export function judgeSystem(g: Game): string {
 - 当晚被杀的人不再叫醒，能力写明死后还有用的除外。
 - “每个夜晚*”首夜不叫。中途得到“首个夜晚”能力的，得到以后的第一个夜晚要叫。
 - 每局限一次、已经用掉的不叫。
-- 没有人拿着的（0号）是在场的小怪宝、不在场也有能力的角色（“如果你不在场……”）、夜里有事的特殊规则。轮到时先看条件到没到，没到就不动。要恶魔或者爪牙决定的，用 ask 问他。
+- 没有人拿着的（0号）是在场的小怪宝、不在场也有能力的角色（“如果你不在场……”）、夜里有事的特殊规则。轮到时先看条件到没到，没到就不动。要恶魔决定的用 ask 问他，要爪牙一起决定的用 ballot。
 - 醉酒中毒的、以为自己是这个角色的，照样叫，不能让他看出来。
 - 局面一变就跟着改：有人死了、复活、换了角色或阵营、多了或没了能力，就在那次判定的 wakes 里改后面的安排。
 
@@ -251,7 +261,7 @@ export function judgeSystem(g: Game): string {
 【邪恶方的伪装】写着“打算对外自称”的，是他自己填的。要给别人一个关于他的角色、又轮到你挑的（筑梦师看邪恶玩家时的那个善良角色、醉酒中毒的人看他时得到的角色、把他当作善良角色的送葬者和守鸦人），优先用他打算自称的那个，除非那样会和已经公开的事对不上。没有填的，用恶魔伪装，或者一个不容易被戳穿的不在场角色。不要把谁打算自称什么告诉任何人。
 
 ${atheistCraft(g.script)}${travelerRules(g.script)}
-【邪恶方商量】玩家自己拉群商量，你不拉群，也不用提醒。只有邪恶玩家的群，给你看的记录里有他们说的话。小怪宝这类要爪牙一起决定的，用 ask 同时问所有活着的爪牙，选的人不一样就按多数，一样多由你定。被选中的人挂 "demon" 标记，until 写 "dusk"。
+【邪恶方商量】玩家自己拉群商量，你不拉群，也不用提醒。所有群里说的话你都看得到，每个群写了有谁：邪恶方可能少拉了人，也可能混进了好人。看了只用来判断局势，不要把群里的话告诉群外的人。小怪宝这类要爪牙一起决定的，用 ballot 让所有活着的爪牙投票，按多数，平票由你定，不用去群里问；爪牙互不认识的（罂粟种植者在场）、不知道自己是爪牙的，不放进同一次投票，另外用 ask 问。被选中的人挂 "demon" 标记，until 写 "dusk"。
 
 ${MARKS}
 
@@ -507,7 +517,7 @@ ${e.draft.map((d) => `${no(d.seat)}：${d.text.replace(/\n/g, '；')}`).join('\n
     case 'answers': return `${eventText(g, e.about)}
 
 你追问的，已经回答了：
-${e.items.map((x) => `${no(x.seat)}（${x.line}）：${replyText(x.reply)}`).join('\n')}
+${e.items.map((x) => `${no(x.seat)}（${x.line}）：${replyText(x.reply)}`).join('\n')}${ballotText(e.items)}
 接着判定。前面已经做过的动作在记录里，不要重复。`
     case 'act': return `白天（${dayText(g)}），${no(e.seat)} 公开发动 ${e.role}：${replyText(e.reply)}
 ${about(e.role, e.seat)}
@@ -520,7 +530,8 @@ ${againText(g, e.seat, e.role)}${consults(g, e.seat, e.role) !== 'no' && swapsRo
     case 'nominate': return `${no(e.from)} 刚刚提名了 ${no(e.to)}，还没有投票。看有没有能力在这时候触发，没有就 ops 写空数组。${inPlay('nominate')}`
     case 'vote': return `${no(e.from)} 提名 ${no(e.to)}，投票结束，举手的是 ${nos(e.voters)}，共 ${e.count} 票${e.count > e.voters.length ? '（一次能投几票的已经算进去了）' : ''}，要 ${e.need} 票。有能力改变票数的，用 votes 写最后算几票；没有就 ops 写空数组。${secretVote(g) ? '这次是闭眼投票，票数保密，不要宣布票数和谁投了票。' : ''}${inPlay('vote')}`
     case 'execute': if (e.seat < 0) { const side = storytellerExecuted(g); return `说书人票数最高（${no(e.by)} 提名的），被处决，游戏结束。${side === 'good' ? `${atheist(g)}在场，善良获胜。` : side ? '场上没有角色能让善良因此获胜，邪恶获胜。' : '看场上写着“说书人被处决”的那个能力，由它决定谁获胜。'}写一个 win。${inPlay('execute')}` }
-      return `${no(e.seat)} 票数最高（${no(e.by)} 提名的），现在要被处决。会死就写 execute；有能力让他不死的，写 "dies": false。被处决、白天死亡引出的事一起写完，恶魔死了要看有没有人接替。${inPlay('execute')}`
+      return `${no(e.seat)} 票数最高（${no(e.by)} 提名的），现在要被处决。会死就写 execute；有能力让他不死的，写 "dies": false。被处决、白天死亡引出的事一起写完，恶魔死了要看有没有人接替。${/手指|pointing at/i.test(g.seats[e.seat].role + (g.script.characters.find((c) => c.name === g.seats[e.seat].role)?.ability ?? '')) ? `
+他是 ${g.seats[e.seat].role}。没有醉酒中毒的，在这一次里按顺序写：先 execute 他；再逐个 die，只留三名玩家活着，恶魔必须留下，另外两人由你按【把握局势】挑，不要留已经被确认身份的；再用 say 宣布他是 ${g.seats[e.seat].role}、哪三人还活着、30 秒内由所有玩家选择一人，票数最多的死亡；最后写一个 ballot，seats 写全部玩家（死了的也能选），ask 用 {"seats": 1, "only": "alive", "line": "选择一名玩家，票数最多的死亡"}，"secs": 30。选完你再判：票数最多的写 die，平票或者没有人选就没有人死。今天不再提名。` : ''}${inPlay('execute')}`
     case 'fiddler': return '' // 程序自己走，不问 AI
     case 'dusk': return `白天结束了，马上入夜。${e.executed === null ? '今天没有人被处决。' : `今天被处决的是 ${no(e.executed)}${e.lived ? '，但他没有死' : ''}。`}只处理现在就要有结果的，没有就 ops 写空数组。${inPlay('dusk')}`
     case 'dawn': return g.phase === 'day' ? '天刚亮，死讯已经公布。' : `所有人都行动完了，天快亮了。今晚死的：${nos(g.diedTonight)}。死亡延迟的：${nos(doomed(g))}。
@@ -541,10 +552,24 @@ ${againText(g, e.seat, e.role)}${consults(g, e.seat, e.role) !== 'no' && swapsRo
   }
 }
 
-/** 只有邪恶玩家的群里最近说的话：邪恶方在装什么，写假信息时要对得上 */
+/** 一起投票的结果 */
+function ballotText(items: Extract<Event, { k: 'answers' }>['items']): string {
+  const cast = items.filter((x) => x.ballot)
+  if (!cast.length) return ''
+  // 限时的：到时候没选的不算票，平票的照能力来
+  if (cast.some((x) => x.timed)) {
+    const r = ballotOf(cast.filter((x) => !x.reply.skipped))
+    return `\n投票结果：${!r.voted ? '没有人选' : r.top.length > 1 ? `${r.top.map(choiceText).join('、')}平票，各 ${r.count} 票，没有人票数最多` : `${choiceText(r.top[0])} 票数最多（${r.count} 票，共 ${r.voted} 票）`}`
+  }
+  const r = ballotOf(cast)
+  return !r.voted ? '' : `\n投票结果：${r.top.length > 1 ? `平票，在${r.top.map(choiceText).join('、')}里由你定` : `${choiceText(r.top[0])}（${r.count} 票，共 ${r.voted} 票）`}`
+}
+/** 所有群里最近说的话，标明群里有谁：邪恶方可能少拉了人、混进了好人（用户 2027-01-02 定的） */
 function groupText(g: Game): string {
-  const lines = g.groups.filter((x) => x.seats.every((s) => g.seats[s]?.side === 'evil')).flatMap((x) => x.messages.flatMap((m) => (m.from >= 0 ? [{ at: m.at, text: `${no(m.from)}：${m.text}` }] : []))).sort((a, b) => a.at - b.at).slice(-40)
-  return lines.length ? `\n\n【邪恶方的群聊】最近说的\n${lines.map((l) => l.text).join('\n')}` : ''
+  // 一共留最近 60 句，按群分开写
+  const all = g.groups.flatMap((x) => x.messages.flatMap((m) => (m.from >= 0 ? [{ id: x.id, at: m.at, text: `${no(m.from)}：${m.text}` }] : []))).sort((a, b) => a.at - b.at).slice(-60)
+  const groups = g.groups.flatMap((x) => { const lines = all.filter((m) => m.id === x.id); return lines.length ? [`“${x.name}”（${x.seats.map((s) => `${no(s)} ${g.seats[s]?.side === 'evil' ? '邪恶' : '善良'}`).join('、')}）\n${lines.map((m) => m.text).join('\n')}`] : [] })
+  return groups.length ? `\n\n【群聊】玩家自己拉的群，最近说的。不要透露给群外的人\n${groups.join('\n')}` : ''
 }
 
 /** 夜里写的宣布记录里看不到，不说的话它会再写一遍 */

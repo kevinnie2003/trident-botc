@@ -17,6 +17,10 @@ import { AIError, errorMessage, parseJSON, SSEParser, StreamAccumulator } from '
 import { viewOf, type View } from '../../web/src/aist/view'
 import type { AILendStyle, AistInfo, AistKey, AistStuck, FinalInfo, RoomError } from '../../web/src/net/protocol'
 import { makeCharacter, type GameSaveData } from '../../web/src/game/types'
+import duties from '../../web/src/net/duties.json'
+import { setDuties } from '../../web/src/net/duty'
+
+setDuties(duties)
 
 /** 存在房间里的：给大家看的 AistInfo，加上只有中转用的 */
 export interface AistRoom extends AistInfo {
