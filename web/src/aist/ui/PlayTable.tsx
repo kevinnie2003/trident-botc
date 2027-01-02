@@ -47,8 +47,8 @@ export interface TableProps {
   onAccount?: () => void
   /** 有要他马上看的，外面盖着的页面（“我的”、规则）也收起来 */
   onMust?: () => void
-  /** 计时下面的提示。calm 是没有事要做（夜里等着、白天讨论） */
-  notice?: (calm: boolean) => React.ReactNode
+  /** 计时下面的提示 */
+  notice?: React.ReactNode
   /** 结算页另外要放的：自己的复盘按钮、最下面的按钮、是不是试玩 */
   end?: Omit<AIEnd, 'rulings'>
 }
@@ -147,7 +147,7 @@ export function PlayTable(p: TableProps) {
       </>}
     >
       {over ? null : <TimerBar plain mic={!calm || !role} />}
-      {p.notice?.(calm)}
+      {p.notice}
       {over ? <EndView ai={{ ...p.end, rulings: { label: t('判定'), view: <Rulings list={view.reveal?.rulings ?? []} /> } }} />
         : card === 'role' && role ? <RoleArrived role={role} onDone={see} />
         : changed && card && card !== 'role' ? <RoleArrived key={seen} role={changed} renewed extra={privateText(card).text.split('\n').slice(1).join('\n')} onDone={see} />

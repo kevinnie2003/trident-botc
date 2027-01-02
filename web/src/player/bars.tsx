@@ -2,21 +2,26 @@
 import { useState, useEffect } from 'react'
 import { t } from '../i18n'
 import { moveToRoom, syncPush, usePlayer } from '../net/player'
-import { type PushState, pushState, askPermission } from '../net/push'
+import { PLAYER_DEMO_CODE } from '../net/playerDemo'
+import { type PushState, pushState, askPermission, isIOS } from '../net/push'
+import { showAlert } from '../ui/Alert'
 import { rounded, mono } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { clockText } from '../ui/clockText'
 import { useAccount, accountAvailable } from '../net/account'
 import { MePage } from './lazyParts'
+import { tabButton } from './styles'
 import { TalkCell } from './TalkCell'
 import { PlayerMicCell } from '../remote/lazyVoice'
 
-/** 开通知：说书人找你时，就算切到别的 app 也会弹提醒 */
-export function PushPrompt() {
+/**
+ * 没开通知时，上面那排按钮最后的红色铃铛（用户 2027-01-01 嫌横幅占地方），开了就消失：没开通知的人容易错过说书人找 TA。点了先说明，再问权限。
+ * 本地开发时不显示，要看就在网址里加 ?push
+ */
+export function PushButton() {
   const [state, setState] = useState<PushState>(() => pushState())
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [hidden, setHidden] = useState(() => { try { return localStorage.getItem('RoomPushHint') === state } catch { return false } })
+  const show = usePlayer((s) => !!s.code && s.code !== PLAYER_DEMO_CODE && !s.room?.ended)
+  const [known, setKnown] = useState(() => { try { return localStorage.getItem('RoomPushHint') === 'unsupported' } catch { return false } })
   // 在账号页里开了、或者在系统设置里改了：跟着更新
   useEffect(() => {
     const check = () => setState(pushState())
@@ -24,51 +29,37 @@ export function PushPrompt() {
     document.addEventListener('visibilitychange', check)
     return () => { window.removeEventListener('push-state', check); document.removeEventListener('visibilitychange', check) }
   }, [])
-  if (state === 'granted' || (hidden && state === 'unsupported')) return null
-  const dismiss = () => {
-    try { localStorage.setItem('RoomPushHint', state) } catch { /* 存不了就算了 */ }
-    setHidden(true)
-  }
+  // 浏览器不支持的没法开，看过一次说明就不再提醒
+  if (!show || state === 'granted' || (known && state === 'unsupported')) return null
+  if (import.meta.env.DEV && !new URLSearchParams(location.search).has('push')) return null
+  const blocked = () => showAlert({
+    title: t('通知已关闭'),
+    message: isIOS() ? t('到 iPhone 的“设置 > 通知”里找到三叉戟，打开“允许通知”。') : t('点击地址栏左侧图标或浏览器网站设置，将通知设为“允许”后刷新页面。'),
+    buttons: [{ label: t('好') }],
+  })
   const enable = async () => {
-    setBusy(true)
-    setError('')
     const next = await askPermission()
-    if (next === 'granted' && !(await syncPush())) setError(t('开启通知失败，请稍后再试'))
-    // 关过的，浏览器多半不让网页再问，只能去系统设置里开
-    if (next === 'denied') setError(t('浏览器已屏蔽通知权限，请在系统设置中开启。'))
-    setBusy(false)
     setState(next)
+    if (next === 'denied') blocked()
+    else if (next === 'granted' && !(await syncPush())) showAlert({ title: t('开启通知失败，请稍后再试'), buttons: [{ label: t('好') }] })
   }
-  const red: React.CSSProperties = { borderRadius: 14, background: 'var(--warningRed)', color: '#fff', flexShrink: 0 }
-  // 关掉以后收成一行，一直留着：没开通知的人容易错过说书人找他。点了再展开
-  if (hidden) {
-    return (
-      <button onClick={() => setHidden(false)} style={{ ...red, display: 'flex', alignItems: 'center', gap: 8, width: '100%', padding: '9px 12px', textAlign: 'left' }}>
-        <SFIcon name="bell.slash" size={18} weight="bold" />
-        <span style={{ ...rounded(15, 800), flex: 1, minWidth: 0 }}>{t('通知未开启')}</span>
-        <span style={rounded(15, 900)}>{t('去开启')}</span>
-      </button>
-    )
+  const press = () => {
+    if (state === 'denied') { blocked(); return }
+    if (state === 'default') {
+      showAlert({ title: t('通知未开启'), message: t('锁屏或切换应用时将无法收到说书人提醒。'), buttons: [{ label: t('取消'), role: 'cancel' }, { label: t('开启通知'), action: () => void enable() }] })
+      return
+    }
+    if (state === 'unsupported') { try { localStorage.setItem('RoomPushHint', state) } catch { /* 存不了就算了 */ } }
+    showAlert({
+      title: state === 'unsupported' ? t('当前浏览器不支持通知') : t('通知未开启'),
+      message: state === 'unsupported' ? t('夜间请保持此页面开启，以免错过通知。') : t('iPhone 需先添加到主屏幕方可接收通知。请先点右上角的按钮退出房间，通过 Safari 分享菜单“添加到主屏幕”，再从主屏幕打开三叉戟重新加入房间。'),
+      buttons: [{ label: t('好'), action: () => { if (state === 'unsupported') setKnown(true) } }],
+    })
   }
-  const text = state === 'ios-install'
-    ? t('iPhone 需先添加到主屏幕方可接收通知。请先点右上角的按钮退出房间，通过 Safari 分享菜单“添加到主屏幕”，再从主屏幕打开三叉戟重新加入房间。')
-    : state === 'unsupported'
-      ? t('夜间请保持此页面开启，以免错过通知。')
-      : t('锁屏或切换应用时将无法收到说书人提醒。')
   return (
-    <div role="alert" style={{ ...red, display: 'flex', flexDirection: 'column', gap: 8, padding: '12px 14px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-        <SFIcon name="bell.slash" size={24} weight="bold" />
-        <div style={{ ...rounded(19, 900), flex: 1, minWidth: 0 }}>{state === 'unsupported' ? t('当前浏览器不支持通知') : t('通知未开启')}</div>
-        <button aria-label={t('收起')} onClick={dismiss} style={{ width: 32, height: 32, margin: '-4px -6px -4px 0', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: 'inherit' }}>
-          <SFIcon name="xmark" size={18} weight="bold" />
-        </button>
-      </div>
-      <div style={{ ...rounded(14.5, 700), lineHeight: 1.4 }}>{error || text}</div>
-      {state === 'default' || state === 'denied' ? (
-        <button disabled={busy} onClick={() => { void enable() }} style={{ ...rounded(17, 900), padding: '11px 0', borderRadius: 12, background: '#fff', color: 'var(--warningRed)', opacity: busy ? 0.6 : 1 }}>{t('开启通知')}</button>
-      ) : null}
-    </div>
+    <button aria-label={t('通知未开启')} title={t('通知未开启')} onClick={press} style={{ ...tabButton, flex: '0 0 40px', background: 'var(--warningRed)', color: '#fff' }}>
+      <SFIcon name="bell.slash" size={18} weight="bold" />
+    </button>
   )
 }
 /**

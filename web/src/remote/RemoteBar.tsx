@@ -60,7 +60,7 @@ export function RemoteRow({ who }: { who: (seat: number) => TownPerson }) {
 
 const strip: CSSProperties = { background: 'var(--ink)', color: 'var(--paper)', borderRadius: 14, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0 }
 /** 说书人召集、单独通话 */
-export function RemoteNotice({ bare }: { /** 结算页：没有计时那一行，麦克风按钮放在这里 */ bare?: boolean }) {
+export function RemoteNotice({ bare }: { /** 开局前、结算页：没有计时那一行，麦克风按钮放在这里 */ bare?: boolean }) {
   const recall = usePlayer((s) => s.room?.remote?.recall), call = usePlayer((s) => s.call && !!s.room?.remote?.voice), now = usePlayerClock(recall), left = recall ? Math.ceil((recall - now) / 1000) : 0
   return (
     <>

@@ -34,7 +34,7 @@ import { CountDot, GroupPage } from './groups'
 import { WatchScreen } from './watch'
 import { PendingMessage, RoleHold } from './messages'
 import { FirstHint, IntroSheet, NotesPage, OPEN_PLAYER_RULES, PlayersPage, ScriptPage, WhisperPage } from './pages'
-import { AccountLine, BigCountdown, NextRoomBar, PushPrompt, StatusDot, TimerBar, useCountdown } from './bars'
+import { AccountLine, BigCountdown, NextRoomBar, StatusDot, TimerBar, useCountdown } from './bars'
 import { ExitRoomButton, EndView } from './EndView'
 
 /** 屏幕保持常亮：入座以后一直开着，切回来时再要一次 */
@@ -395,10 +395,9 @@ function SeatedScreen() {
       </>}
     >
       {!ended ? <TimerBar mic={!role || (!!pending && !asking)} /> : null}
-      <RemoteNotice bare={!!ended} />
-      {/* 演示房间里有教程的说明卡片，不再弹使用说明、开通知的提醒 */}
+      <RemoteNotice bare={!!ended || (!room?.timer && (!role || (!!pending && !asking)))} />
+      {/* 演示房间里有教程的说明卡片，不再弹使用说明 */}
       {!pending && !ended && code !== PLAYER_DEMO_CODE ? <FirstHint /> : null}
-      {!pending && !ended && code !== PLAYER_DEMO_CODE ? <PushPrompt /> : null}
       {asking && role ? <RoleHold role={role} lockable={!!room?.phase && room.phase !== SETUP_PHASE} side={<PlayerMic />} /> : null}
       {!pending || ended ? <NextRoomBar /> : null}
       <div data-tour="player-main" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>

@@ -66,7 +66,7 @@ export function App({ script, plans }: { script: Script; plans: RolePlan[] }) {
         key={id} id={id} view={viewOf(game, ME)} script={script} plans={plans} names={NAMES} me={ME} send={act}
         talk={(window as unknown as { live?: boolean }).live ? undefined : { lines, say: speakUp, typing: talking, more: talkMore }}
         corner={<button aria-label="退出" style={{ ...headerButton, width: 42, height: 42 }} onClick={() => setLeaving(true)}><SFIcon name="xmark" size={18} weight="bold" /></button>}
-        notice={() => <><Trouble />{thinking ? <div style={{ ...faint, textAlign: 'center', flexShrink: 0 }}>{thinking}…</div> : null}</>}
+        notice={<><Trouble />{thinking ? <div style={{ ...faint, textAlign: 'center', flexShrink: 0 }}>{thinking}…</div> : null}</>}
         end={{ trial: true, maker: <TrialRecap />, foot: <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 8, flexShrink: 0 }}>
           <div style={{ ...faint, textAlign: 'center' }}>本局共调用 Claude {usage.calls} 次，累计等待约 {minutes} 分钟</div>
           <button style={bigButton()} onClick={endTrial}>再来一局</button>

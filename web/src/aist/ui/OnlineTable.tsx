@@ -10,7 +10,7 @@ import { accountToken } from '../../net/account'
 import { changeSeat, claimSeat, moveToRoom, putTalk, sendAist, usePlayer, whenRefused } from '../../net/player'
 import type { AistOrder } from '../../net/protocol'
 import { MePage, RulesPage } from '../../player/lazyParts'
-import { NextRoomBar, PushPrompt } from '../../player/bars'
+import { NextRoomBar } from '../../player/bars'
 import { ExitRoomButton } from '../../player/EndView'
 import { ScriptPage, SpectatorList } from '../../player/pages'
 import { TownSquare } from '../../player/TownSquare'
@@ -147,9 +147,8 @@ export function OnlineTable() {
       <PlayTable
         key={code} id={code} view={view} script={table.script} plans={table.plans} names={names} me={seat} send={sendAist}
         line={<RoomLine code={code} />} onAccount={() => setAccount(true)} onMust={() => { setAccount(false); setRules(false) }} corner={menu}
-        notice={(calm) => <>
+        notice={<>
           <Stuck code={code} owner={owner} />
-          {calm ? <PushPrompt /> : null}
           <RemoteNotice bare={stage === 'over'} />
           {stage === 'over' ? <NextRoomBar /> : null}
         </>}
@@ -205,7 +204,6 @@ function Lobby({ owner, onAccount, corner }: { owner: boolean; onAccount: () => 
       layers={roles ? <ScriptPage notes={table ? Object.fromEntries(table.plans.flatMap((x) => (x.note && x.note !== roleOf(table.script, x.role)?.ability ? [[x.role, x.note]] : []))) : undefined} tags={rulingTags(cannot)} onClose={() => setRoles(false)} /> : null}
     >
       <Stuck code={code} owner={owner} />
-      <PushPrompt />
       {dealing ? <TownNote title={t('正在配板发牌…')} sub={t('完成后将在此显示你的角色。')} /> : (
         // 别人照着输的，写大
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>

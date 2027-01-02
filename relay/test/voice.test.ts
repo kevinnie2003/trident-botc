@@ -59,9 +59,11 @@ async function openRoom(seats: number, seated = seats) {
 
 /** 假的转发服务：记下每个会话正在收谁的 */
 const open = new Map<string, Map<string, string>>()
+/** 被转发服务关掉的会话 */
+const shut = new Set<string>()
 let next = 0, secret = ''
 beforeEach(() => {
-  open.clear(); next = 0
+  open.clear(); shut.clear(); next = 0
   const real = globalThis.fetch
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input)
@@ -70,6 +72,7 @@ beforeEach(() => {
     const path = url.slice('https://calls.test/test-app/'.length), body = init?.body ? JSON.parse(String(init.body)) as { tracks?: { location?: string; mid?: string; sessionId?: string }[]; sessionDescription?: { sdp: string } } : {}
     if (path === 'sessions/new') { const sessionId = `s${++next}`; open.set(sessionId, new Map()); return Response.json({ sessionId }, { status: 201 }) }
     const me = open.get(path.split('/')[1])!
+    if (shut.has(path.split('/')[1])) return Response.json({ errorCode: 'session_error' }, { status: 410 })
     if (path.endsWith('/tracks/close')) { for (const t of body.tracks!) me.delete(t.mid!); return Response.json({ tracks: body.tracks }) }
     if (path.endsWith('/renegotiate')) return Response.json({})
     const tracks = body.tracks!.map((t) => { if (t.location === 'local') return { mid: t.mid }; const mid = `m${++next}`; me.set(mid, t.sessionId!); return { mid } })
@@ -122,6 +125,23 @@ describe('内置语音', () => {
     c.send({ type: 'go', place: 'tavern' })
     await c.waitFor('room', (m) => m.room.remote?.at?.[2] === 'tavern')
     expect((await rtc(c, { op: 'pull', ids: [vb] })).tracks).toHaveLength(1)
+  })
+
+  it('第一个加入的人等了很久：第一次要声音时才开收的会话；会话被关掉就让他重新加入', async () => {
+    const { host, players: [a, b] } = await openRoom(2)
+    host.send({ type: 'remote', on: true, voice: true })
+    await a.waitFor('room', (m) => !!m.room.remote?.voice)
+    await talk(a)
+    expect(open.size).toBe(1)
+    const vb = await talk(b)
+    expect(open.size).toBe(2)
+    expect((await rtc(a, { op: 'pull', ids: [vb] })).tracks).toHaveLength(1)
+    const sub = [...open.keys()].at(-1)!
+    shut.add(sub)
+    expect((await rtc(a, { op: 'answer', sdp: 'x' })).error).toBe('gone')
+    expect((await rtc(a, { op: 'pull', ids: [vb] })).error).toBe('gone')
+    await talk(a)
+    expect((await rtc(a, { op: 'pull', ids: [vb] })).tracks).toHaveLength(1)
   })
 
   it('夜里互相听不到，说书人单独通话的那个人可以', async () => {

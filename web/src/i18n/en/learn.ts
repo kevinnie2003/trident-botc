@@ -370,5 +370,5 @@ export default {
   '转写文字对说书人及授权旁观者实时可见，对局结束后全员可见，并供 AI 复盘参考。': 'The Storyteller and permitted spectators see the text live. Everyone sees it after the game, and the AI recap uses it.',
   '我的：登录后记录战绩与成就。': 'Me: sign in to track stats and achievements.',
   '退出房间：点击右上角按钮，开局前可换座位。': 'Leave the room: use the button in the top right. Before the game starts you can also change seats.',
-  '入座后请按页面提示开启通知，切换应用或锁屏时仍可收到说书人提醒。也可在“我的”中开启。': 'After taking a seat, turn on notifications when prompted so you still get the Storyteller\'s alerts in other apps or with the screen locked. You can also do this under "Me".',
+  '入座后点击上方的红色铃铛开启通知，切换应用或锁屏时仍可收到说书人提醒。也可在“我的”中开启。': 'After taking a seat, tap the red bell at the top to turn on notifications so you still get the Storyteller\'s alerts in other apps or with the screen locked. You can also do this under "Me".',
 } satisfies Record<string, string>

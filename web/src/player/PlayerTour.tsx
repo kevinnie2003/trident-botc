@@ -96,7 +96,7 @@ function steps(): TourStep[] {
       targets: ['account-tab'], prepare: ensureSeated,
       title: t('开启通知'),
       lines: [
-        t('入座后请按页面提示开启通知，切换应用或锁屏时仍可收到说书人提醒。也可在“我的”中开启。'),
+        t('入座后点击上方的红色铃铛开启通知，切换应用或锁屏时仍可收到说书人提醒。也可在“我的”中开启。'),
         t('iPhone 需先通过 Safari 分享菜单“添加到主屏幕”，再从主屏幕打开三叉戟。'),
       ],
     },

@@ -6,8 +6,9 @@ import type { RtcAsk, RtcReply } from '../../web/src/net/protocol'
 import type { Env } from './index'
 import { asRoom, type RemoteRoom } from './remote'
 
-/** 一台加入了语音的设备。pub、sub 是它在转发服务那边的两个会话（送、收），pulls 是它正在收谁的（设备编号 → 轨道编号） */
-export interface VoicePeer { id: string; seat: number; pub: string; sub: string; mic?: true; off?: true; pulls: Record<string, string> }
+/** 一台加入了语音的设备。pub、sub 是它在转发服务那边的两个会话（送、收），pulls 是它正在收谁的（设备编号 → 轨道编号）。
+ * sub 到第一次要声音时才开：开了十几秒没连上，转发服务就把它关了，第一个加入的人会一直听不到后来的人 */
+export interface VoicePeer { id: string; seat: number; pub: string; sub?: string; mic?: true; off?: true; pulls: Record<string, string> }
 export interface VoiceState {
   peers: VoicePeer[]
   /** 还没记进全站用量的秒数，算到哪一刻 */
@@ -30,7 +31,7 @@ const MAX_PEERS = 24
 const MAX_SDP = 60_000
 
 interface Track { mid?: string; trackName?: string; errorCode?: string }
-interface Answer { sessionId?: string; sessionDescription?: { type: string; sdp: string }; tracks?: Track[]; errorCode?: string }
+interface Answer { sessionId?: string; sessionDescription?: { type: string; sdp: string }; tracks?: Track[]; errorCode?: string; /** 会话已经被转发服务关掉，要重新加入 */ gone?: true }
 
 export interface VoiceHost {
   data: () => VoiceRoom | null
@@ -55,7 +56,7 @@ export class Voice {
         method, headers: { Authorization: `Bearer ${this.env.CALLS_APP_SECRET}`, 'Content-Type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}),
       })
       const out = await res.json().catch(() => null) as Answer | null
-      if (!res.ok || !out || out.errorCode) { console.log('voice', method, path.replace(/^sessions\/[^/]+/, 'sessions/…'), res.status, out?.errorCode ?? ''); return null }
+      if (!res.ok || !out || out.errorCode) { console.log('voice', method, path.replace(/^sessions\/[^/]+/, 'sessions/…'), res.status, out?.errorCode ?? ''); return res.status === 410 ? { gone: true } : null }
       return out
     } catch (e) { console.log('voice fetch failed', String(e)); return null }
   }
@@ -98,7 +99,7 @@ export class Voice {
   private close(p: VoicePeer, ids: string[]) {
     const tracks = ids.flatMap((i) => (p.pulls[i] !== undefined ? [{ mid: p.pulls[i] }] : []))
     for (const i of ids) delete p.pulls[i]
-    if (tracks.length) this.host.later(this.api('PUT', `sessions/${p.sub}/tracks/close`, { tracks, force: true }))
+    if (tracks.length && p.sub) this.host.later(this.api('PUT', `sessions/${p.sub}/tracks/close`, { tracks, force: true }))
   }
 
   /** 走开了、断线了、静音了、入夜了：不该再听到的马上收回来。每次发房间信息前调用 */
@@ -142,13 +143,13 @@ export class Voice {
     if (msg.op === 'join') {
       if ((d.voice?.peers.length ?? 0) >= MAX_PEERS) return { error: 'full' }
       if (await this.host.use(0) >= VOICE_LIMIT) return { error: 'full' }
-      const [pub, sub, ice] = await Promise.all([this.api('POST', 'sessions/new'), this.api('POST', 'sessions/new'), this.ice()])
-      if (!pub?.sessionId || !sub?.sessionId) return { error: 'fail' }
+      const [pub, ice] = await Promise.all([this.api('POST', 'sessions/new'), this.ice()])
+      if (!pub?.sessionId) return { error: 'fail' }
       const now = this.host.data()
       if (!now?.remote?.voice) return { error: 'off' }
       const vid = crypto.randomUUID().slice(0, 12)
       now.voice ??= { peers: [], used: 0, at: Date.now() }
-      now.voice.peers = [...now.voice.peers.filter((p) => p.id !== id), { id: vid, seat, pub: pub.sessionId, sub: sub.sessionId, pulls: {} }]
+      now.voice.peers = [...now.voice.peers.filter((p) => p.id !== id), { id: vid, seat, pub: pub.sessionId, pulls: {} }]
       return { vid, ice }
     }
     const me = d.voice?.peers.find((p) => p.id === id && p.seat === seat)
@@ -158,6 +159,7 @@ export class Voice {
       case 'push': {
         if (!sdp || typeof msg.mid !== 'string') return { error: 'fail' }
         const out = await this.api('POST', `sessions/${me.pub}/tracks/new`, { sessionDescription: { type: 'offer', sdp }, tracks: [{ location: 'local', mid: msg.mid.slice(0, 16), trackName: 'mic' }] })
+        if (out?.gone) return { error: 'gone' }
         if (!out?.sessionDescription || out.tracks?.some((t) => t.errorCode)) return { error: 'fail' }
         me.mic = true
         if (msg.off) me.off = true
@@ -171,7 +173,10 @@ export class Voice {
         // 上次给过、网页那边已经放掉的：先收回来再给
         this.close(me, from.map((p) => p.id))
         if (!from.length) return { tracks: [] }
+        me.sub ??= (await this.api('POST', 'sessions/new'))?.sessionId
+        if (!me.sub) return { error: 'fail' }
         const out = await this.api('POST', `sessions/${me.sub}/tracks/new`, { tracks: from.map((p) => ({ location: 'remote', sessionId: p.pub, trackName: 'mic' })) })
+        if (out?.gone) return { error: 'gone' }
         if (!out?.sessionDescription) return { error: 'fail' }
         const v = this.host.data()?.voice
         if (!v) return { error: 'gone' }
@@ -184,7 +189,10 @@ export class Voice {
         await this.host.save()
         return { sdp: out.sessionDescription.sdp, tracks }
       }
-      case 'answer': return sdp && await this.api('PUT', `sessions/${me.sub}/renegotiate`, { sessionDescription: { type: 'answer', sdp } }) ? {} : { error: 'fail' }
+      case 'answer': {
+        const out = sdp && me.sub ? await this.api('PUT', `sessions/${me.sub}/renegotiate`, { sessionDescription: { type: 'answer', sdp } }) : null
+        return out?.gone ? { error: 'gone' } : out ? {} : { error: 'fail' }
+      }
       case 'mute': {
         if (!!me.off === !!msg.off) return {}
         if (msg.off) me.off = true

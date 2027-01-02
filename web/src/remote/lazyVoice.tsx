@@ -12,5 +12,5 @@ const Cell = lazyPart<object>(() => import('./Voice').then((m) => m.VoiceCell), 
 export function PlayerJoin({ bare }: { bare?: boolean }) { return usePlayer((s) => s.seat >= 0 && !!s.room?.remote?.voice) ? <Join bare={bare} /> : null }
 export function PlayerMicCell() { return usePlayer((s) => s.seat >= 0 && !!s.room?.remote?.voice) ? <Cell /> : null }
 export function PlayerMic() { return usePlayer((s) => s.seat >= 0 && !!s.room?.remote?.voice) ? <Mic /> : null }
-export function HostJoin() { return useHost((s) => !!s.room?.remote?.voice) ? <Join host /> : null }
+export function HostJoin({ bare }: { bare?: boolean }) { return useHost((s) => !!s.room?.remote?.voice) ? <Join host bare={bare} /> : null }
 export function HostMic() { return useHost((s) => !!s.room?.remote?.voice) ? <Mic size={36} radius={12} /> : null }

@@ -83,7 +83,7 @@ function Town({ onClose }: { onClose: () => void }) {
     <>
       {title}
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 16px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {calls ? <HostJoin /> : null}
+        {calls ? <HostJoin bare /> : null}
         {calls && m.call !== undefined ? callCell(m.call) : null}
         {busy.map(row)}
         {empty.length ? <div style={{ ...rounded(14, 800), color: 'var(--muted)', padding: '8px 4px 0' }}>{t('其他地点')}</div> : null}

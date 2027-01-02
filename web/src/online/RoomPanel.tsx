@@ -266,7 +266,7 @@ function RoomContent({ onClose }: { onClose: () => void }) {
               {seats.some((s) => s.noPush) ? (
                 <div style={{ ...rounded(14, 700), color: 'var(--warningRed)', lineHeight: 1.45, display: 'flex', gap: 6 }}>
                   <SFIcon name="bell.slash" size={15} style={{ flexShrink: 0, marginTop: 2 }} />
-                  {t('{seats} 未开启通知，发消息时不会收到提醒。可提示对方在玩家页顶部横幅中开启。', { seats: seats.flatMap((s, i) => (s.noPush ? [t('{n}号', { n: i + 1 })] : [])).join('、') })}
+                  {t('{seats} 未开启通知，发消息时不会收到提醒。可提示对方点击玩家页上方的红色铃铛开启。', { seats: seats.flatMap((s, i) => (s.noPush ? [t('{n}号', { n: i + 1 })] : [])).join('、') })}
                 </div>
               ) : null}
               <div data-tour="room.seats" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

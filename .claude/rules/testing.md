@@ -10,4 +10,4 @@ paths:
 - 热更新以后，在页面里 `import('/src/...')` 拿到的可能是另一份模块，要直接调模块就另开一个干净的 vite。
 - 试联机：本地中转加 `node tools/local-room/bots.mjs <房间号>`，机器人坐 2 号以后。
 - AI 用本机假的服务测（localStorage 的 `ai.baseURL.anthropic`），录音、邮箱登录在 `relay/.dev.vars` 写 `ASR_FAKE=1`、`EMAIL_DEV=1`。
-- 推送只能用有界面的真 Chrome 或真 iPhone 测。
+- 推送只能用有界面的真 Chrome 或真 iPhone 测。玩家页的红色铃铛（没开通知）本地不显示，要看就在网址里加 `?push`。

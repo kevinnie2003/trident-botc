@@ -7,7 +7,7 @@ import { usePlayer } from '../net/player'
 import { rounded } from '../ui/kit'
 import { SFIcon } from '../ui/SFIcon'
 import { t } from '../i18n'
-import { StatusDot, StatusText } from './bars'
+import { PushButton, StatusDot, StatusText } from './bars'
 import { GroupButton } from './groups'
 import { bigButton, page, SETUP_PHASE, tabButton, teamName } from './styles'
 import { TownBackdrop } from './TownBackdrop'
@@ -88,7 +88,7 @@ export function SeatPage({ town, seat, name, line, corner, tabs, quick, fresh, m
           <SetupCounts />
           {corner}
         </div>
-        <div data-tour="player-tabs" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>{tabs}</div>
+        <div data-tour="player-tabs" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>{tabs}<PushButton /></div>
         {quick === 'top' ? (
           <div style={{ display: 'flex', gap: 6, flexShrink: 0, marginTop: -2 }}>
             <SeatTab icon="bubble.left.and.bubble.right" label={t('私信')} aria={fresh ? t('私信说书人，有新消息') : t('私信说书人')} dot={fresh} onClick={() => onOpen('whisper')} />
